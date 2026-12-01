@@ -2,19 +2,28 @@ package io.uacrf.ux;
 
 import jakarta.servlet.http.HttpSession;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.http.HttpHeaders;
+import org.springframework.http.MediaType;
+import org.springframework.http.ResponseEntity;
 import org.springframework.stereotype.Controller;
 import org.springframework.ui.Model;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.client.RestClientResponseException;
+import org.springframework.web.servlet.mvc.method.annotation.SseEmitter;
 import org.springframework.web.servlet.mvc.support.RedirectAttributes;
 
 import java.math.BigDecimal;
 import java.time.Instant;
 import java.time.temporal.ChronoUnit;
+import java.util.Arrays;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
+import java.util.concurrent.Executors;
+import java.util.concurrent.ScheduledExecutorService;
+import java.util.concurrent.ScheduledFuture;
+import java.util.concurrent.TimeUnit;
 
 @Controller
 public class PortalController {
@@ -22,6 +31,11 @@ public class PortalController {
     private final UacrfEdgeClient edge;
     private final UUID defaultTenantId;
     private final UUID defaultEnvId;
+    private final ScheduledExecutorService sseScheduler = Executors.newSingleThreadScheduledExecutor(r -> {
+        Thread t = new Thread(r, "ux01-sse-heartbeat");
+        t.setDaemon(true);
+        return t;
+    });
 
     private static final UUID DEFAULT_ACTOR_ID = UUID.fromString("33333333-3333-7333-8333-333333333303");
 
@@ -147,6 +161,31 @@ public class PortalController {
             ra.addFlashAttribute("flashSuccess", "Ordered step added.");
         } catch (RestClientResponseException ex) {
             ra.addFlashAttribute("flashError", ex.getResponseBodyAsString());
+        }
+        return "redirect:/journeys/" + journeyId;
+    }
+
+    @PostMapping("/journeys/{journeyId}/steps/reorder")
+    public String reorderSteps(@PathVariable UUID journeyId,
+                               @ModelAttribute("tenantId") UUID tenantId,
+                               @ModelAttribute("environmentId") UUID envId,
+                               @ModelAttribute("actorId") UUID actorId,
+                               @RequestParam String stepOrder,
+                               RedirectAttributes ra) {
+        try {
+            List<UUID> stepIds = Arrays.stream(stepOrder.split(","))
+                    .map(String::trim)
+                    .filter(s -> !s.isEmpty())
+                    .map(UUID::fromString)
+                    .toList();
+            if (!stepIds.isEmpty()) {
+                edge.postJson("/v1/customer-journeys/" + journeyId + "/steps:reorder", actorId, null, Map.of(
+                        "tenantId", tenantId, "environmentId", envId, "stepIds", stepIds
+                ));
+                ra.addFlashAttribute("flashSuccess", "Journey step order updated.");
+            }
+        } catch (Exception ex) {
+            ra.addFlashAttribute("flashError", "Unable to reorder steps: " + ex.getMessage());
         }
         return "redirect:/journeys/" + journeyId;
     }
@@ -354,11 +393,25 @@ public class PortalController {
     }
 
     @GetMapping("/settings/access")
-    public String accessSettings(Model model, @ModelAttribute("tenantId") UUID tenantId,
+    public String accessSettings(@RequestParam(defaultValue = "people") String tab,
+                                 Model model, @ModelAttribute("tenantId") UUID tenantId,
                                  @ModelAttribute("environmentId") UUID envId) {
         model.addAttribute("activeNav", "settings");
+        model.addAttribute("accessTab", tab);
         model.addAttribute("memberships", edge.getList("/v1/memberships?tenantId=" + tenantId + "&environmentId=" + envId, Map.class));
         return "access";
+    }
+
+    @GetMapping("/settings/roles")
+    public String rolesAlias(Model model, @ModelAttribute("tenantId") UUID tenantId,
+                             @ModelAttribute("environmentId") UUID envId) {
+        return accessSettings("roles", model, tenantId, envId);
+    }
+
+    @GetMapping("/settings/audit")
+    public String auditAlias(Model model, @ModelAttribute("tenantId") UUID tenantId,
+                             @ModelAttribute("environmentId") UUID envId) {
+        return accessSettings("audit", model, tenantId, envId);
     }
 
     @PostMapping("/settings/access/decisions")
@@ -484,6 +537,19 @@ public class PortalController {
                            @ModelAttribute("tenantId") UUID tenantId,
                            @ModelAttribute("environmentId") UUID envId) {
         model.addAttribute("activeNav", "evidence");
+        model.addAttribute("evidenceMode", "record");
+        var packages = edge.getList("/v1/evidence/packages?tenantId=" + tenantId + "&environmentId=" + envId, Map.class);
+        model.addAttribute("packages", packages);
+        model.addAttribute("activePackage", packages.isEmpty() ? Map.of() : packages.getFirst());
+        return "evidence";
+    }
+
+    @GetMapping("/evidence/quality")
+    public String evidenceQuality(Model model,
+                                  @ModelAttribute("tenantId") UUID tenantId,
+                                  @ModelAttribute("environmentId") UUID envId) {
+        model.addAttribute("activeNav", "evidence");
+        model.addAttribute("evidenceMode", "quality");
         var packages = edge.getList("/v1/evidence/packages?tenantId=" + tenantId + "&environmentId=" + envId, Map.class);
         model.addAttribute("packages", packages);
         model.addAttribute("activePackage", packages.isEmpty() ? Map.of() : packages.getFirst());
@@ -813,11 +879,77 @@ public class PortalController {
                           @ModelAttribute("tenantId") UUID tenantId,
                           @ModelAttribute("environmentId") UUID envId) {
         model.addAttribute("activeNav", "control");
+        model.addAttribute("controlMode", "overview");
         var evals = edge.getList("/v1/control/evaluations?tenantId=" + tenantId + "&environmentId=" + envId, Map.class);
         model.addAttribute("evaluation", evals.isEmpty() ? Map.of() : evals.getFirst());
         model.addAttribute("proposals", edge.getList("/v1/policy/proposals?tenantId=" + tenantId + "&environmentId=" + envId, Map.class));
         model.addAttribute("authorizations", edge.getList("/v1/policy/authorizations?tenantId=" + tenantId + "&environmentId=" + envId, Map.class));
         return "control";
+    }
+
+    @GetMapping("/control/approvals")
+    public String controlApprovals(Model model,
+                                   @ModelAttribute("tenantId") UUID tenantId,
+                                   @ModelAttribute("environmentId") UUID envId) {
+        model.addAttribute("activeNav", "control");
+        model.addAttribute("controlMode", "approvals");
+        var evals = edge.getList("/v1/control/evaluations?tenantId=" + tenantId + "&environmentId=" + envId, Map.class);
+        model.addAttribute("evaluation", evals.isEmpty() ? Map.of() : evals.getFirst());
+        model.addAttribute("proposals", edge.getList("/v1/policy/proposals?tenantId=" + tenantId + "&environmentId=" + envId, Map.class));
+        model.addAttribute("authorizations", edge.getList("/v1/policy/authorizations?tenantId=" + tenantId + "&environmentId=" + envId, Map.class));
+        return "control";
+    }
+
+    @GetMapping(value = "/control/export", produces = MediaType.APPLICATION_JSON_VALUE)
+    public ResponseEntity<Map<String, Object>> exportControlSnapshot(
+            @ModelAttribute("tenantId") UUID tenantId,
+            @ModelAttribute("environmentId") UUID envId) {
+        var evals = edge.getList("/v1/control/evaluations?tenantId=" + tenantId + "&environmentId=" + envId, Map.class);
+        var proposals = edge.getList("/v1/policy/proposals?tenantId=" + tenantId + "&environmentId=" + envId, Map.class);
+        var auths = edge.getList("/v1/policy/authorizations?tenantId=" + tenantId + "&environmentId=" + envId, Map.class);
+        Map<String, Object> snapshot = new LinkedHashMap<>();
+        snapshot.put("exportedAt", Instant.now().toString());
+        snapshot.put("tenantId", tenantId);
+        snapshot.put("environmentId", envId);
+        snapshot.put("evaluation", evals.isEmpty() ? Map.of() : evals.getFirst());
+        snapshot.put("proposals", proposals);
+        snapshot.put("authorizations", auths);
+        return ResponseEntity.ok()
+                .header(HttpHeaders.CONTENT_DISPOSITION, "attachment; filename=\"uacrf-control-timeline-snapshot.json\"")
+                .body(snapshot);
+    }
+
+    @GetMapping(value = "/events/stream", produces = MediaType.TEXT_EVENT_STREAM_VALUE)
+    public SseEmitter streamDashboardEvents(@ModelAttribute("tenantId") UUID tenantId,
+                                            @ModelAttribute("environmentId") UUID envId) {
+        SseEmitter emitter = new SseEmitter(60_000L);
+        Runnable pushSnapshot = () -> {
+            try {
+                var evals = edge.getList("/v1/control/evaluations?tenantId=" + tenantId + "&environmentId=" + envId, Map.class);
+                var conns = edge.getList("/v1/connections?tenantId=" + tenantId + "&environmentId=" + envId, Map.class);
+                var proposals = edge.getList("/v1/policy/proposals?tenantId=" + tenantId + "&environmentId=" + envId, Map.class);
+                Map<String, Object> firstEval = evals.isEmpty() ? Map.of() : evals.getFirst();
+                Map<String, Object> payload = Map.of(
+                        "timestamp", Instant.now().toString(),
+                        "riskState", String.valueOf(firstEval.getOrDefault("riskState", "UNKNOWN")),
+                        "observedSliValue", String.valueOf(firstEval.getOrDefault("observedSliValue", "81.6")),
+                        "connectionsCount", conns.size(),
+                        "proposalsCount", proposals.size()
+                );
+                emitter.send(SseEmitter.event().name("snapshot").data(payload));
+            } catch (Exception ex) {
+                emitter.complete();
+            }
+        };
+        pushSnapshot.run();
+        ScheduledFuture<?> future = sseScheduler.scheduleAtFixedRate(pushSnapshot, 4, 4, TimeUnit.SECONDS);
+        emitter.onCompletion(() -> future.cancel(true));
+        emitter.onTimeout(() -> {
+            future.cancel(true);
+            emitter.complete();
+        });
+        emitter.onError(ex -> future.cancel(true));
+        return emitter;
     }
 
     @PostMapping("/control/evaluate")
@@ -982,6 +1114,16 @@ public class PortalController {
         return "advisory";
     }
 
+    @GetMapping("/advisory/setup")
+    public String advisorySetup(Model model,
+                                @ModelAttribute("tenantId") UUID tenantId,
+                                @ModelAttribute("environmentId") UUID envId) {
+        model.addAttribute("activeNav", "advisory");
+        model.addAttribute("config", edge.getObjectOrEmpty("/v1/advisory/config?tenantId=" + tenantId + "&environmentId=" + envId));
+        model.addAttribute("llmStatus", edge.getObjectOrEmpty("/v1/advisory/llm-status"));
+        return "advisory-setup";
+    }
+
     @PostMapping("/advisory/runs")
     public String runAdvisoryAnalysis(@ModelAttribute("tenantId") UUID tenantId,
                                       @ModelAttribute("environmentId") UUID envId,
@@ -1039,6 +1181,40 @@ public class PortalController {
         } catch (RestClientResponseException ex) {
             ra.addFlashAttribute("flashError", ex.getResponseBodyAsString());
         }
+        return "redirect:/advisory";
+    }
+
+    @PostMapping("/advisory/findings/bulk-review")
+    public String bulkReviewAdvisoryFindings(@RequestParam(required = false) List<UUID> findingIds,
+                                             @ModelAttribute("tenantId") UUID tenantId,
+                                             @ModelAttribute("environmentId") UUID envId,
+                                             @ModelAttribute("actorId") UUID actorId,
+                                             @RequestParam String decision,
+                                             @RequestParam(required = false) String rationale,
+                                             RedirectAttributes ra) {
+        if (findingIds == null || findingIds.isEmpty()) {
+            ra.addFlashAttribute("flashError", "Select at least one advisory finding for bulk disposition.");
+            return "redirect:/advisory";
+        }
+        int processed = 0;
+        for (UUID fid : findingIds) {
+            try {
+                Map<String, Object> body = new LinkedHashMap<>();
+                body.put("tenantId", tenantId);
+                body.put("environmentId", envId);
+                body.put("decision", decision);
+                if (rationale != null && !rationale.isBlank()) {
+                    body.put("rationale", rationale);
+                }
+                edge.postJson("/v1/advisory/findings/" + fid + "/review", actorId, null, body);
+                processed++;
+            } catch (RestClientResponseException ex) {
+                ra.addFlashAttribute("flashError", "Bulk review stopped at finding " + fid + ": " + ex.getResponseBodyAsString());
+                return "redirect:/advisory";
+            }
+        }
+        ra.addFlashAttribute("flashSuccess",
+                "Bulk disposition (" + decision + ") recorded for " + processed + " finding(s); blocking dissent preserved.");
         return "redirect:/advisory";
     }
 
@@ -1108,6 +1284,111 @@ public class PortalController {
         return "orchestration";
     }
 
+    @GetMapping("/experiments")
+    public String experiments(Model model,
+                              @ModelAttribute("tenantId") UUID tenantId,
+                              @ModelAttribute("environmentId") UUID envId) {
+        model.addAttribute("activeNav", "experiments");
+        model.addAttribute("experiments", edge.getList("/v1/experiments?tenantId=" + tenantId + "&environmentId=" + envId, Map.class));
+        return "experiments";
+    }
+
+    @PostMapping("/experiments")
+    public String planExperiment(@ModelAttribute("tenantId") UUID tenantId,
+                                 @ModelAttribute("environmentId") UUID envId,
+                                 @ModelAttribute("actorId") UUID actorId,
+                                 @RequestParam String experimentName,
+                                 @RequestParam String targetServiceCanonicalId,
+                                 @RequestParam String faultType,
+                                 @RequestParam int blastRadiusPct,
+                                 @RequestParam(defaultValue = "Error rate > 5% or missing probe") String stopCondition,
+                                 RedirectAttributes ra) {
+        try {
+            edge.postJson("/v1/experiments", actorId, UUID.randomUUID().toString(), Map.of(
+                    "tenantId", tenantId,
+                    "environmentId", envId,
+                    "experimentName", experimentName,
+                    "targetServiceCanonicalId", targetServiceCanonicalId,
+                    "faultType", faultType,
+                    "blastRadiusPct", blastRadiusPct,
+                    "stopCondition", stopCondition
+            ));
+            ra.addFlashAttribute("flashSuccess", "Controlled resilience test planned inside blast-radius cap.");
+        } catch (RestClientResponseException ex) {
+            ra.addFlashAttribute("flashError", ex.getResponseBodyAsString());
+        }
+        return "redirect:/experiments";
+    }
+
+    @GetMapping("/settings/webhooks")
+    public String webhooks(Model model,
+                           @ModelAttribute("tenantId") UUID tenantId,
+                           @ModelAttribute("environmentId") UUID envId) {
+        model.addAttribute("activeNav", "webhooks");
+        model.addAttribute("webhooks", edge.getList("/v1/reporting/webhooks?tenantId=" + tenantId + "&environmentId=" + envId, Map.class));
+        return "webhooks";
+    }
+
+    @PostMapping("/settings/webhooks")
+    public String createWebhook(@ModelAttribute("tenantId") UUID tenantId,
+                                @ModelAttribute("environmentId") UUID envId,
+                                @ModelAttribute("actorId") UUID actorId,
+                                @ModelAttribute("actorName") String actorName,
+                                @RequestParam String subscriptionName,
+                                @RequestParam String targetUrl,
+                                @RequestParam String eventTypes,
+                                @RequestParam(required = false) String signingSecretHint,
+                                RedirectAttributes ra) {
+        try {
+            edge.postJson("/v1/reporting/webhooks", actorId, UUID.randomUUID().toString(), Map.of(
+                    "tenantId", tenantId,
+                    "environmentId", envId,
+                    "subscriptionName", subscriptionName,
+                    "targetUrl", targetUrl,
+                    "eventTypes", eventTypes,
+                    "signingSecretHint", signingSecretHint == null ? "" : signingSecretHint,
+                    "createdBy", actorName
+            ));
+            ra.addFlashAttribute("flashSuccess", "CloudEvents webhook subscription registered.");
+        } catch (RestClientResponseException ex) {
+            ra.addFlashAttribute("flashError", ex.getResponseBodyAsString());
+        }
+        return "redirect:/settings/webhooks";
+    }
+
+    @PostMapping("/settings/webhooks/{webhookId}/toggle")
+    public String toggleWebhook(@PathVariable UUID webhookId,
+                                @ModelAttribute("tenantId") UUID tenantId,
+                                @ModelAttribute("environmentId") UUID envId,
+                                @ModelAttribute("actorId") UUID actorId,
+                                @RequestParam boolean enabled,
+                                RedirectAttributes ra) {
+        try {
+            edge.postJson("/v1/reporting/webhooks/" + webhookId + "/toggle?tenantId=" + tenantId
+                    + "&environmentId=" + envId + "&enabled=" + enabled, actorId, null, Map.of());
+            ra.addFlashAttribute("flashSuccess", "Webhook subscription " + (enabled ? "enabled." : "paused."));
+        } catch (RestClientResponseException ex) {
+            ra.addFlashAttribute("flashError", ex.getResponseBodyAsString());
+        }
+        return "redirect:/settings/webhooks";
+    }
+
+    @PostMapping("/settings/webhooks/{webhookId}/test")
+    public String testWebhook(@PathVariable UUID webhookId,
+                              @ModelAttribute("tenantId") UUID tenantId,
+                              @ModelAttribute("environmentId") UUID envId,
+                              @ModelAttribute("actorId") UUID actorId,
+                              RedirectAttributes ra) {
+        try {
+            var res = edge.postJson("/v1/reporting/webhooks/" + webhookId + "/test?tenantId=" + tenantId
+                    + "&environmentId=" + envId, actorId, null, Map.of());
+            ra.addFlashAttribute("flashSuccess", "Webhook delivery verification: " + res.getOrDefault("lastDeliveryStatus", "OK"));
+        } catch (RestClientResponseException ex) {
+            ra.addFlashAttribute("flashError", ex.getResponseBodyAsString());
+        }
+        return "redirect:/settings/webhooks";
+    }
+
     @GetMapping("/settings/admin-suite")
     public String adminSuite(Model model,
                              @ModelAttribute("tenantId") UUID tenantId,
@@ -1116,6 +1397,7 @@ public class PortalController {
         model.addAttribute("finops", edge.getList("/v1/reporting/finops?tenantId=" + tenantId + "&environmentId=" + envId, Map.class));
         model.addAttribute("pilots", edge.getList("/v1/reporting/pilots?tenantId=" + tenantId + "&environmentId=" + envId, Map.class));
         model.addAttribute("conflicts", edge.getList("/v1/objectives/import-conflicts?tenantId=" + tenantId + "&environmentId=" + envId, Map.class));
+        model.addAttribute("webhooks", edge.getList("/v1/reporting/webhooks?tenantId=" + tenantId + "&environmentId=" + envId, Map.class));
         return "admin-suite";
     }
 }

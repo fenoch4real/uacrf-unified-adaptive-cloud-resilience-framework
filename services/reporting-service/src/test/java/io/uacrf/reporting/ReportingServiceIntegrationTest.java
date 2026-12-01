@@ -35,6 +35,9 @@ class ReportingServiceIntegrationTest {
     private io.uacrf.reporting.service.CommercialFinOpsService finOpsService;
 
     @Autowired
+    private io.uacrf.reporting.service.WebhookSubscriptionService webhookService;
+
+    @Autowired
     private javax.sql.DataSource dataSource;
 
     @Test
@@ -77,5 +80,23 @@ class ReportingServiceIntegrationTest {
         assertEquals("DEGRADED_BILLING_SAFETY_PRESERVED", outage.get("status"));
 
         assertInstanceOf(io.uacrf.outbox.TenantRlsDataSource.class, dataSource);
+
+        // FR-UI-002 External customer webhook self-service + SSRF host block
+        assertThrows(ReportingDomainException.class, () -> webhookService.createWebhook(
+                new io.uacrf.reporting.service.WebhookSubscriptionService.CreateWebhookRequest(
+                        TENANT_ID, ENV_ID, "Bad Metadata Hook", "http://169.254.169.254/latest/meta-data",
+                        "uacrf.risk.state_changed", "sec", "Maya Chen")));
+
+        var hook = webhookService.createWebhook(
+                new io.uacrf.reporting.service.WebhookSubscriptionService.CreateWebhookRequest(
+                        TENANT_ID, ENV_ID, "Datadog Audit Webhook", "https://hooks.customer.example/uacrf",
+                        "uacrf.risk.state_changed,uacrf.recovery.completed", "hmac-secret-1", "Maya Chen"));
+        assertTrue(hook.enabled());
+        assertTrue(hook.signingSecretDigest().startsWith("sha256:"));
+
+        var tested = webhookService.testWebhook(hook.webhookId(), TENANT_ID, ENV_ID);
+        assertEquals("TEST_EVENT_SIGNED_OK", tested.lastDeliveryStatus());
+        var paused = webhookService.toggleWebhook(hook.webhookId(), TENANT_ID, ENV_ID, false);
+        assertFalse(paused.enabled());
     }
 }

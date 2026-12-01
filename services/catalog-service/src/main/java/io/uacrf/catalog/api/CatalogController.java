@@ -98,6 +98,14 @@ public class CatalogController {
         return ResponseEntity.status(HttpStatus.CREATED).body(service.addJourneyStep(actorId, journeyId, request));
     }
 
+    @PostMapping("/v1/customer-journeys/{journeyId}/steps:reorder")
+    public List<JourneyStepView> reorderJourneySteps(
+            @RequestHeader("X-UACRF-Actor-Id") UUID actorId,
+            @PathVariable UUID journeyId,
+            @Valid @RequestBody ReorderJourneyStepsRequest request) {
+        return service.reorderJourneySteps(actorId, journeyId, request);
+    }
+
     @PostMapping("/v1/customer-journeys/{journeyId}/capabilities")
     public ResponseEntity<JourneyCapabilityView> linkCapability(
             @RequestHeader("X-UACRF-Actor-Id") UUID actorId,

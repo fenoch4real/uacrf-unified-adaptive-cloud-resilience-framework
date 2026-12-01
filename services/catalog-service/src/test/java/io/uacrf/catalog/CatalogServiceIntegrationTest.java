@@ -71,6 +71,15 @@ class CatalogServiceIntegrationTest {
 
         var step1 = catalogService.addJourneyStep(OWNER_ID, journey.journeyId(), new AddJourneyStepRequest(
                 TENANT_ID, ENV_ID, 1, "Start Checkout", "Cart validated and checkout session created", 15, "DEGRADE"));
+        var step2 = catalogService.addJourneyStep(OWNER_ID, journey.journeyId(), new AddJourneyStepRequest(
+                TENANT_ID, ENV_ID, 2, "Authorize Payment", "Payment confirmed with provider", 20, "DEGRADE"));
+        var reordered = catalogService.reorderJourneySteps(OWNER_ID, journey.journeyId(),
+                new ReorderJourneyStepsRequest(TENANT_ID, ENV_ID, List.of(step2.stepId(), step1.stepId())));
+        assertEquals(List.of(step2.stepId(), step1.stepId()), reordered.stream().map(JourneyStepView::stepId).toList());
+        assertEquals(List.of(1, 2), reordered.stream().map(JourneyStepView::sequenceNum).toList());
+        // Restore canonical order
+        catalogService.reorderJourneySteps(OWNER_ID, journey.journeyId(),
+                new ReorderJourneyStepsRequest(TENANT_ID, ENV_ID, List.of(step1.stepId(), step2.stepId())));
 
         catalogService.linkCapability(OWNER_ID, "lnk-1", journey.journeyId(), new LinkJourneyCapabilityRequest(
                 TENANT_ID, ENV_ID, step1.stepId(), "SERVICE", checkout.serviceId(), "REQUIRED",
@@ -95,7 +104,7 @@ class CatalogServiceIntegrationTest {
         assertEquals("APPROVED", approved.assessmentStatus());
 
         var detail = catalogService.getJourneyDetail(TENANT_ID, ENV_ID, journey.journeyId());
-        assertEquals(1, detail.steps().size());
+        assertEquals(2, detail.steps().size());
         assertEquals(1, detail.capabilities().size());
         assertEquals("APPROVED", detail.latestImpactProfile().assessmentStatus());
 

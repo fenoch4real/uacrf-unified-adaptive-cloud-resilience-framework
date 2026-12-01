@@ -1,0 +1,91 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org"
+      th:replace="~{layout :: shell('Customer Webhook Subscriptions', 'Settings / Webhooks', ~{::section})}">
+<section>
+    <div class="d-flex justify-content-between align-items-start flex-wrap gap-2 mb-3">
+        <div>
+            <h1 class="h3 fw-bold mb-1">External customer webhook subscriptions</h1>
+            <p class="text-secondary mb-0">Self-service CloudEvents v1.0 delivery targets signed with tenant HMAC digests and strict SSRF egress validation (<code>FR-UI-002</code>).</p>
+        </div>
+        <a th:href="@{/settings/admin-suite}" class="btn btn-sm btn-outline-primary">Back to Admin Lifecycle</a>
+    </div>
+
+    <div class="uacrf-epistemic-banner mb-4">
+        <i class="bi bi-shield-lock me-1"></i> Webhook targets must use <code>https://</code> on non-private hosts. Private, loopback, and cloud metadata endpoints (<code>169.254.169.254</code>) are rejected fail-closed.
+    </div>
+
+    <div class="row g-4">
+        <div class="col-lg-8">
+            <div class="uacrf-card">
+                <div class="d-flex justify-content-between align-items-center mb-3">
+                    <h2 class="h5 fw-bold mb-0">Subscribed CloudEvents endpoints</h2>
+                    <span class="small text-secondary" th:text="${#lists.size(webhooks)} + ' registered'">0 registered</span>
+                </div>
+                <div class="table-responsive">
+                    <table class="table table-hover align-middle mb-0">
+                        <thead class="table-light">
+                        <tr><th>Subscription</th><th>Target HTTPS Endpoint</th><th>Events</th><th>Status</th><th>Last Delivery</th><th class="text-end">Actions</th></tr>
+                        </thead>
+                        <tbody>
+                        <tr th:if="${#lists.isEmpty(webhooks)}">
+                            <td colspan="6" class="small text-secondary">No webhook subscriptions loaded yet. Start S14 Reporting Service or register one on the right.</td>
+                        </tr>
+                        <tr th:each="w : ${webhooks}">
+                            <td>
+                                <div class="fw-semibold small" th:text="${w['subscriptionName']}"></div>
+                                <div class="small text-secondary font-monospace" th:text="${#strings.abbreviate(w['signingSecretDigest'], 22)}"></div>
+                            </td>
+                            <td class="small font-monospace" th:text="${w['targetUrl']}"></td>
+                            <td class="small font-monospace" th:text="${w['eventTypes']}"></td>
+                            <td>
+                                <span class="uacrf-pill" th:classappend="${w['enabled'] == true} ? 'uacrf-pill-success' : 'uacrf-pill-unknown'">
+                                    <span class="uacrf-dot" th:classappend="${w['enabled'] == true} ? 'uacrf-dot-success' : 'uacrf-dot-muted'"></span>
+                                    <span th:text="${w['enabled'] == true} ? 'ACTIVE' : 'PAUSED'"></span>
+                                </span>
+                            </td>
+                            <td class="small font-monospace" th:text="${w['lastDeliveryStatus']}"></td>
+                            <td class="text-end text-nowrap">
+                                <form th:action="@{'/settings/webhooks/' + ${w['webhookId']} + '/test'}" method="post" class="d-inline">
+                                    <button type="submit" class="btn btn-sm btn-outline-primary py-0 px-2">Test</button>
+                                </form>
+                                <form th:action="@{'/settings/webhooks/' + ${w['webhookId']} + '/toggle'}" method="post" class="d-inline">
+                                    <input type="hidden" name="enabled" th:value="${w['enabled'] == true ? 'false' : 'true'}">
+                                    <button type="submit" class="btn btn-sm btn-outline-secondary py-0 px-2"
+                                            th:text="${w['enabled'] == true} ? 'Pause' : 'Resume'"></button>
+                                </form>
+                            </td>
+                        </tr>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+
+        <div class="col-lg-4">
+            <div class="uacrf-card">
+                <h2 class="h5 fw-bold mb-3">Register webhook target</h2>
+                <form th:action="@{/settings/webhooks}" method="post" class="d-grid gap-2">
+                    <div>
+                        <label for="whName" class="form-label small fw-semibold mb-1">Subscription name</label>
+                        <input id="whName" name="subscriptionName" class="form-control form-control-sm" placeholder="Datadog Incidents Sink" required>
+                    </div>
+                    <div>
+                        <label for="whUrl" class="form-label small fw-semibold mb-1">HTTPS target URL</label>
+                        <input id="whUrl" name="targetUrl" type="url" class="form-control form-control-sm" placeholder="https://hooks.customer.example/uacrf" required>
+                    </div>
+                    <div>
+                        <label for="whEvents" class="form-label small fw-semibold mb-1">Subscribed CloudEvents</label>
+                        <input id="whEvents" name="eventTypes" class="form-control form-control-sm"
+                               value="uacrf.risk.state_changed,uacrf.recovery.completed,uacrf.evidence.sealed" required>
+                    </div>
+                    <div>
+                        <label for="whSecret" class="form-label small fw-semibold mb-1">HMAC signing secret hint</label>
+                        <input id="whSecret" name="signingSecretHint" type="password" class="form-control form-control-sm" placeholder="Optional custom signing key seed">
+                    </div>
+                    <button type="submit" class="btn btn-sm btn-primary mt-1">Register CloudEvents Webhook</button>
+                </form>
+            </div>
+        </div>
+    </div>
+</section>
+</html>

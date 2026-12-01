@@ -9,18 +9,25 @@ const PORTAL_ROUTES = [
   '/dependencies',
   '/ai-dependencies',
   '/evidence',
+  '/evidence/quality',
   '/assess',
   '/control',
+  '/control/approvals',
   '/recover',
+  '/experiments',
   '/resources',
   '/knowledge',
   '/advisory',
+  '/advisory/setup',
   '/assurance',
   '/compute',
   '/models',
   '/orchestration',
   '/settings/connections',
+  '/settings/webhooks',
   '/settings/access',
+  '/settings/roles',
+  '/settings/audit',
   '/settings/admin-suite'
 ];
 
@@ -59,4 +66,20 @@ test('connections page exposes continuous stream toggle and multi-account/multi-
   await expect(page.locator('#connRole')).toBeVisible();
   await expect(page.locator('#pollRegion')).toBeVisible();
   await expect(page.locator('#pollAccount')).toBeVisible();
+});
+
+test('post-MVP UI enhancements expose webhooks, experiments, SSE toggle, and control export', async ({ page }) => {
+  await page.goto('/control', { waitUntil: 'domcontentloaded' });
+  await expect(page.locator('#sseToggleBtn')).toBeVisible();
+  await expect(page.locator('a[href*="/control/export"]')).toBeVisible();
+
+  await page.goto('/settings/webhooks', { waitUntil: 'domcontentloaded' });
+  await expect(page.locator('form[action*="/settings/webhooks"]')).toBeVisible();
+  await expect(page.locator('#whName')).toBeVisible();
+  await expect(page.locator('#whUrl')).toBeVisible();
+
+  await page.goto('/experiments', { waitUntil: 'domcontentloaded' });
+  await expect(page.locator('form[action*="/experiments"]')).toBeVisible();
+  await expect(page.locator('#expName')).toBeVisible();
+  await expect(page.locator('#expBlast')).toBeVisible();
 });

@@ -3,6 +3,7 @@ package io.uacrf.reporting.api;
 import io.uacrf.reporting.api.ReportingDtos.*;
 import io.uacrf.reporting.service.CommercialFinOpsService;
 import io.uacrf.reporting.service.ComplianceAssuranceService;
+import io.uacrf.reporting.service.WebhookSubscriptionService;
 import jakarta.validation.Valid;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.bind.annotation.*;
@@ -17,10 +18,14 @@ public class ReportingController {
 
     private final ComplianceAssuranceService service;
     private final CommercialFinOpsService finOpsService;
+    private final WebhookSubscriptionService webhookService;
 
-    public ReportingController(ComplianceAssuranceService service, CommercialFinOpsService finOpsService) {
+    public ReportingController(ComplianceAssuranceService service,
+                               CommercialFinOpsService finOpsService,
+                               WebhookSubscriptionService webhookService) {
         this.service = service;
         this.finOpsService = finOpsService;
+        this.webhookService = webhookService;
     }
 
     @GetMapping("/reporting/metering")
@@ -78,5 +83,35 @@ public class ReportingController {
     @GetMapping("/reporting/billing-isolation")
     public Map<String, Object> billingIsolationCheck(@RequestParam(defaultValue = "false") boolean billingReachable) {
         return finOpsService.verifyBillingOutageIsolation(billingReachable);
+    }
+
+    @GetMapping("/reporting/webhooks")
+    public List<WebhookSubscriptionService.WebhookSubscriptionDto> listWebhooks(
+            @RequestParam UUID tenantId, @RequestParam UUID environmentId) {
+        return webhookService.listWebhooks(tenantId, environmentId);
+    }
+
+    @PostMapping("/reporting/webhooks")
+    @ResponseStatus(HttpStatus.CREATED)
+    public WebhookSubscriptionService.WebhookSubscriptionDto createWebhook(
+            @Valid @RequestBody WebhookSubscriptionService.CreateWebhookRequest request) {
+        return webhookService.createWebhook(request);
+    }
+
+    @PostMapping("/reporting/webhooks/{webhookId}/toggle")
+    public WebhookSubscriptionService.WebhookSubscriptionDto toggleWebhook(
+            @PathVariable UUID webhookId,
+            @RequestParam UUID tenantId,
+            @RequestParam UUID environmentId,
+            @RequestParam boolean enabled) {
+        return webhookService.toggleWebhook(webhookId, tenantId, environmentId, enabled);
+    }
+
+    @PostMapping("/reporting/webhooks/{webhookId}/test")
+    public WebhookSubscriptionService.WebhookSubscriptionDto testWebhook(
+            @PathVariable UUID webhookId,
+            @RequestParam UUID tenantId,
+            @RequestParam UUID environmentId) {
+        return webhookService.testWebhook(webhookId, tenantId, environmentId);
     }
 }

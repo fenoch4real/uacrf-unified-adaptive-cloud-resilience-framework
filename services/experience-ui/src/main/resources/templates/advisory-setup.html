@@ -1,0 +1,103 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org"
+      th:replace="~{layout :: shell('Setup Assessment Assistance', 'Advisory / Setup Run', ~{::section})}">
+<section>
+    <div class="d-flex justify-content-between align-items-start flex-wrap gap-2 mb-3">
+        <div>
+            <div class="d-flex align-items-center gap-2">
+                <h1 class="h3 fw-bold mb-0">Set up assessment assistance</h1>
+                <span class="uacrf-pill uacrf-pill-warning">A2 Advisory</span>
+            </div>
+            <p class="text-secondary mb-0">Configure a sealed, read-only multi-agent analysis run over verified context and approved knowledge.</p>
+        </div>
+        <a th:href="@{/advisory}" class="btn btn-sm btn-outline-primary">Back to Review Findings</a>
+    </div>
+
+    <div class="uacrf-tabs">
+        <a th:href="@{/advisory}" class="uacrf-tab-link">Review Findings</a>
+        <a th:href="@{/advisory/setup}" class="uacrf-tab-link active">Setup Advisory Run</a>
+        <a th:href="@{/orchestration}" class="uacrf-tab-link">Orchestration Ledgers</a>
+    </div>
+
+    <div class="row g-4">
+        <div class="col-lg-8 d-grid gap-4">
+            <div class="uacrf-card">
+                <h2 class="h5 fw-bold mb-3">Sealed case context boundaries (P7)</h2>
+                <div class="row g-3">
+                    <div class="col-md-3">
+                        <div class="border rounded p-3 h-100 bg-light">
+                            <div class="small fw-bold mb-1"><i class="bi bi-diagram-3 text-primary me-1"></i>Graph Revision</div>
+                            <div class="small text-secondary">Pinned immutable topology snapshot from S06 Neo4j.</div>
+                        </div>
+                    </div>
+                    <div class="col-md-3">
+                        <div class="border rounded p-3 h-100 bg-light">
+                            <div class="small fw-bold mb-1"><i class="bi bi-file-earmark-check text-primary me-1"></i>Qualified Evidence</div>
+                            <div class="small text-secondary">Filtered through P4 qualification and PII scrubber.</div>
+                        </div>
+                    </div>
+                    <div class="col-md-3">
+                        <div class="border rounded p-3 h-100 bg-light">
+                            <div class="small fw-bold mb-1"><i class="bi bi-shield-lock text-primary me-1"></i>Policy Scope</div>
+                            <div class="small text-secondary">Read-only 30s RS256 tool grants; zero execution writes.</div>
+                        </div>
+                    </div>
+                    <div class="col-md-3">
+                        <div class="border rounded p-3 h-100 bg-light">
+                            <div class="small fw-bold mb-1"><i class="bi bi-book text-primary me-1"></i>Knowledge Manifest</div>
+                            <div class="small text-secondary">Approved S08 corpus anchored by SHA-256 locators.</div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="uacrf-card">
+                <h2 class="h5 fw-bold mb-3">Bounded multi-agent workflow</h2>
+                <div class="uacrf-stepper">
+                    <div class="uacrf-step-item uacrf-step-done">
+                        <span class="uacrf-step-circle" aria-hidden="true">1</span>
+                        <div><div class="small fw-semibold">Seal Case</div><div class="text-secondary" style="font-size: 0.72rem;">Bind revisions</div></div>
+                    </div>
+                    <div class="uacrf-step-item uacrf-step-active">
+                        <span class="uacrf-step-circle" aria-hidden="true">2</span>
+                        <div><div class="small fw-semibold">Synthesize</div><div class="text-secondary" style="font-size: 0.72rem;">Evidence advisor</div></div>
+                    </div>
+                    <div class="uacrf-step-item">
+                        <span class="uacrf-step-circle" aria-hidden="true">3</span>
+                        <div><div class="small fw-semibold">Critic Check</div><div class="text-secondary" style="font-size: 0.72rem;">Preserve dissent</div></div>
+                    </div>
+                    <div class="uacrf-step-item">
+                        <span class="uacrf-step-circle" aria-hidden="true">4</span>
+                        <div><div class="small fw-semibold">Human Gate</div><div class="text-secondary" style="font-size: 0.72rem;">Review draft</div></div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div class="col-lg-4">
+            <div class="uacrf-card mb-3" style="background: #fffbeb; border-color: #fde68a;">
+                <div class="fw-bold small text-warning-emphasis mb-1"><i class="bi bi-info-circle-fill me-1"></i>No cloud mutation or auto-approval</div>
+                <div class="small text-secondary">Advisory outputs cannot promote to production actions without S10 OPA evaluation and distinct human approval.</div>
+            </div>
+            <div class="uacrf-card">
+                <h2 class="h5 fw-bold mb-3">Launch advisory run</h2>
+                <form th:action="@{/advisory/runs}" method="post" class="d-grid gap-2">
+                    <div>
+                        <label for="setupCase" class="form-label small fw-semibold mb-1">Case code</label>
+                        <input id="setupCase" name="caseCode" class="form-control form-control-sm" value="AR-104" required>
+                    </div>
+                    <div>
+                        <label for="setupContext" class="form-label small fw-semibold mb-1">Context ref</label>
+                        <input id="setupContext" name="contextRef" class="form-control form-control-sm" value="GR-1044" required>
+                    </div>
+                    <div>
+                        <label for="setupPrompt" class="form-label small fw-semibold mb-1">Advisory question</label>
+                        <textarea id="setupPrompt" name="queryPrompt" rows="3" class="form-control form-control-sm" required>Assess rollback v42 compatibility and identify missing Place Order verification probes.</textarea>
+                    </div>
+                    <button type="submit" class="btn btn-sm btn-primary mt-1">Start Advisory Run</button>
+                </form>
+            </div>
+        </div>
+    </div>
+</section>
+</html>

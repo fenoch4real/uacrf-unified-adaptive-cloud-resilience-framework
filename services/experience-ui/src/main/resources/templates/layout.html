@@ -51,6 +51,9 @@
         <a th:href="@{/evidence}" class="uacrf-nav-link" th:classappend="${activeNav == 'evidence'} ? ' active'">
             <i class="bi bi-file-earmark-lock"></i> Evidence
         </a>
+        <a th:href="@{/experiments}" class="uacrf-nav-link" th:classappend="${activeNav == 'experiments'} ? ' active'">
+            <i class="bi bi-lightning"></i> Fault Experiments
+        </a>
 
         <div class="uacrf-nav-group">Resources &amp; Advisory</div>
         <a th:href="@{/resources}" class="uacrf-nav-link" th:classappend="${activeNav == 'resources'} ? ' active'">
@@ -78,6 +81,9 @@
         <div class="mt-auto pt-3 border-top border-secondary-subtle">
             <a th:href="@{/settings/connections}" class="uacrf-nav-link" th:classappend="${activeNav == 'connections'} ? ' active'">
                 <i class="bi bi-plug"></i> Connections
+            </a>
+            <a th:href="@{/settings/webhooks}" class="uacrf-nav-link" th:classappend="${activeNav == 'webhooks'} ? ' active'">
+                <i class="bi bi-broadcast"></i> Webhooks
             </a>
             <a th:href="@{/settings/access}" class="uacrf-nav-link" th:classappend="${activeNav == 'settings'} ? ' active'">
                 <i class="bi bi-gear"></i> Customer Admin

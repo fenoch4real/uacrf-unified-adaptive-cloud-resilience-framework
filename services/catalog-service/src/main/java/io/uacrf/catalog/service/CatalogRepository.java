@@ -344,6 +344,46 @@ public class CatalogRepository {
                 .list();
     }
 
+    public List<JourneyStepView> reorderJourneySteps(UUID journeyId, UUID tenantId, UUID environmentId,
+                                                     List<UUID> requestedOrder, UUID actorId) {
+        List<JourneyStepView> existing = listJourneySteps(journeyId);
+        if (existing.isEmpty()) {
+            return existing;
+        }
+        java.util.LinkedHashSet<UUID> ordered = new java.util.LinkedHashSet<>();
+        java.util.Set<UUID> existingIds = existing.stream().map(JourneyStepView::stepId).collect(java.util.stream.Collectors.toSet());
+        for (UUID id : requestedOrder) {
+            if (existingIds.contains(id)) {
+                ordered.add(id);
+            }
+        }
+        for (JourneyStepView step : existing) {
+            ordered.add(step.stepId());
+        }
+
+        // Shift sequence numbers temporarily above existing range to respect UNIQUE (journey_id, sequence_num).
+        jdbc.sql("UPDATE catalog.journey_step SET sequence_num = sequence_num + 10000 WHERE journey_id = :journeyId")
+                .param("journeyId", journeyId)
+                .update();
+
+        int seq = 1;
+        for (UUID stepId : ordered) {
+            jdbc.sql("UPDATE catalog.journey_step SET sequence_num = :seq WHERE journey_id = :journeyId AND step_id = :stepId")
+                    .param("seq", seq++)
+                    .param("journeyId", journeyId)
+                    .param("stepId", stepId)
+                    .update();
+        }
+        List<JourneyStepView> updated = listJourneySteps(journeyId);
+        long nextVersion = jdbc.sql("UPDATE catalog.customer_journey SET version = version + 1 WHERE journey_id = :journeyId RETURNING version")
+                .param("journeyId", journeyId)
+                .query(Long.class)
+                .single();
+        recordAuditAndOutbox(tenantId, environmentId, actorId, "JOURNEY_STEPS_REORDERED",
+                "CUSTOMER_JOURNEY", journeyId, "Journey steps reordered", Map.of("stepIds", List.copyOf(ordered)), nextVersion);
+        return updated;
+    }
+
     public JourneyCapabilityView insertJourneyCapability(UUID journeyId, LinkJourneyCapabilityRequest req, UUID actorId) {
         UUID linkId = UUID.randomUUID();
         jdbc.sql("""

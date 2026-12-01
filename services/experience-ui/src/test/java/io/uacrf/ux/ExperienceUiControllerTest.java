@@ -224,4 +224,46 @@ class ExperienceUiControllerTest {
                         org.hamcrest.Matchers.containsString("/settings/connections/create")
                 )));
     }
+
+    @Test
+    void supportsPostMvpUiRoutesAndWorkflows() throws Exception {
+        when(edgeClient.getList(anyString(), any())).thenReturn(List.of());
+        when(edgeClient.getObjectOrEmpty(anyString())).thenReturn(java.util.Map.of());
+
+        mockMvc.perform(get("/evidence/quality")).andExpect(status().isOk()).andExpect(view().name("evidence"));
+        mockMvc.perform(get("/control/approvals")).andExpect(status().isOk()).andExpect(view().name("control"));
+        mockMvc.perform(get("/advisory/setup")).andExpect(status().isOk()).andExpect(view().name("advisory-setup"));
+        mockMvc.perform(get("/experiments")).andExpect(status().isOk()).andExpect(view().name("experiments"));
+        mockMvc.perform(get("/settings/webhooks")).andExpect(status().isOk()).andExpect(view().name("webhooks"));
+        mockMvc.perform(get("/settings/roles")).andExpect(status().isOk()).andExpect(view().name("access"));
+        mockMvc.perform(get("/settings/audit")).andExpect(status().isOk()).andExpect(view().name("access"));
+
+        mockMvc.perform(get("/control/export"))
+                .andExpect(status().isOk())
+                .andExpect(header().string("Content-Disposition",
+                        org.hamcrest.Matchers.containsString("uacrf-control-timeline-snapshot.json")));
+
+        mockMvc.perform(get("/events/stream"))
+                .andExpect(status().isOk());
+
+        when(edgeClient.postJson(eq("/v1/reporting/webhooks"), any(), any(), any()))
+                .thenReturn(java.util.Map.of("webhookId", "99941111-1111-7111-8111-111111111199"));
+        mockMvc.perform(post("/settings/webhooks")
+                        .param("subscriptionName", "Ops Sink")
+                        .param("targetUrl", "https://hooks.customer.example/uacrf")
+                        .param("eventTypes", "uacrf.risk.state_changed"))
+                .andExpect(status().is3xxRedirection())
+                .andExpect(redirectedUrl("/settings/webhooks"))
+                .andExpect(flash().attributeExists("flashSuccess"));
+
+        when(edgeClient.postJson(org.mockito.ArgumentMatchers.contains("/v1/advisory/findings/"), any(), any(), any()))
+                .thenReturn(java.util.Map.of("status", "UPDATED"));
+        mockMvc.perform(post("/advisory/findings/bulk-review")
+                        .param("findingIds", "11111111-1111-7111-8111-111111111101", "11111111-1111-7111-8111-111111111102")
+                        .param("decision", "KEEP_FOR_REVIEW")
+                        .param("rationale", "Requires compatibility check"))
+                .andExpect(status().is3xxRedirection())
+                .andExpect(redirectedUrl("/advisory"))
+                .andExpect(flash().attributeExists("flashSuccess"));
+    }
 }

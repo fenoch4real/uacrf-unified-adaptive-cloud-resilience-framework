@@ -1,0 +1,114 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org"
+      th:replace="~{layout :: shell('Controlled Resilience Tests', 'Operations / Fault Experiments', ~{::section})}">
+<section>
+    <div class="d-flex justify-content-between align-items-start flex-wrap gap-2 mb-3">
+        <div>
+            <div class="d-flex align-items-center gap-2">
+                <h1 class="h3 fw-bold mb-0">Plan a controlled resilience test</h1>
+                <span class="uacrf-pill uacrf-pill-warning">Safety Gate · Cap Enforced</span>
+            </div>
+            <p class="text-secondary mb-0">Agree the expected outcome and stop conditions before introducing any bounded fault (<code>S13</code>).</p>
+        </div>
+        <a th:href="@{/advisory/setup}" class="btn btn-sm btn-outline-primary">
+            <i class="bi bi-stars me-1"></i> Draft Test Plan with Advisory
+        </a>
+    </div>
+
+    <div class="uacrf-card mb-4 py-3">
+        <div class="uacrf-stepper">
+            <div class="uacrf-step-item uacrf-step-done">
+                <span class="uacrf-step-circle" aria-hidden="true"><i class="bi bi-check-lg"></i></span>
+                <div><div class="small fw-semibold">Scope</div><div class="text-secondary" style="font-size: 0.72rem;">Nonproduction</div></div>
+            </div>
+            <div class="uacrf-step-item uacrf-step-active">
+                <span class="uacrf-step-circle" aria-hidden="true">2</span>
+                <div><div class="small fw-semibold text-primary">Safety</div><div class="text-secondary" style="font-size: 0.72rem;">Stop rules verified</div></div>
+            </div>
+            <div class="uacrf-step-item">
+                <span class="uacrf-step-circle" aria-hidden="true">3</span>
+                <div><div class="small fw-semibold">Approval</div><div class="text-secondary" style="font-size: 0.72rem;">Distinct reviewer</div></div>
+            </div>
+            <div class="uacrf-step-item">
+                <span class="uacrf-step-circle" aria-hidden="true">4</span>
+                <div><div class="small fw-semibold">Run &amp; validate</div><div class="text-secondary" style="font-size: 0.72rem;">P6 8-layer check</div></div>
+            </div>
+        </div>
+    </div>
+
+    <div class="row g-4">
+        <div class="col-lg-8 d-grid gap-4">
+            <div class="uacrf-card">
+                <h2 class="h5 fw-bold mb-3">Safety checklist &amp; abort rules</h2>
+                <div class="d-grid gap-2 small mb-3">
+                    <div class="d-flex justify-content-between align-items-center p-2 border rounded bg-light">
+                        <span><strong>Known-good v42 retained</strong> · Verified rollback package present</span>
+                        <span class="uacrf-pill uacrf-pill-success"><span class="uacrf-dot uacrf-dot-success"></span> Verified</span>
+                    </div>
+                    <div class="d-flex justify-content-between align-items-center p-2 border rounded bg-light">
+                        <span><strong>Blast-radius ceiling</strong> · Capped within declared nonproduction scope</span>
+                        <span class="uacrf-pill uacrf-pill-warning"><span class="uacrf-dot uacrf-dot-warning"></span> Enforced (&le; 25%)</span>
+                    </div>
+                    <div class="d-flex justify-content-between align-items-center p-2 border rounded bg-light">
+                        <span><strong>Auto-abort condition</strong> · Abort immediately on missing probe or telemetry loss (<code>FR-TST-002</code>)</span>
+                        <span class="uacrf-pill uacrf-pill-success"><span class="uacrf-dot uacrf-dot-success"></span> Active</span>
+                    </div>
+                </div>
+
+                <h3 class="h6 fw-bold mb-2">Planned &amp; historical experiments</h3>
+                <div class="table-responsive">
+                    <table class="table table-hover align-middle mb-0">
+                        <thead class="table-light"><tr><th>Experiment</th><th>Service</th><th>Fault Type</th><th>Blast Cap</th><th>Status</th></tr></thead>
+                        <tbody>
+                        <tr th:if="${#lists.isEmpty(experiments)}">
+                            <td colspan="5" class="small text-secondary">No controlled experiments planned yet.</td>
+                        </tr>
+                        <tr th:each="e : ${experiments}">
+                            <td class="small fw-semibold" th:text="${e['experimentName']}"></td>
+                            <td class="small font-monospace" th:text="${e['targetServiceCanonicalId']}"></td>
+                            <td class="small" th:text="${e['faultType']}"></td>
+                            <td class="small" th:text="${e['blastRadiusPct'] + '%'}"></td>
+                            <td><span class="uacrf-pill uacrf-pill-warning" th:text="${e['status']}"></span></td>
+                        </tr>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+
+        <div class="col-lg-4">
+            <div class="uacrf-card">
+                <h2 class="h5 fw-bold mb-3">Schedule bounded fault test</h2>
+                <form th:action="@{/experiments}" method="post" class="d-grid gap-2">
+                    <div>
+                        <label for="expName" class="form-label small fw-semibold mb-1">Test name</label>
+                        <input id="expName" name="experimentName" class="form-control form-control-sm" value="Checkout deployment rollback lab" required>
+                    </div>
+                    <div>
+                        <label for="expService" class="form-label small fw-semibold mb-1">Target canonical service</label>
+                        <input id="expService" name="targetServiceCanonicalId" class="form-control form-control-sm font-monospace" value="urn:uacrf:svc:checkout" required>
+                    </div>
+                    <div>
+                        <label for="expFault" class="form-label small fw-semibold mb-1">Fault mechanism</label>
+                        <select id="expFault" name="faultType" class="form-select form-select-sm">
+                            <option value="CANARY_DEPLOYMENT_DEFECT">Canary Deployment Defect (F05)</option>
+                            <option value="DEPENDENCY_LATENCY_INJECTION">Dependency Latency Proxy (F03)</option>
+                            <option value="ZONE_IMPAIRMENT_SIMULATION">Zone Impairment Evacuation (F02)</option>
+                            <option value="QUEUE_BACKLOG_DRAIN">Queue Backlog Stress (F06)</option>
+                        </select>
+                    </div>
+                    <div>
+                        <label for="expBlast" class="form-label small fw-semibold mb-1">Blast radius cap (%)</label>
+                        <input id="expBlast" name="blastRadiusPct" type="number" min="1" max="25" class="form-control form-control-sm" value="10" required>
+                    </div>
+                    <div>
+                        <label for="expStop" class="form-label small fw-semibold mb-1">Automatic stop rule</label>
+                        <input id="expStop" name="stopCondition" class="form-control form-control-sm" value="Order success < 75% or missing probe" required>
+                    </div>
+                    <button type="submit" class="btn btn-sm btn-primary mt-1">Stage Controlled Experiment</button>
+                </form>
+            </div>
+        </div>
+    </div>
+</section>
+</html>

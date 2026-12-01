@@ -21,6 +21,18 @@
   color: #92400e !important;
 }
 
+code {
+  color: #9f1239;
+  background-color: #f1f5f9;
+  padding: 0.08rem 0.3rem;
+  border-radius: 4px;
+}
+
+.uacrf-epistemic-banner code {
+  color: #1e3a8a;
+  background-color: #dbeafe;
+}
+
 .btn-primary {
   --bs-btn-color: #ffffff;
   --bs-btn-bg: var(--uacrf-accent);
@@ -408,4 +420,47 @@ a:focus-visible {
   background-color: #fcfdff;
   background-image: radial-gradient(#cbd5e1 0.85px, transparent 0.85px);
   background-size: 20px 20px;
+}
+
+.uacrf-excerpt-mark {
+  background-color: #fef08a;
+  color: #0f172a;
+  padding: 0.1rem 0.25rem;
+  border-radius: 4px;
+  font-weight: 600;
+}
+
+.uacrf-drag-row {
+  cursor: grab;
+  transition: background-color 0.12s ease;
+}
+
+.uacrf-drag-row:active {
+  cursor: grabbing;
+}
+
+.uacrf-drag-row.drag-over {
+  background-color: #eff6ff !important;
+  outline: 2px dashed #084273;
+}
+
+@media print {
+  .uacrf-sidebar,
+  .uacrf-topbar,
+  footer,
+  .no-print {
+    display: none !important;
+  }
+  .uacrf-shell,
+  .uacrf-main {
+    display: block !important;
+  }
+  body {
+    background: #ffffff !important;
+  }
+  .uacrf-card {
+    box-shadow: none !important;
+    border-color: #cbd5e1 !important;
+    break-inside: avoid;
+  }
 }

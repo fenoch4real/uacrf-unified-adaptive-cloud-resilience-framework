@@ -2,19 +2,34 @@
 <html lang="en" xmlns:th="http://www.thymeleaf.org"
       th:replace="~{layout :: shell('Control · Risk & Authority', 'Services / Control', ~{::section})}">
 <section>
-    <div class="d-flex justify-content-between align-items-start flex-wrap gap-2 mb-4">
+    <div class="d-flex justify-content-between align-items-start flex-wrap gap-2 mb-3">
         <div>
             <div class="d-flex align-items-center gap-2">
-                <h1 class="h3 fw-bold mb-0" th:text="${evaluation['serviceName'] ?: 'Checkout service'}">Checkout service</h1>
+                <h1 class="h3 fw-bold mb-0" th:text="${controlMode == 'approvals'} ? 'Review approval requests' : (${evaluation['serviceName'] ?: 'Checkout service'})">Checkout service</h1>
                 <span class="uacrf-pill"
                       th:classappend="${evaluation['riskState'] == 'NORMAL'} ? 'uacrf-pill-success' : (${evaluation['riskState'] == 'CRITICAL'} ? 'uacrf-pill-danger' : 'uacrf-pill-warning')"
                       th:text="${evaluation['riskState'] ?: 'DEGRADED'}">ELEVATED</span>
             </div>
             <p class="text-secondary mb-0" th:text="${evaluation['explanationSummary'] ?: 'Continuous multi-layer rule evaluation & OPA policy gate'}"></p>
         </div>
-        <div class="small text-secondary">
-            <span>Owner: <strong th:text="${evaluation['ownerName'] ?: 'Maya Chen'}"></strong></span>
+        <div class="d-flex align-items-center gap-2 flex-wrap no-print">
+            <span class="small text-secondary me-2">Owner: <strong th:text="${evaluation['ownerName'] ?: 'Maya Chen'}"></strong></span>
+            <button type="button" id="sseToggleBtn" class="btn btn-sm btn-outline-primary" aria-live="polite" onclick="toggleUacrfLiveStream()">
+                <span class="uacrf-dot uacrf-dot-muted me-1" id="sseDot"></span>
+                <span id="sseStatusLabel">Live SSE: Off</span>
+            </button>
+            <a th:href="@{/control/export}" class="btn btn-sm btn-outline-primary">
+                <i class="bi bi-filetype-json me-1"></i> Export Snapshot
+            </a>
+            <button type="button" onclick="window.print()" class="btn btn-sm btn-outline-primary">
+                <i class="bi bi-printer me-1"></i> Print / PDF
+            </button>
         </div>
+    </div>
+
+    <div class="uacrf-tabs no-print">
+        <a th:href="@{/control}" class="uacrf-tab-link" th:classappend="${controlMode != 'approvals'} ? ' active'">Risk &amp; Rules</a>
+        <a th:href="@{/control/approvals}" class="uacrf-tab-link" th:classappend="${controlMode == 'approvals'} ? ' active'">Approval Queue</a>
     </div>
 
     <div class="row g-3 mb-4">
@@ -221,5 +236,39 @@
             </div>
         </div>
     </div>
+
+    <script>
+        let uacrfEventSource = null;
+        let lastRiskState = null;
+        function toggleUacrfLiveStream() {
+            const btn = document.getElementById('sseToggleBtn');
+            const dot = document.getElementById('sseDot');
+            const label = document.getElementById('sseStatusLabel');
+            if (uacrfEventSource) {
+                uacrfEventSource.close();
+                uacrfEventSource = null;
+                dot.className = 'uacrf-dot uacrf-dot-muted me-1';
+                label.textContent = 'Live SSE: Off';
+                btn.classList.remove('btn-success', 'text-white');
+                btn.classList.add('btn-outline-primary');
+                return;
+            }
+            uacrfEventSource = new EventSource('/events/stream');
+            dot.className = 'uacrf-dot uacrf-dot-success me-1';
+            label.textContent = 'Live SSE: Connecting';
+            uacrfEventSource.addEventListener('snapshot', function (evt) {
+                const data = JSON.parse(evt.data);
+                label.textContent = 'Live SSE · ' + data.riskState + ' (' + data.observedSliValue + '%)';
+                if (lastRiskState && lastRiskState !== data.riskState) {
+                    window.location.reload();
+                }
+                lastRiskState = data.riskState;
+            });
+            uacrfEventSource.onerror = function () {
+                dot.className = 'uacrf-dot uacrf-dot-warning me-1';
+                label.textContent = 'Live SSE: Reconnecting';
+            };
+        }
+    </script>
 </section>
 </html>

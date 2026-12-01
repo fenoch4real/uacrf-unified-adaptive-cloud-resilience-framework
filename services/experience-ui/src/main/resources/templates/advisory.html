@@ -2,24 +2,35 @@
 <html lang="en" xmlns:th="http://www.thymeleaf.org"
       th:replace="~{layout :: shell('Review Advisory Findings (P7)', 'Resources & Advisory / Advisory Tools', ~{::section})}">
 <section>
-    <div class="d-flex justify-content-between align-items-start flex-wrap gap-2 mb-4">
+    <div class="d-flex justify-content-between align-items-start flex-wrap gap-2 mb-3">
         <div>
             <div class="d-flex align-items-center gap-2">
                 <h1 class="h3 fw-bold mb-0">Review advisory findings</h1>
                 <span class="uacrf-pill uacrf-pill-warning">Human review required</span>
-                <span class="uacrf-pill uacrf-pill-info font-monospace"
+                <span class="uacrf-pill uacrf-pill-unknown font-monospace"
                       th:text="${'Engine: ' + (llmStatus['effectiveEngine'] != null ? llmStatus['effectiveEngine'] : 'DETERMINISTIC_GROUNDED')}"></span>
             </div>
             <p class="text-secondary mb-0">Solution-specific agent advisors assist with analysis; critic dissent is preserved and never auto-cleared.</p>
         </div>
-        <form th:action="@{/advisory/toggle}" method="post" class="d-flex align-items-center gap-2">
-            <span class="uacrf-pill"
-                  th:classappend="${config['advisoryEnabled'] == true} ? 'uacrf-pill-success' : 'uacrf-pill-danger'"
-                  th:text="${config['advisoryEnabled'] == true} ? 'Advisors Active' : 'Advisory Kill Switch ON'"></span>
-            <input type="hidden" name="enabled" th:value="${config['advisoryEnabled'] == true ? 'false' : 'true'}">
-            <button type="submit" class="btn btn-sm btn-outline-dark"
-                    th:text="${config['advisoryEnabled'] == true ? 'Disable Advisors' : 'Enable Advisors'}"></button>
-        </form>
+        <div class="d-flex align-items-center gap-2 flex-wrap">
+            <a th:href="@{/advisory/setup}" class="btn btn-sm btn-primary">
+                <i class="bi bi-sliders2 me-1"></i> Configure Advisory Run
+            </a>
+            <form th:action="@{/advisory/toggle}" method="post" class="d-flex align-items-center gap-2">
+                <span class="uacrf-pill"
+                      th:classappend="${config['advisoryEnabled'] == true} ? 'uacrf-pill-success' : 'uacrf-pill-danger'"
+                      th:text="${config['advisoryEnabled'] == true} ? 'Advisors Active' : 'Advisory Kill Switch ON'"></span>
+                <input type="hidden" name="enabled" th:value="${config['advisoryEnabled'] == true ? 'false' : 'true'}">
+                <button type="submit" class="btn btn-sm btn-outline-dark"
+                        th:text="${config['advisoryEnabled'] == true ? 'Disable Advisors' : 'Enable Advisors'}"></button>
+            </form>
+        </div>
+    </div>
+
+    <div class="uacrf-tabs">
+        <a th:href="@{/advisory}" class="uacrf-tab-link active">Review Findings</a>
+        <a th:href="@{/advisory/setup}" class="uacrf-tab-link">Setup Advisory Run</a>
+        <a th:href="@{/orchestration}" class="uacrf-tab-link">Orchestration Ledgers</a>
     </div>
 
     <div class="uacrf-card mb-4">
@@ -57,10 +68,35 @@
         <p class="mb-0 text-secondary">No advisory findings active yet.</p>
     </div>
 
+    <div th:unless="${#lists.isEmpty(findings)}" class="uacrf-card mb-4 py-3">
+        <form id="bulkAdvisoryForm" th:action="@{/advisory/findings/bulk-review}" method="post" class="row g-2 align-items-center">
+            <div class="col-md-3 d-flex align-items-center gap-2">
+                <input type="checkbox" class="form-check-input" id="selectAllFindings"
+                       onchange="document.querySelectorAll('.advisory-select-cb').forEach(cb => cb.checked = this.checked)">
+                <label class="form-check-label small fw-semibold" for="selectAllFindings">Select all findings</label>
+            </div>
+            <div class="col-md-5">
+                <input name="rationale" aria-label="Bulk disposition rationale" class="form-control form-control-sm"
+                       placeholder="Reviewer rationale recorded on bulk disposition">
+            </div>
+            <div class="col-md-4 d-flex gap-2 justify-content-md-end">
+                <button type="submit" name="decision" value="KEEP_FOR_REVIEW" class="btn btn-sm btn-outline-primary">Keep Selected</button>
+                <button type="submit" name="decision" value="REJECT_DRAFT" class="btn btn-sm btn-outline-danger">Reject Selected</button>
+            </div>
+        </form>
+    </div>
+
     <div th:each="f : ${findings}" class="row g-4 mb-4">
         <div class="col-lg-7">
             <div class="uacrf-card h-100">
-                <div class="small text-secondary text-uppercase fw-bold mb-1">Finding</div>
+                <div class="d-flex justify-content-between align-items-center mb-1">
+                    <div class="small text-secondary text-uppercase fw-bold">Finding</div>
+                    <label class="form-check-label small d-flex align-items-center gap-1">
+                        <input type="checkbox" class="form-check-input advisory-select-cb" form="bulkAdvisoryForm"
+                               name="findingIds" th:value="${f['findingId']}" aria-label="Select finding for bulk review">
+                        <span>Select</span>
+                    </label>
+                </div>
                 <h2 class="h4 fw-bold mb-2" th:text="${f['headline']}"></h2>
                 <p class="text-secondary" th:text="${f['findingBody']}"></p>
 

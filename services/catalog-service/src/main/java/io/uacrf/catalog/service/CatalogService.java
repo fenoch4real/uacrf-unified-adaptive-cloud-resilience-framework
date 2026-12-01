@@ -133,6 +133,13 @@ public class CatalogService {
     }
 
     @Transactional
+    public List<JourneyStepView> reorderJourneySteps(UUID actorId, UUID journeyId, ReorderJourneyStepsRequest req) {
+        repository.findJourney(req.tenantId(), req.environmentId(), journeyId)
+                .orElseThrow(() -> new CatalogDomainException(HttpStatus.NOT_FOUND, "JOURNEY_NOT_FOUND", "Journey not found"));
+        return repository.reorderJourneySteps(journeyId, req.tenantId(), req.environmentId(), req.stepIds(), actorId);
+    }
+
+    @Transactional
     public JourneyCapabilityView linkCapability(UUID actorId, String idempotencyKey, UUID journeyId,
                                                 LinkJourneyCapabilityRequest req) {
         repository.findJourney(req.tenantId(), req.environmentId(), journeyId)

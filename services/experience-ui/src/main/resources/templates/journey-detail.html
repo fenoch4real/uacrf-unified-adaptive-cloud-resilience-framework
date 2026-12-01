@@ -26,16 +26,47 @@
 
         <div class="row g-4">
             <div class="col-lg-7 d-grid gap-4">
+                <div class="uacrf-card" th:unless="${#lists.isEmpty(detail['steps'])}">
+                    <div class="d-flex justify-content-between align-items-center mb-2">
+                        <h2 class="h6 fw-bold mb-0"><i class="bi bi-diagram-2 me-1 text-primary"></i>Visual journey step flow</h2>
+                        <span class="small text-secondary" th:text="${#lists.size(detail['steps'])} + ' ordered steps'"></span>
+                    </div>
+                    <div class="d-flex align-items-stretch gap-2 flex-wrap">
+                        <div th:each="s, st : ${detail['steps']}" class="d-flex align-items-center gap-2">
+                            <div class="uacrf-flow-step" style="min-width: 145px;">
+                                <div class="small fw-bold text-primary" th:text="${s['sequenceNum'] + '. ' + s['name']}">1. Step</div>
+                                <div class="text-secondary" style="font-size: 0.72rem;" th:text="${s['successCondition']}">Success condition</div>
+                            </div>
+                            <i th:if="${!st.last}" class="bi bi-arrow-right text-secondary" aria-hidden="true"></i>
+                        </div>
+                    </div>
+                </div>
+
                 <div class="uacrf-card">
-                    <h2 class="h5 fw-bold mb-3">Ordered journey steps</h2>
+                    <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-3">
+                        <h2 class="h5 fw-bold mb-0">Ordered journey steps (drag or nudge to reorder)</h2>
+                        <form th:if="${!#lists.isEmpty(detail['steps'])}" id="reorderStepsForm"
+                              th:action="@{/journeys/{id}/steps/reorder(id=${detail['journey']['journeyId']})}" method="post" class="d-inline">
+                            <input type="hidden" id="stepOrderInput" name="stepOrder" value="">
+                            <button type="submit" id="saveStepOrderBtn" class="btn btn-sm btn-outline-primary d-none">Save New Order</button>
+                        </form>
+                    </div>
                     <table class="table table-sm align-middle mb-3" th:unless="${#lists.isEmpty(detail['steps'])}">
-                        <thead class="table-light"><tr><th>#</th><th>Step</th><th>Success condition</th><th>Timeout</th></tr></thead>
-                        <tbody>
-                        <tr th:each="s : ${detail['steps']}">
-                            <td th:text="${s['sequenceNum']}"></td>
+                        <thead class="table-light"><tr><th>#</th><th>Step</th><th>Success condition</th><th>Timeout</th><th class="text-end">Reorder</th></tr></thead>
+                        <tbody id="journeyStepsBody">
+                        <tr th:each="s, st : ${detail['steps']}" draggable="true" class="uacrf-drag-row" th:attr="data-step-id=${s['stepId']}">
+                            <td class="step-seq-cell"><i class="bi bi-grip-vertical text-secondary me-1" aria-hidden="true"></i><span th:text="${s['sequenceNum']}"></span></td>
                             <td class="fw-semibold" th:text="${s['name']}"></td>
                             <td class="small text-secondary" th:text="${s['successCondition']}"></td>
                             <td class="small" th:text="${s['timeoutSeconds']} + 's'"></td>
+                            <td class="text-end text-nowrap">
+                                <button type="button" class="btn btn-sm btn-outline-secondary py-0 px-1" aria-label="Move step up" onclick="moveStepRow(this, -1)">
+                                    <i class="bi bi-arrow-up"></i>
+                                </button>
+                                <button type="button" class="btn btn-sm btn-outline-secondary py-0 px-1" aria-label="Move step down" onclick="moveStepRow(this, 1)">
+                                    <i class="bi bi-arrow-down"></i>
+                                </button>
+                            </td>
                         </tr>
                         </tbody>
                     </table>
@@ -142,5 +173,58 @@
             </div>
         </div>
     </div>
+
+    <script>
+        let draggedRow = null;
+        const tbody = document.getElementById('journeyStepsBody');
+        if (tbody) {
+            tbody.addEventListener('dragstart', e => {
+                draggedRow = e.target.closest('tr');
+                if (draggedRow) e.dataTransfer.effectAllowed = 'move';
+            });
+            tbody.addEventListener('dragover', e => {
+                e.preventDefault();
+                const target = e.target.closest('tr');
+                if (target && target !== draggedRow) target.classList.add('drag-over');
+            });
+            tbody.addEventListener('dragleave', e => {
+                const target = e.target.closest('tr');
+                if (target) target.classList.remove('drag-over');
+            });
+            tbody.addEventListener('drop', e => {
+                e.preventDefault();
+                const target = e.target.closest('tr');
+                if (target) target.classList.remove('drag-over');
+                if (draggedRow && target && draggedRow !== target) {
+                    const rows = Array.from(tbody.querySelectorAll('tr'));
+                    if (rows.indexOf(draggedRow) < rows.indexOf(target)) {
+                        target.after(draggedRow);
+                    } else {
+                        target.before(draggedRow);
+                    }
+                    syncStepOrderInput();
+                }
+            });
+        }
+        function moveStepRow(btn, dir) {
+            const row = btn.closest('tr');
+            if (!row || !tbody) return;
+            if (dir < 0 && row.previousElementSibling) {
+                row.previousElementSibling.before(row);
+                syncStepOrderInput();
+            } else if (dir > 0 && row.nextElementSibling) {
+                row.nextElementSibling.after(row);
+                syncStepOrderInput();
+            }
+        }
+        function syncStepOrderInput() {
+            const ids = Array.from(document.querySelectorAll('#journeyStepsBody tr'))
+                .map(tr => tr.getAttribute('data-step-id'));
+            const input = document.getElementById('stepOrderInput');
+            const saveBtn = document.getElementById('saveStepOrderBtn');
+            if (input) input.value = ids.join(',');
+            if (saveBtn) saveBtn.classList.remove('d-none');
+        }
+    </script>
 </section>
 </html>

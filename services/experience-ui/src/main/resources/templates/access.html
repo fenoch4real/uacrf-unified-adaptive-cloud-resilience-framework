@@ -2,9 +2,15 @@
 <html lang="en" xmlns:th="http://www.thymeleaf.org"
       th:replace="~{layout :: shell('Access and Responsibilities', 'Customer Admin / Access', ~{::section})}">
 <section>
-    <div class="mb-4">
+    <div class="mb-3">
         <h1 class="h3 fw-bold mb-1">Access and responsibilities</h1>
         <p class="text-secondary mb-0">Separation of duties, accountable human owner eligibility, and two-person grant approvals.</p>
+    </div>
+
+    <div class="uacrf-tabs">
+        <a th:href="@{/settings/access(tab='people')}" class="uacrf-tab-link" th:classappend="${accessTab == null or accessTab == 'people'} ? ' active'">People &amp; Principals</a>
+        <a th:href="@{/settings/roles}" class="uacrf-tab-link" th:classappend="${accessTab == 'roles'} ? ' active'">Roles &amp; Memberships</a>
+        <a th:href="@{/settings/audit}" class="uacrf-tab-link" th:classappend="${accessTab == 'audit'} ? ' active'">Audit History</a>
     </div>
 
     <div class="row g-4">
