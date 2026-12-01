@@ -74,7 +74,8 @@ test('post-MVP UI enhancements expose webhooks, experiments, SSE toggle, and con
   await expect(page.locator('a[href*="/control/export"]')).toBeVisible();
 
   await page.goto('/settings/webhooks', { waitUntil: 'domcontentloaded' });
-  await expect(page.locator('form[action*="/settings/webhooks"]')).toBeVisible();
+  await expect(page.locator('form[action="/settings/webhooks"]')).toBeVisible();
+  await expect(page.locator('form[action*="/settings/webhooks/dispatch"]')).toBeVisible();
   await expect(page.locator('#whName')).toBeVisible();
   await expect(page.locator('#whUrl')).toBeVisible();
 
@@ -82,4 +83,9 @@ test('post-MVP UI enhancements expose webhooks, experiments, SSE toggle, and con
   await expect(page.locator('form[action*="/experiments"]')).toBeVisible();
   await expect(page.locator('#expName')).toBeVisible();
   await expect(page.locator('#expBlast')).toBeVisible();
+
+  await page.goto('/settings/admin-suite', { waitUntil: 'domcontentloaded' });
+  await expect(page.locator('#engAccount')).toBeVisible();
+  await expect(page.locator('a[href*="/settings/admin-suite/erp-export"]')).toBeVisible();
+  await expect(page.locator('a[href*="/settings/admin-suite/oscal-ssp"]')).toBeVisible();
 });

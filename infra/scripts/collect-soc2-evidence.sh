@@ -12,6 +12,8 @@ echo "[UACRF-AUDIT] Collecting deterministic control evidence into ${OUT}"
 cp policies/baseline.rego "${OUT}/policies/"
 cp contracts/neo4j/ontology_catalog.json "${OUT}/contracts/"
 cp contracts/traceability/requirements_traceability.json "${OUT}/contracts/"
+cp docs/compliance/OPERATIONAL_OWNERSHIP_CHARTER.md "${OUT}/" 2>/dev/null || true
+cp infra/scripts/verify-pitr-restore.sh "${OUT}/" 2>/dev/null || true
 
 git log -n 10 --pretty=format:'{"commit":"%H","author":"%an","date":"%aI","subject":"%s"}' > "${OUT}/recent_commits.jsonl" || true
 

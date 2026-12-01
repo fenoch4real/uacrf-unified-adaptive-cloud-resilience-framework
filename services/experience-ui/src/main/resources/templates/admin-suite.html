@@ -2,9 +2,19 @@
 <html lang="en" xmlns:th="http://www.thymeleaf.org"
       th:replace="~{layout :: shell('Customer Admin Lifecycle Suite (UI-50..UI-58)', 'Settings / Admin Lifecycle', ~{::section})}">
 <section>
-    <div class="mb-4">
-        <h1 class="h3 fw-bold mb-1">Customer Administration, FinOps, Pilot Locking &amp; Objective Imports (UI-50..UI-58)</h1>
-        <p class="text-secondary mb-0">Unified customer admin lifecycle surface covering FinOps quota attribution, guided onboarding metrics, upstream SLO import conflicts, and billing-outage safety preservation.</p>
+    <div class="d-flex justify-content-between align-items-start flex-wrap gap-2 mb-4">
+        <div>
+            <h1 class="h3 fw-bold mb-1">Customer Administration, FinOps, RACI, QVR &amp; ERP Suite (UI-50..UI-58)</h1>
+            <p class="text-secondary mb-0">Unified customer admin lifecycle surface covering FinOps quota attribution, CRM qualification &amp; onboarding RACI, QVR renewals, ERP P&amp;L export, and OSCAL 1.1.2 SSP generation.</p>
+        </div>
+        <div class="d-flex gap-2 flex-wrap">
+            <a th:href="@{/settings/admin-suite/erp-export}" class="btn btn-sm btn-outline-primary">
+                <i class="bi bi-filetype-csv me-1"></i> Export ERP P&amp;L CSV
+            </a>
+            <a th:href="@{/settings/admin-suite/oscal-ssp}" class="btn btn-sm btn-primary">
+                <i class="bi bi-shield-check me-1"></i> Export OSCAL 1.1.2 SSP
+            </a>
+        </div>
     </div>
 
     <div class="row g-4 mb-4">
@@ -66,6 +76,55 @@
             </tr>
             </tbody>
         </table>
+    </div>
+
+    <div class="uacrf-card mb-4">
+        <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-3">
+            <div>
+                <h2 class="h5 fw-bold mb-1">Commercial Qualification, Onboarding RACI, QVR &amp; Margin P&amp;L (FR-PRD-002/006/008/010)</h2>
+                <p class="small text-secondary mb-0">Track buyer, champion, 6-role RACI accountability, QVR schedule, renewal date, and net margin.</p>
+            </div>
+        </div>
+        <div class="table-responsive mb-3">
+            <table class="table table-sm align-middle mb-0">
+                <thead class="table-light">
+                <tr><th>Account &amp; Journey</th><th>Buyer / Champion</th><th>Onboarding RACI (6 Roles)</th><th>Stage &amp; Next QVR</th><th>Margin P&amp;L</th></tr>
+                </thead>
+                <tbody>
+                <tr th:if="${#lists.isEmpty(engagements)}"><td colspan="5" class="small text-secondary">No commercial engagements loaded yet.</td></tr>
+                <tr th:each="e : ${engagements}">
+                    <td>
+                        <div class="small fw-semibold" th:text="${e['accountName']}"></div>
+                        <div class="small text-secondary" th:text="${e['criticalJourneyName'] + ' · ' + e['targetSegment']}"></div>
+                    </td>
+                    <td class="small" th:text="${e['buyerName'] + ' / ' + e['championName']}"></td>
+                    <td class="small" th:text="${'Owner:' + e['raciOwner'] + ', Access:' + e['raciAccess'] + ', Approve:' + e['raciApproval']}"></td>
+                    <td>
+                        <span class="uacrf-pill uacrf-pill-info" th:text="${e['onboardingStage']}"></span>
+                        <div class="small text-secondary mt-1" th:text="${'QVR: ' + (e['qvrNextDate'] ?: 'TBD')}"></div>
+                    </td>
+                    <td class="small fw-semibold text-success" th:text="${'$' + e['netMarginUsd']}"></td>
+                </tr>
+                </tbody>
+            </table>
+        </div>
+        <form th:action="@{/settings/admin-suite/engagements}" method="post" class="row g-2 align-items-end">
+            <div class="col-md-3"><label for="engAccount" class="form-label small fw-semibold mb-1">Account</label><input id="engAccount" name="accountName" class="form-control form-control-sm" placeholder="Acme Bank" required></div>
+            <div class="col-md-3"><label for="engSegment" class="form-label small fw-semibold mb-1">Segment</label><input id="engSegment" name="targetSegment" class="form-control form-control-sm" value="Financial Services" required></div>
+            <div class="col-md-3"><label for="engBuyer" class="form-label small fw-semibold mb-1">Buyer</label><input id="engBuyer" name="buyerName" class="form-control form-control-sm" value="VP Platform" required></div>
+            <div class="col-md-3"><label for="engChamp" class="form-label small fw-semibold mb-1">Champion</label><input id="engChamp" name="championName" class="form-control form-control-sm" value="SRE Director" required></div>
+            <div class="col-md-4"><label for="engProblem" class="form-label small fw-semibold mb-1">Funded Problem</label><input id="engProblem" name="fundedProblem" class="form-control form-control-sm" value="Cross-cloud failover resilience" required></div>
+            <div class="col-md-2"><label for="engJourney" class="form-label small fw-semibold mb-1">Critical Journey</label><input id="engJourney" name="criticalJourneyName" class="form-control form-control-sm" value="Place Order" required></div>
+            <div class="col-md-2"><label for="engRev" class="form-label small fw-semibold mb-1">Contracted USD</label><input id="engRev" name="contractedRevenueUsd" type="number" class="form-control form-control-sm" value="50000"></div>
+            <div class="col-md-2"><label for="engLabor" class="form-label small fw-semibold mb-1">Labor Cost USD</label><input id="engLabor" name="laborCostUsd" type="number" class="form-control form-control-sm" value="6500"></div>
+            <div class="col-md-2 d-grid"><button type="submit" class="btn btn-sm btn-primary">Record Lifecycle</button></div>
+            <input type="hidden" name="raciOwner" value="Maya Chen">
+            <input type="hidden" name="raciDependency" value="Daniel Reed">
+            <input type="hidden" name="raciAccess" value="IAM Security Desk">
+            <input type="hidden" name="raciEvidence" value="Luis Romero">
+            <input type="hidden" name="raciValidation" value="SRE Lead">
+            <input type="hidden" name="raciApproval" value="Executive Sponsor">
+        </form>
     </div>
 
     <div class="uacrf-card">

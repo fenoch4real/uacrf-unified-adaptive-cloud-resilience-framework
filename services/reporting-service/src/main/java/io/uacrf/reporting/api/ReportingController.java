@@ -2,10 +2,15 @@ package io.uacrf.reporting.api;
 
 import io.uacrf.reporting.api.ReportingDtos.*;
 import io.uacrf.reporting.service.CommercialFinOpsService;
+import io.uacrf.reporting.service.CommercialLifecycleService;
 import io.uacrf.reporting.service.ComplianceAssuranceService;
+import io.uacrf.reporting.service.WebhookDeliveryDispatcher;
 import io.uacrf.reporting.service.WebhookSubscriptionService;
 import jakarta.validation.Valid;
+import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
+import org.springframework.http.MediaType;
+import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 
 import java.util.List;
@@ -19,13 +24,19 @@ public class ReportingController {
     private final ComplianceAssuranceService service;
     private final CommercialFinOpsService finOpsService;
     private final WebhookSubscriptionService webhookService;
+    private final WebhookDeliveryDispatcher webhookDispatcher;
+    private final CommercialLifecycleService lifecycleService;
 
     public ReportingController(ComplianceAssuranceService service,
                                CommercialFinOpsService finOpsService,
-                               WebhookSubscriptionService webhookService) {
+                               WebhookSubscriptionService webhookService,
+                               WebhookDeliveryDispatcher webhookDispatcher,
+                               CommercialLifecycleService lifecycleService) {
         this.service = service;
         this.finOpsService = finOpsService;
         this.webhookService = webhookService;
+        this.webhookDispatcher = webhookDispatcher;
+        this.lifecycleService = lifecycleService;
     }
 
     @GetMapping("/reporting/metering")
@@ -113,5 +124,71 @@ public class ReportingController {
             @RequestParam UUID tenantId,
             @RequestParam UUID environmentId) {
         return webhookService.testWebhook(webhookId, tenantId, environmentId);
+    }
+
+    @GetMapping("/reporting/webhooks/deliveries")
+    public List<WebhookDeliveryDispatcher.WebhookDeliveryDto> listWebhookDeliveries(
+            @RequestParam UUID tenantId,
+            @RequestParam UUID environmentId) {
+        return webhookDispatcher.listDeliveries(tenantId, environmentId);
+    }
+
+    @PostMapping("/reporting/webhooks/dispatch")
+    public Map<String, Object> dispatchWebhookEvent(
+            @RequestParam UUID tenantId,
+            @RequestParam UUID environmentId,
+            @RequestParam String eventType,
+            @RequestBody(required = false) Map<String, Object> data) {
+        var deliveries = webhookDispatcher.dispatchEvent(tenantId, environmentId, eventType, data);
+        return Map.of("dispatchedCount", deliveries.size(), "deliveries", deliveries);
+    }
+
+    @GetMapping("/reporting/engagements")
+    public List<CommercialLifecycleService.EngagementDto> listEngagements(
+            @RequestParam UUID tenantId,
+            @RequestParam UUID environmentId) {
+        return lifecycleService.listEngagements(tenantId, environmentId);
+    }
+
+    @PostMapping("/reporting/engagements")
+    @ResponseStatus(HttpStatus.CREATED)
+    public CommercialLifecycleService.EngagementDto createEngagement(
+            @Valid @RequestBody CommercialLifecycleService.CreateEngagementRequest req) {
+        return lifecycleService.upsertEngagement(req);
+    }
+
+    @PostMapping("/reporting/engagements/{engagementId}/advance")
+    public CommercialLifecycleService.EngagementDto advanceEngagement(
+            @PathVariable UUID engagementId,
+            @RequestParam UUID tenantId,
+            @RequestParam UUID environmentId,
+            @RequestParam String targetStage) {
+        return lifecycleService.advanceStage(engagementId, tenantId, environmentId, targetStage);
+    }
+
+    @GetMapping("/reporting/erp-export")
+    public ResponseEntity<?> exportErp(
+            @RequestParam UUID tenantId,
+            @RequestParam UUID environmentId,
+            @RequestParam(defaultValue = "csv") String format) {
+        if ("json".equalsIgnoreCase(format)) {
+            return ResponseEntity.ok(Map.of(
+                    "engagements", lifecycleService.listEngagements(tenantId, environmentId),
+                    "finops", finOpsService.listFinOps(tenantId, environmentId)
+            ));
+        }
+        return ResponseEntity.ok()
+                .contentType(MediaType.parseMediaType("text/csv"))
+                .header(HttpHeaders.CONTENT_DISPOSITION, "attachment; filename=\"uacrf-erp-pnl.csv\"")
+                .body(lifecycleService.exportErpCsv(tenantId, environmentId));
+    }
+
+    @GetMapping("/reporting/oscal-ssp")
+    public ResponseEntity<Map<String, Object>> exportOscalSsp(
+            @RequestParam UUID tenantId,
+            @RequestParam UUID environmentId) {
+        return ResponseEntity.ok()
+                .header(HttpHeaders.CONTENT_DISPOSITION, "attachment; filename=\"uacrf-oscal-1.1.2-ssp.json\"")
+                .body(lifecycleService.generateOscalSsp(tenantId, environmentId));
     }
 }

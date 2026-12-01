@@ -38,6 +38,12 @@ class ReportingServiceIntegrationTest {
     private io.uacrf.reporting.service.WebhookSubscriptionService webhookService;
 
     @Autowired
+    private io.uacrf.reporting.service.WebhookDeliveryDispatcher webhookDispatcher;
+
+    @Autowired
+    private io.uacrf.reporting.service.CommercialLifecycleService lifecycleService;
+
+    @Autowired
     private javax.sql.DataSource dataSource;
 
     @Test
@@ -96,7 +102,32 @@ class ReportingServiceIntegrationTest {
 
         var tested = webhookService.testWebhook(hook.webhookId(), TENANT_ID, ENV_ID);
         assertEquals("TEST_EVENT_SIGNED_OK", tested.lastDeliveryStatus());
+
+        var deliveries = webhookDispatcher.dispatchEvent(
+                TENANT_ID, ENV_ID, "uacrf.risk.state_changed", java.util.Map.of("service", "checkout", "state", "DEGRADED"));
+        assertFalse(deliveries.isEmpty());
+        assertTrue(deliveries.getFirst().signatureHeader().startsWith("sha256="));
+        assertFalse(webhookDispatcher.listDeliveries(TENANT_ID, ENV_ID).isEmpty());
+
         var paused = webhookService.toggleWebhook(hook.webhookId(), TENANT_ID, ENV_ID, false);
         assertFalse(paused.enabled());
+
+        // FR-PRD-002/006/008/010 + OSCAL 1.1.2 SSP generation
+        var engagement = lifecycleService.upsertEngagement(
+                new io.uacrf.reporting.service.CommercialLifecycleService.CreateEngagementRequest(
+                        TENANT_ID, ENV_ID, "Mercer Global Health", "Healthcare", "VP Eng", "SRE Lead",
+                        "Cross-region clinical intake", "Patient Check-In", "Datadog, Terraform", "None",
+                        "Alice", "Bob", "SecOps", "Probe Lead", "SRE", "CISO",
+                        null, null,
+                        new java.math.BigDecimal("20"), new java.math.BigDecimal("3000.00"),
+                        new java.math.BigDecimal("1000.00"), new java.math.BigDecimal("25000.00")));
+        assertEquals(new java.math.BigDecimal("21000.00"), engagement.netMarginUsd());
+        var active = lifecycleService.advanceStage(engagement.engagementId(), TENANT_ID, ENV_ID, "ACTIVE");
+        assertEquals("ACTIVE", active.onboardingStage());
+        String csv = lifecycleService.exportErpCsv(TENANT_ID, ENV_ID);
+        assertTrue(csv.contains("Mercer Global Health"));
+        var ssp = lifecycleService.generateOscalSsp(TENANT_ID, ENV_ID);
+        assertTrue(ssp.containsKey("system-security-plan"));
+        assertTrue(String.valueOf(ssp.get("manifestSha256")).startsWith("sha256:"));
     }
 }

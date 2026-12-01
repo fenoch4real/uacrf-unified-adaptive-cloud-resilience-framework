@@ -3,12 +3,14 @@ package io.uacrf.discovery.api;
 import com.fasterxml.jackson.databind.JsonNode;
 import io.uacrf.discovery.api.DiscoveryDtos.*;
 import io.uacrf.discovery.service.ContinuousTelemetryStreamService;
+import io.uacrf.discovery.service.CorrelationWindowService;
 import io.uacrf.discovery.service.DiscoveryIngestionService;
 import jakarta.validation.Valid;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.bind.annotation.*;
 
 import java.util.List;
+import java.util.Map;
 import java.util.UUID;
 
 @RestController
@@ -17,10 +19,14 @@ public class DiscoveryController {
 
     private final DiscoveryIngestionService service;
     private final ContinuousTelemetryStreamService streamService;
+    private final CorrelationWindowService correlationService;
 
-    public DiscoveryController(DiscoveryIngestionService service, ContinuousTelemetryStreamService streamService) {
+    public DiscoveryController(DiscoveryIngestionService service,
+                               ContinuousTelemetryStreamService streamService,
+                               CorrelationWindowService correlationService) {
         this.service = service;
         this.streamService = streamService;
+        this.correlationService = correlationService;
     }
 
     @GetMapping("/connections")
@@ -117,6 +123,19 @@ public class DiscoveryController {
             @RequestParam UUID environmentId,
             @RequestParam(defaultValue = "false") boolean force) {
         return streamService.triggerCycle(tenantId, environmentId, force);
+    }
+
+    @PostMapping("/telemetry/correlate-batch")
+    public CorrelationWindowService.CorrelatedBatchResult correlateBatch(
+            @RequestParam UUID tenantId,
+            @RequestParam UUID environmentId,
+            @RequestBody List<CorrelationWindowService.RawSignalEvent> events) {
+        return correlationService.correlateAndDeduplicate(tenantId, environmentId, events);
+    }
+
+    @GetMapping("/telemetry/correlation-stats")
+    public Map<String, Object> correlationStats() {
+        return correlationService.stats();
     }
 
     @PostMapping({"/telemetry/otel", "/telemetry/otel/**"})

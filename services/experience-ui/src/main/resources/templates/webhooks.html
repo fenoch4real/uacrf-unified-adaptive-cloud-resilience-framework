@@ -86,5 +86,34 @@
             </div>
         </div>
     </div>
+
+    <div class="uacrf-card mt-4">
+        <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-3">
+            <h2 class="h5 fw-bold mb-0">Signed CloudEvents Delivery Ledger</h2>
+            <form th:action="@{/settings/webhooks/dispatch}" method="post" class="d-flex gap-2">
+                <select name="eventType" aria-label="Broadcast event type" class="form-select form-select-sm" style="width: auto;">
+                    <option value="uacrf.risk.state_changed">uacrf.risk.state_changed</option>
+                    <option value="uacrf.recovery.completed">uacrf.recovery.completed</option>
+                    <option value="uacrf.evidence.sealed">uacrf.evidence.sealed</option>
+                </select>
+                <button type="submit" class="btn btn-sm btn-outline-primary">Dispatch Signed Broadcast</button>
+            </form>
+        </div>
+        <div class="table-responsive">
+            <table class="table table-sm align-middle mb-0">
+                <thead class="table-light"><tr><th>Event</th><th>Delivery Mode</th><th>HTTP Status</th><th>HMAC Signature</th><th>Notes</th></tr></thead>
+                <tbody>
+                <tr th:if="${#lists.isEmpty(deliveries)}"><td colspan="5" class="small text-secondary">No webhook deliveries dispatched yet.</td></tr>
+                <tr th:each="d : ${deliveries}">
+                    <td class="small font-monospace" th:text="${d['eventType']}"></td>
+                    <td><span class="uacrf-pill uacrf-pill-info" th:text="${d['deliveryMode']}"></span></td>
+                    <td class="small font-monospace" th:text="${d['httpStatus']}"></td>
+                    <td class="small font-monospace text-truncate" style="max-width: 12rem;" th:text="${d['signatureHeader']}"></td>
+                    <td class="small text-secondary" th:text="${d['responseNote']}"></td>
+                </tr>
+                </tbody>
+            </table>
+        </div>
+    </div>
 </section>
 </html>

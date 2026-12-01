@@ -1326,6 +1326,7 @@ public class PortalController {
                            @ModelAttribute("environmentId") UUID envId) {
         model.addAttribute("activeNav", "webhooks");
         model.addAttribute("webhooks", edge.getList("/v1/reporting/webhooks?tenantId=" + tenantId + "&environmentId=" + envId, Map.class));
+        model.addAttribute("deliveries", edge.getList("/v1/reporting/webhooks/deliveries?tenantId=" + tenantId + "&environmentId=" + envId, Map.class));
         return "webhooks";
     }
 
@@ -1389,6 +1390,24 @@ public class PortalController {
         return "redirect:/settings/webhooks";
     }
 
+    @PostMapping("/settings/webhooks/dispatch")
+    public String dispatchWebhookBroadcast(@ModelAttribute("tenantId") UUID tenantId,
+                                           @ModelAttribute("environmentId") UUID envId,
+                                           @ModelAttribute("actorId") UUID actorId,
+                                           @RequestParam(defaultValue = "uacrf.risk.state_changed") String eventType,
+                                           RedirectAttributes ra) {
+        try {
+            var res = edge.postJson("/v1/reporting/webhooks/dispatch?tenantId=" + tenantId
+                    + "&environmentId=" + envId + "&eventType=" + eventType, actorId, null,
+                    Map.of("source", "experience-ui", "service", "Checkout service"));
+            ra.addFlashAttribute("flashSuccess",
+                    "Signed CloudEvents broadcast (" + eventType + ") dispatched to " + res.getOrDefault("dispatchedCount", 0) + " endpoint(s).");
+        } catch (RestClientResponseException ex) {
+            ra.addFlashAttribute("flashError", ex.getResponseBodyAsString());
+        }
+        return "redirect:/settings/webhooks";
+    }
+
     @GetMapping("/settings/admin-suite")
     public String adminSuite(Model model,
                              @ModelAttribute("tenantId") UUID tenantId,
@@ -1398,6 +1417,91 @@ public class PortalController {
         model.addAttribute("pilots", edge.getList("/v1/reporting/pilots?tenantId=" + tenantId + "&environmentId=" + envId, Map.class));
         model.addAttribute("conflicts", edge.getList("/v1/objectives/import-conflicts?tenantId=" + tenantId + "&environmentId=" + envId, Map.class));
         model.addAttribute("webhooks", edge.getList("/v1/reporting/webhooks?tenantId=" + tenantId + "&environmentId=" + envId, Map.class));
+        model.addAttribute("engagements", edge.getList("/v1/reporting/engagements?tenantId=" + tenantId + "&environmentId=" + envId, Map.class));
         return "admin-suite";
+    }
+
+    @PostMapping("/settings/admin-suite/engagements")
+    public String createCommercialEngagement(@ModelAttribute("tenantId") UUID tenantId,
+                                             @ModelAttribute("environmentId") UUID envId,
+                                             @ModelAttribute("actorId") UUID actorId,
+                                             @RequestParam String accountName,
+                                             @RequestParam String targetSegment,
+                                             @RequestParam String buyerName,
+                                             @RequestParam String championName,
+                                             @RequestParam String fundedProblem,
+                                             @RequestParam String criticalJourneyName,
+                                             @RequestParam String raciOwner,
+                                             @RequestParam String raciDependency,
+                                             @RequestParam String raciAccess,
+                                             @RequestParam String raciEvidence,
+                                             @RequestParam String raciValidation,
+                                             @RequestParam String raciApproval,
+                                             @RequestParam(defaultValue = "0") BigDecimal laborCostUsd,
+                                             @RequestParam(defaultValue = "0") BigDecimal contractedRevenueUsd,
+                                             RedirectAttributes ra) {
+        try {
+            edge.postJson("/v1/reporting/engagements", actorId, null, Map.ofEntries(
+                    Map.entry("tenantId", tenantId),
+                    Map.entry("environmentId", envId),
+                    Map.entry("accountName", accountName),
+                    Map.entry("targetSegment", targetSegment),
+                    Map.entry("buyerName", buyerName),
+                    Map.entry("championName", championName),
+                    Map.entry("fundedProblem", fundedProblem),
+                    Map.entry("criticalJourneyName", criticalJourneyName),
+                    Map.entry("raciOwner", raciOwner),
+                    Map.entry("raciDependency", raciDependency),
+                    Map.entry("raciAccess", raciAccess),
+                    Map.entry("raciEvidence", raciEvidence),
+                    Map.entry("raciValidation", raciValidation),
+                    Map.entry("raciApproval", raciApproval),
+                    Map.entry("laborCostUsd", laborCostUsd),
+                    Map.entry("contractedRevenueUsd", contractedRevenueUsd)
+            ));
+            ra.addFlashAttribute("flashSuccess", "Commercial qualification, RACI roster & ERP P&L entry saved.");
+        } catch (RestClientResponseException ex) {
+            ra.addFlashAttribute("flashError", ex.getResponseBodyAsString());
+        }
+        return "redirect:/settings/admin-suite";
+    }
+
+    @GetMapping(value = "/settings/admin-suite/erp-export", produces = "text/csv")
+    public ResponseEntity<String> downloadErpCsv(@ModelAttribute("tenantId") UUID tenantId,
+                                                 @ModelAttribute("environmentId") UUID envId) {
+        var jsonMap = edge.getObjectOrEmpty("/v1/reporting/erp-export?tenantId=" + tenantId + "&environmentId=" + envId + "&format=json");
+        var engagements = edge.getList("/v1/reporting/engagements?tenantId=" + tenantId + "&environmentId=" + envId, Map.class);
+        StringBuilder sb = new StringBuilder("account_name,onboarding_stage,labor_cost_usd,partner_cost_usd,contracted_revenue_usd,net_margin_usd\n");
+        for (var e : engagements) {
+            sb.append(e.getOrDefault("accountName", "")).append(',')
+                    .append(e.getOrDefault("onboardingStage", "")).append(',')
+                    .append(e.getOrDefault("laborCostUsd", "0")).append(',')
+                    .append(e.getOrDefault("partnerCostUsd", "0")).append(',')
+                    .append(e.getOrDefault("contractedRevenueUsd", "0")).append(',')
+                    .append(e.getOrDefault("netMarginUsd", "0")).append('\n');
+        }
+        if (engagements.isEmpty() && !jsonMap.isEmpty()) {
+            sb.append("SNAPSHOT,EXPORTED,0,0,0,0\n");
+        }
+        return ResponseEntity.ok()
+                .header(HttpHeaders.CONTENT_DISPOSITION, "attachment; filename=\"uacrf-erp-pnl.csv\"")
+                .body(sb.toString());
+    }
+
+    @GetMapping(value = "/settings/admin-suite/oscal-ssp", produces = MediaType.APPLICATION_JSON_VALUE)
+    public ResponseEntity<Map<String, Object>> downloadOscalSsp(@ModelAttribute("tenantId") UUID tenantId,
+                                                                @ModelAttribute("environmentId") UUID envId) {
+        var ssp = edge.getObjectOrEmpty("/v1/reporting/oscal-ssp?tenantId=" + tenantId + "&environmentId=" + envId);
+        if (ssp.isEmpty()) {
+            ssp = Map.of(
+                    "oscal-version", "1.1.2",
+                    "tenantId", tenantId,
+                    "environmentId", envId,
+                    "note", "Start S14 Reporting Service to populate live control crosswalk bindings."
+            );
+        }
+        return ResponseEntity.ok()
+                .header(HttpHeaders.CONTENT_DISPOSITION, "attachment; filename=\"uacrf-oscal-1.1.2-ssp.json\"")
+                .body(ssp);
     }
 }

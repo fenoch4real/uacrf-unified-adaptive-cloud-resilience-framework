@@ -265,5 +265,34 @@ class ExperienceUiControllerTest {
                 .andExpect(status().is3xxRedirection())
                 .andExpect(redirectedUrl("/advisory"))
                 .andExpect(flash().attributeExists("flashSuccess"));
+
+        mockMvc.perform(get("/settings/admin-suite/erp-export"))
+                .andExpect(status().isOk())
+                .andExpect(header().string("Content-Disposition",
+                        org.hamcrest.Matchers.containsString("uacrf-erp-pnl.csv")));
+
+        mockMvc.perform(get("/settings/admin-suite/oscal-ssp"))
+                .andExpect(status().isOk())
+                .andExpect(header().string("Content-Disposition",
+                        org.hamcrest.Matchers.containsString("uacrf-oscal-1.1.2-ssp.json")));
+
+        when(edgeClient.postJson(org.mockito.ArgumentMatchers.contains("/v1/reporting/engagements"), any(), any(), any()))
+                .thenReturn(java.util.Map.of("engagementId", "99951111-1111-7111-8111-111111111199"));
+        mockMvc.perform(post("/settings/admin-suite/engagements")
+                        .param("accountName", "Acme Corp")
+                        .param("targetSegment", "Finance")
+                        .param("buyerName", "VP Platform")
+                        .param("championName", "SRE Lead")
+                        .param("fundedProblem", "Resilience")
+                        .param("criticalJourneyName", "Place Order")
+                        .param("raciOwner", "Maya")
+                        .param("raciDependency", "Daniel")
+                        .param("raciAccess", "SecOps")
+                        .param("raciEvidence", "Luis")
+                        .param("raciValidation", "SRE")
+                        .param("raciApproval", "CISO"))
+                .andExpect(status().is3xxRedirection())
+                .andExpect(redirectedUrl("/settings/admin-suite"))
+                .andExpect(flash().attributeExists("flashSuccess"));
     }
 }
