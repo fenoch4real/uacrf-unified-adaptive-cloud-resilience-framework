@@ -1,0 +1,143 @@
+# Part 3 — Governance, Recovery, AI, Commercial & Edge Services (`S08`–`UX01`)
+
+> **Plain-English Summary:** Knowing something is broken is only half the battle. These services decide **what is allowed** (`S10`), execute **crash-proof recovery with automatic rollback** (`S11`), learn safely without poisoning production (`S08/S12/S13`), gather **multi-agent AI advice without letting AI hijack control** (`S09`), measure usage and compliance (`S14`), and expose a locked-down portal (`EDGE01` + `UX01`).
+
+---
+
+## 1. `S10` — `policy-service` (`:8089`)
+
+**Module:** [`services/policy-service`](../../services/policy-service) · **Package:** `io.uacrf.policy`  
+**Core Concept:** *Deterministic policy gates, material delta checks, two-person approvals, and time-boxed emergency glass breaking.*
+
+Before any automated recovery runs, three hard gates protect production:
+1. **OPA Rego Policy Outcome (`PolicyEvaluator`)** classifies actions into `DENY`, `RECOMMEND`, `APPROVAL_REQUIRED`, or `PREAUTHORIZED`.
+2. **Material Graph Delta Check (Patent 2 — `MaterialGraphDeltaClassifier`)** compares the current Neo4j `graphRevision` against the revision captured when policy evaluated the proposal. Tiny unrelated changes (`IMMATERIAL`) are fine; anything expanding blast radius (`WIDENING`) forces re-evaluation and invalidates stale approvals.
+3. **Human Two-Person Rule & Break-Glass (`PolicyAuthorityService`, `BreakGlassService`)**
+   - `PolicyAuthorityService`: Rejects self-approval (`SELF_APPROVAL_FORBIDDEN`) and mints **Patent 3** RS256 single-use `BoundedRecoveryAuthorization` tokens containing a unique `nonce` and short expiry.
+   - `BreakGlassService`: Emergency bypass requires MFA step-up authentication, strict expiry (`TTL <= 120m`), and triggers a mandatory post-incident review lock until reviewed.
+
+### REST Routes & Flyway Schema (`policy.*`)
+- **Controller (`PolicyController`):** `/v1/policy/proposals*`, `/v1/policy/authorizations*`, `/v1/policy/break-glass`
+- **Tables:** `policy.recovery_proposal`, `policy.bounded_authorization`, `policy.break_glass_grant` (+ `V2__enable_rls.sql`, `V3__outbox.sql`)
+
+---
+
+## 2. `S11` — `recovery-service` (`:8090`)
+
+**Module:** [`services/recovery-service`](../../services/recovery-service) · **Package:** `io.uacrf.recovery`  
+**Core Concept:** *Durable crash-proof execution, single-use authorization nonces, and 8-layer post-action proof with automatic undo.*
+
+```mermaid
+sequenceDiagram
+    participant S10 as "S10 policy-service"
+    participant WF as "Temporal RecoveryWorkflowImpl"
+    participant Act as "RecoveryActivitiesImpl"
+    participant DB as "recovery.consumed_nonce"
+    participant Cloud as "Live / Dry-Run Adapter"
+    participant Val as "CrossLayerValidator (8 Layers)"
+
+    S10->>WF: Start workflow with signed BoundedRecoveryAuthorization
+    WF->>Act: Check Kill Switch + Verify RS256 + Consume Nonce
+    Act->>DB: INSERT nonce (unique constraint)
+    alt Live Gate Closed ("default DRY_RUN_SIMULATED")
+        Act->>Cloud: Simulate scoped dry-run step
+    else Dual Live Gate Open ("liveModeEnabled + NFR-SEC-003 creds")
+        Act->>Cloud: Execute bounded AWS/Azure/GCP/OCI action
+    end
+    WF->>Val: Run 8-layer DAG ("Infra -> ... -> SLO -> Synthetic Probe")
+    alt Any layer fails
+        WF->>Act: Trigger compensate() automatic rollback!
+    else All 8 layers pass
+        WF-->>S10: Mark execution SUCCEEDED + emit receipt
+    end
+```
+
+### Key Classes
+| Class | Responsibility |
+|---|---|
+| `RecoveryController` | Controls `/v1/recovery/kill-switch`, `/v1/recovery/live-mode`, and `/v1/recovery/executions` |
+| `RecoveryWorkflow` / `RecoveryWorkflowImpl` | **Temporal durable saga** preserving execution state across worker crashes and orchestrating automatic `compensate()` rollback on validation failure |
+| `RecoveryActivities` / `RecoveryActivitiesImpl` | Executes signature/nonce checks (`recovery.consumed_nonce`), kill-switch enforcement, adapter dispatch, and compensation hooks |
+| `ProviderActionAdapter` (SPI) | Implemented by `CloudComputeScalingAdapter`, `CloudTrafficFailoverAdapter`, and `KubernetesLocalRollbackAdapter` |
+| `{Aws,Azure,Gcp,Oci}LiveRecoveryGateway` | Dual-gated real execution gateways. Default posture is **`DRY_RUN_SIMULATED`**; live mutation requires both an active tenant live-mode policy and dedicated **`NFR-SEC-003`** recovery credentials (isolated from read-only discovery keys) |
+| `CrossLayerValidator` | **Patent 6:** Validates all **8 recovery layers** in dependency order: `Infra -> Platform -> App -> Data -> Security -> AI -> SLO -> Synthetic Customer Journey Probe`. Passing just "VM up" is not enough if checkout is broken! |
+
+### Flyway Database Schema (`recovery.*`)
+- `recovery.kill_switch_state`, `recovery.consumed_nonce`, `recovery.recovery_execution`, `recovery.live_execution_policy` (+ RLS & Outbox)
+
+---
+
+## 3. `S08 / S12 / S13` — `knowledge-service` (`:8091`)
+
+**Module:** [`services/knowledge-service`](../../services/knowledge-service) · **Package:** `io.uacrf.knowledge`  
+**Core Concept:** *Turn incidents into verified lessons, test changes via guarded experiments, govern AI models, and calculate quantitative risk in shadow mode.*
+
+Why are `S08`, `S12`, and `S13` together here? They share the learning, experimentation, model-governance, and quantitative mathematics domain without holding runtime write authority over production workloads.
+
+### Key Classes
+| Class | Domain & Responsibility |
+|---|---|
+| `KnowledgeController` | Endpoints under `/v1/knowledge/articles*`, `/v1/learning/items*`, `/v1/experiments*`, `/v1/quantitative/benchmarks*`, `/v1/models*` |
+| `KnowledgeGovernanceService` | Manages verified knowledge articles and **`FR-LRN-002` closed-loop learning promotions** (lessons from incidents must pass approval/verification before altering playbooks or recommendations) |
+| `MlPromotionService` | Manages resilience experiment runs (guarded hypotheses & blast limits) and AI Model Card lifecycle governance |
+| `QuantitativeShadowEngine` | Computes **non-authoritative quantitative resilience scores**—step transition predictions `r(t+1)`, survival metric `S(t)`, and Resilience Capability Index `RCI(t)`—plus CSV benchmark exports. Kept strictly in **shadow mode** (`ADR-002`) so probabilistic scores inform operators without overriding deterministic `CoreRuleEvaluator` gates |
+
+### Flyway Database Schema (`knowledge.*`)
+- `knowledge.knowledge_article`, `knowledge.learning_item`, `knowledge.resilience_experiment`, `knowledge.ai_model_card` (+ RLS & Outbox)
+
+---
+
+## 4. `S09` — `advisory-service` (`:8092`)
+
+**Module:** [`services/advisory-service`](../../services/advisory-service) · **Package:** `io.uacrf.advisory`  
+**Core Concept:** *Helpful AI council with strict muzzle and Dissent Preservation (Patent 7 + ADR-002).*
+
+### Why AI Agents Need Both Sandboxing and Anti-Groupthink
+Large Language Models help triage root causes quickly, **but** they can hallucinate, accidentally leak PII to an external API, or fall victim to "majority voting" where 3 optimistic agents drown out 1 security critic who spotted a fatal flaw!
+
+| Class | Responsibility |
+|---|---|
+| `AdvisoryController` | Exposes `/v1/advisory/*` and `/v1/orchestration-runs*` |
+| `EnterpriseLlmGateway` | Connects safely to 5 modes (`DETERMINISTIC`, `OPENAI`, `AMAZON_BEDROCK`, `AZURE_OPENAI`, `GOOGLE_VERTEX`, `OCI_GENAI`) with outbound **SSRF URL checks** and **PII prompt scrubbing**. Explicitly non-authoritative |
+| `GcpVertexCredentialResolver` | Resolves scoped GCP Vertex AI credentials cleanly for `GOOGLE_VERTEX` advisory calls |
+| `DeterministicArbiter` | **Patent 7:** **Permutation-invariant, non-majority arbitrator.** Produces identical rankings regardless of the order agent outputs arrive, and **never silences a blocking Critic dissent** under simple majority vote |
+| `AdvisoryAgentService` & `OrchestrationRunService` | Coordinates triage agent personas (diagnostic, recovery recommender, critic) and records every orchestration run and event step for regression auditing |
+
+### Flyway Database Schema (`advisory.*`)
+- `advisory.advisory_config`, `advisory.advisory_finding`, `advisory.orchestration_run`, `advisory.orchestration_event` (+ RLS & Outbox)
+
+---
+
+## 5. `S14` — `reporting-service` (`:8093`)
+
+**Module:** [`services/reporting-service`](../../services/reporting-service) · **Package:** `io.uacrf.reporting`  
+**Core Concept:** *Proof for auditors, clean cloud billing, and customer assurance rooms.*
+
+| Class | Responsibility |
+|---|---|
+| `ReportingController` | Exposes `/v1/reporting/{metering,crosswalk,finops,pilots,billing-isolation,webhooks*,engagements*,erp-export,oscal-ssp}` and `/v1/assurance-rooms*` |
+| `ComplianceAssuranceService` | Builds multi-framework compliance crosswalks and watermarked, expiring **Assurance Rooms** for external auditors and enterprise buyers |
+| `CommercialFinOpsService` | Tracks SKU usage metering (`Assess`, `Control`, `Recover`, `Evidence`), FinOps cost allocation, pilot tracking, and verifies **billing-outage isolation** (a billing glitch can never interrupt live incident recovery!) |
+| `CommercialLifecycleService` | Manages the 6-role commercial RACI workflow, engagement stage progression, ERP CSV/JSON accounting exports, and **OSCAL `1.1.2` System Security Plan (`SSP`)** generation |
+| `WebhookSubscriptionService` & `WebhookDeliveryDispatcher` | Delivers tenant-subscribed events formatted as **CloudEvents v1.0**, signed with **HMAC-SHA256**, protected by SSRF destination validation, and logged in delivery history |
+
+### Flyway Database Schema (`reporting.*`)
+- `reporting.metering_event`, `reporting.assurance_room`, `reporting.finops_allocation`, `reporting.commercial_pilot`, `reporting.webhook_subscription`, `reporting.commercial_engagement`, `reporting.webhook_delivery_log` (+ RLS & Outbox)
+
+---
+
+## 6. `EDGE01` & `UX01` — `edge-gateway` (`:8080`) & `experience-ui` (`:8081`)
+
+### `edge-gateway` (`io.uacrf.edge`)
+- **`EdgeSecurityConfig`**: Configures OAuth2 Resource Server JWT verification, strict Content Security Policy (`CSP`), `Cache-Control: no-store`, and zero-trust route rules.
+- **`EdgeProxyController`**: Proxies authenticated user and API calls to internal `S01`–`S14` upstreams while **explicitly concealing internal-only endpoints** (such as `/v1/delegations/exchange`, so external callers cannot forge delegation token swaps).
+
+### `experience-ui` (`io.uacrf.ui`)
+- **`PortalController` + `UacrfEdgeClient`**: Serves **27 HTTP GET pages** plus a live **Server-Sent Events (`SSE`) stream at `/events/stream`** and POST action handlers, calling internal services strictly *through* `edge-gateway` (never bypassing zero-trust security).
+- **27 Thymeleaf Templates (`services/experience-ui/src/main/resources/templates/`)**:
+  - **Shared Layout & Fallbacks:** `layout.html`, `milestone-placeholder.html`
+  - **Operations & Topology:** `overview.html`, `services.html`, `agents.html`, `ai-dependencies.html`, `journeys.html`, `journey-detail.html`, `compute.html`, `resources.html`, `dependencies.html`
+  - **Assess, Control & Recover:** `assess.html`, `assess-report.html`, `evidence.html`, `control.html`, `recover.html`
+  - **AI, Learning & Assurance:** `advisory.html`, `advisory-setup.html`, `orchestration.html`, `knowledge.html`, `experiments.html`, `models.html`, `assurance.html`
+  - **Administration & Integrations:** `access.html`, `connections.html`, `webhooks.html`, `admin-suite.html`
+- **Automated Verification:** Covered by Playwright end-to-end & accessibility checks in [`infra/e2e/tests/uacrf-portal.spec.ts`](../../infra/e2e/tests/uacrf-portal.spec.ts).
