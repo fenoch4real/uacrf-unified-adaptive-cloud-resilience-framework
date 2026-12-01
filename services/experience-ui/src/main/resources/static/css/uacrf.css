@@ -166,6 +166,48 @@ a:focus-visible {
   box-shadow: inset 3px 0 0 #38bdf8;
 }
 
+.uacrf-nav-details {
+  margin-top: 0.45rem;
+}
+
+.uacrf-nav-summary {
+  list-style: none;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 0.68rem;
+  text-transform: uppercase;
+  letter-spacing: 0.09em;
+  color: #cbd5e1;
+  padding: 0.55rem 0.7rem 0.35rem;
+  font-weight: 700;
+  border-radius: 6px;
+}
+
+.uacrf-nav-summary::-webkit-details-marker {
+  display: none;
+}
+
+.uacrf-nav-summary:hover {
+  background-color: rgba(255, 255, 255, 0.06);
+  color: #ffffff;
+}
+
+.uacrf-nav-summary:focus-visible {
+  outline: 3px solid #38bdf8;
+  outline-offset: 2px;
+}
+
+.uacrf-nav-details[open] .uacrf-nav-chevron {
+  transform: rotate(180deg);
+}
+
+.uacrf-nav-chevron {
+  font-size: 0.72rem;
+  transition: transform 0.15s ease;
+}
+
 .uacrf-main {
   flex: 1;
   display: flex;
@@ -294,6 +336,12 @@ a:focus-visible {
   border: 1px solid #fecaca;
 }
 
+.uacrf-pill-info {
+  background-color: #dbeafe;
+  color: #1e3a8a;
+  border: 1px solid #bfdbfe;
+}
+
 .uacrf-dot {
   display: inline-block;
   width: 8px;
@@ -382,7 +430,14 @@ a:focus-visible {
 .uacrf-flow-col {
   display: flex;
   flex-direction: column;
-  gap: 0.55rem;
+  gap: 0.35rem;
+}
+
+.uacrf-flow-connector {
+  text-align: center;
+  line-height: 1;
+  color: #94a3b8;
+  font-size: 0.72rem;
 }
 
 .uacrf-flow-step {
@@ -390,6 +445,10 @@ a:focus-visible {
   background: #f8fafc;
   border-radius: 9px;
   padding: 0.65rem 0.75rem;
+  min-height: 76px;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
 }
 
 .uacrf-flow-step.degraded {
@@ -397,11 +456,20 @@ a:focus-visible {
   background: #fffbeb;
 }
 
+.uacrf-flow-step.healthy {
+  border-color: #86efac;
+  background: #f0fdf4;
+}
+
 .uacrf-flow-service {
   border: 1px solid #cbd5e1;
   background: #ffffff;
   border-radius: 9px;
-  padding: 0.55rem 0.7rem;
+  padding: 0.52rem 0.7rem;
+  min-height: 40px;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
 }
 
 .uacrf-flow-infra {
@@ -410,6 +478,10 @@ a:focus-visible {
   border-radius: 8px;
   padding: 0.5rem 0.65rem;
   font-size: 0.76rem;
+  min-height: 54px;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
 }
 
 .uacrf-graph-canvas {

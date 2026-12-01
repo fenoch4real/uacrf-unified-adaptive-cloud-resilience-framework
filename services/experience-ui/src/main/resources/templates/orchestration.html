@@ -2,9 +2,18 @@
 <html lang="en" xmlns:th="http://www.thymeleaf.org"
       th:replace="~{layout :: shell('Agent Runtime Ledgers & Break-Glass', 'Operations / Agent Runtime & Break-Glass', ~{::section})}">
 <section>
-    <div class="mb-4">
-        <h1 class="h3 fw-bold mb-1">Agent Orchestration Ledgers, Multi-LLM Providers &amp; Break-Glass (FR-AWL / FR-APR-002)</h1>
-        <p class="text-secondary mb-0">Inspect atomic agent budget reservations, cancellation fencing, supported LLM endpoints (OpenAI, Amazon Bedrock, Azure OpenAI, Google Vertex, OCI GenAI), and break-glass grants.</p>
+    <div class="d-flex justify-content-between align-items-start flex-wrap gap-2 mb-3">
+        <div>
+            <h1 class="h3 fw-bold mb-1">Agent Orchestration Ledgers, Multi-LLM Providers &amp; Break-Glass</h1>
+            <p class="text-secondary mb-0">Inspect atomic agent budget reservations, cancellation fencing, enterprise LLM endpoints (OpenAI, Bedrock, Azure OpenAI, Vertex, OCI GenAI), and break-glass grants.</p>
+        </div>
+        <a th:href="@{/advisory}" class="btn btn-sm btn-outline-primary">Back to Advisory</a>
+    </div>
+
+    <div class="uacrf-tabs">
+        <a th:href="@{/advisory}" class="uacrf-tab-link">Review Findings</a>
+        <a th:href="@{/advisory/setup}" class="uacrf-tab-link">Setup Advisory Run</a>
+        <a th:href="@{/orchestration}" class="uacrf-tab-link active">Orchestration Ledgers</a>
     </div>
 
     <div class="row g-4 mb-4">

@@ -85,20 +85,23 @@
                         <span><span class="uacrf-dot uacrf-dot-muted me-1"></span>Not yet verified</span>
                     </div>
                 </div>
-                <div class="uacrf-flow-grid">
+                <div class="uacrf-flow-grid"
+                     th:with="isNormal=${evaluation['riskState'] == 'NORMAL'},dotCls=${evaluation['riskState'] == 'NORMAL' ? 'uacrf-dot-success' : (evaluation['riskState'] == 'CRITICAL' ? 'uacrf-dot-danger' : 'uacrf-dot-warning')},stepCls=${evaluation['riskState'] == 'NORMAL' ? 'healthy' : 'degraded'}">
                     <div class="uacrf-flow-col">
-                        <div class="uacrf-flow-step degraded">
+                        <div class="uacrf-flow-step" th:classappend="${stepCls}">
                             <div class="d-flex align-items-center gap-2 fw-semibold small">
-                                <span class="uacrf-dot uacrf-dot-warning"></span> Start checkout
+                                <span class="uacrf-dot" th:classappend="${dotCls}"></span> Start checkout
                             </div>
-                            <div class="small text-secondary mt-1" style="font-size: 0.74rem;">Customer begins checkout process.</div>
+                            <div class="small text-secondary mt-1" style="font-size: 0.74rem;">Customer begins checkout.</div>
                         </div>
+                        <div class="uacrf-flow-connector" aria-hidden="true"><i class="bi bi-arrow-down"></i></div>
                         <div class="uacrf-flow-service">
                             <div class="d-flex justify-content-between align-items-center small fw-semibold">
                                 <span><i class="bi bi-box me-1 text-primary"></i> Checkout</span>
-                                <span class="uacrf-dot uacrf-dot-warning"></span>
+                                <span class="uacrf-dot" th:classappend="${dotCls}"></span>
                             </div>
                         </div>
+                        <div class="uacrf-flow-connector" aria-hidden="true"><i class="bi bi-arrow-down"></i></div>
                         <div class="uacrf-flow-infra">
                             <div class="fw-semibold">GKE workload</div>
                             <div class="text-secondary">GCP · Cache service</div>
@@ -106,18 +109,20 @@
                     </div>
 
                     <div class="uacrf-flow-col">
-                        <div class="uacrf-flow-step degraded">
+                        <div class="uacrf-flow-step" th:classappend="${stepCls}">
                             <div class="d-flex align-items-center gap-2 fw-semibold small">
-                                <span class="uacrf-dot uacrf-dot-warning"></span> Authorize payment
+                                <span class="uacrf-dot" th:classappend="${dotCls}"></span> Authorize payment
                             </div>
-                            <div class="small text-secondary mt-1" style="font-size: 0.74rem;">Payment authorized with provider.</div>
+                            <div class="small text-secondary mt-1" style="font-size: 0.74rem;">Payment authorized via provider.</div>
                         </div>
+                        <div class="uacrf-flow-connector" aria-hidden="true"><i class="bi bi-arrow-down"></i></div>
                         <div class="uacrf-flow-service">
                             <div class="d-flex justify-content-between align-items-center small fw-semibold">
                                 <span><i class="bi bi-credit-card me-1 text-primary"></i> Payment</span>
-                                <span class="uacrf-dot uacrf-dot-warning"></span>
+                                <span class="uacrf-dot" th:classappend="${dotCls}"></span>
                             </div>
                         </div>
+                        <div class="uacrf-flow-connector" aria-hidden="true"><i class="bi bi-arrow-down"></i></div>
                         <div class="uacrf-flow-infra">
                             <div class="fw-semibold">Fraud API &amp; Gateway</div>
                             <div class="text-secondary">Azure · External</div>
@@ -131,12 +136,14 @@
                             </div>
                             <div class="small text-secondary mt-1" style="font-size: 0.74rem;">Order persisted in core ledger.</div>
                         </div>
+                        <div class="uacrf-flow-connector" aria-hidden="true"><i class="bi bi-arrow-down"></i></div>
                         <div class="uacrf-flow-service">
                             <div class="d-flex justify-content-between align-items-center small fw-semibold">
                                 <span><i class="bi bi-box me-1 text-secondary"></i> Order service</span>
                                 <span class="uacrf-dot uacrf-dot-muted"></span>
                             </div>
                         </div>
+                        <div class="uacrf-flow-connector" aria-hidden="true"><i class="bi bi-arrow-down"></i></div>
                         <div class="uacrf-flow-infra">
                             <div class="fw-semibold">Ledger &amp; Queue</div>
                             <div class="text-secondary">AWS · GCP Pub/Sub</div>
@@ -150,12 +157,14 @@
                             </div>
                             <div class="small text-secondary mt-1" style="font-size: 0.74rem;">Confirmation sent to customer.</div>
                         </div>
+                        <div class="uacrf-flow-connector" aria-hidden="true"><i class="bi bi-arrow-down"></i></div>
                         <div class="uacrf-flow-service">
                             <div class="d-flex justify-content-between align-items-center small fw-semibold">
                                 <span><i class="bi bi-shield-check me-1 text-secondary"></i> Notifications</span>
                                 <span class="uacrf-dot uacrf-dot-muted"></span>
                             </div>
                         </div>
+                        <div class="uacrf-flow-connector" aria-hidden="true"><i class="bi bi-arrow-down"></i></div>
                         <div class="uacrf-flow-infra">
                             <div class="fw-semibold">Email &amp; SMS</div>
                             <div class="text-secondary">External providers</div>

@@ -2,9 +2,12 @@
 <html lang="en" xmlns:th="http://www.thymeleaf.org"
       th:replace="~{layout :: shell('AI Model Cards & Adaptive Promotion', 'Governance / AI Model Cards', ~{::section})}">
 <section>
-    <div class="mb-4">
-        <h1 class="h3 fw-bold mb-1">AI Model Card Inventory &amp; Gated ML Promotion (Section 5.8 / FR-ADP)</h1>
-        <p class="text-secondary mb-0">Models cannot promote from SHADOW to BOUNDED_AUTOMATION unless calibration Brier score, fairness gap, drift thresholds, fallback strategy, and dual-reviewer sign-off pass.</p>
+    <div class="d-flex justify-content-between align-items-start flex-wrap gap-2 mb-4">
+        <div>
+            <h1 class="h3 fw-bold mb-1">AI Model Card Inventory &amp; Gated ML Promotion (Section 5.8 / FR-ADP)</h1>
+            <p class="text-secondary mb-0">Models cannot promote from SHADOW to BOUNDED_AUTOMATION unless calibration Brier score, fairness gap, drift thresholds, fallback strategy, and dual-reviewer sign-off pass.</p>
+        </div>
+        <span class="uacrf-pill uacrf-pill-unknown"><i class="bi bi-diagram-2 me-1"></i> Dual-Approval Gate</span>
     </div>
 
     <div class="uacrf-card">

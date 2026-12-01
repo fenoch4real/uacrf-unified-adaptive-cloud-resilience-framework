@@ -55,28 +55,36 @@
             <i class="bi bi-lightning"></i> Fault Experiments
         </a>
 
-        <div class="uacrf-nav-group">Resources &amp; Advisory</div>
-        <a th:href="@{/resources}" class="uacrf-nav-link" th:classappend="${activeNav == 'resources'} ? ' active'">
-            <i class="bi bi-hdd-stack"></i> Shared Resources
-        </a>
-        <a th:href="@{/knowledge}" class="uacrf-nav-link" th:classappend="${activeNav == 'knowledge'} ? ' active'">
-            <i class="bi bi-book"></i> Knowledge
-        </a>
-        <a th:href="@{/advisory}" class="uacrf-nav-link" th:classappend="${activeNav == 'advisory'} ? ' active'">
-            <i class="bi bi-stars"></i> Advisory Tools
-        </a>
-        <a th:href="@{/assurance}" class="uacrf-nav-link" th:classappend="${activeNav == 'assurance'} ? ' active'">
-            <i class="bi bi-award"></i> Assurance &amp; SOC 2
-        </a>
-        <a th:href="@{/compute}" class="uacrf-nav-link" th:classappend="${activeNav == 'compute'} ? ' active'">
-            <i class="bi bi-cloud-check"></i> Compute &amp; Aliases
-        </a>
-        <a th:href="@{/models}" class="uacrf-nav-link" th:classappend="${activeNav == 'models'} ? ' active'">
-            <i class="bi bi-diagram-2"></i> AI Model Cards
-        </a>
-        <a th:href="@{/orchestration}" class="uacrf-nav-link" th:classappend="${activeNav == 'orchestration'} ? ' active'">
-            <i class="bi bi-lightning-charge"></i> Agent Runtime &amp; Break-Glass
-        </a>
+        <details class="uacrf-nav-details"
+                 th:open="${activeNav == 'resources' or activeNav == 'knowledge' or activeNav == 'advisory' or activeNav == 'assurance' or activeNav == 'compute' or activeNav == 'models' or activeNav == 'orchestration'}">
+            <summary class="uacrf-nav-summary">
+                <span>Resources &amp; Advisory</span>
+                <i class="bi bi-chevron-down uacrf-nav-chevron" aria-hidden="true"></i>
+            </summary>
+            <div class="mt-1">
+                <a th:href="@{/resources}" class="uacrf-nav-link" th:classappend="${activeNav == 'resources'} ? ' active'">
+                    <i class="bi bi-hdd-stack"></i> Shared Resources
+                </a>
+                <a th:href="@{/knowledge}" class="uacrf-nav-link" th:classappend="${activeNav == 'knowledge'} ? ' active'">
+                    <i class="bi bi-book"></i> Knowledge
+                </a>
+                <a th:href="@{/advisory}" class="uacrf-nav-link" th:classappend="${activeNav == 'advisory'} ? ' active'">
+                    <i class="bi bi-stars"></i> Advisory Tools
+                </a>
+                <a th:href="@{/assurance}" class="uacrf-nav-link" th:classappend="${activeNav == 'assurance'} ? ' active'">
+                    <i class="bi bi-award"></i> Assurance &amp; SOC 2
+                </a>
+                <a th:href="@{/compute}" class="uacrf-nav-link" th:classappend="${activeNav == 'compute'} ? ' active'">
+                    <i class="bi bi-cloud-check"></i> Compute &amp; Aliases
+                </a>
+                <a th:href="@{/models}" class="uacrf-nav-link" th:classappend="${activeNav == 'models'} ? ' active'">
+                    <i class="bi bi-diagram-2"></i> AI Model Cards
+                </a>
+                <a th:href="@{/orchestration}" class="uacrf-nav-link" th:classappend="${activeNav == 'orchestration'} ? ' active'">
+                    <i class="bi bi-lightning-charge"></i> Agent Runtime &amp; Break-Glass
+                </a>
+            </div>
+        </details>
 
         <div class="mt-auto pt-3 border-top border-secondary-subtle">
             <a th:href="@{/settings/connections}" class="uacrf-nav-link" th:classappend="${activeNav == 'connections'} ? ' active'">

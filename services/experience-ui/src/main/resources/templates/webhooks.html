@@ -24,26 +24,25 @@
                 <div class="table-responsive">
                     <table class="table table-hover align-middle mb-0">
                         <thead class="table-light">
-                        <tr><th>Subscription</th><th>Target HTTPS Endpoint</th><th>Events</th><th>Status</th><th>Last Delivery</th><th class="text-end">Actions</th></tr>
+                        <tr><th>Subscription &amp; Endpoint</th><th>Events</th><th>Status &amp; Delivery</th><th class="text-end">Actions</th></tr>
                         </thead>
                         <tbody>
                         <tr th:if="${#lists.isEmpty(webhooks)}">
-                            <td colspan="6" class="small text-secondary">No webhook subscriptions loaded yet. Start S14 Reporting Service or register one on the right.</td>
+                            <td colspan="4" class="small text-secondary">No webhook subscriptions loaded yet. Start S14 Reporting Service or register one on the right.</td>
                         </tr>
                         <tr th:each="w : ${webhooks}">
-                            <td>
+                            <td style="max-width: 15rem;">
                                 <div class="fw-semibold small" th:text="${w['subscriptionName']}"></div>
-                                <div class="small text-secondary font-monospace" th:text="${#strings.abbreviate(w['signingSecretDigest'], 22)}"></div>
+                                <div class="small text-secondary font-monospace text-truncate" th:title="${w['targetUrl']}" th:text="${w['targetUrl']}"></div>
                             </td>
-                            <td class="small font-monospace" th:text="${w['targetUrl']}"></td>
-                            <td class="small font-monospace" th:text="${w['eventTypes']}"></td>
+                            <td class="small font-monospace text-truncate" style="max-width: 10rem;" th:title="${w['eventTypes']}" th:text="${w['eventTypes']}"></td>
                             <td>
-                                <span class="uacrf-pill" th:classappend="${w['enabled'] == true} ? 'uacrf-pill-success' : 'uacrf-pill-unknown'">
+                                <span class="uacrf-pill mb-1" th:classappend="${w['enabled'] == true} ? 'uacrf-pill-success' : 'uacrf-pill-unknown'">
                                     <span class="uacrf-dot" th:classappend="${w['enabled'] == true} ? 'uacrf-dot-success' : 'uacrf-dot-muted'"></span>
                                     <span th:text="${w['enabled'] == true} ? 'ACTIVE' : 'PAUSED'"></span>
                                 </span>
+                                <div class="text-secondary font-monospace" style="font-size: 0.7rem;" th:text="${w['lastDeliveryStatus']}"></div>
                             </td>
-                            <td class="small font-monospace" th:text="${w['lastDeliveryStatus']}"></td>
                             <td class="text-end text-nowrap">
                                 <form th:action="@{'/settings/webhooks/' + ${w['webhookId']} + '/test'}" method="post" class="d-inline">
                                     <button type="submit" class="btn btn-sm btn-outline-primary py-0 px-2">Test</button>
@@ -51,7 +50,7 @@
                                 <form th:action="@{'/settings/webhooks/' + ${w['webhookId']} + '/toggle'}" method="post" class="d-inline">
                                     <input type="hidden" name="enabled" th:value="${w['enabled'] == true ? 'false' : 'true'}">
                                     <button type="submit" class="btn btn-sm btn-outline-secondary py-0 px-2"
-                                            th:text="${w['enabled'] == true} ? 'Pause' : 'Resume'"></button>
+                                            th:text="${w['enabled'] == true ? 'Pause' : 'Resume'}"></button>
                                 </form>
                             </td>
                         </tr>

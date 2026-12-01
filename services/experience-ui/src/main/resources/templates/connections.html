@@ -1,244 +1,281 @@
 <!DOCTYPE html>
 <html lang="en" xmlns:th="http://www.thymeleaf.org"
-      th:replace="~{layout :: shell('Connection Health', 'Customer Admin / Connections', ~{::section})}">
+      th:replace="~{layout :: shell('Connection Health', 'Settings / Connections', ~{::section})}">
 <section>
     <div class="d-flex justify-content-between align-items-start flex-wrap gap-3 mb-3">
         <div>
             <h1 class="h3 fw-bold mb-1">Connection health</h1>
             <p class="text-secondary mb-0">See what is connected, what is collected, and where evidence may be incomplete.</p>
         </div>
-        <form th:action="@{/settings/connections/sample-scenario}" method="post">
-            <button type="submit" class="btn btn-primary">
-                <i class="bi bi-cloud-download me-1"></i> Load SAMPLE_LOCAL Multi-Cloud &amp; AI Fixture
-            </button>
-        </form>
+        <div class="d-flex align-items-center gap-2 flex-wrap">
+            <a th:href="@{#add-connector-panel}" class="btn btn-outline-primary">
+                <i class="bi bi-plus-lg me-1"></i> Add connection
+            </a>
+            <form th:action="@{/settings/connections/sample-scenario}" method="post">
+                <button type="submit" class="btn btn-primary">
+                    <i class="bi bi-cloud-download me-1"></i> Load SAMPLE_LOCAL Fixture
+                </button>
+            </form>
+        </div>
     </div>
 
     <div class="uacrf-tabs">
         <a th:href="@{/settings/connections}" class="uacrf-tab-link active">Connections</a>
         <a th:href="@{/evidence}" class="uacrf-tab-link">Collection scope</a>
         <a th:href="@{/settings/access}" class="uacrf-tab-link">Access</a>
+        <a th:href="@{/settings/webhooks}" class="uacrf-tab-link">Webhooks</a>
     </div>
 
-    <div class="uacrf-card mb-4">
-        <div class="d-flex justify-content-between align-items-center flex-wrap gap-3 mb-3">
-            <div>
-                <h2 class="h5 fw-bold mb-1">Telemetry Ingestion Mode (Continuous Stream vs. On-Demand Only)</h2>
-                <p class="text-secondary small mb-0">Toggle between background multi-cloud &amp; OTel streaming or strict manual on-demand polling.</p>
-            </div>
-            <div>
-                <span class="badge fs-6"
-                      th:classappend="${streamPolicy != null and streamPolicy['continuousEnabled'] == true} ? 'text-bg-success' : 'text-bg-secondary'"
-                      th:text="${streamPolicy != null and streamPolicy['streamMode'] != null} ? ${streamPolicy['streamMode']} : 'ON_DEMAND_ONLY'">ON_DEMAND_ONLY</span>
+    <!-- Primary Hero Row: Live Connector Status Table (Left) + Selected Connector & Telemetry Mode Inspector (Right) -->
+    <div class="row g-4 mb-4">
+        <div class="col-lg-8">
+            <div class="uacrf-card h-100 d-flex flex-column justify-content-between">
+                <div>
+                    <div class="d-flex justify-content-between align-items-center mb-3">
+                        <h2 class="h5 fw-bold mb-0">Registered multi-cloud connectors</h2>
+                        <span class="small text-secondary" th:text="${#lists.size(connections)} + ' configured'">0 configured</span>
+                    </div>
+                    <div class="table-responsive">
+                        <table class="table table-hover align-middle mb-0">
+                            <thead class="table-light">
+                            <tr><th>Connection &amp; Scope</th><th>Provider</th><th>Regions</th><th>Status &amp; Source</th></tr>
+                            </thead>
+                            <tbody>
+                            <tr th:if="${#lists.isEmpty(connections)}">
+                                <td colspan="4" class="text-secondary small">No connectors registered yet. Register a multi-cloud connector below or load SAMPLE_LOCAL.</td>
+                            </tr>
+                            <tr th:each="c : ${connections}" style="cursor: pointer;"
+                                th:attr="data-conn-name=${c['connectionName']},data-conn-provider=${c['provider']},data-conn-status=${c['status']},data-conn-scope=${c['externalAccountId'] ?: (c['compartmentOrScope'] ?: 'default')},data-conn-regions=${#strings.isEmpty(c['regions']) ? 'default' : c['regions']},data-conn-access=${c['accessLevel']},data-conn-note=${c['impactNote'] ?: 'Read-only telemetry collection active'}"
+                                onclick="selectConnectorRow(this)">
+                                <td style="max-width: 15rem;">
+                                    <div class="fw-semibold small" th:text="${c['connectionName']}"></div>
+                                    <div class="small text-secondary font-monospace text-truncate"
+                                         th:title="${c['externalAccountId'] ?: (c['compartmentOrScope'] ?: 'default')}"
+                                         th:text="${c['externalAccountId'] ?: (c['compartmentOrScope'] ?: 'default')}"></div>
+                                </td>
+                                <td class="small text-nowrap">
+                                    <span class="d-inline-flex align-items-center gap-1 fw-medium">
+                                        <svg th:if="${c['provider'] == 'GCP'}" width="14" height="14" viewBox="0 0 24 24" aria-hidden="true">
+                                            <path fill="#EA4335" d="M12 5c2.1 0 3.9.8 5.2 2.1l2.8-2.8C18 2.4 15.2 1.2 12 1.2 7.5 1.2 3.6 3.8 1.8 7.6l3.3 2.5C6 7.2 8.7 5 12 5z"/>
+                                            <path fill="#4285F4" d="M22.5 12.2c0-.8-.1-1.5-.2-2.2H12v4.3h5.9c-.3 1.4-1.1 2.6-2.3 3.4l3.5 2.7c2.1-1.9 3.4-4.8 3.4-8.2z"/>
+                                            <path fill="#FBBC05" d="M5.1 14.3c-.2-.7-.4-1.5-.4-2.3s.1-1.6.4-2.3L1.8 7.2C1.1 8.7.7 10.3.7 12s.4 3.3 1.1 4.8l3.3-2.5z"/>
+                                            <path fill="#34A853" d="M12 22.8c3.2 0 5.9-1.1 7.9-2.9l-3.5-2.7c-1.1.7-2.5 1.2-4.4 1.2-3.3 0-6-2.2-7-5.2l-3.3 2.5C3.6 19.6 7.5 22.8 12 22.8z"/>
+                                        </svg>
+                                        <svg th:if="${c['provider'] == 'AWS'}" width="14" height="14" viewBox="0 0 24 24" aria-hidden="true">
+                                            <path fill="#232F3E" d="M6.8 13.8c-1.8 0-3-1.1-3-3s1.2-3 3-3c1.1 0 2 .5 2.4 1.2l-1.1.6c-.2-.4-.7-.7-1.3-.7-.9 0-1.5.7-1.5 1.9 0 1.2.6 1.9 1.5 1.9.6 0 1.1-.3 1.4-.8l1 .6c-.5.8-1.4 1.3-2.4 1.3z"/>
+                                            <path fill="#FF9900" d="M2.2 16.9c4.7 3 11.4 3.4 17.1 1l1.2 1.2c-6 2.8-13.5 2.4-18.8-1.1.1-.4.3-.8.5-1.1z"/>
+                                        </svg>
+                                        <svg th:if="${c['provider'] == 'AZURE'}" width="14" height="14" viewBox="0 0 24 24" aria-hidden="true">
+                                            <path fill="#0078D4" d="M13.5 2L5.2 19.5h5.2l4.8-11.1L18.8 19.5H23L13.5 2z"/>
+                                            <path fill="#50E6FF" d="M1 19.5h7.2l4.1-6.5H6.1L1 19.5z"/>
+                                        </svg>
+                                        <svg th:if="${c['provider'] == 'OCI'}" width="14" height="14" viewBox="0 0 24 24" aria-hidden="true">
+                                            <rect x="2" y="7" width="20" height="10" rx="5" fill="none" stroke="#C74634" stroke-width="2.5"/>
+                                        </svg>
+                                        <span th:text="${c['provider']}"></span>
+                                    </span>
+                                </td>
+                                <td class="small font-monospace text-truncate" style="max-width: 9rem;"
+                                    th:title="${#strings.isEmpty(c['regions']) ? 'default' : c['regions']}"
+                                    th:text="${#strings.isEmpty(c['regions']) ? 'default' : c['regions']}"></td>
+                                <td>
+                                    <div class="d-flex flex-column align-items-start gap-1">
+                                        <span class="uacrf-pill"
+                                              th:classappend="${c['status'] == 'CONNECTED'} ? 'uacrf-pill-success' : (${c['status'] == 'ATTENTION_NEEDED'} ? 'uacrf-pill-warning' : 'uacrf-pill-danger')">
+                                            <span class="uacrf-dot"
+                                                  th:classappend="${c['status'] == 'CONNECTED'} ? 'uacrf-dot-success' : (${c['status'] == 'ATTENTION_NEEDED'} ? 'uacrf-dot-warning' : 'uacrf-dot-danger')"></span>
+                                            <span th:text="${c['status']}"></span>
+                                        </span>
+                                        <span class="badge text-bg-light border font-monospace" th:text="${c['telemetrySource']}"></span>
+                                    </div>
+                                </td>
+                            </tr>
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+                <div class="uacrf-epistemic-banner mt-3">
+                    <i class="bi bi-info-circle me-1"></i> A connected inventory source does not establish complete or current service evidence.
+                </div>
             </div>
         </div>
-        <div class="row g-3 align-items-end">
-            <div class="col-md-8">
-                <form th:action="@{/settings/connections/stream-policy}" method="post" class="row g-2 align-items-end">
-                    <div class="col-md-3">
-                        <label for="pollIntervalSeconds" class="form-label small fw-semibold mb-1">Poll Interval (s)</label>
-                        <select id="pollIntervalSeconds" name="pollIntervalSeconds" class="form-select form-select-sm">
-                            <option value="30" th:selected="${streamPolicy != null and streamPolicy['pollIntervalSeconds'] == 30}">30s</option>
-                            <option value="60" th:selected="${streamPolicy == null or streamPolicy['pollIntervalSeconds'] == null or streamPolicy['pollIntervalSeconds'] == 60}">60s</option>
-                            <option value="300" th:selected="${streamPolicy != null and streamPolicy['pollIntervalSeconds'] == 300}">300s</option>
-                        </select>
+
+        <div class="col-lg-4 d-grid gap-3 align-content-start">
+            <div class="uacrf-card">
+                <div class="small text-secondary text-uppercase fw-bold mb-1">Selected connector details</div>
+                <h2 class="h5 fw-bold mb-1" id="connInspectorName">Multi-cloud collection</h2>
+                <p class="small text-secondary mb-3" id="connInspectorNote">Select any connector row to inspect scope, regions, and evidence impact.</p>
+                <dl class="row small mb-0">
+                    <dt class="col-5 text-secondary">Provider</dt><dd class="col-7 fw-semibold" id="connInspectorProvider">GCP / AWS / Azure / OCI</dd>
+                    <dt class="col-5 text-secondary">Account / Scope</dt><dd class="col-7 font-monospace text-truncate" id="connInspectorScope">—</dd>
+                    <dt class="col-5 text-secondary">Regions</dt><dd class="col-7 font-monospace" id="connInspectorRegions">—</dd>
+                    <dt class="col-5 text-secondary">Access level</dt><dd class="col-7" id="connInspectorAccess">READ_ONLY</dd>
+                </dl>
+            </div>
+
+            <div class="uacrf-card">
+                <div class="d-flex justify-content-between align-items-center mb-2">
+                    <h2 class="h6 fw-bold mb-0">Telemetry Ingestion Mode</h2>
+                    <span class="uacrf-pill"
+                          th:classappend="${streamPolicy != null and streamPolicy['continuousEnabled'] == true} ? 'uacrf-pill-success' : 'uacrf-pill-unknown'"
+                          th:text="${streamPolicy != null and streamPolicy['streamMode'] != null} ? ${streamPolicy['streamMode']} : 'ON_DEMAND_ONLY'">ON_DEMAND_ONLY</span>
+                </div>
+                <form th:action="@{/settings/connections/stream-policy}" method="post" class="d-grid gap-2">
+                    <div class="row g-2">
+                        <div class="col-4">
+                            <label for="pollIntervalSeconds" class="form-label small fw-semibold mb-1">Interval</label>
+                            <select id="pollIntervalSeconds" name="pollIntervalSeconds" class="form-select form-select-sm">
+                                <option value="30" th:selected="${streamPolicy != null and streamPolicy['pollIntervalSeconds'] == 30}">30s</option>
+                                <option value="60" th:selected="${streamPolicy == null or streamPolicy['pollIntervalSeconds'] == null or streamPolicy['pollIntervalSeconds'] == 60}">60s</option>
+                                <option value="300" th:selected="${streamPolicy != null and streamPolicy['pollIntervalSeconds'] == 300}">300s</option>
+                            </select>
+                        </div>
+                        <div class="col-8">
+                            <label for="enabledProviders" class="form-label small fw-semibold mb-1">Providers</label>
+                            <input id="enabledProviders" name="enabledProviders" type="text" class="form-control form-control-sm"
+                                   th:value="${streamPolicy != null and streamPolicy['enabledProviders'] != null} ? ${streamPolicy['enabledProviders']} : 'GCP,AWS,AZURE,OCI'" />
+                        </div>
                     </div>
-                    <div class="col-md-5">
-                        <label for="enabledProviders" class="form-label small fw-semibold mb-1">Cloud Providers</label>
-                        <input id="enabledProviders" name="enabledProviders" type="text" class="form-control form-control-sm"
-                               th:value="${streamPolicy != null and streamPolicy['enabledProviders'] != null} ? ${streamPolicy['enabledProviders']} : 'GCP,AWS,AZURE,OCI'" />
-                    </div>
-                    <div class="col-md-4 d-flex gap-2">
-                        <button type="submit" name="continuousEnabled" value="true" class="btn btn-success btn-sm">
-                            Enable Continuous
-                        </button>
-                        <button type="submit" name="continuousEnabled" value="false" class="btn btn-outline-secondary btn-sm">
-                            On-Demand Only
-                        </button>
+                    <div class="d-flex gap-2">
+                        <button type="submit" name="continuousEnabled" value="true" class="btn btn-success btn-sm flex-grow-1">Continuous</button>
+                        <button type="submit" name="continuousEnabled" value="false" class="btn btn-outline-secondary btn-sm flex-grow-1">On-Demand</button>
                     </div>
                 </form>
-            </div>
-            <div class="col-md-4 text-md-end">
-                <form th:action="@{/settings/connections/stream-policy/tick}" method="post" class="d-inline">
+                <form th:action="@{/settings/connections/stream-policy/tick}" method="post" class="mt-2 d-grid">
                     <button type="submit" class="btn btn-outline-primary btn-sm">
                         <i class="bi bi-play-circle me-1"></i> Run Stream Cycle Check
                     </button>
                 </form>
             </div>
         </div>
-        <p class="text-secondary small mt-2 mb-0" th:if="${streamPolicy != null and streamPolicy['lastStreamSummary'] != null}">
-            Last cycle (<span th:text="${streamPolicy['lastStreamStatus']}">IDLE</span>): <span th:text="${streamPolicy['lastStreamSummary']}"></span>
-        </p>
     </div>
 
+    <!-- Live Normalized Telemetry Observations -->
     <div class="uacrf-card mb-4">
-        <div class="d-flex justify-content-between align-items-center flex-wrap gap-3 mb-3">
-            <div>
-                <h2 class="h5 fw-bold mb-1">On-Demand Cloud Discovery &amp; Runtime Telemetry Poll</h2>
-                <p class="text-secondary small mb-0">Execute an immediate read-only inventory &amp; runtime metrics/logs scan for any connected provider even when continuous streaming is off.</p>
-            </div>
+        <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-3">
+            <h2 class="h5 fw-bold mb-0">Recent normalized telemetry observations</h2>
             <div class="d-flex flex-wrap gap-2">
-                <span th:each="p : ${inventoryProfiles}"
-                      class="badge border text-dark bg-light">
+                <span th:each="p : ${inventoryProfiles}" class="badge border text-dark bg-light">
                     <span th:text="${p['provider']}">GCP</span>:
                     <span th:class="${p['enabled'] == true} ? 'text-success fw-bold' : 'text-secondary'"
                           th:text="${p['enabled'] == true} ? 'LIVE READY' : 'STANDBY'">STANDBY</span>
                 </span>
             </div>
         </div>
-        <form th:action="@{/settings/connections/poll-cloud}" method="post" class="row g-3 align-items-end">
-            <div class="col-md-3">
-                <label for="pollProvider" class="form-label small fw-semibold mb-1">Cloud Provider</label>
-                <select id="pollProvider" name="provider" class="form-select form-select-sm">
-                    <option value="GCP" selected>GCP (Asset Inventory + Monitoring/Logs)</option>
-                    <option value="AWS">AWS (Resource Explorer 2 + CloudWatch)</option>
-                    <option value="AZURE">Azure (Resource Graph + Monitor)</option>
-                    <option value="OCI">OCI (Search + Monitoring/Audit)</option>
-                </select>
-            </div>
-            <div class="col-md-2">
-                <label for="pollFilter" class="form-label small fw-semibold mb-1">Scope Filter</label>
-                <input id="pollFilter" name="scopeFilter" type="text" class="form-control form-control-sm" value="*" />
-            </div>
-            <div class="col-md-2">
-                <label for="pollRegion" class="form-label small fw-semibold mb-1">Region (optional)</label>
-                <input id="pollRegion" name="region" type="text" class="form-control form-control-sm" placeholder="e.g. us-west-2" />
-            </div>
-            <div class="col-md-2">
-                <label for="pollAccount" class="form-label small fw-semibold mb-1">Account / Project (optional)</label>
-                <input id="pollAccount" name="externalAccountId" type="text" class="form-control form-control-sm" placeholder="proj / acct / sub" />
-            </div>
-            <div class="col-md-3">
-                <div class="form-check mb-2">
-                    <input class="form-check-input" type="checkbox" id="includeRuntimeTelemetry"
-                           name="includeRuntimeTelemetry" value="true" checked />
-                    <label class="form-check-label small" for="includeRuntimeTelemetry">
-                        Include Runtime Metrics &amp; Logs
-                    </label>
-                </div>
-                <button type="submit" class="btn btn-outline-primary btn-sm w-100">
-                    <i class="bi bi-arrow-repeat me-1"></i> Poll Live Cloud
-                </button>
-            </div>
-        </form>
-    </div>
-
-    <div class="uacrf-card mb-4">
-        <div class="mb-3">
-            <h2 class="h5 fw-bold mb-1">Register Multi-Account / Multi-Region Cloud Connector</h2>
-            <p class="text-secondary small mb-0">Bind multiple AWS accounts (STS Role ARN + ExternalId), GCP projects/folders, Azure subscriptions, or OCI tenancies/regions to this tenant without storing raw credentials.</p>
-        </div>
-        <form th:action="@{/settings/connections/create}" method="post" class="row g-2 align-items-end">
-            <div class="col-md-2">
-                <label for="connName" class="form-label small fw-semibold mb-1">Connection Name</label>
-                <input id="connName" name="connectionName" type="text" class="form-control form-control-sm" placeholder="AWS Payments Prod" required />
-            </div>
-            <div class="col-md-2">
-                <label for="connProvider" class="form-label small fw-semibold mb-1">Provider</label>
-                <select id="connProvider" name="provider" class="form-select form-select-sm">
-                    <option value="AWS">AWS</option>
-                    <option value="GCP">GCP</option>
-                    <option value="AZURE">AZURE</option>
-                    <option value="OCI">OCI</option>
-                </select>
-            </div>
-            <div class="col-md-2">
-                <label for="connAccount" class="form-label small fw-semibold mb-1">Account / Project / Sub / Tenancy</label>
-                <input id="connAccount" name="externalAccountId" type="text" class="form-control form-control-sm" placeholder="acct / proj / sub / ocid" />
-            </div>
-            <div class="col-md-2">
-                <label for="connRegions" class="form-label small fw-semibold mb-1">Regions (comma-sep)</label>
-                <input id="connRegions" name="regions" type="text" class="form-control form-control-sm" placeholder="us-east-1,us-west-2" />
-            </div>
-            <div class="col-md-2">
-                <label for="connRole" class="form-label small fw-semibold mb-1">Role ARN / Profile Ref</label>
-                <input id="connRole" name="roleArnOrProfile" type="text" class="form-control form-control-sm" placeholder="arn:aws:iam::... or profile" />
-            </div>
-            <div class="col-md-2">
-                <div class="form-check mb-1">
-                    <input class="form-check-input" type="checkbox" id="connContinuous" name="continuousEnabled" value="true" checked />
-                    <label class="form-check-label small" for="connContinuous">Auto-stream</label>
-                </div>
-                <button type="submit" class="btn btn-primary btn-sm w-100">Add Cloud Connector</button>
-            </div>
-            <input type="hidden" name="accessLevel" value="READ_ONLY" />
-        </form>
-    </div>
-
-    <div class="uacrf-card mb-4">
-        <div class="d-flex justify-content-between align-items-center mb-3">
-            <h2 class="h5 fw-bold mb-0">Registered multi-cloud connectors</h2>
-            <span class="small text-secondary" th:text="${#lists.size(connections)} + ' configured'">0 configured</span>
-        </div>
         <div class="table-responsive">
-            <table class="table table-hover align-middle mb-0">
-                <thead class="table-light">
-                <tr><th>Connection</th><th>Provider</th><th>Account / Scope</th><th>Regions</th><th>Status</th><th>Access level</th><th>Provenance</th><th>Notes</th></tr>
-                </thead>
+            <table class="table table-sm align-middle mb-0">
+                <thead class="table-light"><tr><th>Subject</th><th>Provider</th><th>Signal</th><th>Value</th><th>Severity</th><th>Source Tag</th></tr></thead>
                 <tbody>
-                <tr th:if="${#lists.isEmpty(connections)}"><td colspan="8" class="text-secondary small">No connectors registered yet. Register a multi-cloud connector above or load SAMPLE_LOCAL.</td></tr>
-                <tr th:each="c : ${connections}">
-                    <td class="fw-semibold" th:text="${c['connectionName']}"></td>
-                    <td class="small">
-                        <span class="d-inline-flex align-items-center gap-1 fw-medium">
-                            <svg th:if="${c['provider'] == 'GCP'}" width="14" height="14" viewBox="0 0 24 24" aria-hidden="true">
-                                <path fill="#EA4335" d="M12 5c2.1 0 3.9.8 5.2 2.1l2.8-2.8C18 2.4 15.2 1.2 12 1.2 7.5 1.2 3.6 3.8 1.8 7.6l3.3 2.5C6 7.2 8.7 5 12 5z"/>
-                                <path fill="#4285F4" d="M22.5 12.2c0-.8-.1-1.5-.2-2.2H12v4.3h5.9c-.3 1.4-1.1 2.6-2.3 3.4l3.5 2.7c2.1-1.9 3.4-4.8 3.4-8.2z"/>
-                                <path fill="#FBBC05" d="M5.1 14.3c-.2-.7-.4-1.5-.4-2.3s.1-1.6.4-2.3L1.8 7.2C1.1 8.7.7 10.3.7 12s.4 3.3 1.1 4.8l3.3-2.5z"/>
-                                <path fill="#34A853" d="M12 22.8c3.2 0 5.9-1.1 7.9-2.9l-3.5-2.7c-1.1.7-2.5 1.2-4.4 1.2-3.3 0-6-2.2-7-5.2l-3.3 2.5C3.6 19.6 7.5 22.8 12 22.8z"/>
-                            </svg>
-                            <svg th:if="${c['provider'] == 'AWS'}" width="14" height="14" viewBox="0 0 24 24" aria-hidden="true">
-                                <path fill="#232F3E" d="M6.8 13.8c-1.8 0-3-1.1-3-3s1.2-3 3-3c1.1 0 2 .5 2.4 1.2l-1.1.6c-.2-.4-.7-.7-1.3-.7-.9 0-1.5.7-1.5 1.9 0 1.2.6 1.9 1.5 1.9.6 0 1.1-.3 1.4-.8l1 .6c-.5.8-1.4 1.3-2.4 1.3z"/>
-                                <path fill="#FF9900" d="M2.2 16.9c4.7 3 11.4 3.4 17.1 1l1.2 1.2c-6 2.8-13.5 2.4-18.8-1.1.1-.4.3-.8.5-1.1z"/>
-                            </svg>
-                            <svg th:if="${c['provider'] == 'AZURE'}" width="14" height="14" viewBox="0 0 24 24" aria-hidden="true">
-                                <path fill="#0078D4" d="M13.5 2L5.2 19.5h5.2l4.8-11.1L18.8 19.5H23L13.5 2z"/>
-                                <path fill="#50E6FF" d="M1 19.5h7.2l4.1-6.5H6.1L1 19.5z"/>
-                            </svg>
-                            <svg th:if="${c['provider'] == 'OCI'}" width="14" height="14" viewBox="0 0 24 24" aria-hidden="true">
-                                <rect x="2" y="7" width="20" height="10" rx="5" fill="none" stroke="#C74634" stroke-width="2.5"/>
-                            </svg>
-                            <span th:text="${c['provider']}"></span>
-                        </span>
-                    </td>
-                    <td class="small font-monospace" th:text="${c['externalAccountId'] ?: (c['compartmentOrScope'] ?: 'default')}"></td>
-                    <td class="small font-monospace" th:text="${#strings.isEmpty(c['regions']) ? 'default' : c['regions']}"></td>
-                    <td>
-                        <span class="uacrf-pill"
-                              th:classappend="${c['status'] == 'CONNECTED'} ? 'uacrf-pill-success' : (${c['status'] == 'ATTENTION_NEEDED'} ? 'uacrf-pill-warning' : 'uacrf-pill-danger')">
-                            <span class="uacrf-dot"
-                                  th:classappend="${c['status'] == 'CONNECTED'} ? 'uacrf-dot-success' : (${c['status'] == 'ATTENTION_NEEDED'} ? 'uacrf-dot-warning' : 'uacrf-dot-danger')"></span>
-                            <span th:text="${c['status']}"></span>
-                        </span>
-                    </td>
-                    <td class="small" th:text="${c['accessLevel']}"></td>
-                    <td><span class="badge text-bg-light border font-monospace" th:text="${c['telemetrySource']}"></span></td>
-                    <td class="small text-secondary" th:text="${c['impactNote'] ?: 'Read-only collection active'}"></td>
+                <tr th:if="${#lists.isEmpty(observations)}"><td colspan="6" class="text-secondary small">Click "Load SAMPLE_LOCAL Fixture" above to generate illustrative observations.</td></tr>
+                <tr th:each="o : ${observations}">
+                    <td class="small font-monospace" th:text="${o['subjectCanonicalId']}"></td>
+                    <td class="small" th:text="${o['provider']}"></td>
+                    <td class="small" th:text="${o['signalType'] + ' · ' + o['metricName']}"></td>
+                    <td class="small fw-semibold" th:text="${o['metricValue'] + ' ' + (o['unit'] ?: '')}"></td>
+                    <td class="small" th:text="${o['severity']}"></td>
+                    <td><span class="badge text-bg-warning" th:text="${o['telemetrySource']}"></span></td>
                 </tr>
                 </tbody>
             </table>
         </div>
-        <div class="uacrf-epistemic-banner mt-3">
-            <i class="bi bi-info-circle me-1"></i> A connected inventory source does not establish complete or current service evidence.
+    </div>
+
+    <!-- Bottom Operational Controls Row (Always Accessible for Discovery Polling & Connector Registration) -->
+    <div id="add-connector-panel" class="row g-4">
+        <div class="col-lg-6">
+            <div class="uacrf-card h-100">
+                <h2 class="h5 fw-bold mb-1">On-Demand Cloud Discovery &amp; Telemetry Poll</h2>
+                <p class="text-secondary small mb-3">Execute an immediate read-only inventory &amp; runtime metrics/logs scan even when streaming is off.</p>
+                <form th:action="@{/settings/connections/poll-cloud}" method="post" class="row g-2 align-items-end">
+                    <div class="col-md-6">
+                        <label for="pollProvider" class="form-label small fw-semibold mb-1">Cloud Provider</label>
+                        <select id="pollProvider" name="provider" class="form-select form-select-sm">
+                            <option value="GCP" selected>GCP (Asset Inventory + Monitoring/Logs)</option>
+                            <option value="AWS">AWS (Resource Explorer 2 + CloudWatch)</option>
+                            <option value="AZURE">Azure (Resource Graph + Monitor)</option>
+                            <option value="OCI">OCI (Search + Monitoring/Audit)</option>
+                        </select>
+                    </div>
+                    <div class="col-md-6">
+                        <label for="pollFilter" class="form-label small fw-semibold mb-1">Scope Filter</label>
+                        <input id="pollFilter" name="scopeFilter" type="text" class="form-control form-control-sm" value="*" />
+                    </div>
+                    <div class="col-md-6">
+                        <label for="pollRegion" class="form-label small fw-semibold mb-1">Region (optional)</label>
+                        <input id="pollRegion" name="region" type="text" class="form-control form-control-sm" placeholder="e.g. us-west-2" />
+                    </div>
+                    <div class="col-md-6">
+                        <label for="pollAccount" class="form-label small fw-semibold mb-1">Account / Project (optional)</label>
+                        <input id="pollAccount" name="externalAccountId" type="text" class="form-control form-control-sm" placeholder="proj / acct / sub" />
+                    </div>
+                    <div class="col-12 d-flex justify-content-between align-items-center pt-1">
+                        <div class="form-check">
+                            <input class="form-check-input" type="checkbox" id="includeRuntimeTelemetry"
+                                   name="includeRuntimeTelemetry" value="true" checked />
+                            <label class="form-check-label small" for="includeRuntimeTelemetry">Include Runtime Metrics &amp; Logs</label>
+                        </div>
+                        <button type="submit" class="btn btn-outline-primary btn-sm">
+                            <i class="bi bi-arrow-repeat me-1"></i> Poll Live Cloud
+                        </button>
+                    </div>
+                </form>
+            </div>
+        </div>
+
+        <div class="col-lg-6">
+            <div class="uacrf-card h-100">
+                <h2 class="h5 fw-bold mb-1">Register Multi-Account / Multi-Region Connector</h2>
+                <p class="text-secondary small mb-3">Bind AWS accounts (STS Role ARN), GCP projects, Azure subscriptions, or OCI tenancies without raw secrets.</p>
+                <form th:action="@{/settings/connections/create}" method="post" class="row g-2 align-items-end">
+                    <div class="col-md-6">
+                        <label for="connName" class="form-label small fw-semibold mb-1">Connection Name</label>
+                        <input id="connName" name="connectionName" type="text" class="form-control form-control-sm" placeholder="AWS Payments Prod" required />
+                    </div>
+                    <div class="col-md-6">
+                        <label for="connProvider" class="form-label small fw-semibold mb-1">Provider</label>
+                        <select id="connProvider" name="provider" class="form-select form-select-sm">
+                            <option value="AWS">AWS</option>
+                            <option value="GCP">GCP</option>
+                            <option value="AZURE">AZURE</option>
+                            <option value="OCI">OCI</option>
+                        </select>
+                    </div>
+                    <div class="col-md-4">
+                        <label for="connAccount" class="form-label small fw-semibold mb-1">Account / Project / Tenancy</label>
+                        <input id="connAccount" name="externalAccountId" type="text" class="form-control form-control-sm" placeholder="acct / proj / sub / ocid" />
+                    </div>
+                    <div class="col-md-4">
+                        <label for="connRegions" class="form-label small fw-semibold mb-1">Regions (comma-sep)</label>
+                        <input id="connRegions" name="regions" type="text" class="form-control form-control-sm" placeholder="us-east-1,us-west-2" />
+                    </div>
+                    <div class="col-md-4">
+                        <label for="connRole" class="form-label small fw-semibold mb-1">Role ARN / Profile Ref</label>
+                        <input id="connRole" name="roleArnOrProfile" type="text" class="form-control form-control-sm" placeholder="arn:aws:iam::... or profile" />
+                    </div>
+                    <div class="col-12 d-flex justify-content-between align-items-center pt-1">
+                        <div class="form-check">
+                            <input class="form-check-input" type="checkbox" id="connContinuous" name="continuousEnabled" value="true" checked />
+                            <label class="form-check-label small" for="connContinuous">Auto-stream enabled</label>
+                        </div>
+                        <button type="submit" class="btn btn-primary btn-sm">Add Cloud Connector</button>
+                    </div>
+                    <input type="hidden" name="accessLevel" value="READ_ONLY" />
+                </form>
+            </div>
         </div>
     </div>
 
-    <div class="uacrf-card">
-        <h2 class="h5 fw-bold mb-3">Recent normalized telemetry observations</h2>
-        <table class="table table-sm align-middle mb-0">
-            <thead class="table-light"><tr><th>Subject</th><th>Provider</th><th>Signal</th><th>Value</th><th>Severity</th><th>Source Tag</th></tr></thead>
-            <tbody>
-            <tr th:if="${#lists.isEmpty(observations)}"><td colspan="6" class="text-secondary small">Click "Load SAMPLE_LOCAL Multi-Cloud &amp; AI Fixture" above to generate illustrative observations.</td></tr>
-            <tr th:each="o : ${observations}">
-                <td class="small font-monospace" th:text="${o['subjectCanonicalId']}"></td>
-                <td class="small" th:text="${o['provider']}"></td>
-                <td class="small" th:text="${o['signalType'] + ' · ' + o['metricName']}"></td>
-                <td class="small fw-semibold" th:text="${o['metricValue'] + ' ' + (o['unit'] ?: '')}"></td>
-                <td class="small" th:text="${o['severity']}"></td>
-                <td><span class="badge text-bg-warning" th:text="${o['telemetrySource']}"></span></td>
-            </tr>
-            </tbody>
-        </table>
-    </div>
+    <script>
+        function selectConnectorRow(row) {
+            document.querySelectorAll('tbody tr').forEach(r => r.classList.remove('table-primary'));
+            row.classList.add('table-primary');
+            document.getElementById('connInspectorName').textContent = row.getAttribute('data-conn-name') || 'Connector';
+            document.getElementById('connInspectorProvider').textContent = row.getAttribute('data-conn-provider') || '—';
+            document.getElementById('connInspectorScope').textContent = row.getAttribute('data-conn-scope') || '—';
+            document.getElementById('connInspectorRegions').textContent = row.getAttribute('data-conn-regions') || '—';
+            document.getElementById('connInspectorAccess').textContent = row.getAttribute('data-conn-access') || 'READ_ONLY';
+            document.getElementById('connInspectorNote').textContent = row.getAttribute('data-conn-note') || '';
+        }
+    </script>
 </section>
 </html>
