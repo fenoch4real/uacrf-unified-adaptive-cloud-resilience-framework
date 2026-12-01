@@ -416,4 +416,96 @@ class CloudInventoryPollerTests {
         invMock.verify();
         cwMock.verify();
     }
+
+    @Test
+    void groupsMicroserviceComputeStorageAndDbByCloudTagsAndPrioritizesS02Aliases() {
+        RestClient.Builder builder = RestClient.builder();
+        MockRestServiceServer mockServer = MockRestServiceServer.bindTo(builder).build();
+
+        CloudInventoryPollerGateway gateway = new CloudInventoryPollerGateway(
+                new PiiPhiScrubber(),
+                new GcpCredentialProvider("mock-gcp-token", "", "https://oauth2.googleapis.com/token"),
+                true, "us-east-1", "IAM_ASSUME_ROLE", "",
+                "https://resource-explorer-2.us-east-1.amazonaws.com/Search", "mock-aws-token",
+                true, "uacrf-prod", "WORKLOAD_IDENTITY",
+                "https://cloudasset.googleapis.com/v1/projects/uacrf-prod:searchAllResources", "mock-gcp-token",
+                true, "sub-123", "MANAGED_IDENTITY",
+                "https://management.azure.com/providers/Microsoft.ResourceGraph/resources?api-version=2022-10-01", "mock-azure-token",
+                true, "ocid1.tenancy.oc1..demo", "us-ashburn-1", "INSTANCE_PRINCIPAL",
+                "https://query.us-ashburn-1.oci.oraclecloud.com/20180409/resources", "mock-oci-token"
+        );
+        gateway.setRestClientForTesting(builder.build());
+
+        mockServer.expect(requestTo("https://resource-explorer-2.us-east-1.amazonaws.com/Search"))
+                .andExpect(method(HttpMethod.POST))
+                .andRespond(withSuccess("""
+                        {"Resources":[
+                          {"Arn":"arn:aws:ecs:us-east-1:123:service/orders-ecs","ResourceType":"AWS::ECS::Service","Region":"us-east-1","Properties":[{"Name":"Tags","Data":[{"Key":"uacrf:service","Value":"orders-api"}]}]},
+                          {"Arn":"arn:aws:s3:::orders-media-bucket","ResourceType":"AWS::S3::Bucket","Region":"us-east-1","Tags":{"service":"orders-api"}}
+                        ]}
+                        """, MediaType.APPLICATION_JSON));
+
+        mockServer.expect(requestTo("https://cloudasset.googleapis.com/v1/projects/uacrf-prod:searchAllResources"))
+                .andExpect(method(HttpMethod.GET))
+                .andRespond(withSuccess("""
+                        {"results":[
+                          {"name":"//run.googleapis.com/projects/uacrf-prod/locations/us-central1/services/orders-run","assetType":"run.googleapis.com/Service","location":"us-central1","displayName":"orders-run","labels":{"uacrf_service":"orders-api"}},
+                          {"name":"//sqladmin.googleapis.com/projects/uacrf-prod/instances/orders-sql","assetType":"sqladmin.googleapis.com/Instance","location":"us-central1","displayName":"orders-sql","labels":{"service":"ops@example.com"}}
+                        ]}
+                        """, MediaType.APPLICATION_JSON));
+
+        mockServer.expect(requestTo("https://management.azure.com/providers/Microsoft.ResourceGraph/resources?api-version=2022-10-01"))
+                .andExpect(method(HttpMethod.POST))
+                .andRespond(withSuccess("""
+                        {"data":[
+                          {"id":"/subscriptions/sub-1/resourceGroups/orders-rg/providers/Microsoft.Web/sites/orders-fn","type":"Microsoft.Web/sites","name":"orders-fn","location":"eastus","resourceGroup":"orders-rg","tags":{"app":"orders-api"}},
+                          {"id":"/subscriptions/sub-1/resourceGroups/orders-rg/providers/Microsoft.Storage/storageAccounts/ordersblob","type":"Microsoft.Storage/storageAccounts","name":"ordersblob","location":"eastus","resourceGroup":"orders-rg"}
+                        ]}
+                        """, MediaType.APPLICATION_JSON));
+
+        mockServer.expect(requestTo("https://query.us-ashburn-1.oci.oraclecloud.com/20180409/resources"))
+                .andExpect(method(HttpMethod.POST))
+                .andRespond(withSuccess("""
+                        {"items":[
+                          {"identifier":"ocid1.instancepool.oc1.us-ashburn-1.pool1","resourceType":"InstancePool","displayName":"orders-pool","availabilityDomain":"AD-1","freeformTags":{"uacrf:service":"orders-api"},"definedTags":{"Oracle-Tags":{"CreatedBy":"admin@example.com"}}},
+                          {"identifier":"ocid1.bucket.oc1.us-ashburn-1.bkt1","resourceType":"Bucket","displayName":"orders-bkt","availabilityDomain":"AD-1","definedTags":{"Operations":{"application":"orders-api"}}}
+                        ]}
+                        """, MediaType.APPLICATION_JSON));
+
+        var aws = gateway.pollAndNormalize(TENANT_ID, ENV_ID, "AWS", "*");
+        assertEquals(2, aws.assetsNormalized());
+        assertTrue(aws.edges().stream().anyMatch(e -> "urn:uacrf:svc:orders-api".equals(e.sourceCanonicalId())
+                && "RUNS_ON".equals(e.relationshipType()) && "CONFIRMED".equals(e.edgeState())));
+        assertTrue(aws.edges().stream().anyMatch(e -> "urn:uacrf:svc:orders-api".equals(e.sourceCanonicalId())
+                && "READS_FROM".equals(e.relationshipType()) && "DataStore".equals(e.targetLabel())));
+        assertEquals(0.90, aws.aliases().getFirst().confidence());
+
+        var gcp = gateway.pollAndNormalize(TENANT_ID, ENV_ID, "GCP", "*");
+        assertTrue(gcp.edges().stream().anyMatch(e -> "urn:uacrf:svc:orders-api".equals(e.sourceCanonicalId())
+                && "ApplicationComponent".equals(e.targetLabel()) && "CONFIRMED".equals(e.edgeState())));
+        // PII-scrubbed tag value must not produce a service binding; asset stays UNCERTAIN fallback.
+        assertTrue(gcp.edges().stream().anyMatch(e -> "Database".equals(e.targetLabel())
+                && "urn:uacrf:svc:orders-sql".equals(e.sourceCanonicalId()) && "UNCERTAIN".equals(e.edgeState())));
+
+        // S02 provider_resource_alias overrides untagged Azure storage account cleanly with confidence 1.0.
+        Map<String, String> knownAliases = Map.of(
+                "AZURE|/subscriptions/sub-1/resourceGroups/orders-rg/providers/Microsoft.Storage/storageAccounts/ordersblob",
+                "urn:uacrf:svc:orders-api"
+        );
+        var azure = gateway.pollAndNormalize(TENANT_ID, ENV_ID, "AZURE", "*", knownAliases);
+        assertEquals(2, azure.edges().stream()
+                .filter(e -> "urn:uacrf:svc:orders-api".equals(e.sourceCanonicalId()) && "CONFIRMED".equals(e.edgeState()))
+                .count());
+        assertTrue(azure.edges().stream().anyMatch(e -> "DataStore".equals(e.targetLabel()) && e.ownerConfirmed()));
+        assertTrue(azure.aliases().stream().anyMatch(a -> "urn:uacrf:svc:orders-api".equals(a.serviceCanonicalId()) && a.confidence() == 1.0));
+
+        var oci = gateway.pollAndNormalize(TENANT_ID, ENV_ID, "OCI", "*");
+        assertEquals(2, oci.edges().stream()
+                .filter(e -> "urn:uacrf:svc:orders-api".equals(e.sourceCanonicalId()) && "CONFIRMED".equals(e.edgeState()))
+                .count());
+        assertTrue(oci.edges().stream().anyMatch(e -> "RUNS_ON".equals(e.relationshipType()) && "ComputeNode".equals(e.targetLabel())));
+        assertTrue(oci.edges().stream().anyMatch(e -> "READS_FROM".equals(e.relationshipType()) && "DataStore".equals(e.targetLabel())));
+
+        mockServer.verify();
+    }
 }

@@ -40,6 +40,22 @@ public class CloudInventoryPollerGateway {
     ) {
     }
 
+    private record ServiceBinding(
+            String serviceCanonicalId,
+            double confidence,
+            String edgeState,
+            boolean ownerConfirmed
+    ) {
+    }
+
+    private static final List<String> SERVICE_TAG_KEYS = List.of(
+            "uacrf:service", "uacrf_service", "uacrf.service",
+            "service.name", "service",
+            "app.kubernetes.io/part-of", "app.kubernetes.io/name",
+            "application", "app", "workload",
+            "aws:ecs:servicename", "aws:cloudformation:stack-name"
+    );
+
     private static final List<ResourceFamilyDescriptor> RESOURCE_FAMILIES = List.of(
             new ResourceFamilyDescriptor("INF-CMP", "Compute & Autoscaling", "ComputeNode",
                     "EC2 Auto Scaling / AWS Config", "VM / VM Scale Sets", "GCE / Managed Instance Groups", "OCI Compute / Instance Pools"),
@@ -301,6 +317,11 @@ public class CloudInventoryPollerGateway {
     }
 
     public InventoryNormalizationResult pollAndNormalize(UUID tenantId, UUID environmentId, String providerKey, String scopeFilter) {
+        return pollAndNormalize(tenantId, environmentId, providerKey, scopeFilter, Map.of());
+    }
+
+    public InventoryNormalizationResult pollAndNormalize(
+            UUID tenantId, UUID environmentId, String providerKey, String scopeFilter, Map<String, String> knownAliases) {
         CloudInventoryProfile profile = getProfile(providerKey);
         if (!profile.enabled()) {
             throw new DiscoveryDomainException(HttpStatus.PRECONDITION_FAILED, "PROVIDER_ADAPTER_DISABLED",
@@ -343,11 +364,17 @@ public class CloudInventoryPollerGateway {
 
         JsonNode responseTree = executeProviderQuery(profile, awsCreds, ociCreds, token, scopeFilter);
         List<RawCloudAssetRecord> rawAssets = parseProviderResponse(profile.provider(), responseTree);
-        return normalizeBatch(tenantId, environmentId, profile.provider(), "LIVE_ADAPTER", rawAssets);
+        return normalizeBatch(tenantId, environmentId, profile.provider(), "LIVE_ADAPTER", rawAssets, knownAliases);
     }
 
     public InventoryNormalizationResult normalizeBatch(
             UUID tenantId, UUID environmentId, String providerKey, String telemetrySource, List<RawCloudAssetRecord> assets) {
+        return normalizeBatch(tenantId, environmentId, providerKey, telemetrySource, assets, Map.of());
+    }
+
+    public InventoryNormalizationResult normalizeBatch(
+            UUID tenantId, UUID environmentId, String providerKey, String telemetrySource,
+            List<RawCloudAssetRecord> assets, Map<String, String> knownAliases) {
         CloudInventoryProfile profile = getProfile(providerKey);
         String sourceTag = isBlank(telemetrySource) ? "LIVE_ADAPTER" : telemetrySource.trim();
         Instant now = Instant.now();
@@ -364,9 +391,8 @@ public class CloudInventoryPollerGateway {
 
             String safeResourceId = scrubber.scrubText(asset.resourceId()).sanitizedText();
             String safeDisplay = scrubber.scrubText(isBlank(asset.displayName()) ? asset.nativeType() : asset.displayName()).sanitizedText();
-            String safeServiceId = isBlank(asset.serviceCanonicalId())
-                    ? "urn:uacrf:svc:" + slug(safeDisplay)
-                    : scrubber.scrubText(asset.serviceCanonicalId()).sanitizedText();
+            ServiceBinding binding = resolveServiceBinding(asset, profile.provider(), safeResourceId, safeDisplay, knownAliases);
+            String safeServiceId = binding.serviceCanonicalId();
             String resourceCanonicalId = "urn:uacrf:cloud:" + profile.provider().toLowerCase(Locale.ROOT)
                     + ":" + slug(safeResourceId);
             String region = isBlank(asset.region()) ? "global" : asset.region();
@@ -395,7 +421,7 @@ public class CloudInventoryPollerGateway {
                     UUID.randomUUID(), tenantId, environmentId,
                     safeServiceId, "Service", safeServiceId,
                     canonicalRel.name(), resourceCanonicalId, canonicalLabel.name(), safeDisplay,
-                    rule.importance(), "CONFIRMED", profile.sourceName(), false, sourceTag, now
+                    rule.importance(), binding.edgeState(), profile.sourceName(), binding.ownerConfirmed(), sourceTag, now
             ));
 
             String fdCanonicalId = "urn:uacrf:fd:" + slug(failureDomain);
@@ -408,7 +434,7 @@ public class CloudInventoryPollerGateway {
             ));
 
             aliases.add(new NormalizedAliasDto(
-                    safeServiceId, profile.provider(), safeResourceId, 1.0, profile.sourceName(), now
+                    safeServiceId, profile.provider(), safeResourceId, binding.confidence(), profile.sourceName(), now
             ));
 
             if (Set.of("INF-CMP", "PLT-K8S", "APP-SLO").contains(rule.ruleFamily())) {
@@ -445,10 +471,15 @@ public class CloudInventoryPollerGateway {
                     String type = n.path("ResourceType").asText("aws::cloudresource");
                     String region = n.path("Region").asText("us-east-1");
                     String owningSvc = n.path("OwningAccountId").asText("aws");
+                    Map<String, String> tags = new LinkedHashMap<>();
+                    tags.put("owningAccountId", owningSvc);
+                    collectAwsPropertiesTags(n.path("Properties"), tags);
+                    collectKeyValueTags(n.path("Tags"), tags);
+                    collectKeyValueTags(n.path("tags"), tags);
                     items.add(new RawCloudAssetRecord(
                             arn, type, extractNameFromArn(arn), null, region,
                             region + "a", "fd-aws-" + region, null, null, null, null,
-                            Map.of("owningAccountId", owningSvc)
+                            Collections.unmodifiableMap(tags)
                     ));
                 }
             }
@@ -458,9 +489,13 @@ public class CloudInventoryPollerGateway {
                     String type = n.path("assetType").asText("compute.googleapis.com/Resource");
                     String location = n.path("location").asText("global");
                     String display = n.path("displayName").asText(lastPathSegment(name));
+                    Map<String, String> tags = new LinkedHashMap<>();
+                    collectKeyValueTags(n.path("labels"), tags);
+                    putIfNotBlank(tags, "project", n.path("project").asText(""));
+                    putIfNotBlank(tags, "parentFullResourceName", n.path("parentFullResourceName").asText(""));
                     items.add(new RawCloudAssetRecord(
                             name, type, display, null, location, location,
-                            "fd-gcp-" + location, null, null, null, null, Map.of()
+                            "fd-gcp-" + location, null, null, null, null, Collections.unmodifiableMap(tags)
                     ));
                 }
             }
@@ -470,9 +505,12 @@ public class CloudInventoryPollerGateway {
                     String type = n.path("type").asText("microsoft.resources/resource");
                     String name = n.path("name").asText(lastPathSegment(id));
                     String location = n.path("location").asText("eastus");
+                    Map<String, String> tags = new LinkedHashMap<>();
+                    collectKeyValueTags(n.path("tags"), tags);
+                    putIfNotBlank(tags, "resourceGroup", n.path("resourceGroup").asText(""));
                     items.add(new RawCloudAssetRecord(
                             id, type, name, null, location, location + "-1",
-                            "fd-azure-" + location, null, null, null, null, Map.of()
+                            "fd-azure-" + location, null, null, null, null, Collections.unmodifiableMap(tags)
                     ));
                 }
             }
@@ -483,15 +521,146 @@ public class CloudInventoryPollerGateway {
                     String name = n.path("displayName").asText(ocid);
                     String ad = n.path("availabilityDomain").asText("AD-1");
                     String region = extractOciRegion(ocid);
+                    Map<String, String> tags = new LinkedHashMap<>();
+                    collectKeyValueTags(n.path("freeformTags"), tags);
+                    collectOciDefinedTags(n.path("definedTags"), tags);
+                    putIfNotBlank(tags, "compartmentId", n.path("compartmentId").asText(""));
                     items.add(new RawCloudAssetRecord(
                             ocid, type, name, null, region, ad,
-                            "fd-oci-" + region, null, null, null, null, Map.of()
+                            "fd-oci-" + region, null, null, null, null, Collections.unmodifiableMap(tags)
                     ));
                 }
             }
             default -> throw new DiscoveryDomainException(HttpStatus.BAD_REQUEST, "UNKNOWN_CLOUD_PROVIDER", providerKey);
         }
         return items;
+    }
+
+    private ServiceBinding resolveServiceBinding(
+            RawCloudAssetRecord asset, String provider, String safeResourceId, String safeDisplay,
+            Map<String, String> knownAliases) {
+        if (knownAliases != null && !knownAliases.isEmpty()) {
+            String lookupKey = provider.toUpperCase(Locale.ROOT) + "|" + safeResourceId;
+            String aliasTarget = knownAliases.getOrDefault(lookupKey,
+                    knownAliases.get(provider.toUpperCase(Locale.ROOT) + "|" + nullToEmpty(asset.resourceId())));
+            if (!isBlank(aliasTarget)) {
+                String normalized = normalizeServiceUrn(aliasTarget);
+                if (normalized != null) {
+                    return new ServiceBinding(normalized, 1.0, "CONFIRMED", true);
+                }
+            }
+        }
+        if (!isBlank(asset.serviceCanonicalId())) {
+            String normalized = normalizeServiceUrn(asset.serviceCanonicalId());
+            if (normalized != null) {
+                return new ServiceBinding(normalized, 1.0, "CONFIRMED", true);
+            }
+        }
+        String tagService = extractServiceTagValue(asset.tags());
+        if (tagService != null) {
+            String normalized = normalizeServiceUrn(tagService);
+            if (normalized != null) {
+                return new ServiceBinding(normalized, 0.90, "CONFIRMED", false);
+            }
+        }
+        return new ServiceBinding("urn:uacrf:svc:" + slug(safeDisplay), 0.50, "UNCERTAIN", false);
+    }
+
+    private String normalizeServiceUrn(String raw) {
+        String cleaned = scrubber.scrubText(raw).sanitizedText().trim();
+        if (isBlank(cleaned) || cleaned.contains("[REDACTED_")) {
+            return null;
+        }
+        if (cleaned.toLowerCase(Locale.ROOT).startsWith("urn:uacrf:svc:")) {
+            return cleaned;
+        }
+        return "urn:uacrf:svc:" + slug(cleaned);
+    }
+
+    private String extractServiceTagValue(Map<String, String> tags) {
+        if (tags == null || tags.isEmpty()) {
+            return null;
+        }
+        Map<String, String> lowerKeys = new LinkedHashMap<>();
+        for (Map.Entry<String, String> e : tags.entrySet()) {
+            if (!isBlank(e.getKey()) && !isBlank(e.getValue())) {
+                lowerKeys.putIfAbsent(e.getKey().trim().toLowerCase(Locale.ROOT), e.getValue().trim());
+            }
+        }
+        for (String candidateKey : SERVICE_TAG_KEYS) {
+            String val = lowerKeys.get(candidateKey);
+            if (!isBlank(val) && !val.contains("[REDACTED_")) {
+                return val;
+            }
+        }
+        return null;
+    }
+
+    private void collectAwsPropertiesTags(JsonNode propsNode, Map<String, String> target) {
+        if (propsNode == null || !propsNode.isArray()) {
+            return;
+        }
+        for (JsonNode prop : propsNode) {
+            if ("tags".equalsIgnoreCase(prop.path("Name").asText(""))) {
+                collectKeyValueTags(prop.path("Data"), target);
+            }
+        }
+    }
+
+    private void collectOciDefinedTags(JsonNode definedNode, Map<String, String> target) {
+        if (definedNode == null || !definedNode.isObject()) {
+            return;
+        }
+        definedNode.fields().forEachRemaining(nsEntry -> {
+            String ns = nsEntry.getKey();
+            JsonNode child = nsEntry.getValue();
+            if (!child.isObject()) {
+                return;
+            }
+            child.fields().forEachRemaining(entry -> {
+                String scrubbed = sanitizeTagValue(entry.getValue().asText(""));
+                if (scrubbed != null) {
+                    target.put(ns + "." + entry.getKey(), scrubbed);
+                    // Expose non-system definedTag keys at short name only if freeformTags did not define them.
+                    if (!"oracle-tags".equalsIgnoreCase(ns)) {
+                        target.putIfAbsent(entry.getKey(), scrubbed);
+                    }
+                }
+            });
+        });
+    }
+
+    private void collectKeyValueTags(JsonNode node, Map<String, String> target) {
+        if (node == null || node.isMissingNode() || node.isNull()) {
+            return;
+        }
+        if (node.isObject()) {
+            node.fields().forEachRemaining(e -> putIfNotBlank(target, e.getKey(), e.getValue().asText("")));
+        } else if (node.isArray()) {
+            for (JsonNode item : node) {
+                String k = item.has("Key") ? item.path("Key").asText("") : item.path("key").asText("");
+                String v = item.has("Value") ? item.path("Value").asText("") : item.path("value").asText("");
+                putIfNotBlank(target, k, v);
+            }
+        }
+    }
+
+    private void putIfNotBlank(Map<String, String> target, String key, String rawVal) {
+        if (isBlank(key)) {
+            return;
+        }
+        String scrubbed = sanitizeTagValue(rawVal);
+        if (scrubbed != null) {
+            target.put(key.trim(), scrubbed);
+        }
+    }
+
+    private String sanitizeTagValue(String rawVal) {
+        if (isBlank(rawVal)) {
+            return null;
+        }
+        String cleaned = scrubber.scrubText(rawVal).sanitizedText().trim();
+        return cleaned.isBlank() ? null : cleaned;
     }
 
     private JsonNode executeProviderQuery(
@@ -585,11 +754,12 @@ public class CloudInventoryPollerGateway {
     }
 
     private static NativeTypeRule resolveRule(String rawNativeType) {
-        String norm = rawNativeType == null ? "" : rawNativeType.trim().toLowerCase(Locale.ROOT);
-        NativeTypeRule exact = NATIVE_TYPE_RULES.get(norm);
+        String rawNorm = rawNativeType == null ? "" : rawNativeType.trim().toLowerCase(Locale.ROOT);
+        NativeTypeRule exact = NATIVE_TYPE_RULES.get(rawNorm);
         if (exact != null) {
             return exact;
         }
+        String norm = rawNorm.replace("::", ":");
         if (norm.contains("kubernetes") || norm.contains("eks") || norm.contains("gke") || norm.contains("aks") || norm.contains("oke") || norm.contains("ecs:cluster") || norm.contains("managedclusters") || "cluster".equals(norm)) {
             return new NativeTypeRule("PLT-K8S", "Cluster", "DEPLOYED_IN", "K8S", "MANDATORY");
         }

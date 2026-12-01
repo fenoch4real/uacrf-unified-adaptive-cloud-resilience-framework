@@ -180,8 +180,9 @@ public class DiscoveryIngestionService {
 
     @Transactional
     public InventoryNormalizationResult normalizeInventory(InventoryNormalizeRequest req) {
+        Map<String, String> knownAliases = loadKnownAliases(req.tenantId(), req.environmentId());
         var result = inventoryGateway.normalizeBatch(
-                req.tenantId(), req.environmentId(), req.provider(), req.telemetrySource(), req.assets());
+                req.tenantId(), req.environmentId(), req.provider(), req.telemetrySource(), req.assets(), knownAliases);
         if (req.persist()) {
             persistNormalizedBatch(req.tenantId(), req.environmentId(), result);
         }
@@ -190,8 +191,9 @@ public class DiscoveryIngestionService {
 
     @Transactional
     public InventoryNormalizationResult pollCloudInventory(InventoryPollRequest req) {
+        Map<String, String> knownAliases = loadKnownAliases(req.tenantId(), req.environmentId());
         var result = inventoryGateway.pollAndNormalize(
-                req.tenantId(), req.environmentId(), req.provider(), req.scopeFilter());
+                req.tenantId(), req.environmentId(), req.provider(), req.scopeFilter(), knownAliases);
         persistNormalizedBatch(req.tenantId(), req.environmentId(), result);
         return result;
     }
@@ -290,17 +292,51 @@ public class DiscoveryIngestionService {
                         "computePlacementsCount", result.computePlacements().size()
                 ))
         );
-        forwardBatchDownstream(tenantId, environmentId, result.observations(), result.edges(), result.computePlacements());
+        forwardBatchDownstream(
+                tenantId, environmentId, result.observations(), result.edges(),
+                result.computePlacements(), result.aliases());
+    }
+
+    private Map<String, String> loadKnownAliases(UUID tenantId, UUID environmentId) {
+        if (!forwardDownstream) {
+            return Map.of();
+        }
+        try {
+            List<?> rows = catalogClient.get()
+                    .uri("/v1/provider-aliases?tenantId=" + tenantId + "&environmentId=" + environmentId)
+                    .retrieve()
+                    .body(List.class);
+            if (rows == null || rows.isEmpty()) {
+                return Map.of();
+            }
+            Map<String, String> aliases = new java.util.LinkedHashMap<>();
+            for (Object rowObj : rows) {
+                if (rowObj instanceof Map<?, ?> row) {
+                    Object providerObj = row.get("cloudProvider");
+                    Object resourceObj = row.get("providerResourceId");
+                    Object serviceObj = row.get("serviceCanonicalId");
+                    if (providerObj != null && resourceObj != null && serviceObj != null) {
+                        String key = providerObj.toString().trim().toUpperCase(Locale.ROOT)
+                                + "|" + resourceObj.toString().trim();
+                        aliases.put(key, serviceObj.toString().trim());
+                    }
+                }
+            }
+            return aliases;
+        } catch (Exception ignored) {
+            return Map.of();
+        }
     }
 
     private void forwardBatchDownstream(UUID tenantId, UUID environmentId,
                                         List<ObservationDto> observations, List<DiscoveredEdgeDto> edges) {
-        forwardBatchDownstream(tenantId, environmentId, observations, edges, List.of());
+        forwardBatchDownstream(tenantId, environmentId, observations, edges, List.of(), List.of());
     }
 
     private void forwardBatchDownstream(UUID tenantId, UUID environmentId,
                                         List<ObservationDto> observations, List<DiscoveredEdgeDto> edges,
-                                        List<NormalizedComputePlacementDto> placements) {
+                                        List<NormalizedComputePlacementDto> placements,
+                                        List<NormalizedAliasDto> aliases) {
         if (!forwardDownstream) {
             return;
         }
@@ -328,6 +364,26 @@ public class DiscoveryIngestionService {
                 catalogClient.post().uri("/v1/compute-placements")
                         .body(body)
                         .retrieve().toBodilessEntity();
+            }
+            for (var a : aliases) {
+                if (a.confidence() < 0.90) {
+                    continue;
+                }
+                try {
+                    catalogClient.post().uri("/v1/provider-aliases")
+                            .body(Map.of(
+                                    "tenantId", tenantId,
+                                    "environmentId", environmentId,
+                                    "serviceCanonicalId", a.serviceCanonicalId(),
+                                    "cloudProvider", a.cloudProvider(),
+                                    "providerResourceId", a.providerResourceId(),
+                                    "confidence", a.confidence(),
+                                    "sourceSystem", a.sourceSystem()
+                            ))
+                            .retrieve().toBodilessEntity();
+                } catch (Exception ignored) {
+                    // Ignore 409 ALIAS_CONFLICT when an owner already pinned this resource to another service
+                }
             }
         } catch (Exception ignored) {
             // Outbox record preserves durability if downstream is temporarily unavailable
