@@ -3,6 +3,7 @@ package io.uacrf.recovery.service;
 import io.uacrf.contracts.authority.BoundedRecoveryAuthorization;
 import io.uacrf.crypto.CanonicalJson;
 import io.uacrf.recovery.adapter.AwsLiveRecoveryGateway;
+import io.uacrf.recovery.adapter.AzureLiveRecoveryGateway;
 import io.uacrf.recovery.adapter.GcpLiveRecoveryGateway;
 import io.uacrf.recovery.adapter.ProviderActionAdapter;
 import io.uacrf.recovery.api.RecoveryDomainException;
@@ -29,6 +30,7 @@ public class RecoveryOrchestrationService {
     private final boolean serverLiveExecutionEnabled;
     private final GcpLiveRecoveryGateway gcpGateway;
     private final AwsLiveRecoveryGateway awsGateway;
+    private final AzureLiveRecoveryGateway azureGateway;
 
     @Autowired
     public RecoveryOrchestrationService(
@@ -37,13 +39,15 @@ public class RecoveryOrchestrationService {
             List<ProviderActionAdapter> adapterList,
             @Value("${uacrf.recovery.live-execution.enabled:false}") boolean serverLiveExecutionEnabled,
             GcpLiveRecoveryGateway gcpGateway,
-            AwsLiveRecoveryGateway awsGateway) {
+            AwsLiveRecoveryGateway awsGateway,
+            AzureLiveRecoveryGateway azureGateway) {
         this.repository = repository;
         this.validator = validator;
         this.adapters = adapterList.stream().collect(Collectors.toMap(ProviderActionAdapter::adapterKey, Function.identity()));
         this.serverLiveExecutionEnabled = serverLiveExecutionEnabled;
         this.gcpGateway = gcpGateway;
         this.awsGateway = awsGateway;
+        this.azureGateway = azureGateway;
     }
 
     public KillSwitchDto getKillSwitch(UUID tenantId, UUID environmentId) {
@@ -53,16 +57,18 @@ public class RecoveryOrchestrationService {
     public LiveExecutionPolicyDto getLiveExecutionPolicy(UUID tenantId, UUID environmentId) {
         boolean gcpEnabled = gcpGateway != null && gcpGateway.isEnabled();
         boolean awsEnabled = awsGateway != null && awsGateway.isEnabled();
-        return repository.getLiveExecutionPolicy(tenantId, environmentId, serverLiveExecutionEnabled, gcpEnabled, awsEnabled);
+        boolean azureEnabled = azureGateway != null && azureGateway.isEnabled();
+        return repository.getLiveExecutionPolicy(tenantId, environmentId, serverLiveExecutionEnabled, gcpEnabled, awsEnabled, azureEnabled);
     }
 
     @Transactional
     public LiveExecutionPolicyDto setLiveExecutionPolicy(UpdateLiveExecutionPolicyRequest req) {
         boolean gcpEnabled = gcpGateway != null && gcpGateway.isEnabled();
         boolean awsEnabled = awsGateway != null && awsGateway.isEnabled();
+        boolean azureEnabled = azureGateway != null && azureGateway.isEnabled();
         var policy = repository.setLiveExecutionPolicy(
                 req.tenantId(), req.environmentId(), req.enabled(), req.reason(), req.updatedBy(),
-                serverLiveExecutionEnabled, gcpEnabled, awsEnabled);
+                serverLiveExecutionEnabled, gcpEnabled, awsEnabled, azureEnabled);
         repository.insertOutbox(req.tenantId(), req.environmentId(), "recovery.live_mode.updated",
                 "LiveExecutionPolicy", req.environmentId().toString(), UUID.randomUUID(), CanonicalJson.toJson(policy));
         return policy;

@@ -254,4 +254,27 @@ public final class DiscoveryDtos {
             String note
     ) {
     }
+
+    public record AzureRuntimeTelemetryPollRequest(
+            @NotNull UUID tenantId,
+            @NotNull UUID environmentId,
+            String subscriptionId,
+            String resourceId,
+            Boolean includeMetrics,
+            Boolean includeLogs,
+            Integer windowMinutes,
+            boolean persist
+    ) {
+    }
+
+    public record AzureRuntimeTelemetryPollResult(
+            String provider,
+            String subscriptionId,
+            String telemetrySource,
+            int metricsCount,
+            int logsCount,
+            List<ObservationDto> observations,
+            String note
+    ) {
+    }
 }

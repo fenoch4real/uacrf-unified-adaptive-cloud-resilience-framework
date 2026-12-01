@@ -86,4 +86,9 @@ public class DiscoveryController {
     public AwsRuntimeTelemetryPollResult pollAwsRuntimeTelemetry(@Valid @RequestBody AwsRuntimeTelemetryPollRequest request) {
         return service.pollAwsRuntimeTelemetry(request);
     }
+
+    @PostMapping("/telemetry/poll/azure")
+    public AzureRuntimeTelemetryPollResult pollAzureRuntimeTelemetry(@Valid @RequestBody AzureRuntimeTelemetryPollRequest request) {
+        return service.pollAzureRuntimeTelemetry(request);
+    }
 }

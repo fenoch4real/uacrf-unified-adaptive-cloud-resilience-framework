@@ -24,21 +24,32 @@ public class CloudTrafficFailoverAdapter implements ProviderActionAdapter {
 
     private final GcpLiveRecoveryGateway gcpGateway;
     private final AwsLiveRecoveryGateway awsGateway;
+    private final AzureLiveRecoveryGateway azureGateway;
 
     public CloudTrafficFailoverAdapter() {
         this.gcpGateway = null;
         this.awsGateway = null;
+        this.azureGateway = null;
     }
 
     public CloudTrafficFailoverAdapter(GcpLiveRecoveryGateway gcpGateway) {
         this.gcpGateway = gcpGateway;
         this.awsGateway = null;
+        this.azureGateway = null;
+    }
+
+    public CloudTrafficFailoverAdapter(GcpLiveRecoveryGateway gcpGateway, AwsLiveRecoveryGateway awsGateway) {
+        this(gcpGateway, awsGateway, null);
     }
 
     @Autowired
-    public CloudTrafficFailoverAdapter(GcpLiveRecoveryGateway gcpGateway, AwsLiveRecoveryGateway awsGateway) {
+    public CloudTrafficFailoverAdapter(
+            GcpLiveRecoveryGateway gcpGateway,
+            AwsLiveRecoveryGateway awsGateway,
+            AzureLiveRecoveryGateway azureGateway) {
         this.gcpGateway = gcpGateway;
         this.awsGateway = awsGateway;
+        this.azureGateway = azureGateway;
     }
 
     @Override
@@ -77,15 +88,30 @@ public class CloudTrafficFailoverAdapter implements ProviderActionAdapter {
         }
         boolean isAwsTarget = targetCanonicalId != null
                 && (targetCanonicalId.contains(":aws:") || targetCanonicalId.startsWith("arn:aws:"));
+        boolean isAzureTarget = targetCanonicalId != null
+                && (targetCanonicalId.contains(":azure:") || targetCanonicalId.startsWith("/subscriptions/"));
+        if ("AZURE_TRAFFIC_DRAIN".equals(auth.actionType())) {
+            if (azureGateway != null && azureGateway.isEnabled()) {
+                return new AdapterOutcome(true, azureGateway.executeAzureMutation(auth, targetCanonicalId, targetVersion));
+            }
+            throw new RecoveryDomainException(HttpStatus.PRECONDITION_FAILED, "AZURE_LIVE_ADAPTER_DISABLED",
+                    "Azure live recovery gateway is disabled (uacrf.recovery.adapters.azure.enabled=false).");
+        }
         if ("TRAFFIC_SHIFT_ROLLBACK".equals(auth.actionType()) || "CLOUD_CAPACITY_SCALE".equals(auth.actionType())) {
             if (isAwsTarget && awsGateway != null && awsGateway.isEnabled()) {
                 return new AdapterOutcome(true, awsGateway.executeAwsMutation(auth, targetCanonicalId, targetVersion));
             }
-            if (!isAwsTarget && gcpGateway != null && gcpGateway.isEnabled()) {
+            if (isAzureTarget && azureGateway != null && azureGateway.isEnabled()) {
+                return new AdapterOutcome(true, azureGateway.executeAzureMutation(auth, targetCanonicalId, targetVersion));
+            }
+            if (!isAwsTarget && !isAzureTarget && gcpGateway != null && gcpGateway.isEnabled()) {
                 return new AdapterOutcome(true, gcpGateway.executeGcpMutation(auth, targetCanonicalId, targetVersion));
             }
             if (awsGateway != null && awsGateway.isEnabled()) {
                 return new AdapterOutcome(true, awsGateway.executeAwsMutation(auth, targetCanonicalId, targetVersion));
+            }
+            if (azureGateway != null && azureGateway.isEnabled()) {
+                return new AdapterOutcome(true, azureGateway.executeAzureMutation(auth, targetCanonicalId, targetVersion));
             }
         }
         throw new RecoveryDomainException(HttpStatus.PRECONDITION_FAILED, "LIVE_ADAPTER_UNCONFIGURED",
@@ -100,15 +126,26 @@ public class CloudTrafficFailoverAdapter implements ProviderActionAdapter {
         }
         boolean isAwsTarget = targetCanonicalId != null
                 && (targetCanonicalId.contains(":aws:") || targetCanonicalId.startsWith("arn:aws:"));
+        boolean isAzureTarget = targetCanonicalId != null
+                && (targetCanonicalId.contains(":azure:") || targetCanonicalId.startsWith("/subscriptions/"));
+        if ("AZURE_TRAFFIC_DRAIN".equals(auth.actionType()) && azureGateway != null && azureGateway.isEnabled()) {
+            return new AdapterOutcome(true, azureGateway.compensateAzureMutation(auth, targetCanonicalId, previousVersion));
+        }
         if ("TRAFFIC_SHIFT_ROLLBACK".equals(auth.actionType()) || "CLOUD_CAPACITY_SCALE".equals(auth.actionType())) {
             if (isAwsTarget && awsGateway != null && awsGateway.isEnabled()) {
                 return new AdapterOutcome(true, awsGateway.compensateAwsMutation(auth, targetCanonicalId, previousVersion));
             }
-            if (!isAwsTarget && gcpGateway != null && gcpGateway.isEnabled()) {
+            if (isAzureTarget && azureGateway != null && azureGateway.isEnabled()) {
+                return new AdapterOutcome(true, azureGateway.compensateAzureMutation(auth, targetCanonicalId, previousVersion));
+            }
+            if (!isAwsTarget && !isAzureTarget && gcpGateway != null && gcpGateway.isEnabled()) {
                 return new AdapterOutcome(true, gcpGateway.compensateGcpMutation(auth, targetCanonicalId, previousVersion));
             }
             if (awsGateway != null && awsGateway.isEnabled()) {
                 return new AdapterOutcome(true, awsGateway.compensateAwsMutation(auth, targetCanonicalId, previousVersion));
+            }
+            if (azureGateway != null && azureGateway.isEnabled()) {
+                return new AdapterOutcome(true, azureGateway.compensateAzureMutation(auth, targetCanonicalId, previousVersion));
             }
         }
         return compensate(auth, targetCanonicalId, previousVersion);

@@ -40,6 +40,15 @@ uacrf:
         ecs-base-url: ${UACRF_RECOVERY_AWS_ECS_URL:}
       azure:
         enabled: ${UACRF_RECOVERY_AZURE_ENABLED:false}
+        subscription-id: ${UACRF_RECOVERY_AZURE_SUB:unconfigured}
+        resource-group: ${UACRF_RECOVERY_AZURE_RG:uacrf-sandbox-rg}
+        tenant-id: ${UACRF_RECOVERY_AZURE_TENANT_ID:}
+        client-id: ${UACRF_RECOVERY_AZURE_CLIENT_ID:}
+        client-secret: ${UACRF_RECOVERY_AZURE_CLIENT_SECRET:}
+        credentials-file: ${UACRF_RECOVERY_AZURE_CREDENTIALS_FILE:}
+        bearer-token: ${UACRF_RECOVERY_AZURE_TOKEN:}
+        oauth-token-url: ${UACRF_RECOVERY_AZURE_TOKEN_URL:https://login.microsoftonline.com}
+        arm-base-url: ${UACRF_RECOVERY_AZURE_ARM_URL:https://management.azure.com}
       oci:
         enabled: ${UACRF_RECOVERY_OCI_ENABLED:false}
       kubernetes:

@@ -575,6 +575,14 @@ public class PortalController {
                 msg.append("; AWS CloudWatch Telemetry: ")
                         .append(rtRes.getOrDefault("metricsCount", 0)).append(" metrics, ")
                         .append(rtRes.getOrDefault("logsCount", 0)).append(" log signals.");
+            } else if ("AZURE".equalsIgnoreCase(provider) && includeRuntimeTelemetry) {
+                var rtRes = edge.postJson("/v1/telemetry/poll/azure", actorId, null, Map.of(
+                        "tenantId", tenantId, "environmentId", envId,
+                        "includeMetrics", true, "includeLogs", true, "windowMinutes", 60, "persist", true
+                ));
+                msg.append("; Azure Monitor Telemetry: ")
+                        .append(rtRes.getOrDefault("metricsCount", 0)).append(" metrics, ")
+                        .append(rtRes.getOrDefault("logsCount", 0)).append(" activity log signals.");
             }
             ra.addFlashAttribute("flashSuccess", msg.toString());
         } catch (RestClientResponseException ex) {

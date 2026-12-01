@@ -128,6 +128,7 @@ public class CloudInventoryPollerGateway {
     private final PiiPhiScrubber scrubber;
     private final AwsCredentialProvider awsCredentialProvider;
     private final GcpCredentialProvider gcpCredentialProvider;
+    private final AzureCredentialProvider azureCredentialProvider;
     private final ObjectMapper objectMapper = new ObjectMapper();
     private final Map<String, CloudInventoryProfile> profiles;
     private final Map<String, String> bearerTokens;
@@ -143,6 +144,25 @@ public class CloudInventoryPollerGateway {
         this(scrubber,
                 new AwsCredentialProvider(awsRegion, "", "", "", "", "default", awsRoleArn, "", "", awsToken),
                 gcpCredentialProvider,
+                new AzureCredentialProvider("", "", "", "", azureToken, ""),
+                awsEnabled, awsRegion, awsAuthMode, awsRoleArn, awsEndpointUrl, awsToken,
+                gcpEnabled, gcpProject, gcpAuthMode, gcpEndpointUrl, gcpToken,
+                azureEnabled, azureSub, azureAuthMode, azureEndpointUrl, azureToken,
+                ociEnabled, ociTenancy, ociRegion, ociAuthMode, ociEndpointUrl, ociToken);
+    }
+
+    public CloudInventoryPollerGateway(
+            PiiPhiScrubber scrubber,
+            AwsCredentialProvider awsCredentialProvider,
+            GcpCredentialProvider gcpCredentialProvider,
+            boolean awsEnabled, String awsRegion, String awsAuthMode, String awsRoleArn, String awsEndpointUrl, String awsToken,
+            boolean gcpEnabled, String gcpProject, String gcpAuthMode, String gcpEndpointUrl, String gcpToken,
+            boolean azureEnabled, String azureSub, String azureAuthMode, String azureEndpointUrl, String azureToken,
+            boolean ociEnabled, String ociTenancy, String ociRegion, String ociAuthMode, String ociEndpointUrl, String ociToken) {
+        this(scrubber,
+                awsCredentialProvider,
+                gcpCredentialProvider,
+                new AzureCredentialProvider("", "", "", "", azureToken, ""),
                 awsEnabled, awsRegion, awsAuthMode, awsRoleArn, awsEndpointUrl, awsToken,
                 gcpEnabled, gcpProject, gcpAuthMode, gcpEndpointUrl, gcpToken,
                 azureEnabled, azureSub, azureAuthMode, azureEndpointUrl, azureToken,
@@ -154,6 +174,7 @@ public class CloudInventoryPollerGateway {
             PiiPhiScrubber scrubber,
             AwsCredentialProvider awsCredentialProvider,
             GcpCredentialProvider gcpCredentialProvider,
+            AzureCredentialProvider azureCredentialProvider,
             @Value("${uacrf.discovery.adapters.aws.enabled:false}") boolean awsEnabled,
             @Value("${uacrf.discovery.adapters.aws.region:us-east-1}") String awsRegion,
             @Value("${uacrf.discovery.adapters.aws.auth-mode:IAM_ASSUME_ROLE}") String awsAuthMode,
@@ -179,6 +200,7 @@ public class CloudInventoryPollerGateway {
         this.scrubber = scrubber;
         this.awsCredentialProvider = awsCredentialProvider;
         this.gcpCredentialProvider = gcpCredentialProvider;
+        this.azureCredentialProvider = azureCredentialProvider;
         this.restClient = RestClient.create();
 
         String resolvedAwsUrl = !isBlank(awsEndpointUrl)
@@ -263,9 +285,14 @@ public class CloudInventoryPollerGateway {
         AwsSigV4SignerSupport.AwsCredentials awsCreds = "AWS".equals(profile.provider())
                 ? awsCredentialProvider.resolveSigV4Credentials()
                 : null;
-        String token = "GCP".equals(profile.provider())
-                ? gcpCredentialProvider.resolveAccessToken()
-                : bearerTokens.getOrDefault(profile.provider(), "");
+        String token = switch (profile.provider()) {
+            case "GCP" -> gcpCredentialProvider.resolveAccessToken();
+            case "AZURE" -> {
+                String resolved = azureCredentialProvider != null ? azureCredentialProvider.resolveAccessToken() : "";
+                yield !isBlank(resolved) ? resolved : bearerTokens.getOrDefault("AZURE", "");
+            }
+            default -> bearerTokens.getOrDefault(profile.provider(), "");
+        };
         if ("AWS".equals(profile.provider())) {
             if ((awsCreds == null || !awsCreds.isComplete()) && isBlank(token)) {
                 throw new DiscoveryDomainException(HttpStatus.PRECONDITION_FAILED, "MISSING_READ_ONLY_CREDENTIALS",
@@ -466,11 +493,23 @@ public class CloudInventoryPollerGateway {
                         .header(HttpHeaders.AUTHORIZATION, "Bearer " + token)
                         .retrieve().body(String.class);
             }
-            case "AZURE" -> restClient.post().uri(profile.endpointUrl())
-                    .header(HttpHeaders.AUTHORIZATION, "Bearer " + token)
-                    .contentType(MediaType.APPLICATION_JSON)
-                    .body(Map.of("query", "Resources | limit 200"))
-                    .retrieve().body(String.class);
+            case "AZURE" -> {
+                String azSub = profile.scopeMetadata().getOrDefault("subscriptionId", "");
+                String query = "*".equals(filter)
+                        ? "Resources | limit 200"
+                        : "Resources | where type contains '" + filter.replace("'", "") + "' | limit 200";
+                Map<String, Object> rgPayload = new LinkedHashMap<>();
+                if (!isBlank(azSub) && !"unconfigured".equalsIgnoreCase(azSub)) {
+                    rgPayload.put("subscriptions", List.of(azSub));
+                }
+                rgPayload.put("query", query);
+                rgPayload.put("options", Map.of("resultFormat", "objectArray", "$top", 200));
+                yield restClient.post().uri(profile.endpointUrl())
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + token)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .body(rgPayload)
+                        .retrieve().body(String.class);
+            }
             case "OCI" -> restClient.post().uri(profile.endpointUrl())
                     .header(HttpHeaders.AUTHORIZATION, "Bearer " + token)
                     .contentType(MediaType.APPLICATION_JSON)
@@ -492,48 +531,51 @@ public class CloudInventoryPollerGateway {
         if (exact != null) {
             return exact;
         }
-        if (norm.contains("kubernetes") || norm.contains("eks") || norm.contains("gke") || norm.contains("aks") || norm.contains("oke") || norm.contains("ecs:cluster")) {
+        if (norm.contains("kubernetes") || norm.contains("eks") || norm.contains("gke") || norm.contains("aks") || norm.contains("oke") || norm.contains("ecs:cluster") || norm.contains("managedclusters")) {
             return new NativeTypeRule("PLT-K8S", "Cluster", "DEPLOYED_IN", "K8S", "MANDATORY");
         }
-        if (norm.contains("apigateway")) {
+        if (norm.contains("apigateway") || norm.contains("apimanagement")) {
             return new NativeTypeRule("PLT-MSH", "API", "ROUTES_TO", "APIGW", "MANDATORY");
         }
         if (norm.contains("route53") || norm.contains("dns") || norm.contains("hostedzone")) {
             return new NativeTypeRule("INF-NET", "DNSService", "USES_DNS", "DNS", "MANDATORY");
         }
-        if (norm.contains("subnet") || norm.contains("vpc") || norm.contains("security-group")
-                || norm.contains("network-acl") || norm.contains("route-table") || norm.contains("gateway")
-                || norm.contains("loadbalancer") || norm.contains("elasticloadbalancing") || norm.contains("network-interface")) {
+        if (norm.contains("subnet") || norm.contains("vpc") || norm.contains("virtualnetwork")
+                || norm.contains("security-group") || norm.contains("networksecuritygroup")
+                || norm.contains("network-acl") || norm.contains("route-table") || norm.contains("routetable")
+                || norm.contains("gateway") || norm.contains("publicipaddress") || norm.contains("firewall")
+                || norm.contains("loadbalancer") || norm.contains("elasticloadbalancing") || norm.contains("network-interface") || norm.contains("networkinterface")) {
             return new NativeTypeRule("INF-NET", "Network", "ROUTES_TO", "NETWORK", "MANDATORY");
         }
         if (norm.contains("kms:") || norm.contains("secretsmanager") || norm.contains("keyvault")) {
             return new NativeTypeRule("SEC-IAM", "EncryptionKey", "USES_KEY", "KMS", "MANDATORY");
         }
-        if (norm.contains("lambda:function") || norm.contains("ecs:service")) {
+        if (norm.contains("lambda:function") || norm.contains("ecs:service") || norm.contains("microsoft.app/containerapps") || norm.contains("microsoft.web/sites")) {
             return new NativeTypeRule("APP-SLO", "ApplicationComponent", "RUNS_ON", "APP_RUNTIME", "MANDATORY");
         }
-        if (norm.contains("compute") || norm.contains("autoscal") || norm.contains("instance") || norm.contains("launch-template")) {
+        if (norm.contains("compute") || norm.contains("autoscal") || norm.contains("instance") || norm.contains("launch-template") || norm.contains("virtualmachine")) {
             return new NativeTypeRule("INF-CMP", "ComputeNode", "RUNS_ON", "COMPUTE", "MANDATORY");
         }
         if (norm.contains("dynamo") || norm.contains("cosmos")) {
             return new NativeTypeRule("INF-DB-NOSQL", "Database", "WRITES_TO", "NOSQL_DATABASE", "MANDATORY");
         }
         if (norm.contains("sql") || norm.contains("database") || norm.contains("rds")
+                || norm.contains("dbforpostgresql") || norm.contains("dbformysql") || norm.contains("microsoft.cache")
                 || norm.contains("spanner") || norm.contains("firestore") || norm.contains("bigtable")
                 || norm.contains("memorydb") || norm.contains("elasticache") || norm.contains("redshift")
                 || norm.contains("athena") || norm.contains("healthlake") || norm.contains("datazone")) {
             return new NativeTypeRule("INF-DB-REL", "Database", "READS_FROM", "DATABASE", "MANDATORY");
         }
-        if (norm.contains("serviceaccount") || norm.contains("iam:") || norm.contains("iam.") || norm.contains("/role")) {
+        if (norm.contains("serviceaccount") || norm.contains("iam:") || norm.contains("iam.") || norm.contains("/role") || norm.contains("userassignedidentit")) {
             return new NativeTypeRule("SEC-IAM", "Identity", "USES_IDENTITY", "IAM", "MANDATORY");
         }
         if (norm.contains("storage") || norm.contains("bucket") || norm.contains("s3") || norm.contains("blob")) {
             return new NativeTypeRule("INF-STO-OBJ", "DataStore", "READS_FROM", "OBJECT_STORAGE", "MANDATORY");
         }
-        if (norm.contains("queue") || norm.contains("topic") || norm.contains("stream") || norm.contains("pubsub") || norm.contains("servicebus")) {
+        if (norm.contains("queue") || norm.contains("topic") || norm.contains("stream") || norm.contains("pubsub") || norm.contains("servicebus") || norm.contains("eventhub")) {
             return new NativeTypeRule("PLT-MSG", "Queue", "PUBLISHES_TO", "QUEUE", "DEGRADABLE");
         }
-        if (norm.contains("model") || norm.contains("sagemaker") || norm.contains("aiplatform") || norm.contains("bedrock")) {
+        if (norm.contains("model") || norm.contains("sagemaker") || norm.contains("aiplatform") || norm.contains("bedrock") || norm.contains("cognitiveservices")) {
             return new NativeTypeRule("AI-MODEL", "ModelEndpoint", "CALLS", "AI_ENDPOINT", "MANDATORY");
         }
         if (norm.contains("cloudformation") || norm.contains("config:") || norm.contains("policy")) {

@@ -30,21 +30,32 @@ public class CloudComputeScalingAdapter implements ProviderActionAdapter {
 
     private final GcpLiveRecoveryGateway gcpGateway;
     private final AwsLiveRecoveryGateway awsGateway;
+    private final AzureLiveRecoveryGateway azureGateway;
 
     public CloudComputeScalingAdapter() {
         this.gcpGateway = null;
         this.awsGateway = null;
+        this.azureGateway = null;
     }
 
     public CloudComputeScalingAdapter(GcpLiveRecoveryGateway gcpGateway) {
         this.gcpGateway = gcpGateway;
         this.awsGateway = null;
+        this.azureGateway = null;
+    }
+
+    public CloudComputeScalingAdapter(GcpLiveRecoveryGateway gcpGateway, AwsLiveRecoveryGateway awsGateway) {
+        this(gcpGateway, awsGateway, null);
     }
 
     @Autowired
-    public CloudComputeScalingAdapter(GcpLiveRecoveryGateway gcpGateway, AwsLiveRecoveryGateway awsGateway) {
+    public CloudComputeScalingAdapter(
+            GcpLiveRecoveryGateway gcpGateway,
+            AwsLiveRecoveryGateway awsGateway,
+            AzureLiveRecoveryGateway azureGateway) {
         this.gcpGateway = gcpGateway;
         this.awsGateway = awsGateway;
+        this.azureGateway = azureGateway;
     }
 
     @Override
@@ -94,6 +105,13 @@ public class CloudComputeScalingAdapter implements ProviderActionAdapter {
             }
             return new AdapterOutcome(true, awsGateway.executeAwsMutation(auth, targetCanonicalId, targetVersion));
         }
+        if ("AZURE_VMSS_REIMAGE".equals(auth.actionType())) {
+            if (azureGateway == null) {
+                throw new RecoveryDomainException(HttpStatus.PRECONDITION_FAILED, "AZURE_LIVE_ADAPTER_DISABLED",
+                        "Azure live recovery gateway is not configured.");
+            }
+            return new AdapterOutcome(true, azureGateway.executeAzureMutation(auth, targetCanonicalId, targetVersion));
+        }
         throw new RecoveryDomainException(HttpStatus.PRECONDITION_FAILED, "LIVE_ADAPTER_UNCONFIGURED",
                 "Live cloud mutation is enabled globally, but action [" + auth.actionType() + "] has no live cloud SDK client wired yet.");
     }
@@ -109,6 +127,9 @@ public class CloudComputeScalingAdapter implements ProviderActionAdapter {
         }
         if (("AWS_ASG_SCALE".equals(auth.actionType()) || "AWS_ECS_ROLLBACK".equals(auth.actionType())) && awsGateway != null) {
             return new AdapterOutcome(true, awsGateway.compensateAwsMutation(auth, targetCanonicalId, previousVersion));
+        }
+        if ("AZURE_VMSS_REIMAGE".equals(auth.actionType()) && azureGateway != null) {
+            return new AdapterOutcome(true, azureGateway.compensateAzureMutation(auth, targetCanonicalId, previousVersion));
         }
         return compensate(auth, targetCanonicalId, previousVersion);
     }

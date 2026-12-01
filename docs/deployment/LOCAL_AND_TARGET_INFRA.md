@@ -82,7 +82,7 @@ You do **not** need to install UACRF inside a cloud account to scan that account
 |---|---|---|---|
 | **GCP** | `cloudasset.googleapis.com/v1` + `monitoring.googleapis.com/v3` + `logging.googleapis.com/v2` | Native `GcpCredentialProvider` (Service Account RS256 JWT + `authorized_user` ADC refresh + explicit bearer token) | **Verified live** (`uacrf-sandbox-123`: Asset Inventory + Cloud Monitoring + Cloud Audit Logs) |
 | **AWS** | `resource-explorer-2.<region>.amazonaws.com/Search` + `monitoring.<region>.amazonaws.com` + `logs.<region>.amazonaws.com` | Native `AwsSigV4SignerSupport` + `AwsCredentialProvider` (`AWS4-HMAC-SHA256`, STS `AssumeRole`, `~/.aws/credentials`, `AWS_*` env) | **Verified live** (`us-west-2` aggregator: Resource Explorer 2 + CloudWatch Metrics `ListMetrics`/`GetMetricData` + CloudWatch Logs `DescribeLogGroups`/`FilterLogEvents`) |
-| **Azure** | `management.azure.com/providers/Microsoft.ResourceGraph/resources` | Pre-minted short-lived Entra OAuth2 `bearer-token` (`UACRF_DISCOVERY_AZURE_TOKEN`) | Standby (`enabled=false`; Entra client-credential auto-refresh optional next step) |
+| **Azure** | `management.azure.com/providers/Microsoft.ResourceGraph/resources` + `Microsoft.Insights/metrics` + Activity Logs | Native `AzureCredentialProvider` (Entra ID `client_credentials` auto-refresh, `~/.config/azure/uacrf-azure-sandbox.json`, `AZURE_*` env, bearer token) | Entra OAuth2 + Resource Graph + Azure Monitor implemented & mock-verified (`enabled=false` standby until sandbox credentials supplied) |
 | **OCI** | `query.<region>.oci.oraclecloud.com/20180409/resources` | Bearer header / custom `endpoint-url` | Standby (`enabled=false`; native OCI HTTP Request Signing required before calling OCI directly without proxy) |
 | **OTel** | `http://otel-collector:4318` | `OtelReceiverAdapter` + [otel-collector-config.yaml](../../infra/otel/otel-collector-config.yaml) | Local OTLP collector runs debug pipeline; HTTP forwarding into `/v1/telemetry/events` optional next step |
 
@@ -226,26 +226,52 @@ Then flip the tenant live-mode toggle ON in UX01 (`/recover`) or via `POST /v1/r
 
 ---
 
-### 4.3 Microsoft Azure — GUI Portal Setup
+### 4.3 Microsoft Azure — GUI Console & CLI Entra Setup (`S03` & Toggle-Gated `S11`)
 
-#### Azure Portal GUI Steps
-1. **Register Provider & Resource Group:** In **Azure Portal**, select your sandbox **Subscription** -> **Resource providers** -> verify `Microsoft.ResourceGraph` and `Microsoft.Insights` are registered; create or pick a resource group (e.g. `uacrf-sandbox-rg`).
-2. **Create Read-Only App / Managed Identity:** Go to **Microsoft Entra ID -> App registrations -> New registration** (`uacrf-discovery-ro`) or use an AKS **Managed Identity**.
-3. **Assign Read-Only RBAC Roles:** In your sandbox **Subscription -> Access control (IAM) -> + Add role assignment**, grant only:
+#### Option A: Azure Portal GUI Steps
+1. **Register Resource Providers & Pick Subscription:** In **Azure Portal -> Subscriptions**, copy your **Subscription ID**, open **Settings -> Resource providers**, and register `Microsoft.ResourceGraph` and `Microsoft.Insights`.
+2. **Create Read-Only Service Principal (`uacrf-discovery-ro`):** Go to **Microsoft Entra ID -> App registrations -> + New registration** (`uacrf-discovery-ro`), copy the **Application (client) ID** and **Directory (tenant) ID**, and under **Certificates & secrets** create a **Client secret** (or configure federated OIDC). Save it outside the repo (`~/.config/azure/uacrf-azure-sandbox.json`, `chmod 600`) with keys `{"tenantId":"...","clientId":"...","clientSecret":"..."}`.
+3. **Assign Read-Only RBAC Roles:** In **Subscriptions -> Access control (IAM) -> + Add role assignment**, grant ONLY:
    - `Reader`
    - `Monitoring Reader`
-4. **Mint Short-Lived Bearer Token (CLI/OIDC) or Managed Identity Token:**
-   ```bash
-   az account get-access-token --resource https://management.azure.com/ --query accessToken -o tsv
-   ```
+4. **Optional Sample Sandbox Resource:** Create a tiny resource group (`uacrf-sandbox-rg`) and Standard LRS Storage Account or Virtual Network so Resource Graph & Monitor return live resources.
 
-#### Environment Variables (`discovery-service`)
+#### Option B: CLI / Docker `az` or Terraform
+- Automated script (uses host `az` or Dockerized `mcr.microsoft.com/azure-cli`):
+  ```bash
+  az login
+  ./infra/scripts/setup-azure-sandbox.sh <YOUR_SUBSCRIPTION_ID> --create-sample-storage
+  ```
+- Or Terraform: [infra/terraform/azure-sandbox-discovery/main.tf](../../infra/terraform/azure-sandbox-discovery/main.tf)
+
+#### Connect & Run UACRF `S03` (Entra OAuth2 Auto-Refresh or Bearer Token)
+- **Using Service Principal OAuth2 auto-refresh (recommended):**
+  ```bash
+  export UACRF_DISCOVERY_AZURE_ENABLED=true
+  export UACRF_DISCOVERY_AZURE_SUB=<SUBSCRIPTION_ID>
+  export UACRF_DISCOVERY_AZURE_CREDENTIALS_FILE="$HOME/.config/azure/uacrf-azure-sandbox.json"
+  # Or pass UACRF_DISCOVERY_AZURE_TENANT_ID / CLIENT_ID / CLIENT_SECRET (or AZURE_TENANT_ID / AZURE_CLIENT_ID / AZURE_CLIENT_SECRET)
+  ```
+- **Or using a short-lived `az` CLI bearer token:**
+  ```bash
+  export UACRF_DISCOVERY_AZURE_ENABLED=true
+  export UACRF_DISCOVERY_AZURE_SUB=<SUBSCRIPTION_ID>
+  export UACRF_DISCOVERY_AZURE_TOKEN="$(az account get-access-token --resource https://management.azure.com/ --query accessToken -o tsv)"
+  ```
+Trigger scans in UX01 (`/settings/connections` -> pick `AZURE` and click **Poll Live Cloud Inventory & Telemetry**) or directly via API:
+- Azure Resource Graph (`POST /v1/inventory/poll` with `{"tenantId":"...","environmentId":"...","provider":"AZURE","scopeFilter":"*"}`).
+- Azure Monitor Metrics + Activity Logs (`POST /v1/telemetry/poll/azure` with `{"tenantId":"...","environmentId":"...","subscriptionId":"<SUBSCRIPTION_ID>","includeMetrics":true,"includeLogs":true,"windowMinutes":60,"persist":true}`).
+
+#### Optional: Toggle-Gated Live Azure Recovery (`S11`, Disabled by Default — Live Execution Deferred)
+By default, `S11 recovery-service` stays in `DRY_RUN_SIMULATED`. `AzureLiveRecoveryGateway` (`AZURE_VMSS_REIMAGE` / `AZURE_TRAFFIC_DRAIN`) is currently verified in `DRY_RUN_SIMULATED` and `MockRestServiceServer` tests only; provisioning separate `S11` Azure execution RBAC roles (`Virtual Machine Contributor` / `Traffic Manager Contributor` per `NFR-SEC-003`) and running live mutations against Azure targets is deferred for later. When enabling against a non-prod sandbox:
 ```bash
-export UACRF_DISCOVERY_AZURE_ENABLED=true
-export UACRF_DISCOVERY_AZURE_SUB=<SUBSCRIPTION_ID>
-export UACRF_DISCOVERY_AZURE_AUTH_MODE=MANAGED_IDENTITY
-export UACRF_DISCOVERY_AZURE_TOKEN=<SHORT_LIVED_ENTRA_BEARER_TOKEN>
+export UACRF_RECOVERY_LIVE_ENABLED=true
+export UACRF_RECOVERY_AZURE_ENABLED=true
+export UACRF_RECOVERY_AZURE_SUB=<SUBSCRIPTION_ID>
+export UACRF_RECOVERY_AZURE_RG=uacrf-sandbox-rg
+export UACRF_RECOVERY_AZURE_CREDENTIALS_FILE="$HOME/.config/azure/uacrf-azure-exec.json"
 ```
+Then flip the tenant live-mode toggle ON in UX01 (`/recover`) or via `POST /v1/recovery/live-mode`.
 
 ---
 

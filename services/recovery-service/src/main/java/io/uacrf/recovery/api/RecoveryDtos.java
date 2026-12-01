@@ -48,11 +48,26 @@ public final class RecoveryDtos {
             boolean serverConfigEnabled,
             boolean gcpAdapterEnabled,
             boolean awsAdapterEnabled,
+            boolean azureAdapterEnabled,
             String effectiveMode,
             String reason,
             String updatedBy,
             Instant updatedAt
     ) {
+        public LiveExecutionPolicyDto(
+                UUID tenantId,
+                UUID environmentId,
+                boolean tenantToggleEnabled,
+                boolean serverConfigEnabled,
+                boolean gcpAdapterEnabled,
+                boolean awsAdapterEnabled,
+                String effectiveMode,
+                String reason,
+                String updatedBy,
+                Instant updatedAt) {
+            this(tenantId, environmentId, tenantToggleEnabled, serverConfigEnabled,
+                    gcpAdapterEnabled, awsAdapterEnabled, false, effectiveMode, reason, updatedBy, updatedAt);
+        }
     }
 
     public record UpdateLiveExecutionPolicyRequest(

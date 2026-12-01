@@ -48,7 +48,13 @@ uacrf:
       azure:
         enabled: ${UACRF_DISCOVERY_AZURE_ENABLED:false}
         subscription-id: ${UACRF_DISCOVERY_AZURE_SUB:unconfigured}
-        auth-mode: ${UACRF_DISCOVERY_AZURE_AUTH_MODE:MANAGED_IDENTITY}
+        auth-mode: ${UACRF_DISCOVERY_AZURE_AUTH_MODE:SERVICE_PRINCIPAL}
+        tenant-id: ${UACRF_DISCOVERY_AZURE_TENANT_ID:}
+        client-id: ${UACRF_DISCOVERY_AZURE_CLIENT_ID:}
+        client-secret: ${UACRF_DISCOVERY_AZURE_CLIENT_SECRET:}
+        credentials-file: ${UACRF_DISCOVERY_AZURE_CREDENTIALS_FILE:}
+        oauth-token-url: ${UACRF_DISCOVERY_AZURE_TOKEN_URL:https://login.microsoftonline.com}
+        arm-base-url: ${UACRF_DISCOVERY_AZURE_ARM_URL:https://management.azure.com}
         endpoint-url: ${UACRF_DISCOVERY_AZURE_ENDPOINT:}
         bearer-token: ${UACRF_DISCOVERY_AZURE_TOKEN:}
       oci:

@@ -3,6 +3,7 @@ package io.uacrf.discovery.service;
 import io.uacrf.contracts.graph.Neo4jOntology;
 import io.uacrf.crypto.CanonicalJson;
 import io.uacrf.discovery.adapter.AwsRuntimeTelemetryPoller;
+import io.uacrf.discovery.adapter.AzureRuntimeTelemetryPoller;
 import io.uacrf.discovery.adapter.CloudInventoryPollerGateway;
 import io.uacrf.discovery.adapter.GcpRuntimeTelemetryPoller;
 import io.uacrf.discovery.adapter.SampleLocalScenarioGenerator;
@@ -29,6 +30,7 @@ public class DiscoveryIngestionService {
     private final CloudInventoryPollerGateway inventoryGateway;
     private final GcpRuntimeTelemetryPoller gcpRuntimePoller;
     private final AwsRuntimeTelemetryPoller awsRuntimePoller;
+    private final AzureRuntimeTelemetryPoller azureRuntimePoller;
     private final PiiPhiScrubber scrubber;
     private final Map<String, TelemetryAdapter> adapters;
     private final RestClient evidenceClient;
@@ -42,6 +44,7 @@ public class DiscoveryIngestionService {
             CloudInventoryPollerGateway inventoryGateway,
             GcpRuntimeTelemetryPoller gcpRuntimePoller,
             AwsRuntimeTelemetryPoller awsRuntimePoller,
+            AzureRuntimeTelemetryPoller azureRuntimePoller,
             PiiPhiScrubber scrubber,
             List<TelemetryAdapter> adapterList,
             @Value("${uacrf.discovery.evidence-base-url}") String evidenceBaseUrl,
@@ -53,6 +56,7 @@ public class DiscoveryIngestionService {
         this.inventoryGateway = inventoryGateway;
         this.gcpRuntimePoller = gcpRuntimePoller;
         this.awsRuntimePoller = awsRuntimePoller;
+        this.azureRuntimePoller = azureRuntimePoller;
         this.scrubber = scrubber;
         this.adapters = adapterList.stream().collect(Collectors.toMap(
                 a -> a.providerKey().toUpperCase(Locale.ROOT), Function.identity(), (a, b) -> a));
@@ -211,6 +215,21 @@ public class DiscoveryIngestionService {
                     "discovery.aws_runtime.polled", result.observations(), Map.of(
                             "provider", "AWS",
                             "region", result.region(),
+                            "metricsCount", result.metricsCount(),
+                            "logsCount", result.logsCount()
+                    ));
+        }
+        return result;
+    }
+
+    @Transactional
+    public AzureRuntimeTelemetryPollResult pollAzureRuntimeTelemetry(AzureRuntimeTelemetryPollRequest req) {
+        var result = azureRuntimePoller.poll(req);
+        if (req.persist()) {
+            persistRuntimeTelemetry(req.tenantId(), req.environmentId(), "AZURE",
+                    "discovery.azure_runtime.polled", result.observations(), Map.of(
+                            "provider", "AZURE",
+                            "subscriptionId", result.subscriptionId(),
                             "metricsCount", result.metricsCount(),
                             "logsCount", result.logsCount()
                     ));
