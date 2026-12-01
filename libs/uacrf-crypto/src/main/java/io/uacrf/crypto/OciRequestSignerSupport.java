@@ -222,11 +222,16 @@ public final class OciRequestSignerSupport {
             throw new IllegalArgumentException("Encrypted OCI private keys with passphrase are not supported directly; export an unencrypted PEM key for UACRF.");
         }
         try {
-            boolean isPkcs1 = pem.contains("RSA PRIVATE " + "KEY");
-            String clean = pem
-                    .replaceAll("-----BEGIN [A-Z0-9 ]+-----", "")
-                    .replaceAll("-----END [A-Z0-9 ]+-----", "")
-                    .replaceAll("\\s+", "");
+            boolean isPkcs1 = pem.contains("-----BEGIN RSA PRIVATE KEY-----");
+            String beginMarker = isPkcs1 ? "-----BEGIN RSA PRIVATE KEY-----" : "-----BEGIN PRIVATE KEY-----";
+            String endMarker = isPkcs1 ? "-----END RSA PRIVATE KEY-----" : "-----END PRIVATE KEY-----";
+            int beginIdx = pem.indexOf(beginMarker);
+            int endIdx = pem.indexOf(endMarker);
+            // Ignore any trailing OCI Console footer metadata (such as OCI_API_KEY after END PRIVATE KEY).
+            String block = (beginIdx >= 0 && endIdx > beginIdx)
+                    ? pem.substring(beginIdx + beginMarker.length(), endIdx)
+                    : pem.replace(beginMarker, "").replace(endMarker, "");
+            String clean = block.replaceAll("\\s+", "");
             byte[] decoded = Base64.getDecoder().decode(clean);
             byte[] pkcs8Bytes = isPkcs1 ? wrapPkcs1InPkcs8(decoded) : decoded;
             return KeyFactory.getInstance("RSA").generatePrivate(new PKCS8EncodedKeySpec(pkcs8Bytes));

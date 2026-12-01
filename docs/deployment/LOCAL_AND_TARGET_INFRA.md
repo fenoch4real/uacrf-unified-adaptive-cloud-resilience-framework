@@ -83,7 +83,7 @@ You do **not** need to install UACRF inside a cloud account to scan that account
 | **GCP** | `cloudasset.googleapis.com/v1` + `monitoring.googleapis.com/v3` + `logging.googleapis.com/v2` | Native `GcpCredentialProvider` (Service Account RS256 JWT + `authorized_user` ADC refresh + explicit bearer token) | **Verified live** (`uacrf-sandbox-123`: Asset Inventory + Cloud Monitoring + Cloud Audit Logs) |
 | **AWS** | `resource-explorer-2.<region>.amazonaws.com/Search` + `monitoring.<region>.amazonaws.com` + `logs.<region>.amazonaws.com` | Native `AwsSigV4SignerSupport` + `AwsCredentialProvider` (`AWS4-HMAC-SHA256`, STS `AssumeRole`, `~/.aws/credentials`, `AWS_*` env) | **Verified live** (`us-west-2` aggregator: Resource Explorer 2 + CloudWatch Metrics `ListMetrics`/`GetMetricData` + CloudWatch Logs `DescribeLogGroups`/`FilterLogEvents`) |
 | **Azure** | `management.azure.com/providers/Microsoft.ResourceGraph/resources` + `Microsoft.Insights/metrics` + Activity Logs | Native `AzureCredentialProvider` (Entra ID `client_credentials` auto-refresh, `~/.config/azure/uacrf-azure-sandbox.json`, `AZURE_*` env, bearer token) | **Verified live** (Entra ID OAuth2 + Azure Resource Graph + Azure Monitor Metrics & Activity Logs) |
-| **OCI** | `query.<region>.oci.oraclecloud.com/20180409/resources` + `telemetry.<region>.oci.oraclecloud.com` + `audit.<region>.oci.oraclecloud.com` | Native `OciRequestSignerSupport` (`Signature version="1"` RSA-SHA256, `~/.oci/config` INI + unencrypted PKCS#8/PKCS#1 PEM, `OCI_*` env, bearer proxy) | Native OCI Request Signature v1 + Search + Monitoring + Audit implemented & mock-verified (`enabled=false` standby until live OCI credentials supplied) |
+| **OCI** | `query.<region>.oci.oraclecloud.com/20180409/resources` + `telemetry.<region>.oci.oraclecloud.com` + `audit.<region>.oci.oraclecloud.com` | Native `OciRequestSignerSupport` (`Signature version="1"` RSA-SHA256, `~/.oci/config` INI + unencrypted PKCS#8/PKCS#1 PEM, `OCI_*` env, bearer proxy) | **Verified live** (`us-sanjose-1` tenancy: OCI Resource Search + PII-scrubbed IAM/Policy normalization + OCI Audit Events; Monitoring metrics mock-verified) |
 | **OTel** | `http://otel-collector:4318` | `OtelReceiverAdapter` + [otel-collector-config.yaml](../../infra/otel/otel-collector-config.yaml) | Local OTLP collector runs debug pipeline; HTTP forwarding into `/v1/telemetry/events` optional next step |
 
 ---
@@ -275,7 +275,7 @@ Then flip the tenant live-mode toggle ON in UX01 (`/recover`) or via `POST /v1/r
 
 ---
 
-### 4.4 Oracle Cloud Infrastructure (OCI) — GUI Console & CLI API-Key Setup (`S03` & Toggle-Gated `S11`)
+### 4.4 Oracle Cloud Infrastructure (OCI) — GUI Console & CLI API-Key Setup (`Verified Live` for `S03`)
 
 #### Option A: OCI Console Web GUI (Recommended for First Local Test)
 1. **Collect Tenancy & Compartment OCIDs:** Open **OCI Console -> Governance & Administration -> Tenancy details** (copy your **Tenancy OCID** and home **Region**, e.g. `us-ashburn-1` or `us-phoenix-1`), and note your sandbox **Compartment OCID** under **Identity & Security -> Compartments**.

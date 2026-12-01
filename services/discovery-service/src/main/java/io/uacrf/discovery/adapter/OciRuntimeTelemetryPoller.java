@@ -38,6 +38,8 @@ public class OciRuntimeTelemetryPoller {
     private final boolean enabled;
     private final String defaultRegion;
     private final String defaultCompartmentOcid;
+    private final boolean telemetryUrlOverridden;
+    private final boolean auditUrlOverridden;
     private final String telemetryBaseUrl;
     private final String auditBaseUrl;
     private RestClient restClient;
@@ -57,10 +59,12 @@ public class OciRuntimeTelemetryPoller {
         this.enabled = enabled;
         this.defaultRegion = defaultRegion;
         this.defaultCompartmentOcid = !isBlank(compartmentOcid) ? compartmentOcid.trim() : defaultTenancyOcid;
-        this.telemetryBaseUrl = stripTrailingSlash(isBlank(telemetryBaseUrl)
-                ? "https://telemetry." + defaultRegion + ".oci.oraclecloud.com" : telemetryBaseUrl);
-        this.auditBaseUrl = stripTrailingSlash(isBlank(auditBaseUrl)
-                ? "https://audit." + defaultRegion + ".oci.oraclecloud.com" : auditBaseUrl);
+        this.telemetryUrlOverridden = !isBlank(telemetryBaseUrl);
+        this.auditUrlOverridden = !isBlank(auditBaseUrl);
+        this.telemetryBaseUrl = stripTrailingSlash(this.telemetryUrlOverridden
+                ? telemetryBaseUrl : "https://telemetry." + defaultRegion + ".oci.oraclecloud.com");
+        this.auditBaseUrl = stripTrailingSlash(this.auditUrlOverridden
+                ? auditBaseUrl : "https://audit." + defaultRegion + ".oci.oraclecloud.com");
         this.restClient = RestClient.create();
     }
 
@@ -80,12 +84,16 @@ public class OciRuntimeTelemetryPoller {
                     "Read-only OCI Request Signature v1 or proxy credentials are not configured.");
         }
         String region = isBlank(req.region()) ? (!isBlank(creds.region()) ? creds.region() : defaultRegion) : req.region().trim();
+        String effectiveTelemetryBase = telemetryUrlOverridden ? telemetryBaseUrl
+                : "https://telemetry." + region + ".oci.oraclecloud.com";
+        String effectiveAuditBase = auditUrlOverridden ? auditBaseUrl
+                : "https://audit." + region + ".oci.oraclecloud.com";
         String compartment = !isBlank(req.compartmentOcid())
                 ? req.compartmentOcid().trim()
                 : (!isBlank(creds.effectiveCompartmentOcid()) ? creds.effectiveCompartmentOcid() : defaultCompartmentOcid);
 
-        validateSafeHost(telemetryBaseUrl);
-        validateSafeHost(auditBaseUrl);
+        validateSafeHost(effectiveTelemetryBase);
+        validateSafeHost(effectiveAuditBase);
 
         int windowMinutes = req.windowMinutes() != null && req.windowMinutes() > 0 ? req.windowMinutes() : 60;
         boolean includeMetrics = req.includeMetrics() == null || req.includeMetrics();
@@ -99,7 +107,7 @@ public class OciRuntimeTelemetryPoller {
         if (includeMetrics) {
             try {
                 List<ObservationDto> metricObs = fetchOciMetrics(
-                        req.tenantId(), req.environmentId(), region, compartment, creds, bearer, windowMinutes);
+                        req.tenantId(), req.environmentId(), region, compartment, effectiveTelemetryBase, creds, bearer, windowMinutes);
                 metricsCount = metricObs.size();
                 observations.addAll(metricObs);
             } catch (org.springframework.web.client.HttpClientErrorException ex) {
@@ -114,7 +122,7 @@ public class OciRuntimeTelemetryPoller {
         if (includeLogs) {
             try {
                 List<ObservationDto> auditObs = fetchOciAuditEvents(
-                        req.tenantId(), req.environmentId(), region, compartment, creds, bearer, windowMinutes);
+                        req.tenantId(), req.environmentId(), region, compartment, effectiveAuditBase, creds, bearer, windowMinutes);
                 logsCount = auditObs.size();
                 observations.addAll(auditObs);
             } catch (org.springframework.web.client.HttpClientErrorException ex) {
@@ -136,12 +144,12 @@ public class OciRuntimeTelemetryPoller {
     }
 
     private List<ObservationDto> fetchOciMetrics(
-            UUID tenantId, UUID envId, String region, String compartmentId,
+            UUID tenantId, UUID envId, String region, String compartmentId, String baseUrl,
             OciCredentials creds, String bearer, int windowMinutes) {
         if (isBlank(compartmentId) || "unconfigured".equalsIgnoreCase(compartmentId)) {
             return List.of();
         }
-        List<MetricDef> defs = listActiveMetrics(compartmentId, creds, bearer);
+        List<MetricDef> defs = listActiveMetrics(compartmentId, baseUrl, creds, bearer);
         if (defs.isEmpty()) {
             defs = List.of(new MetricDef("oci_computeagent", "CpuUtilization"));
         }
@@ -152,7 +160,7 @@ public class OciRuntimeTelemetryPoller {
         String endIso = DateTimeFormatter.ISO_INSTANT.format(end);
 
         List<ObservationDto> out = new ArrayList<>();
-        URI uri = URI.create(telemetryBaseUrl + "/20180401/metrics/actions/summarizeMetricsData?compartmentId="
+        URI uri = URI.create(baseUrl + "/20180401/metrics/actions/summarizeMetricsData?compartmentId="
                 + urlEnc(compartmentId));
         for (MetricDef def : defs.stream().limit(5).toList()) {
             try {
@@ -178,9 +186,9 @@ public class OciRuntimeTelemetryPoller {
         return out;
     }
 
-    private List<MetricDef> listActiveMetrics(String compartmentId, OciCredentials creds, String bearer) {
+    private List<MetricDef> listActiveMetrics(String compartmentId, String baseUrl, OciCredentials creds, String bearer) {
         try {
-            URI uri = URI.create(telemetryBaseUrl + "/20180401/metrics/actions/listMetrics?compartmentId="
+            URI uri = URI.create(baseUrl + "/20180401/metrics/actions/listMetrics?compartmentId="
                     + urlEnc(compartmentId) + "&limit=10");
             String jsonBody = "{}";
             byte[] bodyBytes = jsonBody.getBytes(StandardCharsets.UTF_8);
@@ -242,27 +250,27 @@ public class OciRuntimeTelemetryPoller {
     }
 
     private List<ObservationDto> fetchOciAuditEvents(
-            UUID tenantId, UUID envId, String region, String compartmentId,
+            UUID tenantId, UUID envId, String region, String compartmentId, String baseUrl,
             OciCredentials creds, String bearer, int windowMinutes) {
         if (isBlank(compartmentId) || "unconfigured".equalsIgnoreCase(compartmentId)) {
             return List.of();
         }
-        List<ObservationDto> windowed = queryAuditWindow(tenantId, envId, region, compartmentId, creds, bearer, windowMinutes);
+        List<ObservationDto> windowed = queryAuditWindow(tenantId, envId, region, compartmentId, baseUrl, creds, bearer, windowMinutes);
         if (!windowed.isEmpty()) {
             return windowed;
         }
         if (windowMinutes < 14 * 24 * 60) {
-            return queryAuditWindow(tenantId, envId, region, compartmentId, creds, bearer, 14 * 24 * 60);
+            return queryAuditWindow(tenantId, envId, region, compartmentId, baseUrl, creds, bearer, 14 * 24 * 60);
         }
         return windowed;
     }
 
     private List<ObservationDto> queryAuditWindow(
-            UUID tenantId, UUID envId, String region, String compartmentId,
+            UUID tenantId, UUID envId, String region, String compartmentId, String baseUrl,
             OciCredentials creds, String bearer, int windowMinutes) {
         Instant end = Instant.now().truncatedTo(ChronoUnit.SECONDS);
         Instant start = end.minus(windowMinutes, ChronoUnit.MINUTES);
-        URI uri = URI.create(auditBaseUrl + "/20190901/auditEvents?compartmentId=" + urlEnc(compartmentId)
+        URI uri = URI.create(baseUrl + "/20190901/auditEvents?compartmentId=" + urlEnc(compartmentId)
                 + "&startTime=" + urlEnc(DateTimeFormatter.ISO_INSTANT.format(start))
                 + "&endTime=" + urlEnc(DateTimeFormatter.ISO_INSTANT.format(end)));
         var spec = restClient.get().uri(uri);
