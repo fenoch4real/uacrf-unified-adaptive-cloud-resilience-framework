@@ -129,7 +129,7 @@ public class AzureRuntimeTelemetryPoller {
             return List.of();
         }
 
-        Instant end = Instant.now();
+        Instant end = Instant.now().truncatedTo(ChronoUnit.SECONDS);
         Instant start = end.minus(windowMinutes, ChronoUnit.MINUTES);
         String timespan = DateTimeFormatter.ISO_INSTANT.format(start) + "/" + DateTimeFormatter.ISO_INSTANT.format(end);
 
@@ -144,12 +144,12 @@ public class AzureRuntimeTelemetryPoller {
                     continue;
                 }
                 String metricList = String.join(",", metricNames.subList(0, Math.min(3, metricNames.size())));
-                String url = armBaseUrl + armPath
+                URI uri = URI.create(armBaseUrl + armPath
                         + "/providers/Microsoft.Insights/metrics?api-version=2023-10-01"
                         + "&timespan=" + urlEnc(timespan)
                         + "&metricnames=" + urlEnc(metricList)
-                        + "&aggregation=Average,Total";
-                String raw = restClient.get().uri(url)
+                        + "&aggregation=Average,Total");
+                String raw = restClient.get().uri(uri)
                         .header(HttpHeaders.AUTHORIZATION, "Bearer " + token)
                         .retrieve().body(String.class);
                 collected.addAll(parseAzureMetrics(tenantId, envId, armPath, raw));
@@ -277,12 +277,14 @@ public class AzureRuntimeTelemetryPoller {
 
     private List<ObservationDto> queryActivityLogWindow(
             UUID tenantId, UUID envId, String subscriptionId, String token, int windowMinutes) {
-        Instant start = Instant.now().minus(windowMinutes, ChronoUnit.MINUTES);
-        String filter = "eventTimestamp ge '" + DateTimeFormatter.ISO_INSTANT.format(start) + "'";
-        String url = armBaseUrl + "/subscriptions/" + urlEnc(subscriptionId)
+        Instant end = Instant.now().truncatedTo(ChronoUnit.SECONDS);
+        Instant start = end.minus(windowMinutes, ChronoUnit.MINUTES);
+        String filter = "eventTimestamp ge '" + DateTimeFormatter.ISO_INSTANT.format(start)
+                + "' and eventTimestamp le '" + DateTimeFormatter.ISO_INSTANT.format(end) + "'";
+        URI uri = URI.create(armBaseUrl + "/subscriptions/" + urlEnc(subscriptionId)
                 + "/providers/Microsoft.Insights/eventtypes/management/values?api-version=2015-04-01"
-                + "&$filter=" + urlEnc(filter) + "&$top=25";
-        String raw = restClient.get().uri(url)
+                + "&$filter=" + urlEnc(filter) + "&$top=25");
+        String raw = restClient.get().uri(uri)
                 .header(HttpHeaders.AUTHORIZATION, "Bearer " + token)
                 .retrieve().body(String.class);
         return parseActivityLogs(tenantId, envId, subscriptionId, raw);
