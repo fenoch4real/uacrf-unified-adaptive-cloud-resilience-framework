@@ -70,7 +70,7 @@
                     </dl>
 
                     <form th:action="@{'/assess/' + ${assessment['assessmentId']} + '/reviews'}" method="post" class="d-grid gap-2 mb-3">
-                        <select name="reviewType" class="form-select form-select-sm">
+                        <select name="reviewType" aria-label="Assessment review type" class="form-select form-select-sm">
                             <option value="TECHNICAL">Technical Review (Service Owner)</option>
                             <option value="INDEPENDENT">Independent Review (Distinct Reviewer)</option>
                         </select>

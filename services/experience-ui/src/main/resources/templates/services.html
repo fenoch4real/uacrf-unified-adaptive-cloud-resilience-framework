@@ -30,12 +30,12 @@
             <div class="uacrf-card">
                 <h2 class="h5 fw-bold mb-3">Register service</h2>
                 <form th:action="@{/services}" method="post" class="d-grid gap-2">
-                    <input name="name" class="form-control" placeholder="Service name (e.g., checkout)" required>
-                    <input name="domain" class="form-control" placeholder="Domain (e.g., payments)" required>
-                    <select name="criticality" class="form-select">
+                    <input name="name" aria-label="Service name" class="form-control" placeholder="Service name (e.g., checkout)" required>
+                    <input name="domain" aria-label="Service domain" class="form-control" placeholder="Domain (e.g., payments)" required>
+                    <select name="criticality" aria-label="Service criticality" class="form-select">
                         <option value="P0">P0</option><option value="P1">P1</option><option value="P2">P2</option><option value="P3">P3</option>
                     </select>
-                    <select name="ownerId" class="form-select" required>
+                    <select name="ownerId" aria-label="Service owner" class="form-select" required>
                         <option th:each="o : ${owners}" th:value="${o['principalId']}" th:text="${o['displayName']}"></option>
                         <option th:if="${#lists.isEmpty(owners)}" th:value="${actorId}" th:text="${actorName}"></option>
                     </select>

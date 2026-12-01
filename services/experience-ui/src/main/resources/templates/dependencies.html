@@ -20,16 +20,16 @@
     <form method="get" th:action="@{/dependencies}" class="uacrf-card mb-4 py-3">
         <div class="row g-3 align-items-end">
             <div class="col-md-4">
-                <label class="form-label small fw-semibold mb-1">Focus service</label>
-                <select name="focus" class="form-select form-select-sm" onchange="this.form.submit()">
+                <label for="depFocusSelect" class="form-label small fw-semibold mb-1">Focus service</label>
+                <select id="depFocusSelect" name="focus" class="form-select form-select-sm" onchange="this.form.submit()">
                     <option value="urn:uacrf:svc:checkout" th:selected="${focus == 'urn:uacrf:svc:checkout'}">Checkout</option>
                     <option value="urn:uacrf:svc:payment" th:selected="${focus == 'urn:uacrf:svc:payment'}">Payment</option>
                     <option value="" th:selected="${focus == ''}">All Services</option>
                 </select>
             </div>
             <div class="col-md-3">
-                <label class="form-label small fw-semibold mb-1">Traversal depth</label>
-                <select name="depth" class="form-select form-select-sm" onchange="this.form.submit()">
+                <label for="depDepthSelect" class="form-label small fw-semibold mb-1">Traversal depth</label>
+                <select id="depDepthSelect" name="depth" class="form-select form-select-sm" onchange="this.form.submit()">
                     <option value="1" th:selected="${depth == 1}">Depth 1</option>
                     <option value="2" th:selected="${depth == 2}">Depth 2</option>
                     <option value="3" th:selected="${depth == 3}">Depth 3</option>

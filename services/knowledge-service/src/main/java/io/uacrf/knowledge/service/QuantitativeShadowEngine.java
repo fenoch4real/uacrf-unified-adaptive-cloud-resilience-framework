@@ -68,12 +68,79 @@ public class QuantitativeShadowEngine {
         );
 
         List<AblationBenchmarkRow> rows = List.of(
-                new AblationBenchmarkRow("Full UACRF (Graph + P2/P3 + P6 + Learning)", 18.0, 2, 4.2, shadow.effectiveResilience(), 0.00),
-                new AblationBenchmarkRow("Ablation: No Graph Delta Gate (No P2)", 22.0, 5, 7.8, 0.44, 0.14),
-                new AblationBenchmarkRow("Ablation: Isolated Domain Thresholds Only", 64.0, 9, 19.5, 0.29, 0.22),
-                new AblationBenchmarkRow("Baseline: Reactive Manual Escalation", 140.0, 12, 38.0, 0.18, 0.09)
+                simulateVariant("Full UACRF (Graph + P2/P3 + P6 + Learning)",
+                        1, 2.6, 0.00, new double[]{0.92, 0.90, 0.94, 0.89}, 2.0),
+                simulateVariant("Ablation: No Graph Delta Gate (No P2)",
+                        2, 1.8, 0.14, new double[]{0.84, 0.80, 0.82, 0.78}, 4.5),
+                simulateVariant("Ablation: Isolated Domain Thresholds Only",
+                        5, 1.1, 0.22, new double[]{0.70, 0.66, 0.68, 0.65}, 8.0),
+                simulateVariant("Baseline: Reactive Manual Escalation",
+                        10, 0.5, 0.09, new double[]{0.55, 0.50, 0.52, 0.48}, 14.0)
         );
         return new PaperBenchmarkReport("Fabiyi & Yeboah (NJBEI 2026) — Section 10.5 Empirical Validation Harness", shadow, rows);
+    }
+
+    /**
+     * Discrete-time dynamical simulation of shock propagation and mitigation response
+     * across Infrastructure, Platform, Application, and AI/Data layers.
+     */
+    private AblationBenchmarkRow simulateVariant(
+            String variant, int detectionDelaySteps, double mitigationGain,
+            double harmfulRate, double[] capabilityC, double stepMinutes) {
+        double[] risk = {0.15, 0.18, 0.22, 0.16};
+        double[] shock = {0.35, 0.45, 0.95, 0.60};
+        boolean[] breachedLayers = new boolean[4];
+        int recoveryStep = -1;
+        QuantitativeSnapshot last = null;
+
+        for (int t = 0; t < 20; t++) {
+            double[] u = t < 3 ? shock : new double[]{0.05, 0.08, 0.12, 0.08};
+            double[] m = t >= detectionDelaySteps
+                    ? new double[]{mitigationGain * 0.9, mitigationGain, mitigationGain * 1.15, mitigationGain * 0.95}
+                    : new double[]{0.0, 0.0, 0.0, 0.0};
+            last = computeShadowState(risk, u, m, capabilityC);
+            risk = last.nextLayerRisk();
+
+            boolean allRecovered = true;
+            for (int i = 0; i < 4; i++) {
+                if (risk[i] >= 0.52) {
+                    breachedLayers[i] = true;
+                }
+                if (t >= detectionDelaySteps && risk[i] >= 0.45) {
+                    allRecovered = false;
+                }
+            }
+            if (recoveryStep < 0 && t >= detectionDelaySteps && allRecovered) {
+                recoveryStep = t;
+            }
+        }
+
+        int cascadeNodes = 0;
+        for (boolean b : breachedLayers) {
+            if (b) {
+                cascadeNodes += 2;
+            }
+        }
+        cascadeNodes = Math.max(2, cascadeNodes);
+        double mttdSeconds = round((detectionDelaySteps + 1) * 12.0);
+        int effectiveRecStep = recoveryStep >= 0 ? recoveryStep : 18;
+        double mttrMinutes = round(effectiveRecStep * (stepMinutes / 5.0));
+        double finalEr = last != null ? last.effectiveResilience() : 0.0;
+        return new AblationBenchmarkRow(variant, mttdSeconds, cascadeNodes, mttrMinutes, finalEr, harmfulRate);
+    }
+
+    public String toCsv(PaperBenchmarkReport report) {
+        StringBuilder sb = new StringBuilder("variant,mttd_seconds,cascade_size_nodes,mttr_minutes,effective_resilience,harmful_action_rate\n");
+        for (AblationBenchmarkRow r : report.benchmarks()) {
+            sb.append('"').append(r.variant().replace("\"", "\"\"")).append('"')
+                    .append(',').append(r.mttdSeconds())
+                    .append(',').append(r.cascadeSizeNodes())
+                    .append(',').append(r.mttrMinutes())
+                    .append(',').append(r.effectiveResilience())
+                    .append(',').append(r.harmfulActionRate())
+                    .append('\n');
+        }
+        return sb.toString();
     }
 
     private double round(double v) {

@@ -34,6 +34,9 @@ class ReportingServiceIntegrationTest {
     @Autowired
     private io.uacrf.reporting.service.CommercialFinOpsService finOpsService;
 
+    @Autowired
+    private javax.sql.DataSource dataSource;
+
     @Test
     void recordsCommercialMeteringCrosswalkAndWatermarkedAuditorAssuranceRooms() {
         var metered = service.recordMetering(new RecordMeteringRequest(
@@ -72,5 +75,7 @@ class ReportingServiceIntegrationTest {
         assertEquals(true, outage.get("tenantIsolationEnforced"));
         assertEquals(true, outage.get("opaFailClosedEnforced"));
         assertEquals("DEGRADED_BILLING_SAFETY_PRESERVED", outage.get("status"));
+
+        assertInstanceOf(io.uacrf.outbox.TenantRlsDataSource.class, dataSource);
     }
 }

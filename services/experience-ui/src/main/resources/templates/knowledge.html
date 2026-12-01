@@ -39,7 +39,7 @@
                               th:text="${l['status']}"></span>
                     </div>
                     <form th:if="${l['status'] != 'CLOSED'}" th:action="@{'/knowledge/learning/' + ${l['learningId']} + '/close'}" method="post" class="d-flex gap-2 mt-2">
-                        <input name="verificationDigest" class="form-control form-control-sm" placeholder="Verified artifact SHA-256 (required)">
+                        <input name="verificationDigest" aria-label="Verified artifact SHA-256 digest" class="form-control form-control-sm" placeholder="Verified artifact SHA-256 (required)">
                         <button type="submit" class="btn btn-sm btn-outline-primary">Close</button>
                     </form>
                 </div>

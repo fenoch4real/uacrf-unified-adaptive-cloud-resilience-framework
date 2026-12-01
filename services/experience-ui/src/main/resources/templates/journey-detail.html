@@ -40,9 +40,9 @@
                         </tbody>
                     </table>
                     <form th:action="@{/journeys/{id}/steps(id=${detail['journey']['journeyId']})}" method="post" class="row g-2">
-                        <div class="col-2"><input name="sequenceNum" type="number" min="1" class="form-control form-control-sm" placeholder="#" required></div>
-                        <div class="col-4"><input name="name" class="form-control form-control-sm" placeholder="Step name" required></div>
-                        <div class="col-4"><input name="successCondition" class="form-control form-control-sm" placeholder="Success condition" required></div>
+                        <div class="col-2"><input name="sequenceNum" aria-label="Step sequence number" type="number" min="1" class="form-control form-control-sm" placeholder="#" required></div>
+                        <div class="col-4"><input name="name" aria-label="Step name" class="form-control form-control-sm" placeholder="Step name" required></div>
+                        <div class="col-4"><input name="successCondition" aria-label="Step success condition" class="form-control form-control-sm" placeholder="Success condition" required></div>
                         <div class="col-2"><button class="btn btn-sm btn-outline-primary w-100" type="submit">Add step</button></div>
                     </form>
                 </div>
@@ -62,13 +62,13 @@
                     </table>
                     <form th:action="@{/journeys/{id}/capabilities(id=${detail['journey']['journeyId']})}" method="post" class="row g-2">
                         <div class="col-md-3">
-                            <select name="capabilityKind" class="form-select form-select-sm">
+                            <select name="capabilityKind" aria-label="Capability kind" class="form-select form-select-sm">
                                 <option value="SERVICE">SERVICE</option>
                                 <option value="AGENT">AGENT</option>
                             </select>
                         </div>
                         <div class="col-md-4">
-                            <select name="targetId" class="form-select form-select-sm" required>
+                            <select name="targetId" aria-label="Supporting capability target" class="form-select form-select-sm" required>
                                 <optgroup label="Services">
                                     <option th:each="svc : ${services}" th:value="${svc['serviceId']}" th:text="${svc['name']}"></option>
                                 </optgroup>
@@ -78,14 +78,14 @@
                             </select>
                         </div>
                         <div class="col-md-2">
-                            <select name="participationCriticality" class="form-select form-select-sm">
+                            <select name="participationCriticality" aria-label="Participation criticality" class="form-select form-select-sm">
                                 <option value="REQUIRED">REQUIRED</option>
                                 <option value="OPTIONAL">OPTIONAL</option>
                                 <option value="UNKNOWN">UNKNOWN</option>
                             </select>
                         </div>
                         <div class="col-md-3">
-                            <input name="rationale" class="form-control form-control-sm" placeholder="Rationale" required>
+                            <input name="rationale" aria-label="Capability rationale" class="form-control form-control-sm" placeholder="Rationale" required>
                         </div>
                         <div class="col-12 text-end">
                             <button class="btn btn-sm btn-outline-primary" type="submit">Link capability</button>
@@ -98,23 +98,23 @@
                 <div class="uacrf-card">
                     <h2 class="h5 fw-bold mb-3">Business impact profile</h2>
                     <form th:action="@{/journeys/{id}/impact-profile(id=${detail['journey']['journeyId']})}" method="post" class="d-grid gap-2 mb-3">
-                        <input name="impactIfUnavailable" class="form-control form-control-sm" placeholder="Impact if unavailable" required
+                        <input name="impactIfUnavailable" aria-label="Impact if unavailable" class="form-control form-control-sm" placeholder="Impact if unavailable" required
                                th:value="${detail['latestImpactProfile'] != null ? detail['latestImpactProfile']['impactIfUnavailable'] : ''}">
-                        <input name="affectedPopulation" class="form-control form-control-sm" placeholder="Affected customer segment" required
+                        <input name="affectedPopulation" aria-label="Affected customer segment" class="form-control form-control-sm" placeholder="Affected customer segment" required
                                th:value="${detail['latestImpactProfile'] != null ? detail['latestImpactProfile']['affectedPopulation'] : ''}">
                         <div class="row g-2">
                             <div class="col-5">
-                                <select name="criticalityAssessment" class="form-select form-select-sm">
+                                <select name="criticalityAssessment" aria-label="Criticality assessment" class="form-select form-select-sm">
                                     <option value="P0">P0</option><option value="P1">P1</option>
                                     <option value="P2">P2</option><option value="P3">P3</option>
                                     <option value="UNKNOWN">UNKNOWN</option>
                                 </select>
                             </div>
-                            <div class="col-3"><input name="businessToleranceValue" type="number" class="form-control form-control-sm" placeholder="Tolerance"></div>
-                            <div class="col-4"><input name="businessToleranceUnit" class="form-control form-control-sm" placeholder="MINUTES"></div>
+                            <div class="col-3"><input name="businessToleranceValue" aria-label="Business tolerance value" type="number" class="form-control form-control-sm" placeholder="Tolerance"></div>
+                            <div class="col-4"><input name="businessToleranceUnit" aria-label="Business tolerance unit" class="form-control form-control-sm" placeholder="MINUTES"></div>
                         </div>
-                        <input name="businessToleranceBasis" class="form-control form-control-sm" placeholder="Tolerance basis">
-                        <input name="rationale" class="form-control form-control-sm" placeholder="Owner rationale" required>
+                        <input name="businessToleranceBasis" aria-label="Tolerance basis" class="form-control form-control-sm" placeholder="Tolerance basis">
+                        <input name="rationale" aria-label="Owner rationale" class="form-control form-control-sm" placeholder="Owner rationale" required>
                         <button class="btn btn-sm btn-primary" type="submit">Save new profile draft</button>
                     </form>
 
@@ -131,7 +131,7 @@
                         <form th:if="${detail['latestImpactProfile']['assessmentStatus'] == 'SUBMITTED'}"
                               th:action="@{/journeys/{id}/impact-profiles/{rev}/review(id=${detail['journey']['journeyId']},rev=${detail['latestImpactProfile']['revision']})}"
                               method="post" class="d-grid gap-2">
-                            <input name="reason" class="form-control form-control-sm" placeholder="Independent reviewer rationale" required>
+                            <input name="reason" aria-label="Independent reviewer rationale" class="form-control form-control-sm" placeholder="Independent reviewer rationale" required>
                             <div class="d-flex gap-2">
                                 <button name="decision" value="APPROVE" class="btn btn-sm btn-success flex-grow-1" type="submit">Approve (distinct reviewer)</button>
                                 <button name="decision" value="REJECT" class="btn btn-sm btn-outline-danger" type="submit">Reject</button>

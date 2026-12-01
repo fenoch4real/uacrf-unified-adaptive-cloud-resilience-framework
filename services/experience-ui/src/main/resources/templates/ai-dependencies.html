@@ -53,14 +53,14 @@
                 </ul>
                 <form th:action="@{/ai-dependencies/aspects}" method="post" class="d-grid gap-2">
                     <input type="hidden" name="serviceCanonicalId" th:value="${serviceCanonicalId}">
-                    <select name="aspectKey" class="form-select form-select-sm">
+                    <select name="aspectKey" aria-label="AI dependency evidence aspect" class="form-select form-select-sm">
                         <option value="model_quality">Model quality</option>
                         <option value="subgroup_safety">Subgroup safety</option>
                         <option value="fallback_capacity">Fallback capacity</option>
                         <option value="feature_freshness">Feature freshness</option>
                     </select>
-                    <input name="currentValue" class="form-control form-control-sm" placeholder="Observed metric (e.g., F1 0.94, parity delta 0.02)" required>
-                    <select name="sourceKind" class="form-select form-select-sm">
+                    <input name="currentValue" aria-label="Observed AI metric" class="form-control form-control-sm" placeholder="Observed metric (e.g., F1 0.94, parity delta 0.02)" required>
+                    <select name="sourceKind" aria-label="Evidence source kind" class="form-select form-select-sm">
                         <option value="EMPIRICAL_TEST">Empirical verification / test</option>
                         <option value="KNOWLEDGE_DOC">Knowledge doc (No-Synthetic-Fallback test)</option>
                     </select>

@@ -54,13 +54,13 @@
                 <h2 class="h5 fw-bold mb-3">Attach or verify evidence</h2>
                 <form th:action="@{'/evidence/packages/' + ${activePackage['packageId']} + '/items'}" method="post" class="d-grid gap-2">
                     <input type="hidden" name="graphRevision" th:value="${activePackage['graphRevision']}">
-                    <label class="small fw-semibold">Evidence item</label>
-                    <select name="itemKey" class="form-select form-select-sm">
+                    <label for="evItemKey" class="small fw-semibold">Evidence item</label>
+                    <select id="evItemKey" name="itemKey" class="form-select form-select-sm">
                         <option value="e2e_transaction_probe">End-to-end transaction probe</option>
                         <option value="rollback_compatibility">Rollback compatibility check</option>
                     </select>
-                    <label class="small fw-semibold">Source kind</label>
-                    <select name="sourceKind" class="form-select form-select-sm">
+                    <label for="evSourceKind" class="small fw-semibold">Source kind</label>
+                    <select id="evSourceKind" name="sourceKind" class="form-select form-select-sm">
                         <option value="TRANSACTION_PROBE">Empirical Transaction Probe (Qualifies)</option>
                         <option value="COMPATIBILITY_CHECK">Owner Compatibility Check (Qualifies)</option>
                         <option value="KNOWLEDGE_DOC">Runbook / Advisory Summary (Rejected by No-Synthetic-Fallback)</option>

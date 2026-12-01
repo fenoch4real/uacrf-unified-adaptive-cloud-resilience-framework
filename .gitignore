@@ -33,4 +33,6 @@ private docs/
 node_modules/
 e2e/test-results/
 e2e/playwright-report/
+infra/e2e/test-results/
+infra/e2e/playwright-report/
 artifacts/

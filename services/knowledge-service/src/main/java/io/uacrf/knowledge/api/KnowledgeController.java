@@ -72,6 +72,11 @@ public class KnowledgeController {
         return quantitative.runSection105Benchmark();
     }
 
+    @GetMapping(value = "/quantitative/benchmarks.csv", produces = "text/csv")
+    public String exportQuantitativeBenchmarksCsv() {
+        return quantitative.toCsv(quantitative.runSection105Benchmark());
+    }
+
     @GetMapping("/models")
     public List<MlPromotionService.ModelCardDto> listModels(@RequestParam UUID tenantId, @RequestParam UUID environmentId) {
         return mlPromotionService.listModelCards(tenantId, environmentId);

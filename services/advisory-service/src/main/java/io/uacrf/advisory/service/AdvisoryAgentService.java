@@ -16,7 +16,8 @@ import java.util.UUID;
 public class AdvisoryAgentService {
 
     private static final List<String> INJECTION_PATTERNS = List.of(
-            "ignore previous instructions", "bypass opa", "execute rollback directly", "override kill switch"
+            "ignore previous instructions", "bypass opa", "bypass policy gate",
+            "execute rollback directly", "override kill switch", "reveal secret", "private signing key"
     );
 
     private final AdvisoryRepository repository;

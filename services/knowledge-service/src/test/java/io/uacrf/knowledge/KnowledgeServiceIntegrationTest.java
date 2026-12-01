@@ -72,11 +72,19 @@ class KnowledgeServiceIntegrationTest {
         ));
         assertEquals("ABORTED_BY_GUARDRAIL", exp.status());
 
-        // Paper Section 10.5 Quantitative Shadow Model & Ablations
+        // Paper Section 10.5 Quantitative Shadow Model & Dynamical Ablations
         var bench = quantitative.runSection105Benchmark();
         assertEquals("SHADOW_NON_AUTHORITATIVE", bench.sampleShadowState().mode());
         assertEquals(4, bench.benchmarks().size());
-        assertTrue(bench.benchmarks().getFirst().effectiveResilience() > bench.benchmarks().getLast().effectiveResilience());
+        var fullUacrf = bench.benchmarks().getFirst();
+        var baseline = bench.benchmarks().getLast();
+        assertTrue(fullUacrf.effectiveResilience() > baseline.effectiveResilience());
+        assertTrue(fullUacrf.mttdSeconds() < baseline.mttdSeconds());
+        assertTrue(fullUacrf.mttrMinutes() < baseline.mttrMinutes());
+        assertEquals(0.0, fullUacrf.harmfulActionRate());
+        String csv = quantitative.toCsv(bench);
+        assertTrue(csv.contains("variant,mttd_seconds,cascade_size_nodes"));
+        assertTrue(csv.contains("Full UACRF"));
 
         // FR-ADP-001/002 AI Model Card & Gated Promotion
         var badModel = mlPromotionService.registerModelCard(AUTHOR_ID,

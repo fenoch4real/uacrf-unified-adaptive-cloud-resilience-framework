@@ -4,8 +4,17 @@
   --uacrf-canvas-bg: #f5f7fb;
   --uacrf-card-border: #e2e8f0;
   --uacrf-text-primary: #0f172a;
-  --uacrf-text-muted: #64748b;
+  --uacrf-text-muted: #475569;
   --uacrf-accent: #0f4c81;
+  --bs-secondary-color: #475569;
+}
+
+.text-secondary {
+  color: #475569 !important;
+}
+
+.text-warning {
+  color: #92400e !important;
 }
 
 body {
@@ -41,7 +50,7 @@ body {
   font-size: 0.7rem;
   text-transform: uppercase;
   letter-spacing: 0.08em;
-  color: #64748b;
+  color: #cbd5e1;
   padding: 0.85rem 0.75rem 0.35rem;
   font-weight: 600;
 }

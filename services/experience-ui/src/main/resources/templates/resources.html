@@ -29,8 +29,8 @@
             <div class="uacrf-card">
                 <h2 class="h5 fw-bold mb-3">Register shared resource</h2>
                 <form th:action="@{/resources}" method="post" class="d-grid gap-2">
-                    <input name="name" class="form-control" placeholder="Resource name" required>
-                    <select name="assetKind" class="form-select">
+                    <input name="name" aria-label="Resource name" class="form-control" placeholder="Resource name" required>
+                    <select name="assetKind" aria-label="Asset kind" class="form-select">
                         <option value="MODEL">MODEL</option>
                         <option value="KNOWLEDGE_BASE">KNOWLEDGE_BASE</option>
                         <option value="TOOL">TOOL</option>
@@ -38,12 +38,12 @@
                         <option value="IDENTITY">IDENTITY</option>
                         <option value="RUNTIME">RUNTIME</option>
                     </select>
-                    <select name="classification" class="form-select">
+                    <select name="classification" aria-label="Data classification" class="form-select">
                         <option value="INTERNAL">INTERNAL</option>
                         <option value="PUBLIC">PUBLIC</option>
                         <option value="RESTRICTED">RESTRICTED</option>
                     </select>
-                    <select name="ownerId" class="form-select" required>
+                    <select name="ownerId" aria-label="Resource owner" class="form-select" required>
                         <option th:each="o : ${owners}" th:value="${o['principalId']}" th:text="${o['displayName']}"></option>
                         <option th:if="${#lists.isEmpty(owners)}" th:value="${actorId}" th:text="${actorName}"></option>
                     </select>

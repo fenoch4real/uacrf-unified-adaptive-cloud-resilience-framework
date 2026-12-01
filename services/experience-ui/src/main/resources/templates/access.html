@@ -53,12 +53,12 @@
             <div class="uacrf-card">
                 <h2 class="h6 fw-bold mb-3">Step 1 · Independent grant approval</h2>
                 <form th:action="@{/settings/access/decisions}" method="post" class="d-grid gap-2">
-                    <select name="targetPrincipalId" class="form-select form-select-sm" required>
+                    <select name="targetPrincipalId" aria-label="Target principal for grant approval" class="form-select form-select-sm" required>
                         <option th:each="p : ${principals}" th:value="${p['principalId']}" th:text="${p['displayName']}"></option>
                     </select>
-                    <input name="capability" class="form-control form-control-sm" value="owner.eligible" required>
-                    <input name="serviceScope" class="form-control form-control-sm" value="GLOBAL" required>
-                    <input name="rationale" class="form-control form-control-sm" placeholder="Approval rationale" required>
+                    <input name="capability" aria-label="Grant capability" class="form-control form-control-sm" value="owner.eligible" required>
+                    <input name="serviceScope" aria-label="Grant service scope" class="form-control form-control-sm" value="GLOBAL" required>
+                    <input name="rationale" aria-label="Approval rationale" class="form-control form-control-sm" placeholder="Approval rationale" required>
                     <button class="btn btn-sm btn-primary" type="submit">Record approval decision</button>
                 </form>
             </div>
@@ -66,12 +66,12 @@
             <div class="uacrf-card">
                 <h2 class="h6 fw-bold mb-3">Step 2 · Apply approved membership</h2>
                 <form th:action="@{/settings/access/memberships}" method="post" class="d-grid gap-2">
-                    <select name="principalId" class="form-select form-select-sm" required>
+                    <select name="principalId" aria-label="Principal for membership" class="form-select form-select-sm" required>
                         <option th:each="p : ${principals}" th:value="${p['principalId']}" th:text="${p['displayName']}"></option>
                     </select>
-                    <input name="capability" class="form-control form-control-sm" value="owner.eligible" required>
-                    <input name="serviceScope" class="form-control form-control-sm" value="GLOBAL" required>
-                    <input name="grantDecisionId" class="form-control form-control-sm font-monospace" placeholder="Grant Decision UUID" required>
+                    <input name="capability" aria-label="Membership capability" class="form-control form-control-sm" value="owner.eligible" required>
+                    <input name="serviceScope" aria-label="Membership service scope" class="form-control form-control-sm" value="GLOBAL" required>
+                    <input name="grantDecisionId" aria-label="Grant decision UUID" class="form-control form-control-sm font-monospace" placeholder="Grant Decision UUID" required>
                     <button class="btn btn-sm btn-outline-primary" type="submit">Apply membership</button>
                 </form>
             </div>

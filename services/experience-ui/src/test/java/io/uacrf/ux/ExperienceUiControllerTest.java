@@ -206,4 +206,22 @@ class ExperienceUiControllerTest {
                 .andExpect(redirectedUrl("/settings/connections"))
                 .andExpect(flash().attributeExists("flashSuccess"));
     }
+
+    @Test
+    void rendersWcagLandmarksSkipLinksAndMultiAccountFormElements() throws Exception {
+        when(edgeClient.getList(anyString(), any())).thenReturn(List.of());
+        when(edgeClient.getObjectOrEmpty(anyString())).thenReturn(java.util.Map.of());
+
+        mockMvc.perform(get("/settings/connections"))
+                .andExpect(status().isOk())
+                .andExpect(content().string(org.hamcrest.Matchers.allOf(
+                        org.hamcrest.Matchers.containsString("href=\"#main-content\""),
+                        org.hamcrest.Matchers.containsString("aria-label=\"Primary navigation\""),
+                        org.hamcrest.Matchers.containsString("id=\"connAccount\""),
+                        org.hamcrest.Matchers.containsString("id=\"connRegions\""),
+                        org.hamcrest.Matchers.containsString("id=\"connRole\""),
+                        org.hamcrest.Matchers.containsString("/settings/connections/stream-policy"),
+                        org.hamcrest.Matchers.containsString("/settings/connections/create")
+                )));
+    }
 }

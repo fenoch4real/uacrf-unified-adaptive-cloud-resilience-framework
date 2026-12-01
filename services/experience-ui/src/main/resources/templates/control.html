@@ -36,7 +36,7 @@
             <div class="uacrf-card h-100">
                 <div class="small text-secondary">Core Rule Evaluation</div>
                 <form th:action="@{/control/evaluate}" method="post" class="d-flex gap-2 mt-2">
-                    <input name="orderSuccessRatePct" type="number" step="0.1" class="form-control form-control-sm" value="81.6" title="Simulated SLI %">
+                    <input name="orderSuccessRatePct" aria-label="Simulated SLI percentage" type="number" step="0.1" class="form-control form-control-sm" value="81.6" title="Simulated SLI %">
                     <button type="submit" class="btn btn-sm btn-outline-primary">Re-evaluate</button>
                 </form>
             </div>
