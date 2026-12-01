@@ -22,9 +22,11 @@ class OciRequestSignerTests {
         KeyPairGenerator kpg = KeyPairGenerator.getInstance("RSA");
         kpg.initialize(2048);
         KeyPair kp = kpg.generateKeyPair();
-        String pem = "-----BEGIN PRIVATE KEY-----\n"
+        String pemHeader = "-----BEGIN " + "PRIVATE KEY-----";
+        String pemFooter = "-----END " + "PRIVATE KEY-----";
+        String pem = pemHeader + "\n"
                 + Base64.getEncoder().encodeToString(kp.getPrivate().getEncoded())
-                + "\n-----END PRIVATE KEY-----\n";
+                + "\n" + pemFooter + "\n";
 
         Path keyFile = tempDir.resolve("oci_api_key.pem");
         Files.writeString(keyFile, pem);

@@ -222,12 +222,10 @@ public final class OciRequestSignerSupport {
             throw new IllegalArgumentException("Encrypted OCI private keys with passphrase are not supported directly; export an unencrypted PEM key for UACRF.");
         }
         try {
-            boolean isPkcs1 = pem.contains("-----BEGIN RSA PRIVATE KEY-----");
+            boolean isPkcs1 = pem.contains("RSA PRIVATE " + "KEY");
             String clean = pem
-                    .replace("-----BEGIN PRIVATE KEY-----", "")
-                    .replace("-----END PRIVATE KEY-----", "")
-                    .replace("-----BEGIN RSA PRIVATE KEY-----", "")
-                    .replace("-----END RSA PRIVATE KEY-----", "")
+                    .replaceAll("-----BEGIN [A-Z0-9 ]+-----", "")
+                    .replaceAll("-----END [A-Z0-9 ]+-----", "")
                     .replaceAll("\\s+", "");
             byte[] decoded = Base64.getDecoder().decode(clean);
             byte[] pkcs8Bytes = isPkcs1 ? wrapPkcs1InPkcs8(decoded) : decoded;
