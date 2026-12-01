@@ -19,25 +19,41 @@
 
     <div class="row g-3 mb-4">
         <div class="col-md-4">
-            <div class="uacrf-card h-100">
-                <div class="small text-secondary">Order success (SLI)</div>
-                <div class="h2 fw-bold text-warning mb-0" th:text="(${evaluation['observedSliValue'] ?: 81.6}) + '%'">81.6%</div>
-                <div class="small text-danger fw-semibold" th:text="${evaluation['deltaVsBaseline'] ?: '-12.4 pp vs previous hour'}"></div>
+            <div class="uacrf-card h-100 d-flex align-items-center justify-content-between gap-3">
+                <div>
+                    <div class="small text-secondary fw-medium">Order success (SLI)</div>
+                    <div class="h2 fw-bold text-warning mb-0" th:text="(${evaluation['observedSliValue'] ?: 81.6}) + '%'">81.6%</div>
+                    <div class="small text-danger fw-semibold" th:text="${evaluation['deltaVsBaseline'] ?: '-12.4 pp vs previous hour'}"></div>
+                </div>
+                <svg width="112" height="42" viewBox="0 0 112 42" aria-label="Order success downward trend" role="img" class="flex-shrink-0">
+                    <defs>
+                        <linearGradient id="sliTrendFill" x1="0" y1="0" x2="0" y2="1">
+                            <stop offset="0%" stop-color="#f59e0b" stop-opacity="0.22"/>
+                            <stop offset="100%" stop-color="#f59e0b" stop-opacity="0.0"/>
+                        </linearGradient>
+                    </defs>
+                    <path d="M2,8 L22,12 L42,10 L58,19 L74,17 L90,28 L110,36 L110,40 L2,40 Z" fill="url(#sliTrendFill)"/>
+                    <polyline fill="none" stroke="#d97706" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"
+                              points="2,8 22,12 42,10 58,19 74,17 90,28 110,36"/>
+                </svg>
+            </div>
+        </div>
+        <div class="col-md-4">
+            <div class="uacrf-card h-100 d-flex align-items-start gap-3">
+                <span class="uacrf-kpi-icon mt-1" aria-hidden="true"><i class="bi bi-cart3"></i></span>
+                <div>
+                    <div class="small text-secondary fw-medium">Affected journey</div>
+                    <div class="h5 fw-bold mt-1 mb-1" th:text="${evaluation['journeyName'] ?: 'Place Order'}">Place Order</div>
+                    <div class="small text-secondary">Customers impacted during checkout authorization step</div>
+                </div>
             </div>
         </div>
         <div class="col-md-4">
             <div class="uacrf-card h-100">
-                <div class="small text-secondary">Affected journey</div>
-                <div class="h5 fw-bold mt-1 mb-1" th:text="${evaluation['journeyName'] ?: 'Place Order'}">Place Order</div>
-                <div class="small text-secondary">Customers impacted during checkout authorization step</div>
-            </div>
-        </div>
-        <div class="col-md-4">
-            <div class="uacrf-card h-100">
-                <div class="small text-secondary">Core Rule Evaluation</div>
+                <div class="small text-secondary fw-medium">Core Rule Evaluation</div>
                 <form th:action="@{/control/evaluate}" method="post" class="d-flex gap-2 mt-2">
                     <input name="orderSuccessRatePct" aria-label="Simulated SLI percentage" type="number" step="0.1" class="form-control form-control-sm" value="81.6" title="Simulated SLI %">
-                    <button type="submit" class="btn btn-sm btn-outline-primary">Re-evaluate</button>
+                    <button type="submit" class="btn btn-sm btn-primary text-nowrap">Re-evaluate</button>
                 </form>
             </div>
         </div>
@@ -45,6 +61,94 @@
 
     <div class="row g-4">
         <div class="col-lg-8">
+            <div class="uacrf-card mb-4">
+                <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-3">
+                    <h2 class="h5 fw-bold mb-0">Journey and dependencies</h2>
+                    <div class="d-flex align-items-center gap-3 small text-secondary">
+                        <span><span class="uacrf-dot uacrf-dot-warning me-1"></span>Degraded</span>
+                        <span><span class="uacrf-dot uacrf-dot-success me-1"></span>Healthy</span>
+                        <span><span class="uacrf-dot uacrf-dot-muted me-1"></span>Not yet verified</span>
+                    </div>
+                </div>
+                <div class="uacrf-flow-grid">
+                    <div class="uacrf-flow-col">
+                        <div class="uacrf-flow-step degraded">
+                            <div class="d-flex align-items-center gap-2 fw-semibold small">
+                                <span class="uacrf-dot uacrf-dot-warning"></span> Start checkout
+                            </div>
+                            <div class="small text-secondary mt-1" style="font-size: 0.74rem;">Customer begins checkout process.</div>
+                        </div>
+                        <div class="uacrf-flow-service">
+                            <div class="d-flex justify-content-between align-items-center small fw-semibold">
+                                <span><i class="bi bi-box me-1 text-primary"></i> Checkout</span>
+                                <span class="uacrf-dot uacrf-dot-warning"></span>
+                            </div>
+                        </div>
+                        <div class="uacrf-flow-infra">
+                            <div class="fw-semibold">GKE workload</div>
+                            <div class="text-secondary">GCP · Cache service</div>
+                        </div>
+                    </div>
+
+                    <div class="uacrf-flow-col">
+                        <div class="uacrf-flow-step degraded">
+                            <div class="d-flex align-items-center gap-2 fw-semibold small">
+                                <span class="uacrf-dot uacrf-dot-warning"></span> Authorize payment
+                            </div>
+                            <div class="small text-secondary mt-1" style="font-size: 0.74rem;">Payment authorized with provider.</div>
+                        </div>
+                        <div class="uacrf-flow-service">
+                            <div class="d-flex justify-content-between align-items-center small fw-semibold">
+                                <span><i class="bi bi-credit-card me-1 text-primary"></i> Payment</span>
+                                <span class="uacrf-dot uacrf-dot-warning"></span>
+                            </div>
+                        </div>
+                        <div class="uacrf-flow-infra">
+                            <div class="fw-semibold">Fraud API &amp; Gateway</div>
+                            <div class="text-secondary">Azure · External</div>
+                        </div>
+                    </div>
+
+                    <div class="uacrf-flow-col">
+                        <div class="uacrf-flow-step">
+                            <div class="d-flex align-items-center gap-2 fw-semibold small">
+                                <span class="uacrf-dot uacrf-dot-muted"></span> Create order
+                            </div>
+                            <div class="small text-secondary mt-1" style="font-size: 0.74rem;">Order persisted in core ledger.</div>
+                        </div>
+                        <div class="uacrf-flow-service">
+                            <div class="d-flex justify-content-between align-items-center small fw-semibold">
+                                <span><i class="bi bi-box me-1 text-secondary"></i> Order service</span>
+                                <span class="uacrf-dot uacrf-dot-muted"></span>
+                            </div>
+                        </div>
+                        <div class="uacrf-flow-infra">
+                            <div class="fw-semibold">Ledger &amp; Queue</div>
+                            <div class="text-secondary">AWS · GCP Pub/Sub</div>
+                        </div>
+                    </div>
+
+                    <div class="uacrf-flow-col">
+                        <div class="uacrf-flow-step">
+                            <div class="d-flex align-items-center gap-2 fw-semibold small">
+                                <span class="uacrf-dot uacrf-dot-muted"></span> Confirm order
+                            </div>
+                            <div class="small text-secondary mt-1" style="font-size: 0.74rem;">Confirmation sent to customer.</div>
+                        </div>
+                        <div class="uacrf-flow-service">
+                            <div class="d-flex justify-content-between align-items-center small fw-semibold">
+                                <span><i class="bi bi-shield-check me-1 text-secondary"></i> Notifications</span>
+                                <span class="uacrf-dot uacrf-dot-muted"></span>
+                            </div>
+                        </div>
+                        <div class="uacrf-flow-infra">
+                            <div class="fw-semibold">Email &amp; SMS</div>
+                            <div class="text-secondary">External providers</div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
             <div class="uacrf-card mb-4">
                 <h2 class="h5 fw-bold mb-3">What happened &amp; triggered rules</h2>
                 <div th:each="t : ${evaluation['timeline']}" class="d-flex gap-3 border-bottom py-2">
@@ -78,9 +182,16 @@
             </div>
         </div>
 
-        <div class="col-lg-4">
+        <div class="col-lg-4 d-grid gap-3 align-content-start">
+            <a th:href="@{/advisory}" class="uacrf-advisory-card text-decoration-none text-reset d-flex align-items-center justify-content-between">
+                <div>
+                    <div class="fw-bold small"><i class="bi bi-stars text-success me-1"></i> Assistance · A2 Advisory</div>
+                    <div class="small text-secondary">Review hypotheses and critic dissent.</div>
+                </div>
+                <i class="bi bi-chevron-right text-secondary"></i>
+            </a>
             <div class="uacrf-card">
-                <div class="small text-uppercase text-secondary fw-bold mb-1">Human-selected proposal (S10)</div>
+                <div class="small text-uppercase text-secondary fw-bold mb-2">Human-selected proposal (S10)</div>
                 <div th:if="${#lists.isEmpty(proposals)}" class="small text-secondary">No active proposals.</div>
                 <div th:each="p : ${proposals}" class="border rounded p-3 mb-3 bg-light">
                     <div class="fw-bold mb-1" th:text="${p['summaryTitle']}"></div>

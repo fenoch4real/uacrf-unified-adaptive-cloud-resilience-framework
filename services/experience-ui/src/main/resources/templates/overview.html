@@ -12,31 +12,43 @@
 
     <div class="row g-3 mb-4">
         <div class="col-md-3">
-            <div class="uacrf-card h-100">
-                <div class="small text-secondary mb-1">Customer Journeys</div>
-                <div class="h2 fw-bold mb-1" th:text="${#lists.size(journeys)}">0</div>
-                <a th:href="@{/journeys}" class="small text-decoration-none">Manage journeys &amp; impact <i class="bi bi-arrow-right"></i></a>
+            <div class="uacrf-card h-100 d-flex flex-column justify-content-between">
+                <div class="d-flex align-items-center justify-content-between mb-2">
+                    <span class="small text-secondary fw-medium">Customer Journeys</span>
+                    <span class="uacrf-kpi-icon" aria-hidden="true"><i class="bi bi-signpost-split"></i></span>
+                </div>
+                <div class="h2 fw-bold mb-2" th:text="${#lists.size(journeys)}">0</div>
+                <a th:href="@{/journeys}" class="small fw-medium text-decoration-none">Manage journeys &amp; impact <i class="bi bi-arrow-right"></i></a>
             </div>
         </div>
         <div class="col-md-3">
-            <div class="uacrf-card h-100">
-                <div class="small text-secondary mb-1">Conventional Services</div>
-                <div class="h2 fw-bold mb-1" th:text="${#lists.size(services)}">0</div>
-                <a th:href="@{/services}" class="small text-decoration-none">View service inventory <i class="bi bi-arrow-right"></i></a>
+            <div class="uacrf-card h-100 d-flex flex-column justify-content-between">
+                <div class="d-flex align-items-center justify-content-between mb-2">
+                    <span class="small text-secondary fw-medium">Conventional Services</span>
+                    <span class="uacrf-kpi-icon" aria-hidden="true"><i class="bi bi-layers"></i></span>
+                </div>
+                <div class="h2 fw-bold mb-2" th:text="${#lists.size(services)}">0</div>
+                <a th:href="@{/services}" class="small fw-medium text-decoration-none">View service inventory <i class="bi bi-arrow-right"></i></a>
             </div>
         </div>
         <div class="col-md-3">
-            <div class="uacrf-card h-100">
-                <div class="small text-secondary mb-1">Protected Agent Workloads</div>
-                <div class="h2 fw-bold mb-1" th:text="${#lists.size(agents)}">0</div>
-                <a th:href="@{/agents}" class="small text-decoration-none">View agent inventory <i class="bi bi-arrow-right"></i></a>
+            <div class="uacrf-card h-100 d-flex flex-column justify-content-between">
+                <div class="d-flex align-items-center justify-content-between mb-2">
+                    <span class="small text-secondary fw-medium">Protected Agent Workloads</span>
+                    <span class="uacrf-kpi-icon" aria-hidden="true"><i class="bi bi-robot"></i></span>
+                </div>
+                <div class="h2 fw-bold mb-2" th:text="${#lists.size(agents)}">0</div>
+                <a th:href="@{/agents}" class="small fw-medium text-decoration-none">View agent inventory <i class="bi bi-arrow-right"></i></a>
             </div>
         </div>
         <div class="col-md-3">
-            <div class="uacrf-card h-100">
-                <div class="small text-secondary mb-1">Shared Resources</div>
-                <div class="h2 fw-bold mb-1" th:text="${#lists.size(resources)}">0</div>
-                <a th:href="@{/resources}" class="small text-decoration-none">Models, KBs &amp; tools <i class="bi bi-arrow-right"></i></a>
+            <div class="uacrf-card h-100 d-flex flex-column justify-content-between">
+                <div class="d-flex align-items-center justify-content-between mb-2">
+                    <span class="small text-secondary fw-medium">Shared Resources</span>
+                    <span class="uacrf-kpi-icon" aria-hidden="true"><i class="bi bi-hdd-stack"></i></span>
+                </div>
+                <div class="h2 fw-bold mb-2" th:text="${#lists.size(resources)}">0</div>
+                <a th:href="@{/resources}" class="small fw-medium text-decoration-none">Models, KBs &amp; tools <i class="bi bi-arrow-right"></i></a>
             </div>
         </div>
     </div>

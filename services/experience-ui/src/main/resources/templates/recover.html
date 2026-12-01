@@ -9,8 +9,10 @@
         </div>
         <form th:action="@{/recover/kill-switch}" method="post" class="d-flex align-items-center gap-2">
             <span class="uacrf-pill"
-                  th:classappend="${killSwitch['active'] == true} ? 'uacrf-pill-danger' : 'uacrf-pill-success'"
-                  th:text="${killSwitch['active'] == true} ? 'KILL SWITCH ACTIVE' : 'Execution Ready'"></span>
+                  th:classappend="${killSwitch['active'] == true} ? 'uacrf-pill-danger' : 'uacrf-pill-success'">
+                <span class="uacrf-dot" th:classappend="${killSwitch['active'] == true} ? 'uacrf-dot-danger' : 'uacrf-dot-success'"></span>
+                <span th:text="${killSwitch['active'] == true} ? 'KILL SWITCH ACTIVE' : 'Execution Ready'"></span>
+            </span>
             <input type="hidden" name="active" th:value="${killSwitch['active'] == true ? 'false' : 'true'}">
             <button type="submit" class="btn btn-sm"
                     th:classappend="${killSwitch['active'] == true} ? 'btn-success' : 'btn-danger'"

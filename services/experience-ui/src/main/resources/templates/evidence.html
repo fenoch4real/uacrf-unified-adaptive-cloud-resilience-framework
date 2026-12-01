@@ -12,21 +12,46 @@
             </div>
             <p class="text-secondary mb-0">A healthy metric is not enough to confirm recovery. Missing probes stay UNKNOWN per No-Synthetic-Fallback.</p>
         </div>
-        <div class="alert alert-info py-2 px-3 small mb-0">
+        <div class="uacrf-epistemic-banner py-2 px-3">
             <i class="bi bi-info-circle me-1"></i> Approved knowledge is reference material — runbooks cannot replace a missing transaction probe.
         </div>
     </div>
 
-    <div th:if="${#maps.isEmpty(activePackage)}" class="uacrf-card">
+    <div th:if="${#maps.isEmpty(activePackage)}" class="uacrf-card d-flex justify-content-between align-items-center flex-wrap gap-3">
         <p class="mb-0 text-secondary">No evidence packages available yet. Start S04 Evidence Service or load telemetry.</p>
+        <a th:href="@{/settings/connections}" class="btn btn-sm btn-outline-primary">Open Connections</a>
     </div>
 
     <div th:unless="${#maps.isEmpty(activePackage)}" class="row g-4">
         <div class="col-lg-8">
             <div class="row g-3 mb-4">
-                <div class="col-md-4"><div class="uacrf-card h-100"><div class="small text-secondary">Source evidence</div><div class="h5 fw-bold mt-1 mb-0" th:text="${activePackage['availableCount'] + ' of ' + activePackage['totalRequiredCount'] + ' items available'}"></div></div></div>
-                <div class="col-md-4"><div class="uacrf-card h-100"><div class="small text-secondary">Recovery readiness</div><div class="h5 fw-bold mt-1 mb-0" th:text="${activePackage['recoveryReadiness']}"></div></div></div>
-                <div class="col-md-4"><div class="uacrf-card h-100"><div class="small text-secondary">Observed service state</div><div class="h5 fw-bold mt-1 mb-0" th:text="${activePackage['observedState']}"></div></div></div>
+                <div class="col-md-4">
+                    <div class="uacrf-card h-100 d-flex align-items-start gap-2">
+                        <span class="uacrf-kpi-icon" aria-hidden="true"><i class="bi bi-file-earmark-text"></i></span>
+                        <div>
+                            <div class="small text-secondary">Source evidence</div>
+                            <div class="h6 fw-bold mt-1 mb-0" th:text="${activePackage['availableCount'] + ' of ' + activePackage['totalRequiredCount'] + ' items available'}"></div>
+                        </div>
+                    </div>
+                </div>
+                <div class="col-md-4">
+                    <div class="uacrf-card h-100 d-flex align-items-start gap-2">
+                        <span class="uacrf-kpi-icon" aria-hidden="true"><i class="bi bi-person-check"></i></span>
+                        <div>
+                            <div class="small text-secondary">Recovery readiness</div>
+                            <div class="h6 fw-bold mt-1 mb-0" th:text="${activePackage['recoveryReadiness']}"></div>
+                        </div>
+                    </div>
+                </div>
+                <div class="col-md-4">
+                    <div class="uacrf-card h-100 d-flex align-items-start gap-2">
+                        <span class="uacrf-kpi-icon" aria-hidden="true"><i class="bi bi-activity"></i></span>
+                        <div>
+                            <div class="small text-secondary">Observed service state</div>
+                            <div class="h6 fw-bold mt-1 mb-0" th:text="${activePackage['observedState']}"></div>
+                        </div>
+                    </div>
+                </div>
             </div>
 
             <div class="uacrf-card mb-4">

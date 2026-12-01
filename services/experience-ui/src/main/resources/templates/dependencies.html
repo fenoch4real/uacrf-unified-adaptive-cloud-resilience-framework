@@ -45,10 +45,24 @@
         </div>
     </form>
 
+    <div class="uacrf-tabs">
+        <a th:href="@{/dependencies}" class="uacrf-tab-link active">Dependencies</a>
+        <a th:href="@{/journeys}" class="uacrf-tab-link">Customer impact</a>
+    </div>
+
     <div class="row g-4">
         <div class="col-lg-8">
             <div class="uacrf-card">
-                <div id="cy-dependencies" style="height: 440px; width: 100%; border: 1px solid var(--uacrf-border); border-radius: 10px;"></div>
+                <div class="position-relative">
+                    <div id="cy-dependencies" class="uacrf-graph-canvas"></div>
+                    <div th:if="${graph['nodes'] == null or #lists.isEmpty(graph['nodes'])}"
+                         class="position-absolute top-50 start-50 translate-middle text-center p-3 bg-white border rounded-3 shadow-sm"
+                         style="max-width: 340px;">
+                        <div class="fw-semibold small mb-1">No topology nodes loaded in this view</div>
+                        <div class="small text-secondary mb-2">Start S06 Graph Service and load telemetry or the SAMPLE_LOCAL fixture to explore paths.</div>
+                        <a th:href="@{/settings/connections}" class="btn btn-sm btn-primary">Go to Connections</a>
+                    </div>
+                </div>
                 <div class="d-flex flex-wrap gap-4 small text-secondary mt-3 pt-2 border-top">
                     <span><strong class="text-primary">— Requires</strong> Service relies on another service</span>
                     <span><strong class="text-success">— Supports</strong> Service enables a journey step</span>

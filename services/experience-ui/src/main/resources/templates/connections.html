@@ -2,7 +2,7 @@
 <html lang="en" xmlns:th="http://www.thymeleaf.org"
       th:replace="~{layout :: shell('Connection Health', 'Customer Admin / Connections', ~{::section})}">
 <section>
-    <div class="d-flex justify-content-between align-items-start flex-wrap gap-3 mb-4">
+    <div class="d-flex justify-content-between align-items-start flex-wrap gap-3 mb-3">
         <div>
             <h1 class="h3 fw-bold mb-1">Connection health</h1>
             <p class="text-secondary mb-0">See what is connected, what is collected, and where evidence may be incomplete.</p>
@@ -12,6 +12,12 @@
                 <i class="bi bi-cloud-download me-1"></i> Load SAMPLE_LOCAL Multi-Cloud &amp; AI Fixture
             </button>
         </form>
+    </div>
+
+    <div class="uacrf-tabs">
+        <a th:href="@{/settings/connections}" class="uacrf-tab-link active">Connections</a>
+        <a th:href="@{/evidence}" class="uacrf-tab-link">Collection scope</a>
+        <a th:href="@{/settings/access}" class="uacrf-tab-link">Access</a>
     </div>
 
     <div class="uacrf-card mb-4">
@@ -160,28 +166,61 @@
     </div>
 
     <div class="uacrf-card mb-4">
-        <table class="table table-hover align-middle mb-0">
-            <thead class="table-light">
-            <tr><th>Connection</th><th>Provider</th><th>Account / Scope</th><th>Regions</th><th>Status</th><th>Access level</th><th>Provenance</th><th>Notes</th></tr>
-            </thead>
-            <tbody>
-            <tr th:if="${#lists.isEmpty(connections)}"><td colspan="8" class="text-secondary small">No connectors registered yet.</td></tr>
-            <tr th:each="c : ${connections}">
-                <td class="fw-semibold" th:text="${c['connectionName']}"></td>
-                <td class="small" th:text="${c['provider']}"></td>
-                <td class="small font-monospace" th:text="${c['externalAccountId'] ?: (c['compartmentOrScope'] ?: 'default')}"></td>
-                <td class="small font-monospace" th:text="${#strings.isEmpty(c['regions']) ? 'default' : c['regions']}"></td>
-                <td>
-                    <span class="uacrf-pill"
-                          th:classappend="${c['status'] == 'CONNECTED'} ? 'uacrf-pill-success' : (${c['status'] == 'ATTENTION_NEEDED'} ? 'uacrf-pill-warning' : 'uacrf-pill-danger')"
-                          th:text="${c['status']}"></span>
-                </td>
-                <td class="small" th:text="${c['accessLevel']}"></td>
-                <td><span class="badge text-bg-light border font-monospace" th:text="${c['telemetrySource']}"></span></td>
-                <td class="small text-secondary" th:text="${c['impactNote'] ?: 'Read-only collection active'}"></td>
-            </tr>
-            </tbody>
-        </table>
+        <div class="d-flex justify-content-between align-items-center mb-3">
+            <h2 class="h5 fw-bold mb-0">Registered multi-cloud connectors</h2>
+            <span class="small text-secondary" th:text="${#lists.size(connections)} + ' configured'">0 configured</span>
+        </div>
+        <div class="table-responsive">
+            <table class="table table-hover align-middle mb-0">
+                <thead class="table-light">
+                <tr><th>Connection</th><th>Provider</th><th>Account / Scope</th><th>Regions</th><th>Status</th><th>Access level</th><th>Provenance</th><th>Notes</th></tr>
+                </thead>
+                <tbody>
+                <tr th:if="${#lists.isEmpty(connections)}"><td colspan="8" class="text-secondary small">No connectors registered yet. Register a multi-cloud connector above or load SAMPLE_LOCAL.</td></tr>
+                <tr th:each="c : ${connections}">
+                    <td class="fw-semibold" th:text="${c['connectionName']}"></td>
+                    <td class="small">
+                        <span class="d-inline-flex align-items-center gap-1 fw-medium">
+                            <svg th:if="${c['provider'] == 'GCP'}" width="14" height="14" viewBox="0 0 24 24" aria-hidden="true">
+                                <path fill="#EA4335" d="M12 5c2.1 0 3.9.8 5.2 2.1l2.8-2.8C18 2.4 15.2 1.2 12 1.2 7.5 1.2 3.6 3.8 1.8 7.6l3.3 2.5C6 7.2 8.7 5 12 5z"/>
+                                <path fill="#4285F4" d="M22.5 12.2c0-.8-.1-1.5-.2-2.2H12v4.3h5.9c-.3 1.4-1.1 2.6-2.3 3.4l3.5 2.7c2.1-1.9 3.4-4.8 3.4-8.2z"/>
+                                <path fill="#FBBC05" d="M5.1 14.3c-.2-.7-.4-1.5-.4-2.3s.1-1.6.4-2.3L1.8 7.2C1.1 8.7.7 10.3.7 12s.4 3.3 1.1 4.8l3.3-2.5z"/>
+                                <path fill="#34A853" d="M12 22.8c3.2 0 5.9-1.1 7.9-2.9l-3.5-2.7c-1.1.7-2.5 1.2-4.4 1.2-3.3 0-6-2.2-7-5.2l-3.3 2.5C3.6 19.6 7.5 22.8 12 22.8z"/>
+                            </svg>
+                            <svg th:if="${c['provider'] == 'AWS'}" width="14" height="14" viewBox="0 0 24 24" aria-hidden="true">
+                                <path fill="#232F3E" d="M6.8 13.8c-1.8 0-3-1.1-3-3s1.2-3 3-3c1.1 0 2 .5 2.4 1.2l-1.1.6c-.2-.4-.7-.7-1.3-.7-.9 0-1.5.7-1.5 1.9 0 1.2.6 1.9 1.5 1.9.6 0 1.1-.3 1.4-.8l1 .6c-.5.8-1.4 1.3-2.4 1.3z"/>
+                                <path fill="#FF9900" d="M2.2 16.9c4.7 3 11.4 3.4 17.1 1l1.2 1.2c-6 2.8-13.5 2.4-18.8-1.1.1-.4.3-.8.5-1.1z"/>
+                            </svg>
+                            <svg th:if="${c['provider'] == 'AZURE'}" width="14" height="14" viewBox="0 0 24 24" aria-hidden="true">
+                                <path fill="#0078D4" d="M13.5 2L5.2 19.5h5.2l4.8-11.1L18.8 19.5H23L13.5 2z"/>
+                                <path fill="#50E6FF" d="M1 19.5h7.2l4.1-6.5H6.1L1 19.5z"/>
+                            </svg>
+                            <svg th:if="${c['provider'] == 'OCI'}" width="14" height="14" viewBox="0 0 24 24" aria-hidden="true">
+                                <rect x="2" y="7" width="20" height="10" rx="5" fill="none" stroke="#C74634" stroke-width="2.5"/>
+                            </svg>
+                            <span th:text="${c['provider']}"></span>
+                        </span>
+                    </td>
+                    <td class="small font-monospace" th:text="${c['externalAccountId'] ?: (c['compartmentOrScope'] ?: 'default')}"></td>
+                    <td class="small font-monospace" th:text="${#strings.isEmpty(c['regions']) ? 'default' : c['regions']}"></td>
+                    <td>
+                        <span class="uacrf-pill"
+                              th:classappend="${c['status'] == 'CONNECTED'} ? 'uacrf-pill-success' : (${c['status'] == 'ATTENTION_NEEDED'} ? 'uacrf-pill-warning' : 'uacrf-pill-danger')">
+                            <span class="uacrf-dot"
+                                  th:classappend="${c['status'] == 'CONNECTED'} ? 'uacrf-dot-success' : (${c['status'] == 'ATTENTION_NEEDED'} ? 'uacrf-dot-warning' : 'uacrf-dot-danger')"></span>
+                            <span th:text="${c['status']}"></span>
+                        </span>
+                    </td>
+                    <td class="small" th:text="${c['accessLevel']}"></td>
+                    <td><span class="badge text-bg-light border font-monospace" th:text="${c['telemetrySource']}"></span></td>
+                    <td class="small text-secondary" th:text="${c['impactNote'] ?: 'Read-only collection active'}"></td>
+                </tr>
+                </tbody>
+            </table>
+        </div>
+        <div class="uacrf-epistemic-banner mt-3">
+            <i class="bi bi-info-circle me-1"></i> A connected inventory source does not establish complete or current service evidence.
+        </div>
     </div>
 
     <div class="uacrf-card">
