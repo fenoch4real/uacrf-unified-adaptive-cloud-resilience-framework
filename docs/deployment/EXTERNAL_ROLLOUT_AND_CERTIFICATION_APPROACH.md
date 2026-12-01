@@ -1,0 +1,216 @@
+# UACRF External Rollout, Activation & Certification Approach (`Deploy -> Live Cloud/AI -> Phase E4`)
+
+> **Purpose:** Step-by-step execution runbook for everything outside the local repository build — provisioning target multi-cloud infrastructure, activating live customer cloud/AI/webhook credentials, validating cluster-scale SLAs and continuity drills, enabling controlled live cloud recovery, and executing Phase E4 organizational & regulatory certifications.
+>
+> **Prerequisite Baseline:** All `103/103` functional requirements (`FR-*`), UI screens (`UX01` `27` routes), `18/18` Maven modules, Playwright WCAG 2.2 AA automated suite, local concurrent performance smoke gate, clean-database restore drill, and SSDF CI security gates are implemented in code (`docs/traceability/REQUIREMENTS_TRACEABILITY_MATRIX.md`).
+
+---
+
+## End-to-End Execution Sequence
+
+```mermaid
+flowchart LR
+    P1["Phase 1: Cloud Infra, KMS & Read-Only IAM (Terraform)"] --> P2["Phase 2: Live Service Credentials (S03, S04, S09, S14)"]
+    P2 --> P3["Phase 3: Kubernetes Cluster, Scale k6 & PITR Continuity"]
+    P3 --> P4["Phase 4: Controlled Live Recovery Cutover (S10 / S11)"]
+    P4 --> P5["Phase 5: Organizational Onboarding & Phase E4 Audits"]
+```
+
+| Execution Phase | Target Gate / RTM Items Closed | Environment Prerequisites |
+|---|---|---|
+| **Phase 1 — Multi-Cloud Infra & Identities** | `NFR-SEC-002`, `NFR-SEC-003`, `NFR-PRI-001` | Target AWS, GCP, Azure, OCI accounts + Terraform >= 1.6 |
+| **Phase 2 — Live Service Credential Activation** | `INF-*`, `PLT-*`, `AI-MODEL`, `FR-UI-002`, `NFR-OBS-001` | Cloud secrets manager / Vault / Kubernetes Secrets + LLM API keys |
+| **Phase 3 — Cluster Deploy, Load (`k6`) & PITR** | `NFR-AVL-001`, `NFR-PRF-001`, `NFR-PRF-002`, `NFR-RPO-001` | Kubernetes cluster with Istio (`STRICT` mTLS), Keycloak OIDC, PostgreSQL 17, Neo4j 5.26, Kafka, Temporal, OPA |
+| **Phase 4 — Live Cloud Recovery Cutover** | `FR-WFL-002`, `FR-TST-001`, `F01–F14` live drills | Separate `S11` least-privilege execution identities + Staging target allowlists |
+| **Phase 5 — Org Governance & External Audits (`E4`)** | `NFR-OPS-002`, `NFR-ACC-001`, `REG-SOC2`..`REG-SSDF` | Named human owners, external CPA / QSA / 3PAO / registrar engagements |
+
+---
+
+## Phase 1: Multi-Cloud Infrastructure, KMS & Identity Provisioning (`infra/terraform/`)
+
+Strict identity separation (`NFR-SEC-003`) requires two **distinct** identity sets per cloud:
+1. **Read-Only Discovery (`S03`)**: Zero mutation permissions.
+2. **Bounded Recovery Execution (`S11`)**: Scoped strictly to pre-approved target clusters/services, activated only in Phase 4 alongside `P3` single-use tokens.
+
+### 1.1 Provision Shared KMS & Sovereign WORM Evidence Storage
+1. Inspect variables in `infra/terraform/variables.tf` (`environment`, `enable_aws`, `enable_gcp`, `enable_azure`, `enable_oci`, `worm_retention_days`).
+2. Populate a private `terraform.tfvars` outside Git (or inject via HCP Terraform / GitHub OIDC runner) and run Terraform against `infra/terraform/main.tf`:
+   ```bash
+   cd infra/terraform
+   terraform init
+   terraform plan -var="environment=prod" -var="worm_retention_days=365" -out=uacrf.tfplan
+   terraform apply uacrf.tfplan
+   ```
+3. Record the provisioned immutable storage and KMS outputs:
+   - **AWS:** `aws_kms_key.uacrf_cmk` + `aws_s3_bucket.uacrf_evidence_worm` (Object Lock)
+   - **GCP:** `google_storage_bucket.uacrf_gcp_evidence_worm` (Bucket Lock)
+   - **Azure:** `azurerm_storage_account.uacrf_azure_worm` (Immutable Blob)
+   - **OCI:** `oci_objectstorage_bucket.uacrf_oci_worm` (Retention Rules)
+
+### 1.2 Provision Read-Only Discovery (`S03`) Per Cloud Provider
+Either run the sandbox Terraform submodules (`infra/terraform/aws-sandbox-discovery`, `gcp-sandbox-discovery`, `azure-sandbox-discovery`, `oci-sandbox-discovery`) or use the repo CLI helpers cleanly (all keys stored outside Git, e.g., `~/.config/` or enterprise secret manager):
+
+- **AWS (`setup-aws-sandbox.sh`):**
+  ```bash
+  ./infra/scripts/setup-aws-sandbox.sh us-east-1
+  ```
+- **GCP (`setup-gcp-sandbox.sh`):**
+  ```bash
+  ./infra/scripts/setup-gcp-sandbox.sh <GCP_PROJECT_ID>
+  ```
+- **Azure (`setup-azure-sandbox.sh`):**
+  ```bash
+  ./infra/scripts/setup-azure-sandbox.sh <AZURE_SUBSCRIPTION_ID>
+  ```
+- **OCI (`setup-oci-sandbox.sh`):**
+  ```bash
+  ./infra/scripts/setup-oci-sandbox.sh <TENANCY_OCID> us-ashburn-1 <COMPARTMENT_OCID>
+  ```
+
+> **Production Hardening Note:** For production Kubernetes deployments (`EKS`, `GKE`, `AKS`, `OKE`), replace long-lived static JSON/API keys with native workload federation (`IAM Roles for Service Accounts`, `GCP Workload Identity`, `Azure Workload Identity / Managed Identity`, `OCI Instance Principal`).
+
+---
+
+## Phase 2: Service Credential & Feature Activation (`S03`, `S04`, `S09`, `S14`)
+
+Inject these environment variables via Kubernetes `Secret` / External Secrets Operator / Vault Agent rather than editing repository YAML files.
+
+### 2.1 Multi-Cloud Discovery (`S03` — `discovery-service`, port `8084`)
+Refer to `services/discovery-service/src/main/resources/application.yml` for full defaults:
+
+| Capability | Required Environment Variables |
+|---|---|
+| **Downstream Forwarding & Streaming** | `UACRF_DISCOVERY_FORWARD=true`, `UACRF_DISCOVERY_STREAMING_SCHEDULER_ENABLED=true`, `UACRF_DISCOVERY_STREAMING_DEFAULT_CONTINUOUS=true`, `UACRF_DISCOVERY_STREAMING_TICK_MS=15000` |
+| **AWS Discovery** | `UACRF_DISCOVERY_AWS_ENABLED=true`, `UACRF_DISCOVERY_AWS_REGION=<region>`, `UACRF_DISCOVERY_AWS_AUTH_MODE=IAM_ASSUME_ROLE`, `UACRF_DISCOVERY_AWS_ROLE_ARN=<arn>`, `UACRF_DISCOVERY_AWS_EXTERNAL_ID=<ext-id>` *(or `UACRF_DISCOVERY_AWS_CREDENTIALS_FILE` / `PROFILE`)* |
+| **GCP Discovery** | `UACRF_DISCOVERY_GCP_ENABLED=true`, `UACRF_DISCOVERY_GCP_PROJECT=<project-id>`, `UACRF_DISCOVERY_GCP_AUTH_MODE=WORKLOAD_IDENTITY` *(or `GOOGLE_APPLICATION_CREDENTIALS=<path>`)* |
+| **Azure Discovery** | `UACRF_DISCOVERY_AZURE_ENABLED=true`, `UACRF_DISCOVERY_AZURE_SUB=<subscription-id>`, `UACRF_DISCOVERY_AZURE_AUTH_MODE=SERVICE_PRINCIPAL`, `UACRF_DISCOVERY_AZURE_TENANT_ID`, `UACRF_DISCOVERY_AZURE_CLIENT_ID`, `UACRF_DISCOVERY_AZURE_CLIENT_SECRET` *(or `UACRF_DISCOVERY_AZURE_CREDENTIALS_FILE`)* |
+| **OCI Discovery** | `UACRF_DISCOVERY_OCI_ENABLED=true`, `UACRF_DISCOVERY_OCI_TENANCY=<ocid>`, `UACRF_DISCOVERY_OCI_COMPARTMENT=<ocid>`, `UACRF_DISCOVERY_OCI_REGION=<region>`, `UACRF_DISCOVERY_OCI_AUTH_MODE=API_KEY_SIGNATURE`, `UACRF_DISCOVERY_OCI_USER_OCID`, `UACRF_DISCOVERY_OCI_FINGERPRINT`, `UACRF_DISCOVERY_OCI_KEY_FILE` *(or `UACRF_DISCOVERY_OCI_CONFIG_FILE`)* |
+| **OTel Telemetry Collector** | `UACRF_DISCOVERY_OTEL_ENABLED=true`, `UACRF_DISCOVERY_OTEL_ENDPOINT=http://otel-collector:4318` |
+
+**Verification:** Open `/settings/connections` in `UX01` (`:8081`) or query `/v1/inventory` through `EDGE01` (`:8080`) and confirm assets ingest cleanly with `PiiPhiScrubber` active.
+
+### 2.2 Immutable WORM Evidence & FIPS Cryptography (`S04` / `S07` / `S10`)
+- **Evidence Service (`evidence-service`, port `8085`):**
+  - `UACRF_MINIO_ENDPOINT=<https://s3-or-minio-worm-endpoint>`
+  - `UACRF_MINIO_BUCKET=<worm-bucket-name>`
+  - `UACRF_EVIDENCE_FORWARD_OBJECTIVES=true`
+- **FIPS 140-3 RSA >= 3072-bit Enforcement (`assessment-service`, `policy-service`, `uacrf-crypto`):**
+  - `UACRF_FIPS_MODE=true`
+
+### 2.3 Enterprise LLM Advisory Activation (`S09` — `advisory-service`, port `8092`)
+`S09` ships safe-by-default in `DETERMINISTIC` mode (`UACRF_LLM_ENABLED=false`). To enable sandboxed external AI synthesis (while preserving SSRF protection, PII scrubbing, P7 Critic dissent arbitration, and non-authoritative boundaries):
+
+| Provider Value (`UACRF_LLM_PROVIDER`) | Required Environment Variables |
+|---|---|
+| `OPENAI` | `UACRF_LLM_ENABLED=true`, `UACRF_LLM_API_KEY=<key>`, `UACRF_OPENAI_URL=<endpoint>`, `UACRF_OPENAI_MODEL=gpt-4o-mini` |
+| `AMAZON_BEDROCK` | `UACRF_LLM_ENABLED=true`, `UACRF_BEDROCK_REGION=<region>`, `UACRF_BEDROCK_MODEL_ID=<model-id>` |
+| `AZURE_OPENAI` | `UACRF_LLM_ENABLED=true`, `UACRF_LLM_API_KEY=<key>`, `UACRF_AZURE_OPENAI_URL=<endpoint>`, `UACRF_AZURE_OPENAI_DEPLOYMENT=<deployment>` |
+| `GOOGLE_VERTEX` | `UACRF_LLM_ENABLED=true`, `UACRF_GCP_VERTEX_PROJECT=<project>`, `UACRF_GCP_VERTEX_LOCATION=<region>`, `UACRF_GCP_VERTEX_MODEL=<model>`, `UACRF_LLM_GOOGLE_CREDENTIALS_FILE=<path>` |
+| `OCI_GENAI` | `UACRF_LLM_ENABLED=true`, `UACRF_OCI_GENAI_REGION=<region>`, `UACRF_OCI_COMPARTMENT_OCID=<ocid>`, `UACRF_OCI_GENAI_MODEL_ID=<model-id>` |
+
+**Verification:** Trigger an advisory orchestration run on `/advisory` (`UX01`) and confirm `OrchestrationRunService` records provider metadata + P7 Critic/Arbiter provenance without PII leakage.
+
+### 2.4 Live Signed CloudEvents Webhooks (`S14` — `reporting-service`, port `8093`)
+`WebhookDeliveryDispatcher` signs outbound CloudEvents (`X-UACRF-Signature` HMAC-SHA256) and blocks loopback/private/metadata targets.
+1. Enable live HTTP delivery via Spring property/env: `UACRF_REPORTING_WEBHOOKS_LIVE_DISPATCH=true` (backing `uacrf.reporting.webhooks.live-dispatch`).
+2. Register HTTPS customer endpoints via `/settings/webhooks` in `UX01` or `POST /v1/reporting/webhooks`.
+3. Send a signed test ping (`POST /v1/reporting/webhooks/{webhookId}/test`) and confirm HTTP delivery status in `/settings/webhooks` or `GET /v1/reporting/webhooks/deliveries`.
+
+---
+
+## Phase 3: Kubernetes Cluster Deployment, Performance (`k6`) & Continuity (`PITR`)
+
+### 3.1 Build, Sign & Deploy via Helm (`infra/helm/uacrf/`)
+1. **Verify SSDF Supply-Chain Pipeline (`.github/workflows/ci.yml`):** Push or release on `main` to execute Gitleaks secret scanning, Trivy filesystem/IaC scans, CodeQL Java SAST, `mvn -B verify`, CycloneDX SBOM generation (`target/bom.*`), Cosign artifact signing readiness, `collect-soc2-evidence.sh`, and Playwright WCAG 2.2 AA verification.
+2. **Provision Runtime Dependencies in Target Private VPC/VCN:**
+   - PostgreSQL 17 Multi-AZ (with WAL archiving + `FORCE ROW LEVEL SECURITY` migrations across all 12 service databases)
+   - Neo4j 5.26 Enterprise Cluster
+   - Kafka / Redpanda TLS cluster
+   - Open Policy Agent (`policies/baseline.rego`)
+   - Temporal server + worker namespace
+   - Keycloak / Corporate OIDC IdP (`https://<idp-host>/realms/uacrf/protocol/openid-connect/certs`)
+   - Istio Service Mesh + Prometheus / OTel Collector (`infra/otel/otel-collector-config.yaml`)
+3. **Deploy Helm Chart (`infra/helm/uacrf/`):**
+   Inspect `infra/helm/uacrf/values.yaml` (`global.fipsEnabled: true`, `global.mtlsStrict: true`, `replicas: 2`, `minAvailable: 1`, `NetworkPolicy` default-deny ingress, Istio `PeerAuthentication STRICT`, `PodDisruptionBudget`):
+   ```bash
+   helm upgrade --install uacrf ./infra/helm/uacrf \
+     --namespace uacrf-prod --create-namespace \
+     --set global.imageRegistry=<your-signed-registry> \
+     --set global.imageTag=<pinned-digest-or-release> \
+     --set oauth2.jwtEnabled=true \
+     --set oauth2.jwkSetUri=https://<corporate-oidc-host>/realms/uacrf/protocol/openid-connect/certs
+   ```
+
+### 3.2 Execute Distributed Load & Latency Certification (`NFR-PRF-001`, `NFR-PRF-002`)
+1. **Cluster-Scale `k6` Run (`infra/perf/uacrf-load-smoke.js`):**
+   Scale `--vus` and `--duration` cleanly against the deployed staging/production cluster ingress (`EDGE01` + `UX01`) to verify `p95 <= 2000ms` interactive response (`NFR-PRF-002`) and `p95 <= 10s` telemetry evaluation (`NFR-PRF-001`) with `< 1%` failures:
+   ```bash
+   k6 run --vus 50 --duration 10m \
+     -e UACRF_EDGE_URL=https://<edge-ingress> \
+     -e UACRF_UX_URL=https://<ux-ingress> \
+     infra/perf/uacrf-load-smoke.js
+   ```
+2. **Baseline Single-Host Gate (`infra/perf/run-local-perf-gate.mjs`):**
+   Retain for CI/pre-release regression smoke checks.
+
+### 3.3 Schedule & Certify Continuity Drills (`NFR-RPO-001`, `NFR-GPH-004`, `NFR-AVL-001`)
+1. **WAL & Base Backups (`infra/scripts/backup-and-pitr.sh`):**
+   Run on a recurring schedule (`<= 15m` RPO target) shipping SHA-256 checksummed PostgreSQL PITR base/WAL backups + Neo4j graph dumps to the sovereign WORM bucket from Phase 1.
+2. **Automated Isolated Clean-Database Restore Verification (`infra/scripts/verify-pitr-restore.sh`):**
+   Schedule weekly/monthly drills against each service database (`uacrf_catalog`, `uacrf_evidence`, `uacrf_objectives`, `uacrf_policy`, `uacrf_recovery`, `uacrf_reporting`, etc.) verifying `rtoElapsedSeconds <= 14400` (`4h`):
+   ```bash
+   SOURCE_DB=uacrf_reporting ./infra/scripts/verify-pitr-restore.sh ./artifacts/pitr-drills
+   ```
+3. **Graph Post-Restore Reconciliation (`NFR-GPH-004`):** After any Neo4j restore, verify `S06 GraphDriftReconciler` reaches synchronized status before permitting consequential recovery workflows.
+4. **Availability SLI Sign-Off (`NFR-AVL-001`):** Collect `30`–`90` days of live Prometheus uptime metrics (`up`, HTTP 5xx error budget, PDB eviction logs) demonstrating `>= 99.9%` monthly control-plane availability.
+
+---
+
+## Phase 4: Controlled Cutover to Live Cloud Recovery (`S10` / `S11`)
+
+Live cloud mutation (`AWS`, `GCP`, `Azure`, `OCI`, `Kubernetes`) is double-gated so accidental writes cannot happen from telemetry credentials alone.
+
+1. **Provision Separate Least-Privilege Action Identities (`NFR-SEC-003`):**
+   Create dedicated execution accounts/roles scoped **only** to allowlisted non-critical sandbox/staging targets first, separate from `S03` discovery identities (`AwsLiveRecoveryGateway`, `GcpLiveRecoveryGateway`, `AzureLiveRecoveryGateway`, `OciLiveRecoveryGateway`).
+2. **Configure `S11` Recovery Environment Variables (`services/recovery-service/src/main/resources/application.yml`):**
+   - Master server switch: `UACRF_RECOVERY_LIVE_ENABLED=true`
+   - Provider-specific switches & separate execution credentials:
+     - **GCP:** `UACRF_RECOVERY_GCP_ENABLED=true`, `UACRF_RECOVERY_GCP_PROJECT`, `UACRF_RECOVERY_GCP_REGION`, `UACRF_RECOVERY_GCP_ZONE`, `UACRF_RECOVERY_GCP_CREDENTIALS_FILE` (or workload token)
+     - **AWS:** `UACRF_RECOVERY_AWS_ENABLED=true`, `UACRF_RECOVERY_AWS_REGION`, `UACRF_RECOVERY_AWS_ECS_CLUSTER`, dedicated `UACRF_RECOVERY_AWS_*` credentials
+     - **Azure:** `UACRF_RECOVERY_AZURE_ENABLED=true`, `UACRF_RECOVERY_AZURE_SUB`, `UACRF_RECOVERY_AZURE_RG`, dedicated `UACRF_RECOVERY_AZURE_*` credentials
+     - **OCI:** `UACRF_RECOVERY_OCI_ENABLED=true`, `UACRF_RECOVERY_OCI_REGION`, `UACRF_RECOVERY_OCI_TENANCY`, `UACRF_RECOVERY_OCI_LB_OCID`, dedicated `UACRF_RECOVERY_OCI_*` credentials
+     - **Kubernetes:** `UACRF_RECOVERY_K8S_ENABLED=true`, `UACRF_RECOVERY_K8S_API_URL`, `UACRF_RECOVERY_K8S_NAMESPACE`, service account token
+3. **Enable Per-Tenant Live Mode Explicitly:**
+   Even when `UACRF_RECOVERY_LIVE_ENABLED=true` is set, execution stays simulated until explicitly activated per tenant via `POST /v1/recovery/live-mode` (verified alongside `GET /v1/recovery/kill-switch`).
+4. **Execute Staging Game-Day Scenarios (`F01–F14`):**
+   - Run `F01` (compute scale/restart), `F02` (zone impairment), `F05` (canary rollback), `F07` (permission denial -> safe `UNKNOWN`), `F08` (telemetry loss -> policy block), `F12` (approval expiry / break-glass audit), `F13` (multi-region failover), and `F14` (backup restore) in customer pre-production.
+   - Confirm `P3` single-use authorization enforcement (`SELF_APPROVAL_FORBIDDEN`, `TARGET_SUBSTITUTION_FORBIDDEN`) and automatic `Temporal` saga `compensate()` rollback on synthetic `P6` validation failure before enabling any production tenant live mode.
+
+---
+
+## Phase 5: Organizational Onboarding & External `Phase E4` Certifications
+
+The remaining non-software work (`NFR-OPS-002`, external `Phase E4` audits) requires corporate governance execution using UACRF's generated compliance artifacts:
+
+1. **Staff Accountable Owners & Support Desk (`NFR-OPS-002`):**
+   - Appoint named corporate employees to every role in [`docs/compliance/OPERATIONAL_OWNERSHIP_CHARTER.md`](../compliance/OPERATIONAL_OWNERSHIP_CHARTER.md) (`Product Owner`, `Engineering Owner`, `Operational / SRE Owner`, `Security Owner`, `Customer Support Lead`, `Documentation & Compliance Lead`).
+   - Establish staffed 24x7 P0/P1 on-call rotation (15-min P0 security/SRE escalation SLA) and funded operational support budget.
+2. **Integrate Enterprise Commercial & Billing Systems (`FR-PRD-*`):**
+   - Configure scheduled retrieval from `GET /v1/reporting/erp-export?tenantId=...&environmentId=...&format=csv` (or `format=json`) into corporate ERP/GL billing workflows.
+   - Onboard active customer engagements and 6-role RACI accountability checklists in `/settings/admin-suite`.
+3. **Complete Accessibility Human Assistive Audit (`NFR-ACC-001`):**
+   - Complement automated `@axe-core/playwright` (`29/29` passing in `infra/e2e`) with manual **NVDA** (Windows) and **JAWS / VoiceOver** screen-reader walkthroughs across all `27` routes, documenting sign-off in the compliance dossier.
+4. **Generate External Auditor Packages (`S14`, `OSCAL`, `SOC 2`):**
+   - Export OSCAL 1.1.2 System Security Plan JSON via `GET /v1/reporting/oscal-ssp` (or `/settings/admin-suite/oscal-ssp` in `UX01`).
+   - Run `bash infra/scripts/collect-soc2-evidence.sh` after each production release / quarterly audit checkpoint to bundle signed SHA-256 manifests (`MANIFEST.sha256`), `policies/baseline.rego`, `contracts/neo4j/ontology_catalog.json`, `contracts/traceability/requirements_traceability.json`, PITR script & receipts, and JUnit XML results.
+   - Issue time-bound, watermarked external auditor portals under `/assurance` (`POST /v1/assurance-rooms`).
+5. **Execute External `Phase E4` Accredited Audits:**
+   - **NIST SSDF / SLSA (`REG-SSDF`):** Enforce branch protection reviews & hardware signing keys on `main`.
+   - **Hardware FIPS 140-3 & FedRAMP (`REG-FEDRAMP`):** Validate cloud HSM/CMK FIPS 140-3 module certificates, attach the OSCAL 1.1.2 SSP, and engage an accredited **3PAO** for Readiness Assessment Report (RAR) & agency sponsorship.
+   - **SOC 2 Type I & Type II (`REG-SOC2`):** Complete CPA Type I readiness check, followed by the `3`–`12` month Type II operating-effectiveness observation window using automated `collect-soc2-evidence.sh` bundles + `S14` Assurance Rooms.
+   - **ISO/IEC 27001 / 22301 / 42001 (`REG-ISO27001`, `REG-ISO22301`, `REG-ISO42001`):** Adopt formal ISMS, BCMS, and AI Management System policies, complete management review & internal audit, then pass accredited registrar Stage 1 & Stage 2 audits.
+   - **Sector Attestations:**
+     - **PCI DSS v4.0 (`REG-PCI`):** Scoped **QSA** CDE boundary assessment & Attestation of Compliance (AOC).
+     - **HIPAA / HITECH (`REG-HIPAA`):** Execute Business Associate Agreements (**BAA**) and optional HITRUST CSF assessment.
+     - **EU DORA / NIS2 & UK PRA / FCA (`REG-DORA`, `REG-NIS2`, `REG-PRA`):** Export ICT dependency registers, scenario-test reports, and P5 path-independence dossiers for board attestation and supervisory filing.
+     - **GDPR / ISO 27701 & EU AI Act (`REG-GDPR`, `REG-NIST-AI`):** Counsel sign-off on DPA/ROPA records and AI conformity assessment documentation.
