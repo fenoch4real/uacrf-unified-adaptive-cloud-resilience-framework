@@ -132,8 +132,8 @@ Trigger live scans via the portal (`/settings/connections` -> **Poll Live Cloud 
   {"tenantId":"11111111-1111-7111-8111-111111111111","environmentId":"22222222-2222-7222-8222-222222222222","includeMetrics":true,"includeLogs":true,"windowMinutes":60,"persist":true}
   ```
 
-#### Optional: Toggle-Gated Live GCP Recovery (`S11`, Disabled by Default)
-By default, `S11 recovery-service` executes in safe `DRY_RUN_SIMULATED` mode (`uacrf.recovery.live-execution.enabled=false` and tenant UI toggle `/recover` = `OFF`). To enable real Cloud Run revision traffic splits or Compute MIG resizes on a non-prod sandbox, **all three** must be enabled:
+#### Optional: Toggle-Gated Live GCP Recovery (`S11`, Disabled by Default — Live Execution Deferred)
+By default, `S11 recovery-service` executes in safe `DRY_RUN_SIMULATED` mode (`uacrf.recovery.live-execution.enabled=false` and tenant UI toggle `/recover` = `OFF`). `GcpLiveRecoveryGateway` is currently verified in `DRY_RUN_SIMULATED` and `MockRestServiceServer` tests only; provisioning separate execution service accounts and testing live Cloud Run/MIG mutations on GCP is deferred for later. To enable real Cloud Run revision traffic splits or Compute MIG resizes on a non-prod sandbox, **all three** must be enabled:
 1. Create a **separate** least-privilege GCP execution service account (e.g. `roles/run.developer` or `roles/compute.instanceAdmin.v1`) — never reuse `uacrf-discovery-ro` (`NFR-SEC-003`).
 2. Start `recovery-service` with:
    ```bash
@@ -181,8 +181,8 @@ Trigger scans in UX01 (`/settings/connections` -> pick `AWS` and click **Poll Li
 - Resource Explorer 2 (`POST /v1/inventory/poll` with `"provider":"AWS"`).
 - CloudWatch Metrics + Logs (`POST /v1/telemetry/poll/aws` with `{"tenantId":"...","environmentId":"...","region":"us-east-1","includeMetrics":true,"includeLogs":true,"windowMinutes":60,"persist":true}`).
 
-#### Optional: Toggle-Gated Live AWS Recovery (`S11`, Disabled by Default)
-By default, `S11 recovery-service` stays in `DRY_RUN_SIMULATED`. To allow bounded `AWS_ECS_ROLLBACK` or `AWS_ASG_SCALE` mutations against a non-prod sandbox (`AwsLiveRecoveryGateway`):
+#### Optional: Toggle-Gated Live AWS Recovery (`S11`, Disabled by Default — Live Execution Deferred)
+By default, `S11 recovery-service` stays in `DRY_RUN_SIMULATED`. `AwsLiveRecoveryGateway` is currently verified in `DRY_RUN_SIMULATED` and `MockRestServiceServer` tests only; provisioning separate `S11` execution IAM credentials, STS `AssumeRole` support in `S11`, and testing live ECS/ASG mutations on AWS is deferred for later. To allow bounded `AWS_ECS_ROLLBACK` or `AWS_ASG_SCALE` mutations against a non-prod sandbox (`AwsLiveRecoveryGateway`):
 ```bash
 export UACRF_RECOVERY_LIVE_ENABLED=true
 export UACRF_RECOVERY_AWS_ENABLED=true

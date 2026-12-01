@@ -45,7 +45,7 @@
       "name": "UACRF Recover (Add-On)",
       "status": "IMPLEMENTED",
       "implemented": "S10, S11, BreakGlassService, MaterialGraphDeltaClassifier, KubernetesLocalRollbackAdapter, CloudTrafficFailoverAdapter, CloudComputeScalingAdapter, toggle-gated GcpLiveRecoveryGateway & AwsLiveRecoveryGateway (/recover)",
-      "whatIsLeft": "Live cloud IAM execution roles and live AWS FIS / Azure Chaos / GCP Fault Injection mutations"
+      "whatIsLeft": "Live cloud IAM execution roles, end-to-end live recovery drills against real cloud targets (GCP/AWS/Azure/OCI — deferred for later; currently verified via DRY_RUN_SIMULATED & HTTP mocks), and live AWS FIS / Azure Chaos / GCP Fault Injection mutations"
     },
     {
       "skuId": "SKU-EVIDENCE",
@@ -1083,7 +1083,7 @@
       "status": "IMPLEMENTED",
       "module": "recovery-service",
       "implemented": "ProviderActionAdapter allowlist SPI + TARGET_SUBSTITUTION_FORBIDDEN (403) blocking unapproved APIs/targets",
-      "whatIsLeft": "Live cloud SDK mutations behind customer IAM roles"
+      "whatIsLeft": "Live cloud recovery execution against real GCP/AWS/Azure/OCI targets & separate IAM execution roles (deferred for later; currently verified via DRY_RUN_SIMULATED & HTTP mocks)"
     }
   ],
   "nonFunctionalRequirements": [
@@ -1859,7 +1859,7 @@
       "labels": "Runbook, RecoveryPath, CandidateAction, Authorization, Execution, ValidationPlan, ValidationResult",
       "status": "IMPLEMENTED",
       "implemented": "Neo4jOntology + S10 P2/P3 + S11 Temporal + P6 8-layer validator",
-      "whatIsLeft": "Live cloud remediation IAM execution"
+      "whatIsLeft": "Live cloud remediation IAM execution roles & end-to-end live recovery drills (GCP/AWS/Azure/OCI — deferred for later)"
     },
     {
       "domainGroup": "Decision Provenance (2)",
