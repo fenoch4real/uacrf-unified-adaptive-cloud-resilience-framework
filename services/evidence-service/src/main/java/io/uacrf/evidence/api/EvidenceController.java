@@ -36,6 +36,11 @@ public class EvidenceController {
         return service.submitEvidence(packageId, request);
     }
 
+    @PostMapping("/telemetry-batch")
+    public TelemetryBatchQualificationResult ingestTelemetryBatch(@Valid @RequestBody QualifyTelemetryBatchRequest request) {
+        return service.ingestTelemetryBatch(request);
+    }
+
     @GetMapping("/packages/{packageId}/export")
     public ExportedDraftBundle exportPackage(@PathVariable UUID packageId,
                                              @RequestParam UUID tenantId,

@@ -36,6 +36,11 @@ public class ObjectivesController {
         return service.evaluateRisk(request);
     }
 
+    @PostMapping("/control/evaluate-telemetry")
+    public RiskEvaluationDto evaluateFromTelemetry(@Valid @RequestBody EvaluateTelemetrySignalRequest request) {
+        return service.evaluateFromTelemetry(request);
+    }
+
     @GetMapping("/objectives/import-conflicts")
     public List<ObjectiveImportService.ImportConflictDto> listConflicts(
             @RequestParam UUID tenantId, @RequestParam UUID environmentId) {

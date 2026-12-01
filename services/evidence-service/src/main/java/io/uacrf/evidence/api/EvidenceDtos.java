@@ -100,4 +100,36 @@ public final class EvidenceDtos {
             Instant exportedAt
     ) {
     }
+
+    public record TelemetrySignalInput(
+            UUID observationId,
+            @NotBlank String subjectCanonicalId,
+            @NotBlank String provider,
+            @NotBlank String signalType,
+            @NotBlank String metricName,
+            Double metricValue,
+            String unit,
+            Double thresholdValue,
+            String severity,
+            String telemetrySource,
+            String rawDigest,
+            Instant occurredAt
+    ) {
+    }
+
+    public record QualifyTelemetryBatchRequest(
+            @NotNull UUID tenantId,
+            @NotNull UUID environmentId,
+            @NotNull List<TelemetrySignalInput> observations
+    ) {
+    }
+
+    public record TelemetryBatchQualificationResult(
+            int receivedCount,
+            int qualifiedCount,
+            int disqualifiedOrSkippedCount,
+            int packagesUpdated,
+            int riskEvaluationsTriggered
+    ) {
+    }
 }

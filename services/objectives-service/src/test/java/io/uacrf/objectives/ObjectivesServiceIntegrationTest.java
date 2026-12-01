@@ -1,6 +1,7 @@
 package io.uacrf.objectives;
 
 import io.uacrf.objectives.api.ObjectivesDtos.EvaluateRiskRequest;
+import io.uacrf.objectives.api.ObjectivesDtos.EvaluateTelemetrySignalRequest;
 import io.uacrf.objectives.service.ObjectiveImportService;
 import io.uacrf.objectives.service.ObjectivesControlService;
 import org.junit.jupiter.api.Test;
@@ -72,5 +73,30 @@ class ObjectivesServiceIntegrationTest {
         var resolved = importService.resolveConflict(conflict.conflictId(),
                 new ObjectiveImportService.ResolveConflictRequest(TENANT_ID, ENV_ID, "KEEP_STRICT_LOCAL", "Maya Chen"));
         assertEquals("KEEP_STRICT_LOCAL", resolved.resolutionStrategy());
+    }
+
+    @Test
+    void evaluatesTelemetrySignalsRespectingP4QualificationAndNoSyntheticFallback() {
+        UUID tId = UUID.fromString("dddd1111-1111-7111-8111-111111111111");
+        UUID eId = UUID.fromString("eeee2222-2222-7222-8222-222222222222");
+
+        var elevated = service.evaluateFromTelemetry(new EvaluateTelemetrySignalRequest(
+                tId, eId, "urn:uacrf:svc:payments-stream", null, null, "OTEL_STREAM",
+                true, 18.4, null, 89.0, false, false, false,
+                null, null, null, null, null
+        ));
+        assertEquals("ELEVATED", elevated.riskState());
+        assertEquals(81.6, elevated.observedSliValue(), 0.01);
+        assertTrue(elevated.triggeredRules().stream().anyMatch(r -> "APP-ERR-001".equals(r.ruleId())));
+        assertTrue(elevated.triggeredRules().stream().anyMatch(r -> "INF-SAT-001".equals(r.ruleId())));
+
+        // P4 gate: SAMPLE_LOCAL or unqualified signal must fail closed to UNKNOWN even when successRatePct is 99.9
+        var sampleBlocked = service.evaluateFromTelemetry(new EvaluateTelemetrySignalRequest(
+                tId, eId, "urn:uacrf:svc:payments-stream", null, null, "SAMPLE_LOCAL",
+                true, null, 99.9, 10.0, false, false, false,
+                null, null, null, null, null
+        ));
+        assertEquals("UNKNOWN", sampleBlocked.riskState());
+        assertTrue(sampleBlocked.triggeredRules().stream().anyMatch(r -> "GOV-TEL-001".equals(r.ruleId())));
     }
 }

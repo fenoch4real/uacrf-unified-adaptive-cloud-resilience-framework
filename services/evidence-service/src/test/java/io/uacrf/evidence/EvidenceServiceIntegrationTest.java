@@ -1,20 +1,31 @@
 package io.uacrf.evidence;
 
 import io.uacrf.evidence.api.EvidenceDomainException;
+import io.uacrf.evidence.api.EvidenceDtos.QualifyTelemetryBatchRequest;
 import io.uacrf.evidence.api.EvidenceDtos.SubmitEvidenceRequest;
+import io.uacrf.evidence.api.EvidenceDtos.TelemetrySignalInput;
 import io.uacrf.evidence.service.EvidenceQualificationService;
+import io.uacrf.evidence.service.EvidenceRepository;
+import io.uacrf.evidence.service.ObjectLockWormClient;
+import io.uacrf.evidence.service.QualificationEngine;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.testcontainers.service.connection.ServiceConnection;
+import org.springframework.http.HttpMethod;
+import org.springframework.http.MediaType;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
+import org.springframework.test.web.client.MockRestServiceServer;
+import org.springframework.web.client.RestClient;
 import org.testcontainers.containers.GenericContainer;
 import org.testcontainers.containers.PostgreSQLContainer;
 import org.testcontainers.containers.wait.strategy.Wait;
 import org.testcontainers.junit.jupiter.Container;
 import org.testcontainers.junit.jupiter.Testcontainers;
 
+import java.time.Instant;
+import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 
@@ -47,6 +58,15 @@ class EvidenceServiceIntegrationTest {
 
     @Autowired
     private EvidenceQualificationService service;
+
+    @Autowired
+    private EvidenceRepository repository;
+
+    @Autowired
+    private QualificationEngine qualificationEngine;
+
+    @Autowired
+    private ObjectLockWormClient wormClient;
 
     @Test
     void enforcesNoSyntheticFallbackAndCompletesPackageWhenRealEvidenceSubmitted() {
@@ -84,5 +104,61 @@ class EvidenceServiceIntegrationTest {
 
         var aiEvidence = service.listAiEvidence(TENANT_ID, ENV_ID, "urn:uacrf:svc:payment");
         assertEquals(6, aiEvidence.size());
+    }
+
+    @Test
+    void qualifiesStreamedTelemetryBatchFiltersSyntheticAndForwardsToObjectives() {
+        UUID tId = UUID.fromString("dddd1111-1111-7111-8111-111111111111");
+        UUID eId = UUID.fromString("eeee2222-2222-7222-8222-222222222222");
+
+        RestClient.Builder builder = RestClient.builder();
+        MockRestServiceServer mockObjServer = MockRestServiceServer.bindTo(builder).build();
+        mockObjServer.expect(org.springframework.test.web.client.match.MockRestRequestMatchers.requestTo("/v1/control/evaluate-telemetry"))
+                .andExpect(org.springframework.test.web.client.match.MockRestRequestMatchers.method(HttpMethod.POST))
+                .andExpect(org.springframework.test.web.client.match.MockRestRequestMatchers.content()
+                        .string(org.hamcrest.Matchers.allOf(
+                                org.hamcrest.Matchers.containsString("\"serviceCanonicalId\":\"urn:uacrf:svc:payments-stream\""),
+                                org.hamcrest.Matchers.containsString("\"evidenceQualified\":true"),
+                                org.hamcrest.Matchers.containsString("\"errorRatePct\":18.4"),
+                                org.hamcrest.Matchers.containsString("\"cpuSaturationPct\":91.5")
+                        )))
+                .andRespond(org.springframework.test.web.client.response.MockRestResponseCreators.withSuccess("{}", MediaType.APPLICATION_JSON));
+
+        EvidenceQualificationService forwardingService = new EvidenceQualificationService(
+                repository, qualificationEngine, wormClient, "http://objectives-mock", true
+        );
+        forwardingService.setObjectivesRestClientForTesting(builder.build());
+
+        var result = forwardingService.ingestTelemetryBatch(new QualifyTelemetryBatchRequest(
+                tId, eId,
+                List.of(
+                        new TelemetrySignalInput(UUID.randomUUID(), "urn:uacrf:svc:payments-stream", "OTEL",
+                                "OTEL_METRIC", "http.server.error_rate_pct", 18.4, "%", 5.0,
+                                "CRITICAL", "OTEL_STREAM", "sha256:sig1", Instant.now()),
+                        new TelemetrySignalInput(UUID.randomUUID(), "urn:uacrf:svc:payments-stream", "OTEL",
+                                "OTEL_METRIC", "process.cpu.saturation_pct", 91.5, "%", 85.0,
+                                "ELEVATED", "OTEL_STREAM", "sha256:sig2", Instant.now()),
+                        new TelemetrySignalInput(UUID.randomUUID(), "urn:uacrf:svc:payments-stream", "SAMPLE",
+                                "SYNTHETIC", "sample.metric", 99.0, "%", null,
+                                "INFO", "SAMPLE_LOCAL", "sha256:sample", Instant.now())
+                )
+        ));
+
+        assertEquals(3, result.receivedCount());
+        assertEquals(2, result.qualifiedCount());
+        assertEquals(1, result.disqualifiedOrSkippedCount());
+        assertEquals(1, result.packagesUpdated());
+        assertEquals(1, result.riskEvaluationsTriggered());
+
+        var packages = forwardingService.listPackages(tId, eId);
+        assertEquals(1, packages.size());
+        var pkg = packages.getFirst();
+        // Live telemetry qualified, while missing synthetic transaction probe remains strictly UNKNOWN
+        assertEquals("MISSING_REQUIRED", pkg.completenessStatus());
+        assertEquals("UNKNOWN", pkg.recoveryReadiness());
+        assertTrue(pkg.items().stream().anyMatch(i -> "error_rate_telemetry".equals(i.itemKey()) && "QUALIFIED".equals(i.qualificationState())));
+        assertTrue(pkg.items().stream().anyMatch(i -> "e2e_transaction_probe".equals(i.itemKey()) && "UNKNOWN".equals(i.qualificationState())));
+
+        mockObjServer.verify();
     }
 }

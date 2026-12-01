@@ -17,6 +17,8 @@ uacrf:
     default-freshness-seconds: 3600
     minio-endpoint: ${UACRF_MINIO_ENDPOINT:http://localhost:9000}
     minio-bucket: ${UACRF_MINIO_BUCKET:uacrf-evidence}
+    objectives-base-url: ${UACRF_OBJECTIVES_URL:http://localhost:8088}
+    forward-to-objectives: ${UACRF_EVIDENCE_FORWARD_OBJECTIVES:false}
 
 management:
   endpoints:

@@ -48,6 +48,80 @@ public class EvidenceRepository {
         return rows.stream().findFirst().map(this::hydratePackage);
     }
 
+    public Optional<EvidencePackageDto> findLatestPackageByService(
+            UUID tenantId, UUID environmentId, String serviceCanonicalId) {
+        List<PackageRow> rows = jdbc.query("""
+                SELECT package_id, tenant_id, environment_id, service_canonical_id, service_name,
+                       journey_name, deployment_ref, candidate_action, owner_name, graph_revision,
+                       completeness_status, recovery_readiness, observed_state, updated_at
+                FROM evidence.evidence_package
+                WHERE tenant_id = ? AND environment_id = ? AND service_canonical_id = ?
+                ORDER BY updated_at DESC
+                LIMIT 1
+                """, this::mapPackageRow, tenantId, environmentId, serviceCanonicalId);
+        return rows.stream().findFirst().map(this::hydratePackage);
+    }
+
+    public EvidencePackageDto createLiveStreamPackage(
+            UUID tenantId, UUID environmentId, String serviceCanonicalId, String serviceName) {
+        UUID packageId = UUID.randomUUID();
+        String rev = "rev-live-stream";
+        jdbc.update("""
+                INSERT INTO evidence.evidence_package (
+                    package_id, tenant_id, environment_id, service_canonical_id, service_name,
+                    journey_name, deployment_ref, candidate_action, owner_name, graph_revision,
+                    completeness_status, recovery_readiness, observed_state
+                ) VALUES (?, ?, ?, ?, ?, 'Customer Critical Journey', 'live-stream',
+                          'Review live telemetry signal', 'Platform Owner', ?,
+                          'MISSING_REQUIRED', 'UNKNOWN', 'OBSERVED')
+                """, packageId, tenantId, environmentId, serviceCanonicalId, serviceName, rev);
+
+        // Enforce P4 No-Synthetic-Fallback baseline: probe and compatibility start UNKNOWN until explicitly verified
+        jdbc.update("""
+                INSERT INTO evidence.evidence_item (
+                    item_id, package_id, tenant_id, environment_id, item_key, item_label, source_kind,
+                    availability_status, qualification_state, freshness_state, required_for_recovery,
+                    detail_note, graph_revision
+                ) VALUES
+                    (?, ?, ?, ?, 'e2e_transaction_probe', 'End-to-end transaction probe', 'TRANSACTION_PROBE',
+                     'MISSING', 'UNKNOWN', 'MISSING', TRUE, 'Awaiting live synthetic probe execution.', ?),
+                    (?, ?, ?, ?, 'rollback_compatibility', 'Rollback compatibility check', 'COMPATIBILITY_CHECK',
+                     'MISSING', 'UNKNOWN', 'MISSING', TRUE, 'Awaiting owner or canary compatibility check.', ?)
+                """,
+                UUID.randomUUID(), packageId, tenantId, environmentId, rev,
+                UUID.randomUUID(), packageId, tenantId, environmentId, rev);
+
+        return findPackage(tenantId, environmentId, packageId).orElseThrow();
+    }
+
+    public void upsertStreamTelemetryItem(
+            UUID packageId, UUID tenantId, UUID environmentId, String itemKey, String itemLabel,
+            String sourceKind, String qualificationState, String freshnessState, String detailNote,
+            String sourceReference, String digest, String graphRevision, Instant capturedAt, Instant expiresAt) {
+        int updated = jdbc.update("""
+                UPDATE evidence.evidence_item
+                SET source_kind = ?, availability_status = 'AVAILABLE', qualification_state = ?,
+                    freshness_state = ?, detail_note = ?, source_reference = ?,
+                    payload_digest = ?, graph_revision = ?, captured_at = ?, expires_at = ?
+                WHERE package_id = ? AND item_key = ?
+                """,
+                sourceKind, qualificationState, freshnessState, detailNote, sourceReference,
+                digest, graphRevision, Timestamp.from(capturedAt), Timestamp.from(expiresAt),
+                packageId, itemKey);
+        if (updated == 0) {
+            jdbc.update("""
+                    INSERT INTO evidence.evidence_item (
+                        item_id, package_id, tenant_id, environment_id, item_key, item_label, source_kind,
+                        availability_status, qualification_state, freshness_state, required_for_recovery,
+                        detail_note, source_reference, payload_digest, graph_revision, captured_at, expires_at
+                    ) VALUES (?, ?, ?, ?, ?, ?, ?, 'AVAILABLE', ?, ?, TRUE, ?, ?, ?, ?, ?, ?)
+                    """,
+                    UUID.randomUUID(), packageId, tenantId, environmentId, itemKey, itemLabel,
+                    sourceKind, qualificationState, freshnessState, detailNote, sourceReference,
+                    digest, graphRevision, Timestamp.from(capturedAt), Timestamp.from(expiresAt));
+        }
+    }
+
     public List<EvidenceItemDto> listItems(UUID packageId) {
         return jdbc.query("""
                 SELECT item_id, package_id, item_key, item_label, source_kind, availability_status,

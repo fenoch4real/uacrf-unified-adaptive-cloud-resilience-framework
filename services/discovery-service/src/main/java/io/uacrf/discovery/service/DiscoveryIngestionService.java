@@ -35,7 +35,7 @@ public class DiscoveryIngestionService {
     private final OciRuntimeTelemetryPoller ociRuntimePoller;
     private final PiiPhiScrubber scrubber;
     private final Map<String, TelemetryAdapter> adapters;
-    private final RestClient evidenceClient;
+    private RestClient evidenceClient;
     private final RestClient graphClient;
     private final RestClient catalogClient;
     private final boolean forwardDownstream;
@@ -126,7 +126,12 @@ public class DiscoveryIngestionService {
         repository.updateConnectionCollection(req.tenantId(), req.environmentId(), req.provider(), now);
         repository.insertOutbox(req.tenantId(), req.environmentId(), "telemetry.observation.ingested",
                 "TelemetryObservation", obs.observationId().toString(), UUID.randomUUID(), CanonicalJson.toJson(obs));
+        forwardBatchDownstream(req.tenantId(), req.environmentId(), List.of(obs), List.of());
         return obs;
+    }
+
+    public void setEvidenceRestClientForTesting(RestClient customClient) {
+        this.evidenceClient = customClient;
     }
 
     public List<Map<String, String>> listRegisteredAdapters() {
@@ -310,6 +315,7 @@ public class DiscoveryIngestionService {
         repository.updateConnectionCollection(tenantId, environmentId, provider, Instant.now());
         repository.insertOutbox(tenantId, environmentId, eventType, "CollectionRun",
                 UUID.randomUUID().toString(), UUID.randomUUID(), CanonicalJson.toJson(summaryPayload));
+        forwardBatchDownstream(tenantId, environmentId, observations, List.of());
     }
 
     private void persistNormalizedBatch(UUID tenantId, UUID environmentId, InventoryNormalizationResult result) {
@@ -421,6 +427,20 @@ public class DiscoveryIngestionService {
             return;
         }
         try {
+            if (!observations.isEmpty()) {
+                List<ObservationDto> liveObservations = observations.stream()
+                        .filter(o -> !"SAMPLE_LOCAL".equalsIgnoreCase(o.telemetrySource()))
+                        .toList();
+                if (!liveObservations.isEmpty()) {
+                    evidenceClient.post().uri("/v1/evidence/telemetry-batch")
+                            .body(Map.of(
+                                    "tenantId", tenantId,
+                                    "environmentId", environmentId,
+                                    "observations", liveObservations
+                            ))
+                            .retrieve().toBodilessEntity();
+                }
+            }
             if (!edges.isEmpty()) {
                 graphClient.post().uri("/v1/graph/project-edges")
                         .body(Map.of("tenantId", tenantId, "environmentId", environmentId, "edges", edges))

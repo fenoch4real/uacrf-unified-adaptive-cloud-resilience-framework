@@ -88,4 +88,26 @@ public final class ObjectivesDtos {
                     telemetryStale, null, null, null, null, null);
         }
     }
+
+    public record EvaluateTelemetrySignalRequest(
+            @NotNull UUID tenantId,
+            @NotNull UUID environmentId,
+            @NotBlank String serviceCanonicalId,
+            String serviceName,
+            String journeyName,
+            @NotBlank String telemetrySource,
+            boolean evidenceQualified,
+            Double errorRatePct,
+            Double successRatePct,
+            Double cpuSaturationPct,
+            Boolean securityAlertActive,
+            Boolean aiSafetyDriftDetected,
+            Boolean telemetryStale,
+            Double computeHeadroomPct,
+            Double storageIopsSaturationPct,
+            Double networkPacketLossPct,
+            Integer queueDeadLetterCount,
+            Double dbConnectionPoolPct
+    ) {
+    }
 }
