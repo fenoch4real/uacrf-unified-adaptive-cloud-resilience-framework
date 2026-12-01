@@ -45,6 +45,8 @@ public class AwsRuntimeTelemetryPoller {
     private final ObjectMapper objectMapper = new ObjectMapper();
     private final boolean enabled;
     private final String defaultRegion;
+    private final boolean cloudwatchUrlOverridden;
+    private final boolean logsUrlOverridden;
     private final String cloudwatchBaseUrl;
     private final String logsBaseUrl;
     private RestClient restClient;
@@ -61,10 +63,12 @@ public class AwsRuntimeTelemetryPoller {
         this.credentialProvider = credentialProvider;
         this.enabled = enabled;
         this.defaultRegion = defaultRegion;
-        this.cloudwatchBaseUrl = stripTrailingSlash(isBlank(cloudwatchBaseUrl)
-                ? "https://monitoring." + defaultRegion + ".amazonaws.com" : cloudwatchBaseUrl);
-        this.logsBaseUrl = stripTrailingSlash(isBlank(logsBaseUrl)
-                ? "https://logs." + defaultRegion + ".amazonaws.com" : logsBaseUrl);
+        this.cloudwatchUrlOverridden = !isBlank(cloudwatchBaseUrl);
+        this.logsUrlOverridden = !isBlank(logsBaseUrl);
+        this.cloudwatchBaseUrl = stripTrailingSlash(this.cloudwatchUrlOverridden
+                ? cloudwatchBaseUrl : "https://monitoring." + defaultRegion + ".amazonaws.com");
+        this.logsBaseUrl = stripTrailingSlash(this.logsUrlOverridden
+                ? logsBaseUrl : "https://logs." + defaultRegion + ".amazonaws.com");
         this.restClient = RestClient.create();
     }
 
@@ -78,10 +82,14 @@ public class AwsRuntimeTelemetryPoller {
                     "AWS discovery adapter is in standby (uacrf.discovery.adapters.aws.enabled=false).");
         }
         String region = isBlank(req.region()) ? defaultRegion : req.region().trim();
-        validateSafeHost(cloudwatchBaseUrl);
-        validateSafeHost(logsBaseUrl);
+        String effectiveCwBase = cloudwatchUrlOverridden ? cloudwatchBaseUrl
+                : "https://monitoring." + region + ".amazonaws.com";
+        String effectiveLogsBase = logsUrlOverridden ? logsBaseUrl
+                : "https://logs." + region + ".amazonaws.com";
+        validateSafeHost(effectiveCwBase);
+        validateSafeHost(effectiveLogsBase);
 
-        AwsCredentials sigV4Creds = credentialProvider.resolveSigV4Credentials();
+        AwsCredentials sigV4Creds = credentialProvider.resolveSigV4Credentials(req.roleArn(), req.externalId(), region);
         String bearer = credentialProvider.getExplicitBearerToken();
         if (!sigV4Creds.isComplete() && isBlank(bearer)) {
             throw new DiscoveryDomainException(HttpStatus.PRECONDITION_FAILED, "MISSING_READ_ONLY_CREDENTIALS",
@@ -100,7 +108,7 @@ public class AwsRuntimeTelemetryPoller {
         if (includeMetrics) {
             try {
                 List<ObservationDto> metricObs = fetchCloudWatchMetrics(
-                        req.tenantId(), req.environmentId(), region, sigV4Creds, bearer, windowMinutes);
+                        req.tenantId(), req.environmentId(), region, effectiveCwBase, sigV4Creds, bearer, windowMinutes);
                 metricsCount = metricObs.size();
                 observations.addAll(metricObs);
             } catch (org.springframework.web.client.HttpClientErrorException ex) {
@@ -115,7 +123,7 @@ public class AwsRuntimeTelemetryPoller {
         if (includeLogs) {
             try {
                 List<ObservationDto> logObs = fetchCloudWatchLogs(
-                        req.tenantId(), req.environmentId(), region, req.logGroupName(),
+                        req.tenantId(), req.environmentId(), region, effectiveLogsBase, req.logGroupName(),
                         sigV4Creds, bearer, windowMinutes);
                 logsCount = logObs.size();
                 observations.addAll(logObs);
@@ -139,9 +147,9 @@ public class AwsRuntimeTelemetryPoller {
     }
 
     private List<ObservationDto> fetchCloudWatchMetrics(
-            UUID tenantId, UUID envId, String region,
+            UUID tenantId, UUID envId, String region, String cwBase,
             AwsCredentials creds, String bearer, int windowMinutes) {
-        List<DiscoveredMetric> metrics = discoverCloudWatchMetrics(region, creds, bearer);
+        List<DiscoveredMetric> metrics = discoverCloudWatchMetrics(region, cwBase, creds, bearer);
         if (metrics.isEmpty()) {
             metrics = DEFAULT_METRICS.stream()
                     .map(m -> new DiscoveredMetric(m[0], m[1], List.of()))
@@ -149,24 +157,24 @@ public class AwsRuntimeTelemetryPoller {
         }
 
         List<ObservationDto> primary = executeGetMetricData(
-                tenantId, envId, region, creds, bearer, metrics, windowMinutes, 300);
+                tenantId, envId, region, cwBase, creds, bearer, metrics, windowMinutes, 300);
         if (!primary.isEmpty()) {
             return primary;
         }
         // Fallback lookback (14 days, daily bucket) when low-traffic sandboxes have no datapoints inside windowMinutes.
         if (windowMinutes < 14 * 24 * 60) {
             return executeGetMetricData(
-                    tenantId, envId, region, creds, bearer, metrics, 14 * 24 * 60, 86400);
+                    tenantId, envId, region, cwBase, creds, bearer, metrics, 14 * 24 * 60, 86400);
         }
         return primary;
     }
 
     private List<DiscoveredMetric> discoverCloudWatchMetrics(
-            String region, AwsCredentials creds, String bearer) {
+            String region, String cwBase, AwsCredentials creds, String bearer) {
         String bodyStr = "Action=ListMetrics&Version=2010-08-01&RecentlyActive=PT3H";
-        List<DiscoveredMetric> discovered = queryListMetrics(region, creds, bearer, bodyStr);
+        List<DiscoveredMetric> discovered = queryListMetrics(region, cwBase, creds, bearer, bodyStr);
         if (discovered.isEmpty()) {
-            discovered = queryListMetrics(region, creds, bearer, "Action=ListMetrics&Version=2010-08-01");
+            discovered = queryListMetrics(region, cwBase, creds, bearer, "Action=ListMetrics&Version=2010-08-01");
         }
         return discovered.stream()
                 .sorted(Comparator.comparingInt(AwsRuntimeTelemetryPoller::namespacePriority))
@@ -175,9 +183,9 @@ public class AwsRuntimeTelemetryPoller {
     }
 
     private List<DiscoveredMetric> queryListMetrics(
-            String region, AwsCredentials creds, String bearer, String bodyStr) {
+            String region, String cwBase, AwsCredentials creds, String bearer, String bodyStr) {
         try {
-            URI uri = URI.create(cloudwatchBaseUrl + "/");
+            URI uri = URI.create(cwBase + "/");
             byte[] bodyBytes = bodyStr.getBytes(StandardCharsets.UTF_8);
             var spec = restClient.post().uri(uri)
                     .contentType(MediaType.APPLICATION_FORM_URLENCODED)
@@ -233,7 +241,7 @@ public class AwsRuntimeTelemetryPoller {
     }
 
     private List<ObservationDto> executeGetMetricData(
-            UUID tenantId, UUID envId, String region,
+            UUID tenantId, UUID envId, String region, String cwBase,
             AwsCredentials creds, String bearer,
             List<DiscoveredMetric> metrics, int windowMinutes, int periodSeconds) {
         Instant end = Instant.now();
@@ -265,7 +273,7 @@ public class AwsRuntimeTelemetryPoller {
             }
         }
 
-        URI uri = URI.create(cloudwatchBaseUrl + "/");
+        URI uri = URI.create(cwBase + "/");
         String bodyStr = form.toString();
         byte[] bodyBytes = bodyStr.getBytes(StandardCharsets.UTF_8);
 
@@ -339,28 +347,28 @@ public class AwsRuntimeTelemetryPoller {
     }
 
     private List<ObservationDto> fetchCloudWatchLogs(
-            UUID tenantId, UUID envId, String region, String logGroupName,
+            UUID tenantId, UUID envId, String region, String logsBase, String logGroupName,
             AwsCredentials creds, String bearer, int windowMinutes) {
         List<String> targetGroups = !isBlank(logGroupName)
                 ? List.of(logGroupName.trim())
-                : discoverLogGroups(region, creds, bearer);
+                : discoverLogGroups(region, logsBase, creds, bearer);
         if (targetGroups.isEmpty()) {
             return List.of();
         }
 
         long startMillis = Instant.now().minus(windowMinutes, ChronoUnit.MINUTES).toEpochMilli();
         List<ObservationDto> windowed = queryFilterLogEvents(
-                tenantId, envId, region, targetGroups, startMillis, 25, creds, bearer);
+                tenantId, envId, region, logsBase, targetGroups, startMillis, 25, creds, bearer);
         if (!windowed.isEmpty()) {
             return windowed;
         }
         // Fallback without startTime when low-traffic sandbox log groups have only historical entries.
         return queryFilterLogEvents(
-                tenantId, envId, region, targetGroups, null, 10, creds, bearer);
+                tenantId, envId, region, logsBase, targetGroups, null, 10, creds, bearer);
     }
 
-    private List<String> discoverLogGroups(String region, AwsCredentials creds, String bearer) {
-        URI uri = URI.create(logsBaseUrl + "/");
+    private List<String> discoverLogGroups(String region, String logsBase, AwsCredentials creds, String bearer) {
+        URI uri = URI.create(logsBase + "/");
         String jsonBody = "{\"limit\":20}";
         byte[] bodyBytes = jsonBody.getBytes(StandardCharsets.UTF_8);
 
@@ -396,10 +404,10 @@ public class AwsRuntimeTelemetryPoller {
     }
 
     private List<ObservationDto> queryFilterLogEvents(
-            UUID tenantId, UUID envId, String region, List<String> targetGroups,
+            UUID tenantId, UUID envId, String region, String logsBase, List<String> targetGroups,
             Long startMillis, int limit, AwsCredentials creds, String bearer) {
         List<ObservationDto> collected = new ArrayList<>();
-        URI uri = URI.create(logsBaseUrl + "/");
+        URI uri = URI.create(logsBase + "/");
         for (String group : targetGroups) {
             if (collected.size() >= limit) {
                 break;

@@ -1,6 +1,7 @@
 package io.uacrf.discovery;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
+import io.uacrf.discovery.api.DiscoveryDtos.CreateConnectionRequest;
 import io.uacrf.discovery.api.DiscoveryDtos.SampleScenarioRequest;
 import io.uacrf.discovery.api.DiscoveryDtos.TelemetryIngestRequest;
 import io.uacrf.discovery.api.DiscoveryDtos.UpdateTelemetryStreamPolicyRequest;
@@ -199,5 +200,52 @@ class DiscoveryServiceIntegrationTest {
                 streamTenant, streamEnv, false, null, 60, "GCP,AWS,AZURE,OCI", "Return to on-demand", "TestRunner"));
         assertEquals("ON_DEMAND_ONLY", restored.streamMode());
         assertFalse(streamService.triggerCycle(streamTenant, streamEnv, false).executed());
+    }
+
+    @Test
+    void persistsMultiAccountMultiRegionConnectionsAndIsolatesByTenant() {
+        UUID customerTenant = UUID.fromString("aaaaaaaa-1111-7111-8111-111111111111");
+        UUID customerEnv = UUID.fromString("bbbbbbbb-2222-7222-8222-222222222222");
+
+        var awsProd = service.createConnection(new CreateConnectionRequest(
+                customerTenant, customerEnv,
+                "AWS Payments Prod", "AWS", "READ_ONLY", "LIVE_ADAPTER",
+                null, "Multi-region payments clusters",
+                "111122223333", null, "arn:aws:iam::111122223333:role/uacrf-ro", "uacrf-ext-01",
+                "us-east-1,us-west-2", true
+        ));
+        var awsSandbox = service.createConnection(new CreateConnectionRequest(
+                customerTenant, customerEnv,
+                "AWS Sandbox EU", "AWS", "READ_ONLY", "LIVE_ADAPTER",
+                null, "On-demand only sandbox",
+                "444455556666", null, "arn:aws:iam::444455556666:role/uacrf-ro", "uacrf-ext-02",
+                "eu-central-1", false
+        ));
+        var gcpProj = service.createConnection(new CreateConnectionRequest(
+                customerTenant, customerEnv,
+                "GCP Core Platform", "GCP", "READ_ONLY", "LIVE_ADAPTER",
+                null, "GCP asset search",
+                "core-platform-prod", "projects/core-platform-prod", null, null,
+                "us-central1,us-east1", true
+        ));
+        var ociTenancy = service.createConnection(new CreateConnectionRequest(
+                customerTenant, customerEnv,
+                "OCI Phoenix/Ashburn", "OCI", "READ_ONLY", "LIVE_ADAPTER",
+                null, "Multi-region OCI",
+                "ocid1.tenancy.oc1..prod", "ocid1.compartment.oc1..payments", "PROD_OCI", null,
+                "us-ashburn-1,us-phoenix-1", true
+        ));
+
+        var list = service.listConnections(customerTenant, customerEnv);
+        assertEquals(4, list.size());
+        assertEquals("111122223333", awsProd.externalAccountId());
+        assertEquals("us-east-1,us-west-2", awsProd.regions());
+        assertTrue(awsProd.continuousEnabled());
+        assertFalse(awsSandbox.continuousEnabled());
+        assertEquals("core-platform-prod", gcpProj.externalAccountId());
+        assertEquals("PROD_OCI", ociTenancy.roleArnOrProfile());
+
+        // Seeded demo tenant remains completely isolated
+        assertEquals(6, service.listConnections(TENANT_ID, ENV_ID).size());
     }
 }

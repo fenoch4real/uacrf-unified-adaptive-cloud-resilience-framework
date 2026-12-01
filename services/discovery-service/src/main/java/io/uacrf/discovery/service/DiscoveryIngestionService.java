@@ -81,14 +81,20 @@ public class DiscoveryIngestionService {
                 req.tenantId(),
                 req.environmentId(),
                 req.connectionName(),
-                req.provider(),
+                req.provider() != null ? req.provider().trim().toUpperCase(Locale.ROOT) : "",
                 "CONNECTED",
                 req.accessLevel(),
                 req.telemetrySource() != null ? req.telemetrySource() : "LIVE_ADAPTER",
                 req.affectedSource(),
                 req.impactNote(),
                 "NOT_CONFIGURED",
-                Instant.now()
+                Instant.now(),
+                trimToNull(req.externalAccountId()),
+                trimToNull(req.compartmentOrScope()),
+                trimToNull(req.roleArnOrProfile()),
+                trimToNull(req.externalId()),
+                req.regions() != null ? req.regions().trim() : "",
+                req.continuousEnabled() == null || req.continuousEnabled()
         );
         return repository.insertConnection(dto);
     }
@@ -192,10 +198,46 @@ public class DiscoveryIngestionService {
     @Transactional
     public InventoryNormalizationResult pollCloudInventory(InventoryPollRequest req) {
         Map<String, String> knownAliases = loadKnownAliases(req.tenantId(), req.environmentId());
+        CloudScopeOverride scope = resolveScopeOverride(req);
         var result = inventoryGateway.pollAndNormalize(
-                req.tenantId(), req.environmentId(), req.provider(), req.scopeFilter(), knownAliases);
-        persistNormalizedBatch(req.tenantId(), req.environmentId(), result);
+                req.tenantId(), req.environmentId(), req.provider(), req.scopeFilter(), knownAliases, scope);
+        persistNormalizedBatch(req.tenantId(), req.environmentId(), req.connectionId(), result);
         return result;
+    }
+
+    private CloudScopeOverride resolveScopeOverride(InventoryPollRequest req) {
+        ConnectionDto conn = req.connectionId() != null
+                ? repository.findConnection(req.tenantId(), req.environmentId(), req.connectionId()).orElse(null)
+                : null;
+        String account = firstNonBlank(req.externalAccountId(), conn != null ? conn.externalAccountId() : null);
+        String compartment = conn != null ? trimToNull(conn.compartmentOrScope()) : null;
+        String roleOrProfile = firstNonBlank(req.roleArnOrProfile(), conn != null ? conn.roleArnOrProfile() : null);
+        String externalId = firstNonBlank(req.externalId(), conn != null ? conn.externalId() : null);
+        String region = trimToNull(req.region());
+        if (region == null && conn != null && conn.regions() != null && !conn.regions().isBlank()) {
+            for (String part : conn.regions().split(",")) {
+                if (!part.trim().isBlank()) {
+                    region = part.trim();
+                    break;
+                }
+            }
+        }
+        if (account == null && compartment == null && roleOrProfile == null && externalId == null && region == null) {
+            return null;
+        }
+        return new CloudScopeOverride(account, compartment, roleOrProfile, externalId, region);
+    }
+
+    private static String firstNonBlank(String primary, String fallback) {
+        String p = trimToNull(primary);
+        return p != null ? p : trimToNull(fallback);
+    }
+
+    private static String trimToNull(String value) {
+        if (value == null || value.isBlank()) {
+            return null;
+        }
+        return value.trim();
     }
 
     @Transactional
@@ -271,6 +313,10 @@ public class DiscoveryIngestionService {
     }
 
     private void persistNormalizedBatch(UUID tenantId, UUID environmentId, InventoryNormalizationResult result) {
+        persistNormalizedBatch(tenantId, environmentId, null, result);
+    }
+
+    private void persistNormalizedBatch(UUID tenantId, UUID environmentId, UUID connectionId, InventoryNormalizationResult result) {
         for (ObservationDto obs : result.observations()) {
             repository.insertObservation(obs, CanonicalJson.toJson(obs));
         }
@@ -280,7 +326,11 @@ public class DiscoveryIngestionService {
             Neo4jOntology.requireRelationshipType(edge.relationshipType());
             repository.upsertDiscoveredEdge(edge);
         }
-        repository.updateConnectionCollection(tenantId, environmentId, result.provider(), Instant.now());
+        if (connectionId != null) {
+            repository.updateConnectionCollectionById(tenantId, environmentId, connectionId, Instant.now());
+        } else {
+            repository.updateConnectionCollection(tenantId, environmentId, result.provider(), Instant.now());
+        }
         repository.insertOutbox(
                 tenantId, environmentId,
                 "discovery.cloud_inventory.normalized", "CollectionRun", UUID.randomUUID().toString(),

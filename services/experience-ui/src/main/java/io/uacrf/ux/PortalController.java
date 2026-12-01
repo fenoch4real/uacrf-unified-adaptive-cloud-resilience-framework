@@ -588,50 +588,137 @@ public class PortalController {
         return "redirect:/settings/connections";
     }
 
+    @PostMapping("/settings/connections/create")
+    public String createConnection(@ModelAttribute("tenantId") UUID tenantId,
+                                   @ModelAttribute("environmentId") UUID envId,
+                                   @ModelAttribute("actorId") UUID actorId,
+                                   @RequestParam String connectionName,
+                                   @RequestParam String provider,
+                                   @RequestParam(defaultValue = "READ_ONLY") String accessLevel,
+                                   @RequestParam(defaultValue = "") String externalAccountId,
+                                   @RequestParam(defaultValue = "") String compartmentOrScope,
+                                   @RequestParam(defaultValue = "") String roleArnOrProfile,
+                                   @RequestParam(defaultValue = "") String externalId,
+                                   @RequestParam(defaultValue = "") String regions,
+                                   @RequestParam(defaultValue = "true") boolean continuousEnabled,
+                                   RedirectAttributes ra) {
+        try {
+            Map<String, Object> body = new LinkedHashMap<>();
+            body.put("tenantId", tenantId);
+            body.put("environmentId", envId);
+            body.put("connectionName", connectionName);
+            body.put("provider", provider);
+            body.put("accessLevel", accessLevel);
+            body.put("telemetrySource", "LIVE_ADAPTER");
+            if (!externalAccountId.isBlank()) {
+                body.put("externalAccountId", externalAccountId.trim());
+            }
+            if (!compartmentOrScope.isBlank()) {
+                body.put("compartmentOrScope", compartmentOrScope.trim());
+            }
+            if (!roleArnOrProfile.isBlank()) {
+                body.put("roleArnOrProfile", roleArnOrProfile.trim());
+            }
+            if (!externalId.isBlank()) {
+                body.put("externalId", externalId.trim());
+            }
+            body.put("regions", regions != null ? regions.trim() : "");
+            body.put("continuousEnabled", continuousEnabled);
+            edge.postJson("/v1/connections", actorId, null, body);
+            ra.addFlashAttribute("flashSuccess",
+                    "Registered multi-account/region connector [" + connectionName + "] (" + provider + ").");
+        } catch (RestClientResponseException ex) {
+            ra.addFlashAttribute("flashError", ex.getResponseBodyAsString());
+        }
+        return "redirect:/settings/connections";
+    }
+
     @PostMapping("/settings/connections/poll-cloud")
     public String pollLiveCloud(@ModelAttribute("tenantId") UUID tenantId,
                                 @ModelAttribute("environmentId") UUID envId,
                                 @ModelAttribute("actorId") UUID actorId,
                                 @RequestParam(defaultValue = "GCP") String provider,
                                 @RequestParam(defaultValue = "*") String scopeFilter,
+                                @RequestParam(defaultValue = "") String region,
+                                @RequestParam(defaultValue = "") String externalAccountId,
                                 @RequestParam(defaultValue = "true") boolean includeRuntimeTelemetry,
                                 RedirectAttributes ra) {
         try {
-            var invRes = edge.postJson("/v1/inventory/poll", actorId, null, Map.of(
-                    "tenantId", tenantId, "environmentId", envId, "provider", provider, "scopeFilter", scopeFilter
-            ));
+            Map<String, Object> invBody = new LinkedHashMap<>();
+            invBody.put("tenantId", tenantId);
+            invBody.put("environmentId", envId);
+            invBody.put("provider", provider);
+            invBody.put("scopeFilter", scopeFilter);
+            if (!region.isBlank()) {
+                invBody.put("region", region.trim());
+            }
+            if (!externalAccountId.isBlank()) {
+                invBody.put("externalAccountId", externalAccountId.trim());
+            }
+            var invRes = edge.postJson("/v1/inventory/poll", actorId, null, invBody);
             StringBuilder msg = new StringBuilder("Polled " + provider + " live inventory ("
                     + invRes.getOrDefault("assetsNormalized", 0) + " assets, "
                     + (invRes.get("edges") instanceof List<?> l ? l.size() : 0) + " graph edges)");
             if ("GCP".equalsIgnoreCase(provider) && includeRuntimeTelemetry) {
-                var rtRes = edge.postJson("/v1/telemetry/poll/gcp", actorId, null, Map.of(
-                        "tenantId", tenantId, "environmentId", envId,
-                        "includeMetrics", true, "includeLogs", true, "windowMinutes", 60, "persist", true
-                ));
+                Map<String, Object> rtBody = new LinkedHashMap<>();
+                rtBody.put("tenantId", tenantId);
+                rtBody.put("environmentId", envId);
+                if (!externalAccountId.isBlank()) {
+                    rtBody.put("projectId", externalAccountId.trim());
+                }
+                rtBody.put("includeMetrics", true);
+                rtBody.put("includeLogs", true);
+                rtBody.put("windowMinutes", 60);
+                rtBody.put("persist", true);
+                var rtRes = edge.postJson("/v1/telemetry/poll/gcp", actorId, null, rtBody);
                 msg.append("; GCP Runtime Telemetry: ")
                         .append(rtRes.getOrDefault("metricsCount", 0)).append(" metrics, ")
                         .append(rtRes.getOrDefault("logsCount", 0)).append(" audit/log events.");
             } else if ("AWS".equalsIgnoreCase(provider) && includeRuntimeTelemetry) {
-                var rtRes = edge.postJson("/v1/telemetry/poll/aws", actorId, null, Map.of(
-                        "tenantId", tenantId, "environmentId", envId,
-                        "includeMetrics", true, "includeLogs", true, "windowMinutes", 60, "persist", true
-                ));
+                Map<String, Object> rtBody = new LinkedHashMap<>();
+                rtBody.put("tenantId", tenantId);
+                rtBody.put("environmentId", envId);
+                if (!region.isBlank()) {
+                    rtBody.put("region", region.trim());
+                }
+                rtBody.put("includeMetrics", true);
+                rtBody.put("includeLogs", true);
+                rtBody.put("windowMinutes", 60);
+                rtBody.put("persist", true);
+                var rtRes = edge.postJson("/v1/telemetry/poll/aws", actorId, null, rtBody);
                 msg.append("; AWS CloudWatch Telemetry: ")
                         .append(rtRes.getOrDefault("metricsCount", 0)).append(" metrics, ")
                         .append(rtRes.getOrDefault("logsCount", 0)).append(" log signals.");
             } else if ("AZURE".equalsIgnoreCase(provider) && includeRuntimeTelemetry) {
-                var rtRes = edge.postJson("/v1/telemetry/poll/azure", actorId, null, Map.of(
-                        "tenantId", tenantId, "environmentId", envId,
-                        "includeMetrics", true, "includeLogs", true, "windowMinutes", 60, "persist", true
-                ));
+                Map<String, Object> rtBody = new LinkedHashMap<>();
+                rtBody.put("tenantId", tenantId);
+                rtBody.put("environmentId", envId);
+                if (!externalAccountId.isBlank()) {
+                    rtBody.put("subscriptionId", externalAccountId.trim());
+                }
+                rtBody.put("includeMetrics", true);
+                rtBody.put("includeLogs", true);
+                rtBody.put("windowMinutes", 60);
+                rtBody.put("persist", true);
+                var rtRes = edge.postJson("/v1/telemetry/poll/azure", actorId, null, rtBody);
                 msg.append("; Azure Monitor Telemetry: ")
                         .append(rtRes.getOrDefault("metricsCount", 0)).append(" metrics, ")
                         .append(rtRes.getOrDefault("logsCount", 0)).append(" activity log signals.");
             } else if ("OCI".equalsIgnoreCase(provider) && includeRuntimeTelemetry) {
-                var rtRes = edge.postJson("/v1/telemetry/poll/oci", actorId, null, Map.of(
-                        "tenantId", tenantId, "environmentId", envId,
-                        "includeMetrics", true, "includeLogs", true, "windowMinutes", 60, "persist", true
-                ));
+                Map<String, Object> rtBody = new LinkedHashMap<>();
+                rtBody.put("tenantId", tenantId);
+                rtBody.put("environmentId", envId);
+                if (!region.isBlank()) {
+                    rtBody.put("region", region.trim());
+                }
+                if (!externalAccountId.isBlank()) {
+                    rtBody.put("tenancyOcid", externalAccountId.trim());
+                }
+                rtBody.put("includeMetrics", true);
+                rtBody.put("includeLogs", true);
+                rtBody.put("windowMinutes", 60);
+                rtBody.put("persist", true);
+                var rtRes = edge.postJson("/v1/telemetry/poll/oci", actorId, null, rtBody);
                 msg.append("; OCI Monitoring/Audit Telemetry: ")
                         .append(rtRes.getOrDefault("metricsCount", 0)).append(" metrics, ")
                         .append(rtRes.getOrDefault("logsCount", 0)).append(" audit events.");

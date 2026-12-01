@@ -57,10 +57,16 @@ public class GcpCredentialProvider {
     }
 
     public String resolveAccessToken() {
+        return resolveAccessToken(null);
+    }
+
+    public String resolveAccessToken(String credentialsFileOverride) {
         if (explicitToken != null && !explicitToken.isBlank()) {
             return explicitToken.trim();
         }
-        Path credsPath = resolveCredentialsPath();
+        Path credsPath = (credentialsFileOverride != null && !credentialsFileOverride.isBlank())
+                ? Path.of(credentialsFileOverride.trim())
+                : resolveCredentialsPath();
         if (credsPath == null || !Files.isRegularFile(credsPath)) {
             return "";
         }

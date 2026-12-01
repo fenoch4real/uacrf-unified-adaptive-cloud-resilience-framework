@@ -86,41 +86,91 @@
                 <select id="pollProvider" name="provider" class="form-select form-select-sm">
                     <option value="GCP" selected>GCP (Asset Inventory + Monitoring/Logs)</option>
                     <option value="AWS">AWS (Resource Explorer 2 + CloudWatch)</option>
-                    <option value="AZURE">Azure (Resource Graph)</option>
-                    <option value="OCI">OCI (Search Service)</option>
+                    <option value="AZURE">Azure (Resource Graph + Monitor)</option>
+                    <option value="OCI">OCI (Search + Monitoring/Audit)</option>
                 </select>
             </div>
-            <div class="col-md-3">
-                <label for="pollFilter" class="form-label small fw-semibold mb-1">Scope / Resource Filter</label>
+            <div class="col-md-2">
+                <label for="pollFilter" class="form-label small fw-semibold mb-1">Scope Filter</label>
                 <input id="pollFilter" name="scopeFilter" type="text" class="form-control form-control-sm" value="*" />
             </div>
+            <div class="col-md-2">
+                <label for="pollRegion" class="form-label small fw-semibold mb-1">Region (optional)</label>
+                <input id="pollRegion" name="region" type="text" class="form-control form-control-sm" placeholder="e.g. us-west-2" />
+            </div>
+            <div class="col-md-2">
+                <label for="pollAccount" class="form-label small fw-semibold mb-1">Account / Project (optional)</label>
+                <input id="pollAccount" name="externalAccountId" type="text" class="form-control form-control-sm" placeholder="proj / acct / sub" />
+            </div>
             <div class="col-md-3">
-                <div class="form-check mb-1">
+                <div class="form-check mb-2">
                     <input class="form-check-input" type="checkbox" id="includeRuntimeTelemetry"
                            name="includeRuntimeTelemetry" value="true" checked />
                     <label class="form-check-label small" for="includeRuntimeTelemetry">
-                        Include Runtime Metrics &amp; Logs (GCP / AWS)
+                        Include Runtime Metrics &amp; Logs
                     </label>
                 </div>
-            </div>
-            <div class="col-md-3 text-md-end">
-                <button type="submit" class="btn btn-outline-primary btn-sm">
-                    <i class="bi bi-arrow-repeat me-1"></i> Poll Live Cloud Inventory &amp; Telemetry
+                <button type="submit" class="btn btn-outline-primary btn-sm w-100">
+                    <i class="bi bi-arrow-repeat me-1"></i> Poll Live Cloud
                 </button>
             </div>
         </form>
     </div>
 
     <div class="uacrf-card mb-4">
+        <div class="mb-3">
+            <h2 class="h5 fw-bold mb-1">Register Multi-Account / Multi-Region Cloud Connector</h2>
+            <p class="text-secondary small mb-0">Bind multiple AWS accounts (STS Role ARN + ExternalId), GCP projects/folders, Azure subscriptions, or OCI tenancies/regions to this tenant without storing raw credentials.</p>
+        </div>
+        <form th:action="@{/settings/connections/create}" method="post" class="row g-2 align-items-end">
+            <div class="col-md-2">
+                <label for="connName" class="form-label small fw-semibold mb-1">Connection Name</label>
+                <input id="connName" name="connectionName" type="text" class="form-control form-control-sm" placeholder="AWS Payments Prod" required />
+            </div>
+            <div class="col-md-2">
+                <label for="connProvider" class="form-label small fw-semibold mb-1">Provider</label>
+                <select id="connProvider" name="provider" class="form-select form-select-sm">
+                    <option value="AWS">AWS</option>
+                    <option value="GCP">GCP</option>
+                    <option value="AZURE">AZURE</option>
+                    <option value="OCI">OCI</option>
+                </select>
+            </div>
+            <div class="col-md-2">
+                <label for="connAccount" class="form-label small fw-semibold mb-1">Account / Project / Sub / Tenancy</label>
+                <input id="connAccount" name="externalAccountId" type="text" class="form-control form-control-sm" placeholder="acct / proj / sub / ocid" />
+            </div>
+            <div class="col-md-2">
+                <label for="connRegions" class="form-label small fw-semibold mb-1">Regions (comma-sep)</label>
+                <input id="connRegions" name="regions" type="text" class="form-control form-control-sm" placeholder="us-east-1,us-west-2" />
+            </div>
+            <div class="col-md-2">
+                <label for="connRole" class="form-label small fw-semibold mb-1">Role ARN / Profile Ref</label>
+                <input id="connRole" name="roleArnOrProfile" type="text" class="form-control form-control-sm" placeholder="arn:aws:iam::... or profile" />
+            </div>
+            <div class="col-md-2">
+                <div class="form-check mb-1">
+                    <input class="form-check-input" type="checkbox" id="connContinuous" name="continuousEnabled" value="true" checked />
+                    <label class="form-check-label small" for="connContinuous">Auto-stream</label>
+                </div>
+                <button type="submit" class="btn btn-primary btn-sm w-100">Add Cloud Connector</button>
+            </div>
+            <input type="hidden" name="accessLevel" value="READ_ONLY" />
+        </form>
+    </div>
+
+    <div class="uacrf-card mb-4">
         <table class="table table-hover align-middle mb-0">
             <thead class="table-light">
-            <tr><th>Connection</th><th>Provider</th><th>Status</th><th>Access level</th><th>Provenance</th><th>Notes</th></tr>
+            <tr><th>Connection</th><th>Provider</th><th>Account / Scope</th><th>Regions</th><th>Status</th><th>Access level</th><th>Provenance</th><th>Notes</th></tr>
             </thead>
             <tbody>
-            <tr th:if="${#lists.isEmpty(connections)}"><td colspan="6" class="text-secondary small">No connectors registered yet.</td></tr>
+            <tr th:if="${#lists.isEmpty(connections)}"><td colspan="8" class="text-secondary small">No connectors registered yet.</td></tr>
             <tr th:each="c : ${connections}">
                 <td class="fw-semibold" th:text="${c['connectionName']}"></td>
                 <td class="small" th:text="${c['provider']}"></td>
+                <td class="small font-monospace" th:text="${c['externalAccountId'] ?: (c['compartmentOrScope'] ?: 'default')}"></td>
+                <td class="small font-monospace" th:text="${#strings.isEmpty(c['regions']) ? 'default' : c['regions']}"></td>
                 <td>
                     <span class="uacrf-pill"
                           th:classappend="${c['status'] == 'CONNECTED'} ? 'uacrf-pill-success' : (${c['status'] == 'ATTENTION_NEEDED'} ? 'uacrf-pill-warning' : 'uacrf-pill-danger')"

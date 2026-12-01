@@ -12,6 +12,7 @@ import java.sql.SQLException;
 import java.sql.Timestamp;
 import java.time.Instant;
 import java.util.List;
+import java.util.Optional;
 import java.util.UUID;
 
 @Repository
@@ -26,24 +27,39 @@ public class DiscoveryRepository {
     public List<ConnectionDto> listConnections(UUID tenantId, UUID environmentId) {
         return jdbc.query("""
                 SELECT connection_id, tenant_id, environment_id, connection_name, provider, status,
-                       access_level, telemetry_source, affected_source, impact_note, recovery_access, last_collected_at
+                       access_level, telemetry_source, affected_source, impact_note, recovery_access, last_collected_at,
+                       external_account_id, compartment_or_scope, role_arn_or_profile, external_id, regions, continuous_enabled
                 FROM discovery.connector_connection
                 WHERE tenant_id = ? AND environment_id = ?
                 ORDER BY created_at, connection_name
                 """, this::mapConnection, tenantId, environmentId);
     }
 
+    public Optional<ConnectionDto> findConnection(UUID tenantId, UUID environmentId, UUID connectionId) {
+        List<ConnectionDto> rows = jdbc.query("""
+                SELECT connection_id, tenant_id, environment_id, connection_name, provider, status,
+                       access_level, telemetry_source, affected_source, impact_note, recovery_access, last_collected_at,
+                       external_account_id, compartment_or_scope, role_arn_or_profile, external_id, regions, continuous_enabled
+                FROM discovery.connector_connection
+                WHERE tenant_id = ? AND environment_id = ? AND connection_id = ?
+                """, this::mapConnection, tenantId, environmentId, connectionId);
+        return rows.stream().findFirst();
+    }
+
     public ConnectionDto insertConnection(ConnectionDto dto) {
         jdbc.update("""
                 INSERT INTO discovery.connector_connection (
                     connection_id, tenant_id, environment_id, connection_name, provider, status,
-                    access_level, telemetry_source, affected_source, impact_note, recovery_access, last_collected_at
-                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                    access_level, telemetry_source, affected_source, impact_note, recovery_access, last_collected_at,
+                    external_account_id, compartment_or_scope, role_arn_or_profile, external_id, regions, continuous_enabled
+                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                 """,
                 dto.connectionId(), dto.tenantId(), dto.environmentId(), dto.connectionName(),
                 dto.provider(), dto.status(), dto.accessLevel(), dto.telemetrySource(),
                 dto.affectedSource(), dto.impactNote(), dto.recoveryAccess(),
-                dto.lastCollectedAt() != null ? Timestamp.from(dto.lastCollectedAt()) : null);
+                dto.lastCollectedAt() != null ? Timestamp.from(dto.lastCollectedAt()) : null,
+                dto.externalAccountId(), dto.compartmentOrScope(), dto.roleArnOrProfile(),
+                dto.externalId(), dto.regions() != null ? dto.regions() : "", dto.continuousEnabled());
         return dto;
     }
 
@@ -53,6 +69,14 @@ public class DiscoveryRepository {
                 SET last_collected_at = ?, status = CASE WHEN status = 'NOT_CONFIGURED' THEN 'CONNECTED' ELSE status END
                 WHERE tenant_id = ? AND environment_id = ? AND provider = ?
                 """, Timestamp.from(collectedAt), tenantId, environmentId, provider);
+    }
+
+    public void updateConnectionCollectionById(UUID tenantId, UUID environmentId, UUID connectionId, Instant collectedAt) {
+        jdbc.update("""
+                UPDATE discovery.connector_connection
+                SET last_collected_at = ?, status = CASE WHEN status = 'NOT_CONFIGURED' THEN 'CONNECTED' ELSE status END
+                WHERE tenant_id = ? AND environment_id = ? AND connection_id = ?
+                """, Timestamp.from(collectedAt), tenantId, environmentId, connectionId);
     }
 
     public void insertObservation(ObservationDto o, String payloadJson) {
@@ -217,7 +241,13 @@ public class DiscoveryRepository {
                 rs.getString("affected_source"),
                 rs.getString("impact_note"),
                 rs.getString("recovery_access"),
-                ts != null ? ts.toInstant() : null
+                ts != null ? ts.toInstant() : null,
+                rs.getString("external_account_id"),
+                rs.getString("compartment_or_scope"),
+                rs.getString("role_arn_or_profile"),
+                rs.getString("external_id"),
+                rs.getString("regions"),
+                rs.getBoolean("continuous_enabled")
         );
     }
 

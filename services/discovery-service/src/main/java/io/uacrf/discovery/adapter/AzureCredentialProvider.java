@@ -18,7 +18,7 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Instant;
 import java.util.Map;
-import java.util.concurrent.atomic.AtomicReference;
+import java.util.concurrent.ConcurrentHashMap;
 
 /**
  * Resolves read-only Microsoft Entra ID (Azure AD) OAuth2 access tokens for Azure Resource Graph
@@ -39,7 +39,7 @@ public class AzureCredentialProvider {
     private final String explicitToken;
     private final String credentialsFile;
     private final String oauthBaseUrl;
-    private final AtomicReference<CachedToken> tokenCache = new AtomicReference<>();
+    private final ConcurrentHashMap<String, CachedToken> tokenCache = new ConcurrentHashMap<>();
     private RestClient restClient;
 
     public AzureCredentialProvider(
@@ -71,25 +71,33 @@ public class AzureCredentialProvider {
 
     public void setRestClientForTesting(RestClient customClient) {
         this.restClient = customClient;
-        this.tokenCache.set(null);
+        this.tokenCache.clear();
     }
 
     public String resolveAccessToken() {
-        return resolveAccessToken(System.getenv(), System.getProperty("user.home", ""));
+        return resolveAccessToken(System.getenv(), System.getProperty("user.home", ""), null);
+    }
+
+    public String resolveAccessToken(String credentialsFileOverride) {
+        return resolveAccessToken(System.getenv(), System.getProperty("user.home", ""), credentialsFileOverride);
     }
 
     public String resolveAccessToken(Map<String, String> env, String userHome) {
+        return resolveAccessToken(env, userHome, null);
+    }
+
+    public String resolveAccessToken(Map<String, String> env, String userHome, String credentialsFileOverride) {
         if (!isBlank(explicitToken)) {
             return explicitToken.trim();
         }
-        CachedToken cached = tokenCache.get();
-        if (cached != null && cached.expiresAt().isAfter(Instant.now().plusSeconds(30))) {
-            return cached.accessToken();
-        }
-
-        ServicePrincipalCreds sp = resolveServicePrincipal(env, userHome);
+        ServicePrincipalCreds sp = resolveServicePrincipal(env, userHome, credentialsFileOverride);
         if (sp == null || !sp.isComplete()) {
             return "";
+        }
+        String cacheKey = sp.tenantId() + "|" + sp.clientId();
+        CachedToken cached = tokenCache.get(cacheKey);
+        if (cached != null && cached.expiresAt().isAfter(Instant.now().plusSeconds(30))) {
+            return cached.accessToken();
         }
 
         String tokenEndpoint = oauthBaseUrl.endsWith("/oauth2/v2.0/token")
@@ -116,7 +124,7 @@ public class AzureCredentialProvider {
                         "Entra ID token exchange did not return an access_token.");
             }
             long expiresIn = Math.max(60L, json.path("expires_in").asLong(3599L));
-            tokenCache.set(new CachedToken(token, Instant.now().plusSeconds(expiresIn)));
+            tokenCache.put(cacheKey, new CachedToken(token, Instant.now().plusSeconds(expiresIn)));
             return token;
         } catch (DiscoveryDomainException ex) {
             throw ex;
@@ -126,14 +134,15 @@ public class AzureCredentialProvider {
         }
     }
 
-    private ServicePrincipalCreds resolveServicePrincipal(Map<String, String> env, String userHome) {
-        String tid = firstNonBlank(tenantId, env != null ? env.get("AZURE_TENANT_ID") : null);
-        String cid = firstNonBlank(clientId, env != null ? env.get("AZURE_CLIENT_ID") : null);
-        String sec = firstNonBlank(clientSecret, env != null ? env.get("AZURE_CLIENT_SECRET") : null);
+    private ServicePrincipalCreds resolveServicePrincipal(Map<String, String> env, String userHome, String credentialsFileOverride) {
+        boolean hasOverrideFile = !isBlank(credentialsFileOverride);
+        String tid = hasOverrideFile ? null : firstNonBlank(tenantId, env != null ? env.get("AZURE_TENANT_ID") : null);
+        String cid = hasOverrideFile ? null : firstNonBlank(clientId, env != null ? env.get("AZURE_CLIENT_ID") : null);
+        String sec = hasOverrideFile ? null : firstNonBlank(clientSecret, env != null ? env.get("AZURE_CLIENT_SECRET") : null);
         if (!isBlank(tid) && !isBlank(cid) && !isBlank(sec)) {
             return new ServicePrincipalCreds(tid.trim(), cid.trim(), sec.trim());
         }
-        Path path = resolveCredentialsPath(userHome);
+        Path path = hasOverrideFile ? Path.of(credentialsFileOverride.trim()) : resolveCredentialsPath(userHome);
         if (path != null && Files.isRegularFile(path)) {
             try {
                 JsonNode node = objectMapper.readTree(Files.readString(path));

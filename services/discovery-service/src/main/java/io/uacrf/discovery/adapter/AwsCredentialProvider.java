@@ -22,7 +22,7 @@ import java.net.URLEncoder;
 import java.nio.charset.StandardCharsets;
 import java.time.Instant;
 import java.util.Map;
-import java.util.concurrent.atomic.AtomicReference;
+import java.util.concurrent.ConcurrentHashMap;
 
 /**
  * Resolves read-only AWS credentials for S03 discovery & telemetry polling (strictly separate from S11 execution).
@@ -40,9 +40,10 @@ public class AwsCredentialProvider {
     private final String profile;
     private final String roleArn;
     private final String externalId;
+    private final boolean stsUrlOverridden;
     private final String stsUrl;
     private final String explicitBearerToken;
-    private final AtomicReference<CachedStsCredentials> stsCache = new AtomicReference<>();
+    private final ConcurrentHashMap<String, CachedStsCredentials> stsCache = new ConcurrentHashMap<>();
     private RestClient restClient;
 
     @Autowired
@@ -65,7 +66,8 @@ public class AwsCredentialProvider {
         this.profile = profile;
         this.roleArn = roleArn;
         this.externalId = externalId;
-        this.stsUrl = (stsUrl != null && !stsUrl.isBlank())
+        this.stsUrlOverridden = stsUrl != null && !stsUrl.isBlank();
+        this.stsUrl = this.stsUrlOverridden
                 ? stsUrl.trim()
                 : "https://sts." + region + ".amazonaws.com/";
         this.explicitBearerToken = explicitBearerToken == null ? "" : explicitBearerToken.trim();
@@ -74,7 +76,7 @@ public class AwsCredentialProvider {
 
     public void setRestClientForTesting(RestClient customClient) {
         this.restClient = customClient;
-        this.stsCache.set(null);
+        this.stsCache.clear();
     }
 
     public String getExplicitBearerToken() {
@@ -82,35 +84,57 @@ public class AwsCredentialProvider {
     }
 
     public AwsCredentials resolveSigV4Credentials() {
+        return resolveSigV4Credentials(null, null, null);
+    }
+
+    public AwsCredentials resolveSigV4Credentials(String roleArnOverride, String externalIdOverride, String regionOverride) {
+        String effectiveProfile = profile;
+        // Treat roleArnOrProfile values that don't look like IAM ARNs cleanly as AWS credentials profile names.
+        String effectiveRole = roleArn;
+        if (roleArnOverride != null && !roleArnOverride.isBlank()) {
+            String trimmed = roleArnOverride.trim();
+            if (trimmed.startsWith("arn:")) {
+                effectiveRole = trimmed;
+            } else {
+                effectiveProfile = trimmed;
+            }
+        }
+        String effectiveExternalId = (externalIdOverride != null && !externalIdOverride.isBlank())
+                ? externalIdOverride.trim() : externalId;
+        String effectiveRegion = (regionOverride != null && !regionOverride.isBlank())
+                ? regionOverride.trim() : region;
+
         AwsCredentials base = AwsSigV4SignerSupport.resolveCredentials(
-                accessKeyId, secretAccessKey, sessionToken, credentialsFile, profile,
+                accessKeyId, secretAccessKey, sessionToken, credentialsFile, effectiveProfile,
                 System.getenv(), System.getProperty("user.home", ""));
         if (!base.isComplete()) {
             return base;
         }
-        if (roleArn == null || roleArn.isBlank()) {
+        if (effectiveRole == null || effectiveRole.isBlank()) {
             return base;
         }
-        CachedStsCredentials cached = stsCache.get();
+        String cacheKey = effectiveRole + "|" + (effectiveExternalId != null ? effectiveExternalId : "") + "|" + effectiveRegion;
+        CachedStsCredentials cached = stsCache.get(cacheKey);
         if (cached != null && cached.expiresAt().isAfter(Instant.now().plusSeconds(30))) {
             return cached.credentials();
         }
-        if (GcpOAuthAssertionSupport.isUnsafeEgressHost(stsUrl)) {
+        String effectiveStsUrl = stsUrlOverridden ? stsUrl : "https://sts." + effectiveRegion + ".amazonaws.com/";
+        if (GcpOAuthAssertionSupport.isUnsafeEgressHost(effectiveStsUrl)) {
             throw new DiscoveryDomainException(HttpStatus.FORBIDDEN, "SSRF_EGRESS_BLOCKED",
-                    "Blocked unsafe AWS STS endpoint host [" + URI.create(stsUrl).getHost() + "].");
+                    "Blocked unsafe AWS STS endpoint host [" + URI.create(effectiveStsUrl).getHost() + "].");
         }
         try {
             StringBuilder form = new StringBuilder("Action=AssumeRole&Version=2011-06-15")
-                    .append("&RoleArn=").append(urlEnc(roleArn.trim()))
+                    .append("&RoleArn=").append(urlEnc(effectiveRole.trim()))
                     .append("&RoleSessionName=uacrf-discovery-ro")
                     .append("&DurationSeconds=900");
-            if (externalId != null && !externalId.isBlank()) {
-                form.append("&ExternalId=").append(urlEnc(externalId.trim()));
+            if (effectiveExternalId != null && !effectiveExternalId.isBlank()) {
+                form.append("&ExternalId=").append(urlEnc(effectiveExternalId));
             }
             byte[] bodyBytes = form.toString().getBytes(StandardCharsets.UTF_8);
-            URI uri = URI.create(stsUrl);
+            URI uri = URI.create(effectiveStsUrl);
             Map<String, String> signed = AwsSigV4SignerSupport.signRequest(
-                    "POST", uri, "sts", region,
+                    "POST", uri, "sts", effectiveRegion,
                     Map.of("Content-Type", "application/x-www-form-urlencoded"),
                     bodyBytes, base, Instant.now());
 
@@ -124,7 +148,7 @@ public class AwsCredentialProvider {
                 throw new DiscoveryDomainException(HttpStatus.PRECONDITION_FAILED, "INVALID_AWS_CREDENTIALS",
                         "AWS STS AssumeRole returned incomplete temporary credentials.");
             }
-            stsCache.set(new CachedStsCredentials(assumed, Instant.now().plusSeconds(840)));
+            stsCache.put(cacheKey, new CachedStsCredentials(assumed, Instant.now().plusSeconds(840)));
             return assumed;
         } catch (DiscoveryDomainException ex) {
             throw ex;

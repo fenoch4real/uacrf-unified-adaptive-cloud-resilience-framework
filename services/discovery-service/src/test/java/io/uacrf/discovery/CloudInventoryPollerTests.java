@@ -2,11 +2,14 @@ package io.uacrf.discovery;
 
 import io.uacrf.discovery.adapter.AwsCredentialProvider;
 import io.uacrf.discovery.adapter.AwsRuntimeTelemetryPoller;
+import io.uacrf.discovery.adapter.AzureCredentialProvider;
 import io.uacrf.discovery.adapter.CloudInventoryPollerGateway;
 import io.uacrf.discovery.adapter.GcpCredentialProvider;
 import io.uacrf.discovery.adapter.GcpRuntimeTelemetryPoller;
+import io.uacrf.discovery.adapter.OciCredentialProvider;
 import io.uacrf.discovery.api.DiscoveryDomainException;
 import io.uacrf.discovery.api.DiscoveryDtos.AwsRuntimeTelemetryPollRequest;
+import io.uacrf.discovery.api.DiscoveryDtos.CloudScopeOverride;
 import io.uacrf.discovery.api.DiscoveryDtos.GcpRuntimeTelemetryPollRequest;
 import io.uacrf.discovery.api.DiscoveryDtos.RawCloudAssetRecord;
 import io.uacrf.discovery.service.PiiPhiScrubber;
@@ -505,6 +508,63 @@ class CloudInventoryPollerTests {
                 .count());
         assertTrue(oci.edges().stream().anyMatch(e -> "RUNS_ON".equals(e.relationshipType()) && "ComputeNode".equals(e.targetLabel())));
         assertTrue(oci.edges().stream().anyMatch(e -> "READS_FROM".equals(e.relationshipType()) && "DataStore".equals(e.targetLabel())));
+
+        mockServer.verify();
+    }
+
+    @Test
+    void resolvesMultiAccountAndMultiRegionScopesAcrossAllFourClouds() {
+        RestClient.Builder builder = RestClient.builder();
+        MockRestServiceServer mockServer = MockRestServiceServer.bindTo(builder).build();
+
+        mockServer.expect(requestTo("https://resource-explorer-2.us-west-2.amazonaws.com/Search"))
+                .andExpect(method(HttpMethod.POST))
+                .andRespond(withSuccess("{\"Resources\":[]}", MediaType.APPLICATION_JSON));
+        mockServer.expect(requestTo("https://resource-explorer-2.eu-central-1.amazonaws.com/Search"))
+                .andExpect(method(HttpMethod.POST))
+                .andRespond(withSuccess("{\"Resources\":[]}", MediaType.APPLICATION_JSON));
+        mockServer.expect(requestTo("https://cloudasset.googleapis.com/v1/projects/payments-prod-gcp:searchAllResources"))
+                .andExpect(method(HttpMethod.GET))
+                .andRespond(withSuccess("{\"results\":[]}", MediaType.APPLICATION_JSON));
+        mockServer.expect(requestTo("https://cloudasset.googleapis.com/v1/folders/998877:searchAllResources"))
+                .andExpect(method(HttpMethod.GET))
+                .andRespond(withSuccess("{\"results\":[]}", MediaType.APPLICATION_JSON));
+        mockServer.expect(requestTo("https://management.azure.com/providers/Microsoft.ResourceGraph/resources?api-version=2022-10-01"))
+                .andExpect(method(HttpMethod.POST))
+                .andExpect(org.springframework.test.web.client.match.MockRestRequestMatchers.content()
+                        .string(org.hamcrest.Matchers.containsString("\"subscriptions\":[\"sub-alpha-001\",\"sub-beta-002\"]")))
+                .andRespond(withSuccess("{\"data\":[]}", MediaType.APPLICATION_JSON));
+        mockServer.expect(requestTo("https://query.eu-frankfurt-1.oci.oraclecloud.com/20180409/resources"))
+                .andExpect(method(HttpMethod.POST))
+                .andExpect(org.springframework.test.web.client.match.MockRestRequestMatchers.content()
+                        .string(org.hamcrest.Matchers.containsString("where compartmentId = 'ocid1.compartment.oc1..comp1'")))
+                .andRespond(withSuccess("{\"items\":[]}", MediaType.APPLICATION_JSON));
+
+        CloudInventoryPollerGateway gateway = new CloudInventoryPollerGateway(
+                new PiiPhiScrubber(),
+                new AwsCredentialProvider("us-east-1", "", "", "", "", "default", "", "", "", "aws-tok"),
+                new GcpCredentialProvider("", "", "https://oauth2.googleapis.com/token"),
+                new AzureCredentialProvider("", "", "", "", "az-tok", ""),
+                new OciCredentialProvider("ocid1.tenancy.oc1..root", "", "", "", "", "", "DEFAULT", "us-ashburn-1", "", "oci-tok"),
+                true, "us-east-1", "IAM_ASSUME_ROLE", "", "", "aws-tok",
+                true, "uacrf-default-gcp", "WORKLOAD_IDENTITY", "", "gcp-tok",
+                true, "sub-default", "MANAGED_IDENTITY", "", "az-tok",
+                true, "ocid1.tenancy.oc1..root", "us-ashburn-1", "API_KEY_SIGNATURE", "", "oci-tok"
+        );
+        gateway.setRestClientForTesting(builder.build());
+
+        assertEquals(0, gateway.pollAndNormalize(TENANT_ID, ENV_ID, "AWS", "*", Map.of(),
+                new CloudScopeOverride("111122223333", null, null, null, "us-west-2")).assetsNormalized());
+        assertEquals(0, gateway.pollAndNormalize(TENANT_ID, ENV_ID, "AWS", "*", Map.of(),
+                new CloudScopeOverride("444455556666", null, null, null, "eu-central-1")).assetsNormalized());
+        assertEquals(0, gateway.pollAndNormalize(TENANT_ID, ENV_ID, "GCP", "*", Map.of(),
+                new CloudScopeOverride("payments-prod-gcp", null, null, null, null)).assetsNormalized());
+        assertEquals(0, gateway.pollAndNormalize(TENANT_ID, ENV_ID, "GCP", "*", Map.of(),
+                new CloudScopeOverride(null, "folders/998877", null, null, null)).assetsNormalized());
+        assertEquals(0, gateway.pollAndNormalize(TENANT_ID, ENV_ID, "AZURE", "*", Map.of(),
+                new CloudScopeOverride("sub-alpha-001,sub-beta-002", null, null, null, null)).assetsNormalized());
+        assertEquals(0, gateway.pollAndNormalize(TENANT_ID, ENV_ID, "OCI", "*", Map.of(),
+                new CloudScopeOverride("ocid1.tenancy.oc1..sec", "ocid1.compartment.oc1..comp1", null, null, "eu-frankfurt-1")).assetsNormalized());
 
         mockServer.verify();
     }

@@ -49,10 +49,23 @@ public class OciCredentialProvider {
     }
 
     public OciCredentials resolveCredentials() {
+        return resolveCredentials(null, null, null, null);
+    }
+
+    public OciCredentials resolveCredentials(
+            String profileOverride, String tenancyOverride, String regionOverride, String compartmentOverride) {
+        String effectiveProfile = !isBlank(profileOverride) ? profileOverride.trim() : profile;
+        String effectiveTenancy = !isBlank(tenancyOverride) ? cleanUnconfigured(tenancyOverride) : cleanUnconfigured(tenancyOcid);
+        String effectiveRegion = !isBlank(regionOverride) ? regionOverride.trim() : region;
+        String effectiveCompartment = !isBlank(compartmentOverride) ? cleanUnconfigured(compartmentOverride) : cleanUnconfigured(compartmentOcid);
         return OciRequestSignerSupport.resolveCredentials(
-                cleanUnconfigured(tenancyOcid), userOcid, fingerprint, keyFile, privateKeyPem,
-                configFile, profile, region, cleanUnconfigured(compartmentOcid),
+                effectiveTenancy, userOcid, fingerprint, keyFile, privateKeyPem,
+                configFile, effectiveProfile, effectiveRegion, effectiveCompartment,
                 System.getenv(), System.getProperty("user.home", ""));
+    }
+
+    private static boolean isBlank(String v) {
+        return v == null || v.isBlank();
     }
 
     public String getExplicitBearerToken() {

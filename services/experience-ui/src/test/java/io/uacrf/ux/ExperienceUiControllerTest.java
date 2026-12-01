@@ -189,4 +189,21 @@ class ExperienceUiControllerTest {
                 .andExpect(redirectedUrl("/advisory"))
                 .andExpect(flash().attributeExists("flashSuccess"));
     }
+
+    @Test
+    void registersMultiAccountMultiRegionConnectionFromConnectionsPage() throws Exception {
+        when(edgeClient.postJson(eq("/v1/connections"), any(), any(), any()))
+                .thenReturn(java.util.Map.of("connectionId", "cccccccc-3333-7333-8333-333333333333"));
+
+        mockMvc.perform(post("/settings/connections/create")
+                        .param("connectionName", "AWS Payments Prod")
+                        .param("provider", "AWS")
+                        .param("externalAccountId", "111122223333")
+                        .param("regions", "us-east-1,us-west-2")
+                        .param("roleArnOrProfile", "arn:aws:iam::111122223333:role/uacrf-ro")
+                        .param("continuousEnabled", "true"))
+                .andExpect(status().is3xxRedirection())
+                .andExpect(redirectedUrl("/settings/connections"))
+                .andExpect(flash().attributeExists("flashSuccess"));
+    }
 }

@@ -25,8 +25,22 @@ public final class DiscoveryDtos {
             String affectedSource,
             String impactNote,
             String recoveryAccess,
-            Instant lastCollectedAt
+            Instant lastCollectedAt,
+            String externalAccountId,
+            String compartmentOrScope,
+            String roleArnOrProfile,
+            String externalId,
+            String regions,
+            boolean continuousEnabled
     ) {
+        public ConnectionDto(
+                UUID connectionId, UUID tenantId, UUID environmentId, String connectionName,
+                String provider, String status, String accessLevel, String telemetrySource,
+                String affectedSource, String impactNote, String recoveryAccess, Instant lastCollectedAt) {
+            this(connectionId, tenantId, environmentId, connectionName, provider, status, accessLevel,
+                    telemetrySource, affectedSource, impactNote, recoveryAccess, lastCollectedAt,
+                    null, null, null, null, "", true);
+        }
     }
 
     public record CreateConnectionRequest(
@@ -37,8 +51,20 @@ public final class DiscoveryDtos {
             @NotBlank String accessLevel,
             String telemetrySource,
             String affectedSource,
-            String impactNote
+            String impactNote,
+            String externalAccountId,
+            String compartmentOrScope,
+            String roleArnOrProfile,
+            String externalId,
+            String regions,
+            Boolean continuousEnabled
     ) {
+        public CreateConnectionRequest(
+                UUID tenantId, UUID environmentId, String connectionName, String provider,
+                String accessLevel, String telemetrySource, String affectedSource, String impactNote) {
+            this(tenantId, environmentId, connectionName, provider, accessLevel, telemetrySource,
+                    affectedSource, impactNote, null, null, null, null, "", true);
+        }
     }
 
     public record TelemetryIngestRequest(
@@ -169,7 +195,24 @@ public final class DiscoveryDtos {
             @NotNull UUID tenantId,
             @NotNull UUID environmentId,
             @NotBlank String provider,
-            String scopeFilter
+            String scopeFilter,
+            UUID connectionId,
+            String region,
+            String externalAccountId,
+            String roleArnOrProfile,
+            String externalId
+    ) {
+        public InventoryPollRequest(UUID tenantId, UUID environmentId, String provider, String scopeFilter) {
+            this(tenantId, environmentId, provider, scopeFilter, null, null, null, null, null);
+        }
+    }
+
+    public record CloudScopeOverride(
+            String externalAccountId,
+            String compartmentOrScope,
+            String roleArnOrProfile,
+            String externalId,
+            String region
     ) {
     }
 
@@ -240,8 +283,15 @@ public final class DiscoveryDtos {
             Boolean includeMetrics,
             Boolean includeLogs,
             Integer windowMinutes,
-            boolean persist
+            boolean persist,
+            String roleArn,
+            String externalId
     ) {
+        public AwsRuntimeTelemetryPollRequest(
+                UUID tenantId, UUID environmentId, String region, String logGroupName,
+                Boolean includeMetrics, Boolean includeLogs, Integer windowMinutes, boolean persist) {
+            this(tenantId, environmentId, region, logGroupName, includeMetrics, includeLogs, windowMinutes, persist, null, null);
+        }
     }
 
     public record AwsRuntimeTelemetryPollResult(
@@ -286,8 +336,15 @@ public final class DiscoveryDtos {
             Boolean includeMetrics,
             Boolean includeLogs,
             Integer windowMinutes,
-            boolean persist
+            boolean persist,
+            String profile,
+            String tenancyOcid
     ) {
+        public OciRuntimeTelemetryPollRequest(
+                UUID tenantId, UUID environmentId, String region, String compartmentOcid,
+                Boolean includeMetrics, Boolean includeLogs, Integer windowMinutes, boolean persist) {
+            this(tenantId, environmentId, region, compartmentOcid, includeMetrics, includeLogs, windowMinutes, persist, null, null);
+        }
     }
 
     public record OciRuntimeTelemetryPollResult(

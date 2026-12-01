@@ -150,6 +150,9 @@ public class CloudInventoryPollerGateway {
     private final ObjectMapper objectMapper = new ObjectMapper();
     private final Map<String, CloudInventoryProfile> profiles;
     private final Map<String, String> bearerTokens;
+    private final boolean awsUrlOverridden;
+    private final boolean gcpUrlOverridden;
+    private final boolean ociUrlOverridden;
     private RestClient restClient;
 
     public CloudInventoryPollerGateway(
@@ -244,17 +247,20 @@ public class CloudInventoryPollerGateway {
         this.azureCredentialProvider = azureCredentialProvider;
         this.ociCredentialProvider = ociCredentialProvider;
         this.restClient = RestClient.create();
+        this.awsUrlOverridden = !isBlank(awsEndpointUrl);
+        this.gcpUrlOverridden = !isBlank(gcpEndpointUrl);
+        this.ociUrlOverridden = !isBlank(ociEndpointUrl);
 
-        String resolvedAwsUrl = !isBlank(awsEndpointUrl)
+        String resolvedAwsUrl = this.awsUrlOverridden
                 ? awsEndpointUrl
                 : "https://resource-explorer-2." + awsRegion + ".amazonaws.com/Search";
-        String resolvedGcpUrl = !isBlank(gcpEndpointUrl)
+        String resolvedGcpUrl = this.gcpUrlOverridden
                 ? gcpEndpointUrl
                 : "https://cloudasset.googleapis.com/v1/projects/" + gcpProject + ":searchAllResources";
         String resolvedAzureUrl = !isBlank(azureEndpointUrl)
                 ? azureEndpointUrl
                 : "https://management.azure.com/providers/Microsoft.ResourceGraph/resources?api-version=2022-10-01";
-        String resolvedOciUrl = !isBlank(ociEndpointUrl)
+        String resolvedOciUrl = this.ociUrlOverridden
                 ? ociEndpointUrl
                 : "https://query." + ociRegion + ".oci.oraclecloud.com/20180409/resources";
 
@@ -317,28 +323,49 @@ public class CloudInventoryPollerGateway {
     }
 
     public InventoryNormalizationResult pollAndNormalize(UUID tenantId, UUID environmentId, String providerKey, String scopeFilter) {
-        return pollAndNormalize(tenantId, environmentId, providerKey, scopeFilter, Map.of());
+        return pollAndNormalize(tenantId, environmentId, providerKey, scopeFilter, Map.of(), null);
     }
 
     public InventoryNormalizationResult pollAndNormalize(
             UUID tenantId, UUID environmentId, String providerKey, String scopeFilter, Map<String, String> knownAliases) {
-        CloudInventoryProfile profile = getProfile(providerKey);
-        if (!profile.enabled()) {
+        return pollAndNormalize(tenantId, environmentId, providerKey, scopeFilter, knownAliases, null);
+    }
+
+    public InventoryNormalizationResult pollAndNormalize(
+            UUID tenantId, UUID environmentId, String providerKey, String scopeFilter,
+            Map<String, String> knownAliases, CloudScopeOverride scope) {
+        CloudInventoryProfile baseProfile = getProfile(providerKey);
+        if (!baseProfile.enabled()) {
             throw new DiscoveryDomainException(HttpStatus.PRECONDITION_FAILED, "PROVIDER_ADAPTER_DISABLED",
-                    "Cloud inventory adapter [" + profile.provider() + "] is in config standby (enabled=false). "
+                    "Cloud inventory adapter [" + baseProfile.provider() + "] is in config standby (enabled=false). "
                             + "Use /v1/inventory/normalize for offline payloads or configure read-only federated credentials.");
         }
+        String roleOrProfile = scope != null ? scope.roleArnOrProfile() : null;
+        String externalId = scope != null ? scope.externalId() : null;
+        String regionOverride = scope != null ? scope.region() : null;
+        String accountOverride = scope != null ? scope.externalAccountId() : null;
+        String compartmentOverride = scope != null ? scope.compartmentOrScope() : null;
+
+        AwsSigV4SignerSupport.AwsCredentials awsCreds = "AWS".equals(baseProfile.provider())
+                ? awsCredentialProvider.resolveSigV4Credentials(roleOrProfile, externalId, regionOverride)
+                : null;
+        OciRequestSignerSupport.OciCredentials ociCreds = "OCI".equals(baseProfile.provider()) && ociCredentialProvider != null
+                ? ociCredentialProvider.resolveCredentials(roleOrProfile, accountOverride, regionOverride, compartmentOverride)
+                : null;
+        CloudInventoryProfile profile = resolveEffectiveProfile(baseProfile, scope, ociCreds);
         validateSafeEndpoint(profile.endpointUrl());
-        AwsSigV4SignerSupport.AwsCredentials awsCreds = "AWS".equals(profile.provider())
-                ? awsCredentialProvider.resolveSigV4Credentials()
-                : null;
-        OciRequestSignerSupport.OciCredentials ociCreds = "OCI".equals(profile.provider()) && ociCredentialProvider != null
-                ? ociCredentialProvider.resolveCredentials()
-                : null;
+
         String token = switch (profile.provider()) {
-            case "GCP" -> gcpCredentialProvider.resolveAccessToken();
+            case "GCP" -> {
+                String resolved = gcpCredentialProvider != null
+                        ? gcpCredentialProvider.resolveAccessToken(roleOrProfile)
+                        : "";
+                yield !isBlank(resolved) ? resolved : bearerTokens.getOrDefault("GCP", "");
+            }
             case "AZURE" -> {
-                String resolved = azureCredentialProvider != null ? azureCredentialProvider.resolveAccessToken() : "";
+                String resolved = azureCredentialProvider != null
+                        ? azureCredentialProvider.resolveAccessToken(roleOrProfile)
+                        : "";
                 yield !isBlank(resolved) ? resolved : bearerTokens.getOrDefault("AZURE", "");
             }
             case "OCI" -> {
@@ -365,6 +392,82 @@ public class CloudInventoryPollerGateway {
         JsonNode responseTree = executeProviderQuery(profile, awsCreds, ociCreds, token, scopeFilter);
         List<RawCloudAssetRecord> rawAssets = parseProviderResponse(profile.provider(), responseTree);
         return normalizeBatch(tenantId, environmentId, profile.provider(), "LIVE_ADAPTER", rawAssets, knownAliases);
+    }
+
+    private CloudInventoryProfile resolveEffectiveProfile(
+            CloudInventoryProfile baseProfile,
+            CloudScopeOverride scope,
+            OciRequestSignerSupport.OciCredentials ociCreds) {
+        Map<String, String> meta = new LinkedHashMap<>(baseProfile.scopeMetadata());
+        String effectiveUrl = baseProfile.endpointUrl();
+        switch (baseProfile.provider()) {
+            case "AWS" -> {
+                String effRegion = scope != null && !isBlank(scope.region())
+                        ? scope.region().trim()
+                        : meta.getOrDefault("region", "us-east-1");
+                String effRole = scope != null && !isBlank(scope.roleArnOrProfile())
+                        ? scope.roleArnOrProfile().trim()
+                        : meta.getOrDefault("roleArn", "");
+                meta.put("region", effRegion);
+                meta.put("roleArn", effRole);
+                if (scope != null && !isBlank(scope.externalAccountId())) {
+                    meta.put("accountId", scope.externalAccountId().trim());
+                }
+                if (!awsUrlOverridden) {
+                    effectiveUrl = "https://resource-explorer-2." + effRegion + ".amazonaws.com/Search";
+                }
+            }
+            case "GCP" -> {
+                String rawScope = "";
+                if (scope != null && !isBlank(scope.compartmentOrScope())) {
+                    rawScope = scope.compartmentOrScope().trim();
+                } else if (scope != null && !isBlank(scope.externalAccountId())) {
+                    rawScope = scope.externalAccountId().trim();
+                } else {
+                    rawScope = meta.getOrDefault("projectId", "");
+                }
+                if (!isBlank(rawScope)) {
+                    meta.put("projectId", rawScope);
+                    if (!gcpUrlOverridden) {
+                        String pathScope = rawScope.contains("/") ? rawScope : "projects/" + rawScope;
+                        effectiveUrl = "https://cloudasset.googleapis.com/v1/" + pathScope + ":searchAllResources";
+                    }
+                }
+            }
+            case "AZURE" -> {
+                if (scope != null && !isBlank(scope.externalAccountId())) {
+                    meta.put("subscriptionId", scope.externalAccountId().trim());
+                }
+                if (scope != null && !isBlank(scope.compartmentOrScope())) {
+                    meta.put("resourceGroup", scope.compartmentOrScope().trim());
+                }
+            }
+            case "OCI" -> {
+                String effRegion = scope != null && !isBlank(scope.region())
+                        ? scope.region().trim()
+                        : (ociCreds != null && !isBlank(ociCreds.region()) ? ociCreds.region() : meta.getOrDefault("region", "us-ashburn-1"));
+                String effTenancy = scope != null && !isBlank(scope.externalAccountId())
+                        ? scope.externalAccountId().trim()
+                        : (ociCreds != null && !isBlank(ociCreds.tenancyOcid()) ? ociCreds.tenancyOcid() : meta.getOrDefault("tenancyOcid", ""));
+                meta.put("region", effRegion);
+                meta.put("tenancyOcid", nullToEmpty(effTenancy));
+                if (scope != null && !isBlank(scope.compartmentOrScope())) {
+                    meta.put("compartmentOcid", scope.compartmentOrScope().trim());
+                }
+                if (!ociUrlOverridden) {
+                    effectiveUrl = "https://query." + effRegion + ".oci.oraclecloud.com/20180409/resources";
+                }
+            }
+            default -> { }
+        }
+        return new CloudInventoryProfile(
+                baseProfile.provider(),
+                baseProfile.enabled(),
+                baseProfile.authMode(),
+                effectiveUrl,
+                baseProfile.sourceName(),
+                Collections.unmodifiableMap(meta)
+        );
     }
 
     public InventoryNormalizationResult normalizeBatch(
@@ -708,7 +811,13 @@ public class CloudInventoryPollerGateway {
                         : "Resources | where type contains '" + filter.replace("'", "") + "' | limit 200";
                 Map<String, Object> rgPayload = new LinkedHashMap<>();
                 if (!isBlank(azSub) && !"unconfigured".equalsIgnoreCase(azSub)) {
-                    rgPayload.put("subscriptions", List.of(azSub));
+                    List<String> subs = Arrays.stream(azSub.split(","))
+                            .map(String::trim)
+                            .filter(s -> !s.isBlank() && !"unconfigured".equalsIgnoreCase(s))
+                            .toList();
+                    if (!subs.isEmpty()) {
+                        rgPayload.put("subscriptions", subs);
+                    }
                 }
                 rgPayload.put("query", query);
                 rgPayload.put("options", Map.of("resultFormat", "objectArray", "$top", 200));
@@ -719,7 +828,12 @@ public class CloudInventoryPollerGateway {
                         .retrieve().body(String.class);
             }
             case "OCI" -> {
-                String ociQuery = "*".equals(filter) ? "query all resources" : "query " + filter + " resources";
+                String compartmentOcid = profile.scopeMetadata().getOrDefault("compartmentOcid", "");
+                String ociQuery = "*".equals(filter)
+                        ? (!isBlank(compartmentOcid)
+                                ? "query all resources where compartmentId = '" + compartmentOcid.replace("'", "") + "'"
+                                : "query all resources")
+                        : "query " + filter + " resources";
                 String jsonBody;
                 try {
                     jsonBody = objectMapper.writeValueAsString(Map.of(

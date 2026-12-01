@@ -150,6 +150,7 @@ public class ContinuousTelemetryStreamService {
                 .map(s -> s.trim().toUpperCase(Locale.ROOT))
                 .filter(s -> !s.isBlank())
                 .toList();
+        List<ConnectionDto> allConnections = repository.listConnections(policy.tenantId(), policy.environmentId());
 
         int polled = 0;
         int assets = 0;
@@ -161,16 +162,63 @@ public class ContinuousTelemetryStreamService {
             if (!isInventoryProfileEnabled(provider)) {
                 continue;
             }
-            polled++;
-            try {
-                var inv = ingestionService.pollCloudInventory(
-                        new InventoryPollRequest(policy.tenantId(), policy.environmentId(), provider, "*"));
-                assets += inv.assetsNormalized();
-                obs += inv.observations().size();
-                edges += inv.edges().size();
-                obs += pollProviderRuntimeTelemetry(policy.tenantId(), policy.environmentId(), provider);
-            } catch (Exception ex) {
-                errors.add(provider + ":" + ex.getClass().getSimpleName());
+            List<ConnectionDto> providerConns = allConnections.stream()
+                    .filter(c -> provider.equalsIgnoreCase(c.provider()))
+                    .filter(ConnectionDto::continuousEnabled)
+                    .toList();
+            if (providerConns.isEmpty()) {
+                polled++;
+                try {
+                    var inv = ingestionService.pollCloudInventory(
+                            new InventoryPollRequest(policy.tenantId(), policy.environmentId(), provider, "*"));
+                    assets += inv.assetsNormalized();
+                    obs += inv.observations().size();
+                    edges += inv.edges().size();
+                    obs += pollProviderRuntimeTelemetry(policy.tenantId(), policy.environmentId(), provider, null, null);
+                } catch (Exception ex) {
+                    errors.add(provider + ":" + ex.getClass().getSimpleName());
+                }
+                continue;
+            }
+
+            boolean regionalInventory = "AWS".equals(provider) || "OCI".equals(provider);
+            for (ConnectionDto conn : providerConns) {
+                List<String> regions = parseRegions(conn.regions());
+                if (regionalInventory) {
+                    for (String region : regions) {
+                        polled++;
+                        try {
+                            var inv = ingestionService.pollCloudInventory(new InventoryPollRequest(
+                                    policy.tenantId(), policy.environmentId(), provider, "*",
+                                    conn.connectionId(), region, conn.externalAccountId(),
+                                    conn.roleArnOrProfile(), conn.externalId()));
+                            assets += inv.assetsNormalized();
+                            obs += inv.observations().size();
+                            edges += inv.edges().size();
+                            obs += pollProviderRuntimeTelemetry(
+                                    policy.tenantId(), policy.environmentId(), provider, conn, region);
+                        } catch (Exception ex) {
+                            String regTag = region != null ? "@" + region : "";
+                            errors.add(provider + "[" + conn.connectionName() + regTag + "]:" + ex.getClass().getSimpleName());
+                        }
+                    }
+                } else {
+                    polled++;
+                    String primaryRegion = regions.get(0);
+                    try {
+                        var inv = ingestionService.pollCloudInventory(new InventoryPollRequest(
+                                policy.tenantId(), policy.environmentId(), provider, "*",
+                                conn.connectionId(), primaryRegion, conn.externalAccountId(),
+                                conn.roleArnOrProfile(), conn.externalId()));
+                        assets += inv.assetsNormalized();
+                        obs += inv.observations().size();
+                        edges += inv.edges().size();
+                        obs += pollProviderRuntimeTelemetry(
+                                policy.tenantId(), policy.environmentId(), provider, conn, primaryRegion);
+                    } catch (Exception ex) {
+                        errors.add(provider + "[" + conn.connectionName() + "]:" + ex.getClass().getSimpleName());
+                    }
+                }
             }
         }
 
@@ -179,7 +227,7 @@ public class ContinuousTelemetryStreamService {
                 : "PARTIAL_ERROR";
         String summary = polled == 0
                 ? "Continuous mode active; no cloud adapters currently have enabled=true credentials configured."
-                : String.format("Polled %d cloud adapter(s): %d assets, %d observations, %d edges%s",
+                : String.format("Polled %d cloud adapter scope(s): %d assets, %d observations, %d edges%s",
                 polled, assets, obs, edges, errors.isEmpty() ? "" : " (errors: " + String.join(", ", errors) + ")");
         if (summary.length() > 250) {
             summary = summary.substring(0, 247) + "...";
@@ -213,22 +261,44 @@ public class ContinuousTelemetryStreamService {
         }
     }
 
-    private int pollProviderRuntimeTelemetry(UUID tenantId, UUID environmentId, String provider) {
+    private int pollProviderRuntimeTelemetry(
+            UUID tenantId, UUID environmentId, String provider, ConnectionDto conn, String region) {
+        String extAccount = conn != null ? trimToNull(conn.externalAccountId()) : null;
+        String compartmentOrScope = conn != null ? trimToNull(conn.compartmentOrScope()) : null;
+        String roleOrProfile = conn != null ? trimToNull(conn.roleArnOrProfile()) : null;
+        String externalId = conn != null ? trimToNull(conn.externalId()) : null;
         return switch (provider) {
             case "GCP" -> ingestionService.pollGcpRuntimeTelemetry(
-                    new GcpRuntimeTelemetryPollRequest(tenantId, environmentId, null, null, true, true, 15, true))
+                    new GcpRuntimeTelemetryPollRequest(tenantId, environmentId, extAccount, null, true, true, 15, true))
                     .observations().size();
             case "AWS" -> ingestionService.pollAwsRuntimeTelemetry(
-                    new AwsRuntimeTelemetryPollRequest(tenantId, environmentId, null, null, true, true, 15, true))
+                    new AwsRuntimeTelemetryPollRequest(
+                            tenantId, environmentId, trimToNull(region), null, true, true, 15, true, roleOrProfile, externalId))
                     .observations().size();
             case "AZURE" -> ingestionService.pollAzureRuntimeTelemetry(
-                    new AzureRuntimeTelemetryPollRequest(tenantId, environmentId, null, null, true, true, 15, true))
+                    new AzureRuntimeTelemetryPollRequest(tenantId, environmentId, extAccount, compartmentOrScope, true, true, 15, true))
                     .observations().size();
             case "OCI" -> ingestionService.pollOciRuntimeTelemetry(
-                    new OciRuntimeTelemetryPollRequest(tenantId, environmentId, null, null, true, true, 15, true))
+                    new OciRuntimeTelemetryPollRequest(
+                            tenantId, environmentId, trimToNull(region), compartmentOrScope, true, true, 15, true, roleOrProfile, extAccount))
                     .observations().size();
             default -> 0;
         };
+    }
+
+    private static List<String> parseRegions(String rawRegions) {
+        if (rawRegions == null || rawRegions.isBlank()) {
+            return Collections.singletonList(null);
+        }
+        List<String> list = Arrays.stream(rawRegions.split(","))
+                .map(String::trim)
+                .filter(s -> !s.isBlank())
+                .toList();
+        return list.isEmpty() ? Collections.singletonList(null) : list;
+    }
+
+    private static String trimToNull(String s) {
+        return s == null || s.isBlank() ? null : s.trim();
     }
 
     private void parseResourceMetrics(

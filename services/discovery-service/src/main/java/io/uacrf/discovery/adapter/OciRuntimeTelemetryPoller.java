@@ -77,7 +77,8 @@ public class OciRuntimeTelemetryPoller {
             throw new DiscoveryDomainException(HttpStatus.PRECONDITION_FAILED, "PROVIDER_ADAPTER_DISABLED",
                     "OCI discovery adapter is in standby (uacrf.discovery.adapters.oci.enabled=false).");
         }
-        OciCredentials creds = credentialProvider.resolveCredentials();
+        OciCredentials creds = credentialProvider.resolveCredentials(
+                req.profile(), req.tenancyOcid(), req.region(), req.compartmentOcid());
         String bearer = credentialProvider.getExplicitBearerToken();
         if (!creds.isComplete() && isBlank(bearer)) {
             throw new DiscoveryDomainException(HttpStatus.PRECONDITION_FAILED, "MISSING_READ_ONLY_CREDENTIALS",
