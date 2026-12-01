@@ -44,7 +44,7 @@
       "skuId": "SKU-RECOVER",
       "name": "UACRF Recover (Add-On)",
       "status": "IMPLEMENTED",
-      "implemented": "S10, S11, BreakGlassService, MaterialGraphDeltaClassifier, KubernetesLocalRollbackAdapter, CloudTrafficFailoverAdapter, CloudComputeScalingAdapter, toggle-gated GcpLiveRecoveryGateway, AwsLiveRecoveryGateway & AzureLiveRecoveryGateway (/recover)",
+      "implemented": "S10, S11, BreakGlassService, MaterialGraphDeltaClassifier, KubernetesLocalRollbackAdapter, CloudTrafficFailoverAdapter, CloudComputeScalingAdapter, toggle-gated GcpLiveRecoveryGateway, AwsLiveRecoveryGateway, AzureLiveRecoveryGateway & OciLiveRecoveryGateway (/recover)",
       "whatIsLeft": "Live cloud IAM execution roles, end-to-end live recovery drills against real cloud targets (GCP/AWS/Azure/OCI — deferred for later; currently verified via DRY_RUN_SIMULATED & HTTP mocks), and live AWS FIS / Azure Chaos / GCP Fault Injection mutations"
     },
     {

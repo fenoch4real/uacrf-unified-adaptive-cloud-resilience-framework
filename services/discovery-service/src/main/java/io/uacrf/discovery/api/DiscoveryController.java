@@ -91,4 +91,9 @@ public class DiscoveryController {
     public AzureRuntimeTelemetryPollResult pollAzureRuntimeTelemetry(@Valid @RequestBody AzureRuntimeTelemetryPollRequest request) {
         return service.pollAzureRuntimeTelemetry(request);
     }
+
+    @PostMapping("/telemetry/poll/oci")
+    public OciRuntimeTelemetryPollResult pollOciRuntimeTelemetry(@Valid @RequestBody OciRuntimeTelemetryPollRequest request) {
+        return service.pollOciRuntimeTelemetry(request);
+    }
 }

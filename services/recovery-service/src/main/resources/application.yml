@@ -51,6 +51,16 @@ uacrf:
         arm-base-url: ${UACRF_RECOVERY_AZURE_ARM_URL:https://management.azure.com}
       oci:
         enabled: ${UACRF_RECOVERY_OCI_ENABLED:false}
+        region: ${UACRF_RECOVERY_OCI_REGION:us-ashburn-1}
+        tenancy-ocid: ${UACRF_RECOVERY_OCI_TENANCY:}
+        user-ocid: ${UACRF_RECOVERY_OCI_USER_OCID:}
+        fingerprint: ${UACRF_RECOVERY_OCI_FINGERPRINT:}
+        key-file: ${UACRF_RECOVERY_OCI_KEY_FILE:}
+        private-key: ${UACRF_RECOVERY_OCI_PRIVATE_KEY:}
+        config-file: ${UACRF_RECOVERY_OCI_CONFIG_FILE:}
+        profile: ${UACRF_RECOVERY_OCI_PROFILE:uacrf-exec}
+        load-balancer-ocid: ${UACRF_RECOVERY_OCI_LB_OCID:unconfigured}
+        iaas-base-url: ${UACRF_RECOVERY_OCI_IAAS_URL:}
       kubernetes:
         enabled: ${UACRF_RECOVERY_K8S_ENABLED:false}
 

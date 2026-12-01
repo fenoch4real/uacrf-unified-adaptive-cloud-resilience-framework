@@ -6,6 +6,7 @@ import io.uacrf.discovery.adapter.AwsRuntimeTelemetryPoller;
 import io.uacrf.discovery.adapter.AzureRuntimeTelemetryPoller;
 import io.uacrf.discovery.adapter.CloudInventoryPollerGateway;
 import io.uacrf.discovery.adapter.GcpRuntimeTelemetryPoller;
+import io.uacrf.discovery.adapter.OciRuntimeTelemetryPoller;
 import io.uacrf.discovery.adapter.SampleLocalScenarioGenerator;
 import io.uacrf.discovery.adapter.TelemetryAdapter;
 import io.uacrf.discovery.api.DiscoveryDtos.*;
@@ -31,6 +32,7 @@ public class DiscoveryIngestionService {
     private final GcpRuntimeTelemetryPoller gcpRuntimePoller;
     private final AwsRuntimeTelemetryPoller awsRuntimePoller;
     private final AzureRuntimeTelemetryPoller azureRuntimePoller;
+    private final OciRuntimeTelemetryPoller ociRuntimePoller;
     private final PiiPhiScrubber scrubber;
     private final Map<String, TelemetryAdapter> adapters;
     private final RestClient evidenceClient;
@@ -45,6 +47,7 @@ public class DiscoveryIngestionService {
             GcpRuntimeTelemetryPoller gcpRuntimePoller,
             AwsRuntimeTelemetryPoller awsRuntimePoller,
             AzureRuntimeTelemetryPoller azureRuntimePoller,
+            OciRuntimeTelemetryPoller ociRuntimePoller,
             PiiPhiScrubber scrubber,
             List<TelemetryAdapter> adapterList,
             @Value("${uacrf.discovery.evidence-base-url}") String evidenceBaseUrl,
@@ -57,6 +60,7 @@ public class DiscoveryIngestionService {
         this.gcpRuntimePoller = gcpRuntimePoller;
         this.awsRuntimePoller = awsRuntimePoller;
         this.azureRuntimePoller = azureRuntimePoller;
+        this.ociRuntimePoller = ociRuntimePoller;
         this.scrubber = scrubber;
         this.adapters = adapterList.stream().collect(Collectors.toMap(
                 a -> a.providerKey().toUpperCase(Locale.ROOT), Function.identity(), (a, b) -> a));
@@ -230,6 +234,22 @@ public class DiscoveryIngestionService {
                     "discovery.azure_runtime.polled", result.observations(), Map.of(
                             "provider", "AZURE",
                             "subscriptionId", result.subscriptionId(),
+                            "metricsCount", result.metricsCount(),
+                            "logsCount", result.logsCount()
+                    ));
+        }
+        return result;
+    }
+
+    @Transactional
+    public OciRuntimeTelemetryPollResult pollOciRuntimeTelemetry(OciRuntimeTelemetryPollRequest req) {
+        var result = ociRuntimePoller.poll(req);
+        if (req.persist()) {
+            persistRuntimeTelemetry(req.tenantId(), req.environmentId(), "OCI",
+                    "discovery.oci_runtime.polled", result.observations(), Map.of(
+                            "provider", "OCI",
+                            "region", result.region(),
+                            "compartmentOcid", result.compartmentOcid(),
                             "metricsCount", result.metricsCount(),
                             "logsCount", result.logsCount()
                     ));

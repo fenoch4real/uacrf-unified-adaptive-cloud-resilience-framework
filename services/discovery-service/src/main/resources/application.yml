@@ -60,8 +60,17 @@ uacrf:
       oci:
         enabled: ${UACRF_DISCOVERY_OCI_ENABLED:false}
         tenancy-ocid: ${UACRF_DISCOVERY_OCI_TENANCY:unconfigured}
+        compartment-ocid: ${UACRF_DISCOVERY_OCI_COMPARTMENT:}
+        user-ocid: ${UACRF_DISCOVERY_OCI_USER_OCID:}
+        fingerprint: ${UACRF_DISCOVERY_OCI_FINGERPRINT:}
+        key-file: ${UACRF_DISCOVERY_OCI_KEY_FILE:}
+        private-key: ${UACRF_DISCOVERY_OCI_PRIVATE_KEY:}
+        config-file: ${UACRF_DISCOVERY_OCI_CONFIG_FILE:}
+        profile: ${UACRF_DISCOVERY_OCI_PROFILE:DEFAULT}
         region: ${UACRF_DISCOVERY_OCI_REGION:us-ashburn-1}
-        auth-mode: ${UACRF_DISCOVERY_OCI_AUTH_MODE:INSTANCE_PRINCIPAL}
+        auth-mode: ${UACRF_DISCOVERY_OCI_AUTH_MODE:API_KEY_SIGNATURE}
+        telemetry-url: ${UACRF_DISCOVERY_OCI_TELEMETRY_URL:}
+        audit-url: ${UACRF_DISCOVERY_OCI_AUDIT_URL:}
         endpoint-url: ${UACRF_DISCOVERY_OCI_ENDPOINT:}
         bearer-token: ${UACRF_DISCOVERY_OCI_TOKEN:}
       otel:

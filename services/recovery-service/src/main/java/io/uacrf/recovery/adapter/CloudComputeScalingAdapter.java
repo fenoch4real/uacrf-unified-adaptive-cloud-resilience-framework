@@ -31,31 +31,43 @@ public class CloudComputeScalingAdapter implements ProviderActionAdapter {
     private final GcpLiveRecoveryGateway gcpGateway;
     private final AwsLiveRecoveryGateway awsGateway;
     private final AzureLiveRecoveryGateway azureGateway;
+    private final OciLiveRecoveryGateway ociGateway;
 
     public CloudComputeScalingAdapter() {
         this.gcpGateway = null;
         this.awsGateway = null;
         this.azureGateway = null;
+        this.ociGateway = null;
     }
 
     public CloudComputeScalingAdapter(GcpLiveRecoveryGateway gcpGateway) {
         this.gcpGateway = gcpGateway;
         this.awsGateway = null;
         this.azureGateway = null;
+        this.ociGateway = null;
     }
 
     public CloudComputeScalingAdapter(GcpLiveRecoveryGateway gcpGateway, AwsLiveRecoveryGateway awsGateway) {
-        this(gcpGateway, awsGateway, null);
+        this(gcpGateway, awsGateway, null, null);
+    }
+
+    public CloudComputeScalingAdapter(
+            GcpLiveRecoveryGateway gcpGateway,
+            AwsLiveRecoveryGateway awsGateway,
+            AzureLiveRecoveryGateway azureGateway) {
+        this(gcpGateway, awsGateway, azureGateway, null);
     }
 
     @Autowired
     public CloudComputeScalingAdapter(
             GcpLiveRecoveryGateway gcpGateway,
             AwsLiveRecoveryGateway awsGateway,
-            AzureLiveRecoveryGateway azureGateway) {
+            AzureLiveRecoveryGateway azureGateway,
+            OciLiveRecoveryGateway ociGateway) {
         this.gcpGateway = gcpGateway;
         this.awsGateway = awsGateway;
         this.azureGateway = azureGateway;
+        this.ociGateway = ociGateway;
     }
 
     @Override
@@ -112,6 +124,13 @@ public class CloudComputeScalingAdapter implements ProviderActionAdapter {
             }
             return new AdapterOutcome(true, azureGateway.executeAzureMutation(auth, targetCanonicalId, targetVersion));
         }
+        if ("OCI_INSTANCE_POOL_SCALE".equals(auth.actionType())) {
+            if (ociGateway == null) {
+                throw new RecoveryDomainException(HttpStatus.PRECONDITION_FAILED, "OCI_LIVE_ADAPTER_DISABLED",
+                        "OCI live recovery gateway is not configured.");
+            }
+            return new AdapterOutcome(true, ociGateway.executeOciMutation(auth, targetCanonicalId, targetVersion));
+        }
         throw new RecoveryDomainException(HttpStatus.PRECONDITION_FAILED, "LIVE_ADAPTER_UNCONFIGURED",
                 "Live cloud mutation is enabled globally, but action [" + auth.actionType() + "] has no live cloud SDK client wired yet.");
     }
@@ -130,6 +149,9 @@ public class CloudComputeScalingAdapter implements ProviderActionAdapter {
         }
         if ("AZURE_VMSS_REIMAGE".equals(auth.actionType()) && azureGateway != null) {
             return new AdapterOutcome(true, azureGateway.compensateAzureMutation(auth, targetCanonicalId, previousVersion));
+        }
+        if ("OCI_INSTANCE_POOL_SCALE".equals(auth.actionType()) && ociGateway != null) {
+            return new AdapterOutcome(true, ociGateway.compensateOciMutation(auth, targetCanonicalId, previousVersion));
         }
         return compensate(auth, targetCanonicalId, previousVersion);
     }

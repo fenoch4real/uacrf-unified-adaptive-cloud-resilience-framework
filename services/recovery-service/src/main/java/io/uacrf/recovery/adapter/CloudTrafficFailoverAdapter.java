@@ -25,31 +25,43 @@ public class CloudTrafficFailoverAdapter implements ProviderActionAdapter {
     private final GcpLiveRecoveryGateway gcpGateway;
     private final AwsLiveRecoveryGateway awsGateway;
     private final AzureLiveRecoveryGateway azureGateway;
+    private final OciLiveRecoveryGateway ociGateway;
 
     public CloudTrafficFailoverAdapter() {
         this.gcpGateway = null;
         this.awsGateway = null;
         this.azureGateway = null;
+        this.ociGateway = null;
     }
 
     public CloudTrafficFailoverAdapter(GcpLiveRecoveryGateway gcpGateway) {
         this.gcpGateway = gcpGateway;
         this.awsGateway = null;
         this.azureGateway = null;
+        this.ociGateway = null;
     }
 
     public CloudTrafficFailoverAdapter(GcpLiveRecoveryGateway gcpGateway, AwsLiveRecoveryGateway awsGateway) {
-        this(gcpGateway, awsGateway, null);
+        this(gcpGateway, awsGateway, null, null);
+    }
+
+    public CloudTrafficFailoverAdapter(
+            GcpLiveRecoveryGateway gcpGateway,
+            AwsLiveRecoveryGateway awsGateway,
+            AzureLiveRecoveryGateway azureGateway) {
+        this(gcpGateway, awsGateway, azureGateway, null);
     }
 
     @Autowired
     public CloudTrafficFailoverAdapter(
             GcpLiveRecoveryGateway gcpGateway,
             AwsLiveRecoveryGateway awsGateway,
-            AzureLiveRecoveryGateway azureGateway) {
+            AzureLiveRecoveryGateway azureGateway,
+            OciLiveRecoveryGateway ociGateway) {
         this.gcpGateway = gcpGateway;
         this.awsGateway = awsGateway;
         this.azureGateway = azureGateway;
+        this.ociGateway = ociGateway;
     }
 
     @Override
@@ -90,12 +102,21 @@ public class CloudTrafficFailoverAdapter implements ProviderActionAdapter {
                 && (targetCanonicalId.contains(":aws:") || targetCanonicalId.startsWith("arn:aws:"));
         boolean isAzureTarget = targetCanonicalId != null
                 && (targetCanonicalId.contains(":azure:") || targetCanonicalId.startsWith("/subscriptions/"));
+        boolean isOciTarget = targetCanonicalId != null
+                && (targetCanonicalId.contains(":oci:") || targetCanonicalId.startsWith("ocid1."));
         if ("AZURE_TRAFFIC_DRAIN".equals(auth.actionType())) {
             if (azureGateway != null && azureGateway.isEnabled()) {
                 return new AdapterOutcome(true, azureGateway.executeAzureMutation(auth, targetCanonicalId, targetVersion));
             }
             throw new RecoveryDomainException(HttpStatus.PRECONDITION_FAILED, "AZURE_LIVE_ADAPTER_DISABLED",
                     "Azure live recovery gateway is disabled (uacrf.recovery.adapters.azure.enabled=false).");
+        }
+        if ("OCI_BACKEND_DRAIN".equals(auth.actionType())) {
+            if (ociGateway != null && ociGateway.isEnabled()) {
+                return new AdapterOutcome(true, ociGateway.executeOciMutation(auth, targetCanonicalId, targetVersion));
+            }
+            throw new RecoveryDomainException(HttpStatus.PRECONDITION_FAILED, "OCI_LIVE_ADAPTER_DISABLED",
+                    "OCI live recovery gateway is disabled (uacrf.recovery.adapters.oci.enabled=false).");
         }
         if ("TRAFFIC_SHIFT_ROLLBACK".equals(auth.actionType()) || "CLOUD_CAPACITY_SCALE".equals(auth.actionType())) {
             if (isAwsTarget && awsGateway != null && awsGateway.isEnabled()) {
@@ -104,7 +125,10 @@ public class CloudTrafficFailoverAdapter implements ProviderActionAdapter {
             if (isAzureTarget && azureGateway != null && azureGateway.isEnabled()) {
                 return new AdapterOutcome(true, azureGateway.executeAzureMutation(auth, targetCanonicalId, targetVersion));
             }
-            if (!isAwsTarget && !isAzureTarget && gcpGateway != null && gcpGateway.isEnabled()) {
+            if (isOciTarget && ociGateway != null && ociGateway.isEnabled()) {
+                return new AdapterOutcome(true, ociGateway.executeOciMutation(auth, targetCanonicalId, targetVersion));
+            }
+            if (!isAwsTarget && !isAzureTarget && !isOciTarget && gcpGateway != null && gcpGateway.isEnabled()) {
                 return new AdapterOutcome(true, gcpGateway.executeGcpMutation(auth, targetCanonicalId, targetVersion));
             }
             if (awsGateway != null && awsGateway.isEnabled()) {
@@ -112,6 +136,9 @@ public class CloudTrafficFailoverAdapter implements ProviderActionAdapter {
             }
             if (azureGateway != null && azureGateway.isEnabled()) {
                 return new AdapterOutcome(true, azureGateway.executeAzureMutation(auth, targetCanonicalId, targetVersion));
+            }
+            if (ociGateway != null && ociGateway.isEnabled()) {
+                return new AdapterOutcome(true, ociGateway.executeOciMutation(auth, targetCanonicalId, targetVersion));
             }
         }
         throw new RecoveryDomainException(HttpStatus.PRECONDITION_FAILED, "LIVE_ADAPTER_UNCONFIGURED",
@@ -128,8 +155,13 @@ public class CloudTrafficFailoverAdapter implements ProviderActionAdapter {
                 && (targetCanonicalId.contains(":aws:") || targetCanonicalId.startsWith("arn:aws:"));
         boolean isAzureTarget = targetCanonicalId != null
                 && (targetCanonicalId.contains(":azure:") || targetCanonicalId.startsWith("/subscriptions/"));
+        boolean isOciTarget = targetCanonicalId != null
+                && (targetCanonicalId.contains(":oci:") || targetCanonicalId.startsWith("ocid1."));
         if ("AZURE_TRAFFIC_DRAIN".equals(auth.actionType()) && azureGateway != null && azureGateway.isEnabled()) {
             return new AdapterOutcome(true, azureGateway.compensateAzureMutation(auth, targetCanonicalId, previousVersion));
+        }
+        if ("OCI_BACKEND_DRAIN".equals(auth.actionType()) && ociGateway != null && ociGateway.isEnabled()) {
+            return new AdapterOutcome(true, ociGateway.compensateOciMutation(auth, targetCanonicalId, previousVersion));
         }
         if ("TRAFFIC_SHIFT_ROLLBACK".equals(auth.actionType()) || "CLOUD_CAPACITY_SCALE".equals(auth.actionType())) {
             if (isAwsTarget && awsGateway != null && awsGateway.isEnabled()) {
@@ -138,7 +170,10 @@ public class CloudTrafficFailoverAdapter implements ProviderActionAdapter {
             if (isAzureTarget && azureGateway != null && azureGateway.isEnabled()) {
                 return new AdapterOutcome(true, azureGateway.compensateAzureMutation(auth, targetCanonicalId, previousVersion));
             }
-            if (!isAwsTarget && !isAzureTarget && gcpGateway != null && gcpGateway.isEnabled()) {
+            if (isOciTarget && ociGateway != null && ociGateway.isEnabled()) {
+                return new AdapterOutcome(true, ociGateway.compensateOciMutation(auth, targetCanonicalId, previousVersion));
+            }
+            if (!isAwsTarget && !isAzureTarget && !isOciTarget && gcpGateway != null && gcpGateway.isEnabled()) {
                 return new AdapterOutcome(true, gcpGateway.compensateGcpMutation(auth, targetCanonicalId, previousVersion));
             }
             if (awsGateway != null && awsGateway.isEnabled()) {
@@ -146,6 +181,9 @@ public class CloudTrafficFailoverAdapter implements ProviderActionAdapter {
             }
             if (azureGateway != null && azureGateway.isEnabled()) {
                 return new AdapterOutcome(true, azureGateway.compensateAzureMutation(auth, targetCanonicalId, previousVersion));
+            }
+            if (ociGateway != null && ociGateway.isEnabled()) {
+                return new AdapterOutcome(true, ociGateway.compensateOciMutation(auth, targetCanonicalId, previousVersion));
             }
         }
         return compensate(auth, targetCanonicalId, previousVersion);

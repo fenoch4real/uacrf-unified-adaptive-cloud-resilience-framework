@@ -583,6 +583,14 @@ public class PortalController {
                 msg.append("; Azure Monitor Telemetry: ")
                         .append(rtRes.getOrDefault("metricsCount", 0)).append(" metrics, ")
                         .append(rtRes.getOrDefault("logsCount", 0)).append(" activity log signals.");
+            } else if ("OCI".equalsIgnoreCase(provider) && includeRuntimeTelemetry) {
+                var rtRes = edge.postJson("/v1/telemetry/poll/oci", actorId, null, Map.of(
+                        "tenantId", tenantId, "environmentId", envId,
+                        "includeMetrics", true, "includeLogs", true, "windowMinutes", 60, "persist", true
+                ));
+                msg.append("; OCI Monitoring/Audit Telemetry: ")
+                        .append(rtRes.getOrDefault("metricsCount", 0)).append(" metrics, ")
+                        .append(rtRes.getOrDefault("logsCount", 0)).append(" audit events.");
             }
             ra.addFlashAttribute("flashSuccess", msg.toString());
         } catch (RestClientResponseException ex) {

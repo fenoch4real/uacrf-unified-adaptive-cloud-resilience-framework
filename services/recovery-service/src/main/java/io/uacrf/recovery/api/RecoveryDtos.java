@@ -49,6 +49,7 @@ public final class RecoveryDtos {
             boolean gcpAdapterEnabled,
             boolean awsAdapterEnabled,
             boolean azureAdapterEnabled,
+            boolean ociAdapterEnabled,
             String effectiveMode,
             String reason,
             String updatedBy,
@@ -66,7 +67,7 @@ public final class RecoveryDtos {
                 String updatedBy,
                 Instant updatedAt) {
             this(tenantId, environmentId, tenantToggleEnabled, serverConfigEnabled,
-                    gcpAdapterEnabled, awsAdapterEnabled, false, effectiveMode, reason, updatedBy, updatedAt);
+                    gcpAdapterEnabled, awsAdapterEnabled, false, false, effectiveMode, reason, updatedBy, updatedAt);
         }
     }
 

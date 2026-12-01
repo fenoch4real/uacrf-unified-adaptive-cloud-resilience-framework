@@ -277,4 +277,28 @@ public final class DiscoveryDtos {
             String note
     ) {
     }
+
+    public record OciRuntimeTelemetryPollRequest(
+            @NotNull UUID tenantId,
+            @NotNull UUID environmentId,
+            String region,
+            String compartmentOcid,
+            Boolean includeMetrics,
+            Boolean includeLogs,
+            Integer windowMinutes,
+            boolean persist
+    ) {
+    }
+
+    public record OciRuntimeTelemetryPollResult(
+            String provider,
+            String region,
+            String compartmentOcid,
+            String telemetrySource,
+            int metricsCount,
+            int logsCount,
+            List<ObservationDto> observations,
+            String note
+    ) {
+    }
 }

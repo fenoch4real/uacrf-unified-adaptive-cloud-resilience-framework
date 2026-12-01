@@ -83,7 +83,7 @@ You do **not** need to install UACRF inside a cloud account to scan that account
 | **GCP** | `cloudasset.googleapis.com/v1` + `monitoring.googleapis.com/v3` + `logging.googleapis.com/v2` | Native `GcpCredentialProvider` (Service Account RS256 JWT + `authorized_user` ADC refresh + explicit bearer token) | **Verified live** (`uacrf-sandbox-123`: Asset Inventory + Cloud Monitoring + Cloud Audit Logs) |
 | **AWS** | `resource-explorer-2.<region>.amazonaws.com/Search` + `monitoring.<region>.amazonaws.com` + `logs.<region>.amazonaws.com` | Native `AwsSigV4SignerSupport` + `AwsCredentialProvider` (`AWS4-HMAC-SHA256`, STS `AssumeRole`, `~/.aws/credentials`, `AWS_*` env) | **Verified live** (`us-west-2` aggregator: Resource Explorer 2 + CloudWatch Metrics `ListMetrics`/`GetMetricData` + CloudWatch Logs `DescribeLogGroups`/`FilterLogEvents`) |
 | **Azure** | `management.azure.com/providers/Microsoft.ResourceGraph/resources` + `Microsoft.Insights/metrics` + Activity Logs | Native `AzureCredentialProvider` (Entra ID `client_credentials` auto-refresh, `~/.config/azure/uacrf-azure-sandbox.json`, `AZURE_*` env, bearer token) | **Verified live** (Entra ID OAuth2 + Azure Resource Graph + Azure Monitor Metrics & Activity Logs) |
-| **OCI** | `query.<region>.oci.oraclecloud.com/20180409/resources` | Bearer header / custom `endpoint-url` | Standby (`enabled=false`; native OCI HTTP Request Signing required before calling OCI directly without proxy) |
+| **OCI** | `query.<region>.oci.oraclecloud.com/20180409/resources` + `telemetry.<region>.oci.oraclecloud.com` + `audit.<region>.oci.oraclecloud.com` | Native `OciRequestSignerSupport` (`Signature version="1"` RSA-SHA256, `~/.oci/config` INI + unencrypted PKCS#8/PKCS#1 PEM, `OCI_*` env, bearer proxy) | Native OCI Request Signature v1 + Search + Monitoring + Audit implemented & mock-verified (`enabled=false` standby until live OCI credentials supplied) |
 | **OTel** | `http://otel-collector:4318` | `OtelReceiverAdapter` + [otel-collector-config.yaml](../../infra/otel/otel-collector-config.yaml) | Local OTLP collector runs debug pipeline; HTTP forwarding into `/v1/telemetry/events` optional next step |
 
 ---
@@ -275,26 +275,61 @@ Then flip the tenant live-mode toggle ON in UX01 (`/recover`) or via `POST /v1/r
 
 ---
 
-### 4.4 Oracle Cloud Infrastructure (OCI) — GUI Console Setup
+### 4.4 Oracle Cloud Infrastructure (OCI) — GUI Console & CLI API-Key Setup (`S03` & Toggle-Gated `S11`)
 
-#### OCI Console GUI Steps
-1. **Pick Sandbox Compartment:** Open **OCI Console -> Identity & Security -> Compartments** and note your compartment/tenancy OCID.
-2. **Create Read-Only Group / Dynamic Group (`uacrf-discovery-ro`):** Go to **Identity & Security -> Domains -> Groups** (or **Dynamic Groups** when running on OKE/OCI compute).
-3. **Create Read-Only IAM Policy:** Go to **Identity & Security -> Policies -> Create Policy** inside the sandbox compartment:
+#### Option A: OCI Console Web GUI (Recommended for First Local Test)
+1. **Collect Tenancy & Compartment OCIDs:** Open **OCI Console -> Governance & Administration -> Tenancy details** (copy your **Tenancy OCID** and home **Region**, e.g. `us-ashburn-1` or `us-phoenix-1`), and note your sandbox **Compartment OCID** under **Identity & Security -> Compartments**.
+2. **Create Read-Only User / Group (`uacrf-discovery-ro`):**
+   - Go to **Identity & Security -> Domains -> Default domain -> Groups -> Create group** (`uacrf-discovery-ro`) and add a dedicated read-only IAM user (or configure a Dynamic Group when running in OKE).
+3. **Create Read-Only IAM Policy:** Go to **Identity & Security -> Policies -> Create Policy** in your root tenancy or sandbox compartment (never attach write permissions per `NFR-SEC-003`):
    ```text
-   Allow group uacrf-discovery-ro to inspect all-resources in compartment <sandbox-compartment>
-   Allow group uacrf-discovery-ro to read metrics in compartment <sandbox-compartment>
+   Allow group uacrf-discovery-ro to inspect all-resources in tenancy
+   Allow group uacrf-discovery-ro to read metrics in tenancy
+   Allow group uacrf-discovery-ro to read audit-events in tenancy
    ```
-4. **Optional Sample Resource:** Create one tiny Standard Object Storage bucket or Streaming stream in the sandbox compartment.
+4. **Generate Unencrypted API Signing Key & Save Outside the Repo (`~/.oci/config`):**
+   - Open your read-only user's **API keys -> Add API key -> Generate API key pair**, download the **Private Key** (`.pem`) outside the repo at `~/.oci/uacrf_ro_api_key.pem` (`chmod 600`), and copy the **Configuration File Preview** (`user`, `fingerprint`, `tenancy`, `region`, `key_file`) into `~/.oci/config` (`chmod 600`):
+     ```ini
+     [DEFAULT]
+     user=ocid1.user.oc1..aaaa...
+     fingerprint=aa:bb:cc:dd:...
+     tenancy=ocid1.tenancy.oc1..aaaa...
+     region=us-ashburn-1
+     key_file=~/.oci/uacrf_ro_api_key.pem
+     ```
+5. **Optional Sample Sandbox Resource:** Create one tiny Object Storage bucket (`uacrf-sandbox-assets`), VCN, or Stream so OCI Resource Search & Monitoring return live data right away.
 
-#### Environment Variables (`discovery-service`)
+#### Option B: CLI / Docker `oci-cli` or Terraform
+- Automated script (creates the `uacrf-discovery-ro` IAM group and read-only policy using host `oci` or Dockerized `ghcr.io/oracle/oci-cli`):
+  ```bash
+  ./infra/scripts/setup-oci-sandbox.sh <TENANCY_OCID> us-ashburn-1 <COMPARTMENT_OCID>
+  ```
+- Or Terraform: [infra/terraform/oci-sandbox-discovery/main.tf](../../infra/terraform/oci-sandbox-discovery/main.tf)
+
+#### Connect & Run UACRF `S03` (Native OCI Request Signature v1)
 ```bash
 export UACRF_DISCOVERY_OCI_ENABLED=true
 export UACRF_DISCOVERY_OCI_REGION=us-ashburn-1
 export UACRF_DISCOVERY_OCI_TENANCY=<TENANCY_OCID>
-export UACRF_DISCOVERY_OCI_AUTH_MODE=INSTANCE_PRINCIPAL
-# Note: Direct calls to OCI Search Service require OCI HTTP Request Signing (or signing proxy via UACRF_DISCOVERY_OCI_ENDPOINT).
+export UACRF_DISCOVERY_OCI_COMPARTMENT=<COMPARTMENT_OCID>
+export UACRF_DISCOVERY_OCI_CONFIG_FILE="$HOME/.oci/config"
+# Or supply UACRF_DISCOVERY_OCI_USER_OCID, UACRF_DISCOVERY_OCI_FINGERPRINT, and UACRF_DISCOVERY_OCI_KEY_FILE
 ```
+Trigger scans in UX01 (`/settings/connections` -> pick `OCI` and click **Poll Live Cloud Inventory & Telemetry**) or directly via API:
+- OCI Resource Search (`POST /v1/inventory/poll` with `{"tenantId":"...","environmentId":"...","provider":"OCI","scopeFilter":"*"}`).
+- OCI Monitoring Metrics + Audit Events (`POST /v1/telemetry/poll/oci` with `{"tenantId":"...","environmentId":"...","region":"us-ashburn-1","compartmentOcid":"<COMPARTMENT_OCID>","includeMetrics":true,"includeLogs":true,"windowMinutes":60,"persist":true}`).
+
+#### Optional: Toggle-Gated Live OCI Recovery (`S11`, Disabled by Default — Live Execution Deferred)
+By default, `S11 recovery-service` stays in `DRY_RUN_SIMULATED`. `OciLiveRecoveryGateway` (`OCI_INSTANCE_POOL_SCALE` / `OCI_BACKEND_DRAIN`) is verified in `DRY_RUN_SIMULATED` and `MockRestServiceServer` tests only; provisioning separate `S11` OCI execution IAM groups (`manage instance-pools`, `manage load-balancers` per `NFR-SEC-003`) and running live mutations against OCI targets is deferred for later. When enabling against a non-prod sandbox:
+```bash
+export UACRF_RECOVERY_LIVE_ENABLED=true
+export UACRF_RECOVERY_OCI_ENABLED=true
+export UACRF_RECOVERY_OCI_REGION=us-ashburn-1
+export UACRF_RECOVERY_OCI_LB_OCID=<LOAD_BALANCER_OCID>
+export UACRF_RECOVERY_OCI_CONFIG_FILE="$HOME/.oci/config"
+export UACRF_RECOVERY_OCI_PROFILE=uacrf-exec
+```
+Then flip the tenant live-mode toggle ON in UX01 (`/recover`) or via `POST /v1/recovery/live-mode`.
 
 ---
 

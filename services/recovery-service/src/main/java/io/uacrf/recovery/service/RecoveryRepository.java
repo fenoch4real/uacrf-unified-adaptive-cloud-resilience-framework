@@ -55,7 +55,7 @@ public class RecoveryRepository {
 
     public LiveExecutionPolicyDto getLiveExecutionPolicy(
             UUID tenantId, UUID environmentId, boolean serverConfigEnabled,
-            boolean gcpAdapterEnabled, boolean awsAdapterEnabled, boolean azureAdapterEnabled) {
+            boolean gcpAdapterEnabled, boolean awsAdapterEnabled, boolean azureAdapterEnabled, boolean ociAdapterEnabled) {
         List<LiveExecutionPolicyDto> list = jdbc.query("""
                 SELECT tenant_id, environment_id, live_execution_enabled, reason, updated_by, updated_at
                 FROM recovery.live_execution_policy
@@ -71,6 +71,7 @@ public class RecoveryRepository {
                     gcpAdapterEnabled,
                     awsAdapterEnabled,
                     azureAdapterEnabled,
+                    ociAdapterEnabled,
                     mode,
                     rs.getString("reason"),
                     rs.getString("updated_by"),
@@ -79,7 +80,7 @@ public class RecoveryRepository {
         }, tenantId, environmentId);
         if (list.isEmpty()) {
             return new LiveExecutionPolicyDto(tenantId, environmentId, false, serverConfigEnabled,
-                    gcpAdapterEnabled, awsAdapterEnabled, azureAdapterEnabled,
+                    gcpAdapterEnabled, awsAdapterEnabled, azureAdapterEnabled, ociAdapterEnabled,
                     "DRY_RUN_SIMULATED", "Disabled by default (safe simulation mode)", "System", Instant.now());
         }
         return list.getFirst();
@@ -87,7 +88,8 @@ public class RecoveryRepository {
 
     public LiveExecutionPolicyDto setLiveExecutionPolicy(
             UUID tenantId, UUID environmentId, boolean enabled, String reason, String updatedBy,
-            boolean serverConfigEnabled, boolean gcpAdapterEnabled, boolean awsAdapterEnabled, boolean azureAdapterEnabled) {
+            boolean serverConfigEnabled, boolean gcpAdapterEnabled, boolean awsAdapterEnabled,
+            boolean azureAdapterEnabled, boolean ociAdapterEnabled) {
         Instant now = Instant.now();
         jdbc.update("""
                 INSERT INTO recovery.live_execution_policy (
@@ -101,7 +103,7 @@ public class RecoveryRepository {
                 """, tenantId, environmentId, enabled, reason, updatedBy, Timestamp.from(now));
         String mode = (enabled && serverConfigEnabled) ? "LIVE_MUTATION_ENABLED" : "DRY_RUN_SIMULATED";
         return new LiveExecutionPolicyDto(tenantId, environmentId, enabled, serverConfigEnabled,
-                gcpAdapterEnabled, awsAdapterEnabled, azureAdapterEnabled, mode, reason, updatedBy, now);
+                gcpAdapterEnabled, awsAdapterEnabled, azureAdapterEnabled, ociAdapterEnabled, mode, reason, updatedBy, now);
     }
 
     public boolean tryConsumeNonce(String nonce, UUID authorizationId) {
