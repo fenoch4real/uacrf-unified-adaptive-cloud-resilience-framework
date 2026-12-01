@@ -8,10 +8,13 @@ import io.uacrf.discovery.api.DiscoveryDtos.UpdateTelemetryStreamPolicyRequest;
 import io.uacrf.discovery.service.ContinuousTelemetryStreamService;
 import io.uacrf.discovery.service.DiscoveryIngestionService;
 import io.uacrf.discovery.service.PiiPhiScrubber;
+import io.uacrf.outbox.TenantContext;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.testcontainers.service.connection.ServiceConnection;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.transaction.support.TransactionTemplate;
 import org.testcontainers.containers.PostgreSQLContainer;
 import org.testcontainers.junit.jupiter.Container;
 import org.testcontainers.junit.jupiter.Testcontainers;
@@ -40,6 +43,12 @@ class DiscoveryServiceIntegrationTest {
 
     @Autowired
     private PiiPhiScrubber scrubber;
+
+    @Autowired
+    private JdbcTemplate jdbcTemplate;
+
+    @Autowired
+    private TransactionTemplate txTemplate;
 
     @Test
     void listsSeededConnectionsAndLoadsSampleLocalMultiCloudAndAiTelemetry() {
@@ -247,5 +256,32 @@ class DiscoveryServiceIntegrationTest {
 
         // Seeded demo tenant remains completely isolated
         assertEquals(6, service.listConnections(TENANT_ID, ENV_ID).size());
+    }
+
+    @Test
+    void enforcesPostgresRowLevelSecurityViaTenantContextAndRlsDataSource() {
+        try {
+            TenantContext.setTenantId(UUID.fromString("99999999-9999-7999-8999-999999999999"));
+            txTemplate.executeWithoutResult(status -> {
+                jdbcTemplate.execute("DO $$ BEGIN IF NOT EXISTS (SELECT FROM pg_roles WHERE rolname = 'uacrf_rls_app') THEN CREATE ROLE uacrf_rls_app NOINHERIT; END IF; END $$;");
+                jdbcTemplate.execute("GRANT USAGE ON SCHEMA discovery TO uacrf_rls_app;");
+                jdbcTemplate.execute("GRANT SELECT ON discovery.connector_connection TO uacrf_rls_app;");
+                jdbcTemplate.execute("SET LOCAL ROLE uacrf_rls_app;");
+
+                Integer visibleToOther = jdbcTemplate.queryForObject(
+                        "SELECT count(*) FROM discovery.connector_connection", Integer.class);
+                assertEquals(0, visibleToOther);
+            });
+
+            TenantContext.setTenantId(TENANT_ID);
+            txTemplate.executeWithoutResult(status -> {
+                jdbcTemplate.execute("SET LOCAL ROLE uacrf_rls_app;");
+                Integer visibleToSeeded = jdbcTemplate.queryForObject(
+                        "SELECT count(*) FROM discovery.connector_connection", Integer.class);
+                assertTrue(visibleToSeeded != null && visibleToSeeded >= 6);
+            });
+        } finally {
+            TenantContext.clear();
+        }
     }
 }

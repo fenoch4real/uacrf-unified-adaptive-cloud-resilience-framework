@@ -38,10 +38,21 @@ public final class FipsCryptoProfile {
     public static final class VaultOrCloudKmsProvider implements KmsKeyProvider {
         private final String providerName;
         private final boolean fipsMode;
+        private final String pemOrFile;
+        private final String persistPath;
+        private final boolean requirePersistent;
 
         public VaultOrCloudKmsProvider(String providerName, boolean fipsMode) {
+            this(providerName, fipsMode, null, null, false);
+        }
+
+        public VaultOrCloudKmsProvider(
+                String providerName, boolean fipsMode, String pemOrFile, String persistPath, boolean requirePersistent) {
             this.providerName = providerName;
             this.fipsMode = fipsMode;
+            this.pemOrFile = pemOrFile;
+            this.persistPath = persistPath;
+            this.requirePersistent = requirePersistent;
         }
 
         @Override
@@ -56,9 +67,8 @@ public final class FipsCryptoProfile {
 
         @Override
         public RSAKey resolveSigningKey(String keyId) {
-            RSAKey key = generateKey(keyId, fipsMode);
-            assertKeyCompliant(key, fipsMode);
-            return key;
+            return EnvelopeSigner.loadOrGeneratePersistentRsaKey(
+                    keyId, pemOrFile, persistPath, fipsMode, requirePersistent);
         }
     }
 }

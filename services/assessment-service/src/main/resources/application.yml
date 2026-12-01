@@ -12,6 +12,13 @@ spring:
     schemas: assessment,integration
     default-schema: assessment
 
+uacrf:
+  assessment:
+    signing-key-pem: ${UACRF_S07_SIGNING_KEY:}
+    signing-key-path: ${UACRF_S07_SIGNING_KEY_PATH:}
+    fips-mode: ${UACRF_FIPS_MODE:false}
+    require-persistent-key: ${UACRF_REQUIRE_PERSISTENT_SIGNING_KEY:false}
+
 management:
   endpoints:
     web:

@@ -3,7 +3,10 @@ package io.uacrf.assessment;
 import io.uacrf.assessment.api.AssessmentDomainException;
 import io.uacrf.assessment.api.AssessmentDtos.*;
 import io.uacrf.assessment.service.AssessmentEngineService;
+import io.uacrf.assessment.service.AssessmentRepository;
+import io.uacrf.assessment.service.PathIndependenceCertifier;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.testcontainers.service.connection.ServiceConnection;
@@ -11,6 +14,7 @@ import org.testcontainers.containers.PostgreSQLContainer;
 import org.testcontainers.junit.jupiter.Container;
 import org.testcontainers.junit.jupiter.Testcontainers;
 
+import java.nio.file.Path;
 import java.util.Map;
 import java.util.UUID;
 
@@ -32,6 +36,12 @@ class AssessmentServiceIntegrationTest {
 
     @Autowired
     private AssessmentEngineService service;
+
+    @Autowired
+    private AssessmentRepository repository;
+
+    @Autowired
+    private PathIndependenceCertifier certifier;
 
     @Test
     void enforcesPathCertificationSeparationOfDutiesAndCryptographicEnvelopeReplay() {
@@ -71,5 +81,21 @@ class AssessmentServiceIntegrationTest {
                 TENANT_ID, ENV_ID, sealed.envelopeId(), "deadbeef-tampered-digest"));
         assertEquals("TAMPER_DETECTED", tampered.status());
         assertFalse(tampered.digestValid());
+    }
+
+    @Test
+    void sealsAndVerifiesP1EnvelopeAcrossServiceRestartsUsingPersistedKey(@TempDir Path tempDir) {
+        String keyPath = tempDir.resolve("s07-p1.pem").toString();
+        AssessmentEngineService boot1 = new AssessmentEngineService(
+                repository, certifier, "", keyPath, true, false);
+        var sealed = boot1.sealDecisionEnvelope(TENANT_ID, ENV_ID, ASSESSMENT_ID, "Restart Test");
+
+        // Simulated restart with requirePersistentKey=true loading the persisted PKCS#8 PEM key
+        AssessmentEngineService boot2 = new AssessmentEngineService(
+                repository, certifier, "", keyPath, true, true);
+        var replayed = boot2.verifyReplay(new VerifyReplayRequest(TENANT_ID, ENV_ID, sealed.envelopeId(), null));
+        assertEquals("VERIFIED", replayed.status());
+        assertTrue(replayed.signatureValid());
+        assertTrue(replayed.digestValid());
     }
 }

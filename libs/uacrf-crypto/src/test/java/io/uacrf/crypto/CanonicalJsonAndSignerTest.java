@@ -2,7 +2,9 @@ package io.uacrf.crypto;
 
 import com.nimbusds.jose.jwk.RSAKey;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
 
+import java.nio.file.Path;
 import java.time.Clock;
 import java.time.Instant;
 import java.time.ZoneOffset;
@@ -62,5 +64,26 @@ class CanonicalJsonAndSignerTest {
         String jws = signer.sign("uacrf-s10", "multi-cloud-traffic-adapter", "recovery-99",
                 "nonce-fips-1", Instant.now().plusSeconds(120), Map.of("fips", true));
         assertNotNull(signer.verify(jws, fipsKey.toPublicJWK(), "multi-cloud-traffic-adapter"));
+    }
+
+    @Test
+    void persistsAndReloadsSigningKeysAcrossRestartsAndFailsClosedWhenRequired(@TempDir Path tmpDir) {
+        Path keyFile = tmpDir.resolve("s07-signing.pem");
+        RSAKey firstBoot = EnvelopeSigner.loadOrGeneratePersistentRsaKey(
+                "uacrf-s07-k1", "", keyFile.toString(), true, false);
+        EnvelopeSigner signer1 = new EnvelopeSigner(firstBoot, Clock.systemUTC());
+        String sealed = signer1.sign("uacrf-s07", "uacrf-replay-verifier", "env-1", "n1",
+                Instant.now().plusSeconds(300), Map.of("payloadSha256", "abc"));
+
+        // Simulated pod restart: reload the key strictly from disk with requirePersistent=true
+        RSAKey secondBoot = EnvelopeSigner.loadOrGeneratePersistentRsaKey(
+                "uacrf-s07-k1", "", keyFile.toString(), true, true);
+        EnvelopeSigner signer2 = new EnvelopeSigner(secondBoot, Clock.systemUTC());
+        var verified = signer2.verify(sealed, secondBoot.toPublicJWK(), "uacrf-replay-verifier");
+        assertEquals("abc", verified.getClaim("payloadSha256"));
+
+        // Fail closed when requirePersistent=true and no key file exists
+        assertThrows(IllegalStateException.class, () -> EnvelopeSigner.loadOrGeneratePersistentRsaKey(
+                "uacrf-s10-k1", "", tmpDir.resolve("missing.pem").toString(), true, true));
     }
 }

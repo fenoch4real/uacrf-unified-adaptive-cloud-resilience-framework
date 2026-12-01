@@ -18,6 +18,12 @@ uacrf:
       enabled: ${UACRF_OPA_ENABLED:false}
       url: ${UACRF_OPA_URL:http://localhost:8181/v1/data/uacrf/authz/decision}
     max-blast-radius: 3
+    signing-key-pem: ${UACRF_S10_SIGNING_KEY:}
+    signing-key-path: ${UACRF_S10_SIGNING_KEY_PATH:}
+    breakglass-signing-key-pem: ${UACRF_S10_BREAKGLASS_SIGNING_KEY:}
+    breakglass-signing-key-path: ${UACRF_S10_BREAKGLASS_SIGNING_KEY_PATH:}
+    fips-mode: ${UACRF_FIPS_MODE:false}
+    require-persistent-key: ${UACRF_REQUIRE_PERSISTENT_SIGNING_KEY:false}
 
 management:
   endpoints:

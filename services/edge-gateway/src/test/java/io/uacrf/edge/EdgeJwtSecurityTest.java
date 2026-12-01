@@ -55,5 +55,16 @@ class EdgeJwtSecurityTest {
                 .andExpect(status().isBadGateway())
                 .andExpect(header().string("X-Frame-Options", "DENY"))
                 .andExpect(header().exists("Content-Security-Policy"));
+
+        // Cross-tenant query/header spoofing must be blocked at EDGE01 with 403 Forbidden
+        mockMvc.perform(get("/v1/services?tenantId=99999999-9999-7999-8999-999999999999&environmentId=22222222-2222-7222-8222-222222222222")
+                        .header("Authorization", "Bearer " + jwt))
+                .andExpect(status().isForbidden())
+                .andExpect(header().string("X-Frame-Options", "DENY"));
+
+        mockMvc.perform(get("/v1/services")
+                        .header("Authorization", "Bearer " + jwt)
+                        .header("X-UACRF-Tenant-Id", "99999999-9999-7999-8999-999999999999"))
+                .andExpect(status().isForbidden());
     }
 }

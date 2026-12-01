@@ -7,6 +7,8 @@ import io.uacrf.crypto.CanonicalJson;
 import io.uacrf.crypto.EnvelopeSigner;
 import io.uacrf.policy.api.PolicyDomainException;
 import io.uacrf.policy.api.PolicyDtos.*;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -24,15 +26,30 @@ public class PolicyAuthorityService {
     private final PolicyRepository repository;
     private final PolicyEvaluator policyEvaluator;
     private final MaterialGraphDeltaClassifier deltaClassifier;
-    private final RSAKey rsaKey = EnvelopeSigner.generateEphemeralRsaKey("uacrf-s10-auth-key-1");
-    private final EnvelopeSigner signer = new EnvelopeSigner(rsaKey, Clock.systemUTC());
+    private final RSAKey rsaKey;
+    private final EnvelopeSigner signer;
 
     public PolicyAuthorityService(PolicyRepository repository,
                                   PolicyEvaluator policyEvaluator,
                                   MaterialGraphDeltaClassifier deltaClassifier) {
+        this(repository, policyEvaluator, deltaClassifier, "", "", false, false);
+    }
+
+    @Autowired
+    public PolicyAuthorityService(
+            PolicyRepository repository,
+            PolicyEvaluator policyEvaluator,
+            MaterialGraphDeltaClassifier deltaClassifier,
+            @Value("${uacrf.policy.signing-key-pem:}") String signingKeyPem,
+            @Value("${uacrf.policy.signing-key-path:}") String signingKeyPath,
+            @Value("${uacrf.policy.fips-mode:false}") boolean fipsMode,
+            @Value("${uacrf.policy.require-persistent-key:false}") boolean requirePersistentKey) {
         this.repository = repository;
         this.policyEvaluator = policyEvaluator;
         this.deltaClassifier = deltaClassifier;
+        this.rsaKey = EnvelopeSigner.loadOrGeneratePersistentRsaKey(
+                "uacrf-s10-auth-key-1", signingKeyPem, signingKeyPath, fipsMode, requirePersistentKey);
+        this.signer = new EnvelopeSigner(rsaKey, Clock.systemUTC());
     }
 
     public List<ProposalDto> listProposals(UUID tenantId, UUID environmentId) {

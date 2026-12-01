@@ -6,6 +6,8 @@ import io.uacrf.crypto.CanonicalJson;
 import io.uacrf.crypto.EnvelopeSigner;
 import io.uacrf.identity.api.IdentityDomainException;
 import io.uacrf.identity.api.IdentityDtos.*;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -38,8 +40,19 @@ public class IdentityAuthorityService {
     private final Clock clock;
 
     public IdentityAuthorityService(IdentityRepository repository) {
+        this(repository, "", "", false, false);
+    }
+
+    @Autowired
+    public IdentityAuthorityService(
+            IdentityRepository repository,
+            @Value("${uacrf.identity.signing-key-pem:}") String signingKeyPem,
+            @Value("${uacrf.identity.signing-key-path:}") String signingKeyPath,
+            @Value("${uacrf.identity.fips-mode:false}") boolean fipsMode,
+            @Value("${uacrf.identity.require-persistent-key:false}") boolean requirePersistentKey) {
         this.repository = repository;
-        this.signingKey = EnvelopeSigner.generateEphemeralRsaKey("uacrf-s01-k1");
+        this.signingKey = EnvelopeSigner.loadOrGeneratePersistentRsaKey(
+                "uacrf-s01-k1", signingKeyPem, signingKeyPath, fipsMode, requirePersistentKey);
         this.clock = Clock.systemUTC();
     }
 

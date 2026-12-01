@@ -63,6 +63,10 @@ uacrf:
         iaas-base-url: ${UACRF_RECOVERY_OCI_IAAS_URL:}
       kubernetes:
         enabled: ${UACRF_RECOVERY_K8S_ENABLED:false}
+        api-server-url: ${UACRF_RECOVERY_K8S_API_URL:https://kubernetes.default.svc}
+        namespace: ${UACRF_RECOVERY_K8S_NAMESPACE:default}
+        bearer-token: ${UACRF_RECOVERY_K8S_TOKEN:}
+        token-file: ${UACRF_RECOVERY_K8S_TOKEN_FILE:/var/run/secrets/kubernetes.io/serviceaccount/token}
 
 management:
   endpoints:

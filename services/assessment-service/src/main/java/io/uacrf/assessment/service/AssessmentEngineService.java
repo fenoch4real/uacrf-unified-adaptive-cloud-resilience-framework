@@ -5,6 +5,8 @@ import io.uacrf.assessment.api.AssessmentDomainException;
 import io.uacrf.assessment.api.AssessmentDtos.*;
 import io.uacrf.crypto.CanonicalJson;
 import io.uacrf.crypto.EnvelopeSigner;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -23,12 +25,26 @@ public class AssessmentEngineService {
 
     private final AssessmentRepository repository;
     private final PathIndependenceCertifier certifier;
-    private final RSAKey rsaKey = EnvelopeSigner.generateEphemeralRsaKey("uacrf-s07-key-1");
-    private final EnvelopeSigner signer = new EnvelopeSigner(rsaKey, Clock.systemUTC());
+    private final RSAKey rsaKey;
+    private final EnvelopeSigner signer;
 
     public AssessmentEngineService(AssessmentRepository repository, PathIndependenceCertifier certifier) {
+        this(repository, certifier, "", "", false, false);
+    }
+
+    @Autowired
+    public AssessmentEngineService(
+            AssessmentRepository repository,
+            PathIndependenceCertifier certifier,
+            @Value("${uacrf.assessment.signing-key-pem:}") String signingKeyPem,
+            @Value("${uacrf.assessment.signing-key-path:}") String signingKeyPath,
+            @Value("${uacrf.assessment.fips-mode:false}") boolean fipsMode,
+            @Value("${uacrf.assessment.require-persistent-key:false}") boolean requirePersistentKey) {
         this.repository = repository;
         this.certifier = certifier;
+        this.rsaKey = EnvelopeSigner.loadOrGeneratePersistentRsaKey(
+                "uacrf-s07-key-1", signingKeyPem, signingKeyPath, fipsMode, requirePersistentKey);
+        this.signer = new EnvelopeSigner(rsaKey, Clock.systemUTC());
     }
 
     public List<AssessmentDto> listAssessments(UUID tenantId, UUID environmentId) {

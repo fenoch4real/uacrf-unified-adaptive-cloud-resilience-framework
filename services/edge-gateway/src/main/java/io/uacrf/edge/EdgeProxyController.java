@@ -9,6 +9,9 @@ import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.http.client.SimpleClientHttpRequestFactory;
+import org.springframework.security.core.Authentication;
+import org.springframework.security.core.context.SecurityContextHolder;
+import org.springframework.security.oauth2.server.resource.authentication.JwtAuthenticationToken;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
@@ -28,7 +31,8 @@ import java.util.Map;
 public class EdgeProxyController {
 
     private static final List<String> FORWARDED_HEADERS = List.of(
-            "Authorization", "X-UACRF-Actor-Id", "Idempotency-Key", "X-Correlation-Id", "If-Match", "Content-Type"
+            "Authorization", "X-UACRF-Actor-Id", "X-UACRF-Tenant-Id", "X-UACRF-Environment-Id",
+            "Idempotency-Key", "X-Correlation-Id", "If-Match", "Content-Type"
     );
 
     private final RestClient identityClient;
@@ -153,6 +157,33 @@ public class EdgeProxyController {
 
     private ResponseEntity<byte[]> forward(RestClient client, HttpServletRequest request,
                                            byte[] body, String unavailableCode) {
+        String jwtTenant = null;
+        String jwtSubject = null;
+        Authentication auth = SecurityContextHolder.getContext().getAuthentication();
+        if (auth instanceof JwtAuthenticationToken jwtAuth) {
+            var jwt = jwtAuth.getToken();
+            String claimTenant = jwt.getClaimAsString("tenant_id");
+            if (claimTenant == null || claimTenant.isBlank()) {
+                claimTenant = jwt.getClaimAsString("tenant");
+            }
+            jwtTenant = claimTenant != null && !claimTenant.isBlank() ? claimTenant.trim() : null;
+            jwtSubject = jwt.getSubject();
+
+            if (jwtTenant != null) {
+                String paramTenant = request.getParameter("tenantId");
+                String headerTenant = request.getHeader("X-UACRF-Tenant-Id");
+                if ((paramTenant != null && !paramTenant.isBlank() && !jwtTenant.equalsIgnoreCase(paramTenant.trim()))
+                        || (headerTenant != null && !headerTenant.isBlank() && !jwtTenant.equalsIgnoreCase(headerTenant.trim()))) {
+                    String err = "{\"code\":\"TENANT_CLAIM_MISMATCH\",\"message\":\"Authenticated JWT tenant claim does not match requested tenantId.\",\"timestamp\":\""
+                            + Instant.now() + "\"}";
+                    return ResponseEntity.status(HttpStatus.FORBIDDEN)
+                            .cacheControl(CacheControl.noStore())
+                            .contentType(MediaType.APPLICATION_JSON)
+                            .body(err.getBytes());
+                }
+            }
+        }
+
         String uri = request.getRequestURI()
                 + (request.getQueryString() != null ? "?" + request.getQueryString() : "");
         try {
@@ -162,6 +193,13 @@ public class EdgeProxyController {
                 if (value != null && !value.isBlank()) {
                     spec.header(header, value);
                 }
+            }
+            if (jwtTenant != null && (request.getHeader("X-UACRF-Tenant-Id") == null || request.getHeader("X-UACRF-Tenant-Id").isBlank())) {
+                spec.header("X-UACRF-Tenant-Id", jwtTenant);
+            }
+            if (jwtSubject != null && !jwtSubject.isBlank()
+                    && (request.getHeader("X-UACRF-Actor-Id") == null || request.getHeader("X-UACRF-Actor-Id").isBlank())) {
+                spec.header("X-UACRF-Actor-Id", jwtSubject);
             }
             if (body != null && body.length > 0) {
                 spec.body(body);

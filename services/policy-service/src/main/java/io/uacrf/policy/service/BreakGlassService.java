@@ -7,6 +7,8 @@ import io.uacrf.policy.api.PolicyDomainException;
 import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.HttpStatus;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.jdbc.core.RowMapper;
@@ -32,11 +34,24 @@ public class BreakGlassService {
     private static final int MAX_BREAK_GLASS_TTL_MINUTES = 120;
 
     private final JdbcTemplate jdbc;
-    private final RSAKey rsaKey = EnvelopeSigner.generateEphemeralRsaKey("uacrf-s10-breakglass-1");
-    private final EnvelopeSigner signer = new EnvelopeSigner(rsaKey, Clock.systemUTC());
+    private final RSAKey rsaKey;
+    private final EnvelopeSigner signer;
 
     public BreakGlassService(JdbcTemplate jdbc) {
+        this(jdbc, "", "", false, false);
+    }
+
+    @Autowired
+    public BreakGlassService(
+            JdbcTemplate jdbc,
+            @Value("${uacrf.policy.breakglass-signing-key-pem:}") String signingKeyPem,
+            @Value("${uacrf.policy.breakglass-signing-key-path:}") String signingKeyPath,
+            @Value("${uacrf.policy.fips-mode:false}") boolean fipsMode,
+            @Value("${uacrf.policy.require-persistent-key:false}") boolean requirePersistentKey) {
         this.jdbc = jdbc;
+        this.rsaKey = EnvelopeSigner.loadOrGeneratePersistentRsaKey(
+                "uacrf-s10-breakglass-1", signingKeyPem, signingKeyPath, fipsMode, requirePersistentKey);
+        this.signer = new EnvelopeSigner(rsaKey, Clock.systemUTC());
     }
 
     private static final RowMapper<BreakGlassGrantDto> MAPPER = (rs, rowNum) -> new BreakGlassGrantDto(
