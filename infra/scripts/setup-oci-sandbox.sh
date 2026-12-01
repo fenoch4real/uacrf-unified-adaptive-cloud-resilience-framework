@@ -48,8 +48,10 @@ fi
 
 echo ""
 echo "[UACRF-OCI] IAM group & read-only policy ready!"
-echo "If you have not already created an API key in ~/.oci/config, open OCI Console -> My Profile -> API Keys -> Generate API Key Pair,"
-echo "save the unencrypted private key PEM at ~/.oci/uacrf_ro_api_key.pem (chmod 600), and save ~/.oci/config (chmod 600)."
+echo "If you have not already created an API key in ~/.oci/config:"
+echo "  1. Open OCI Console -> Identity & Security -> Domains -> Default domain -> Users -> create/select uacrf-discovery-ro and add it to group ${GROUP_NAME}."
+echo "  2. Open User -> API keys -> Add API key -> Generate API key pair, Download private key (~/.oci/uacrf_ro_api_key.pem, chmod 600), and click Add."
+echo "  3. Save the Configuration File Preview as plain-text INI at ~/.oci/config (chmod 600; avoid macOS TextEdit .rtf format)."
 echo ""
 echo "Run UACRF S03 discovery-service connected to live OCI via native Request Signature v1:"
 echo "  export UACRF_DISCOVERY_OCI_ENABLED=true"

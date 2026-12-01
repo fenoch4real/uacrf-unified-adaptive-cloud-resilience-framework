@@ -277,27 +277,59 @@ Then flip the tenant live-mode toggle ON in UX01 (`/recover`) or via `POST /v1/r
 
 ### 4.4 Oracle Cloud Infrastructure (OCI) — GUI Console & CLI API-Key Setup (`Verified Live` for `S03`)
 
-#### Option A: OCI Console Web GUI (Recommended for First Local Test)
-1. **Collect Tenancy & Compartment OCIDs:** Open **OCI Console -> Governance & Administration -> Tenancy details** (copy your **Tenancy OCID** and home **Region**, e.g. `us-ashburn-1` or `us-phoenix-1`), and note your sandbox **Compartment OCID** under **Identity & Security -> Compartments**.
-2. **Create Read-Only User / Group (`uacrf-discovery-ro`):**
-   - Go to **Identity & Security -> Domains -> Default domain -> Groups -> Create group** (`uacrf-discovery-ro`) and add a dedicated read-only IAM user (or configure a Dynamic Group when running in OKE).
-3. **Create Read-Only IAM Policy:** Go to **Identity & Security -> Policies -> Create Policy** in your root tenancy or sandbox compartment (never attach write permissions per `NFR-SEC-003`):
-   ```text
-   Allow group uacrf-discovery-ro to inspect all-resources in tenancy
-   Allow group uacrf-discovery-ro to read metrics in tenancy
-   Allow group uacrf-discovery-ro to read audit-events in tenancy
-   ```
-4. **Generate Unencrypted API Signing Key & Save Outside the Repo (`~/.oci/config`):**
-   - Open your read-only user's **API keys -> Add API key -> Generate API key pair**, download the **Private Key** (`.pem`) outside the repo at `~/.oci/uacrf_ro_api_key.pem` (`chmod 600`), and copy the **Configuration File Preview** (`user`, `fingerprint`, `tenancy`, `region`, `key_file`) into `~/.oci/config` (`chmod 600`):
-     ```ini
-     [DEFAULT]
-     user=ocid1.user.oc1..aaaa...
-     fingerprint=aa:bb:cc:dd:...
-     tenancy=ocid1.tenancy.oc1..aaaa...
-     region=us-ashburn-1
-     key_file=~/.oci/uacrf_ro_api_key.pem
+> **Why OCI takes a few extra steps:** Newer OCI tenancies use **OCI Identity Domains**, so **Users** and **Groups** are nested inside **Domains -> Default domain** (only **Dynamic Groups** appear at the top level of *Identity & Security*), and local UACRF polling uses an asymmetric RSA API signing key stored in a plain-text `~/.oci/config` file rather than a single JSON download.
+
+#### Option A: OCI Console Web GUI (Step-by-Step)
+1. **Collect Tenancy OCID, Compartment OCID & Home Region:**
+   - Open **OCI Console -> Governance & Administration -> Tenancy details**. Copy your **Tenancy OCID** (`ocid1.tenancy.oc1..aaaa...`) and note your **Home Region identifier** (for example `us-ashburn-1`, `us-phoenix-1`, or `us-sanjose-1` — not just the display city name).
+   - Open **Identity & Security -> Compartments** to copy your sandbox **Compartment OCID** (or use the root Tenancy OCID to scan the whole tenancy).
+2. **Create BOTH a Read-Only Group AND a Dedicated Service User (`uacrf-discovery-ro`):**
+   - Policy statements target a **Group**, while API signing keys live on a **User** inside that Group (create a dedicated read-only user rather than generating keys on your Tenancy Admin account).
+   - **If you only see Dynamic Groups under *Identity & Security*:** Open **Identity & Security -> Domains -> Default domain** (on older non-domain tenancies, *Groups* and *Users* appear directly under *Identity & Security*):
+     1. Go to **Groups -> Create group**: enter name `uacrf-discovery-ro` and click **Create**.
+     2. Go to **Users -> Create user**: enter `uacrf-discovery-ro` for First/Last/Username (provide a service email if your domain form requires one), assign it to the `uacrf-discovery-ro` group, and click **Create**.
+   - *(Dynamic Groups are only needed later if deploying UACRF inside OCI Compute/OKE using Instance Principals — skip them for local API-key polling.)*
+3. **Create the Read-Only IAM Policy at the Root Compartment:**
+   - Go to **Identity & Security -> Policies**, verify the left-hand Compartment filter is set to your **root compartment** (required for `in tenancy` rules), and click **Create Policy**.
+   - Set **Name:** `uacrf-discovery-ro-policy`
+   - Click **Show manual editor** and paste these three read-only statements (never attach `use` or `manage` permissions per `NFR-SEC-003`):
+     ```text
+     Allow group uacrf-discovery-ro to inspect all-resources in tenancy
+     Allow group uacrf-discovery-ro to read metrics in tenancy
+     Allow group uacrf-discovery-ro to read audit-events in tenancy
      ```
-5. **Optional Sample Sandbox Resource:** Create one tiny Object Storage bucket (`uacrf-sandbox-assets`), VCN, or Stream so OCI Resource Search & Monitoring return live data right away.
+   - *(Note: If your `uacrf-discovery-ro` group was created inside a non-default Identity Domain, qualify the group name as `Allow group '<DomainName>'/'uacrf-discovery-ro' to ...`; in `Default` domain, OCI Console also accepts `'Default'/'uacrf-discovery-ro'`.)*
+4. **Generate the API Signing Key & Save Plain-Text `~/.oci/config` Outside the Repo:**
+   - Open **Identity & Security -> Domains -> Default domain -> Users -> `uacrf-discovery-ro`** -> **API keys** -> **Add API key** -> **Generate API key pair**:
+     1. Click **Download private key** (`.pem`) and move it outside the repo into `~/.oci/` with restricted permissions:
+        ```bash
+        mkdir -p ~/.oci
+        mv ~/Downloads/*.pem ~/.oci/uacrf_ro_api_key.pem
+        chmod 600 ~/.oci/uacrf_ro_api_key.pem
+        ```
+     2. Click **Add** inside the modal (important — closing before clicking **Add** discards the public key registration on the user).
+     3. From the **Configuration File Preview** modal, copy the `user`, `fingerprint`, `tenancy`, and `region` values, and save a **plain-text** file named **exactly `~/.oci/config`** (no `.txt` or `.rtf` extension):
+        ```bash
+        cat <<'EOF' > ~/.oci/config
+        [DEFAULT]
+        user=ocid1.user.oc1..aaaa...
+        fingerprint=aa:bb:cc:dd:...
+        tenancy=ocid1.tenancy.oc1..aaaa...
+        region=us-sanjose-1
+        key_file=~/.oci/uacrf_ro_api_key.pem
+        EOF
+        chmod 600 ~/.oci/config
+        ```
+   - **macOS TextEdit pitfall:** TextEdit defaults to Rich Text (`config.rtf`), which causes config parsing to fail. Either write `~/.oci/config` via `cat <<'EOF' > ~/.oci/config` above, or in TextEdit use **Format -> Make Plain Text** (`Shift+Cmd+T`) and save without an extension (`file ~/.oci/config` should report `ASCII text`).
+   - **Key format note:** UACRF's `OciRequestSignerSupport` accepts unencrypted **PKCS#8** and **PKCS#1** RSA `.pem` keys and automatically strips trailing metadata lines appended by OCI Console (such as `OCI_API_KEY` after `-----END PRIVATE KEY-----`). Encrypted keys with passphrases are not supported directly.
+5. **Optional Sample Sandbox Resource (for Monitoring Metrics):**
+   - Even on an empty tenancy, Resource Search and Audit immediately return IAM/Policy inventory and Identity Control Plane audit events (`logs > 0`, `metrics = 0`). To see live OCI **Monitoring metrics** as well, create one tiny Object Storage bucket (`uacrf-sandbox-assets`) or Compute/VCN resource in your configured `region`.
+
+#### Common OCI Setup Troubleshooting
+- **"No Group option under Identity & Security":** Your tenancy uses OCI Identity Domains — look inside **Identity & Security -> Domains -> Default domain -> Groups** (and **Users**).
+- **`401 NotAuthenticated` / signature mismatch:** Confirm you clicked **Add** after downloading the `.pem`, check that `fingerprint` in `~/.oci/config` matches the fingerprint listed under the user's **API keys**, and verify `key_file` points to the exact `.pem` downloaded for that key pair.
+- **`404 NotAuthorizedOrNotFound` or empty resource list:** Confirm `uacrf-discovery-ro-policy` was created in the **root compartment** (not a child compartment), that `uacrf-discovery-ro` user is actually a member of group `uacrf-discovery-ro`, and that `region` in `~/.oci/config` matches your home/resource region (for example `us-sanjose-1`).
+- **`Illegal base64 character` when testing custom tools with OCI `.pem`:** OCI Console downloads append `OCI_API_KEY` after `-----END PRIVATE KEY-----`. UACRF handles this natively; third-party scripts expecting strict PEM may need everything after `-----END PRIVATE KEY-----` trimmed.
 
 #### Option B: CLI / Docker `oci-cli` or Terraform
 - Automated script (creates the `uacrf-discovery-ro` IAM group and read-only policy using host `oci` or Dockerized `ghcr.io/oracle/oci-cli`):
