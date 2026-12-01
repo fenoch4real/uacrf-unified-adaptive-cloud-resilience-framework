@@ -289,7 +289,11 @@ class CloudInventoryPollerTests {
                 .andExpect(org.springframework.test.web.client.match.MockRestRequestMatchers.header(
                         "x-amz-security-token", "TEMP_SESSION_TOKEN"))
                 .andRespond(withSuccess("""
-                        {"Resources":[{"Arn":"arn:aws:ecs:us-east-1:123456789012:service/checkout-prod","ResourceType":"aws::ecs::service","Region":"us-east-1","OwningAccountId":"123456789012"}]}
+                        {"Resources":[
+                          {"Arn":"arn:aws:ecs:us-east-1:123456789012:service/checkout-prod","ResourceType":"aws::ecs::service","Region":"us-east-1","OwningAccountId":"123456789012"},
+                          {"Arn":"arn:aws:ec2:us-east-1:123456789012:subnet/subnet-012345","ResourceType":"ec2:subnet","Region":"us-east-1","OwningAccountId":"123456789012"},
+                          {"Arn":"arn:aws:memorydb:us-east-1:123456789012:user/app-user","ResourceType":"memorydb:user","Region":"us-east-1","OwningAccountId":"123456789012"}
+                        ]}
                         """, MediaType.APPLICATION_JSON));
 
         CloudInventoryPollerGateway gateway = new CloudInventoryPollerGateway(
@@ -305,18 +309,34 @@ class CloudInventoryPollerTests {
 
         var invResult = gateway.pollAndNormalize(TENANT_ID, ENV_ID, "AWS", "*");
         assertEquals("AWS", invResult.provider());
-        assertEquals(1, invResult.assetsNormalized());
-        assertEquals(2, invResult.edges().size());
+        assertEquals(3, invResult.assetsNormalized());
+        assertEquals(6, invResult.edges().size());
+        assertTrue(invResult.edges().stream().anyMatch(e -> "ROUTES_TO".equals(e.relationshipType()) && "Network".equals(e.targetLabel())));
+        assertTrue(invResult.edges().stream().anyMatch(e -> "READS_FROM".equals(e.relationshipType()) && "Database".equals(e.targetLabel())));
 
         RestClient.Builder cwBuilder = RestClient.builder();
         MockRestServiceServer cwMock = MockRestServiceServer.bindTo(cwBuilder).build();
         cwMock.expect(requestTo("https://monitoring.us-east-1.amazonaws.com/"))
                 .andExpect(method(HttpMethod.POST))
+                .andExpect(org.springframework.test.web.client.match.MockRestRequestMatchers.content().string(
+                        org.hamcrest.Matchers.containsString("Action=ListMetrics")))
                 .andExpect(org.springframework.test.web.client.match.MockRestRequestMatchers.header(
                         org.springframework.http.HttpHeaders.AUTHORIZATION,
                         org.hamcrest.Matchers.startsWith("AWS4-HMAC-SHA256 Credential=ASIA_TEMP_KEY/")))
                 .andRespond(withSuccess("""
-                        {"MetricDataResults":[{"Id":"q1","Label":"AWS/ECS CPUUtilization","Values":[42.5]}]}
+                        {"ListMetricsResponse":{"ListMetricsResult":{"Metrics":[{"Namespace":"AWS/ECS","MetricName":"CPUUtilization","Dimensions":[{"Name":"ServiceName","Value":"checkout-prod"}]}]}}}
+                        """, MediaType.APPLICATION_JSON));
+        cwMock.expect(requestTo("https://monitoring.us-east-1.amazonaws.com/"))
+                .andExpect(method(HttpMethod.POST))
+                .andExpect(org.springframework.test.web.client.match.MockRestRequestMatchers.content().string(
+                        org.hamcrest.Matchers.allOf(
+                                org.hamcrest.Matchers.containsString("Action=GetMetricData"),
+                                org.hamcrest.Matchers.containsString("Dimensions.member.1.Name=ServiceName"))))
+                .andExpect(org.springframework.test.web.client.match.MockRestRequestMatchers.header(
+                        org.springframework.http.HttpHeaders.AUTHORIZATION,
+                        org.hamcrest.Matchers.startsWith("AWS4-HMAC-SHA256 Credential=ASIA_TEMP_KEY/")))
+                .andRespond(withSuccess("""
+                        {"MetricDataResults":[{"Id":"q1","Label":"AWS/ECS CPUUtilization","Timestamps":[1764309600],"Values":[42.5]}]}
                         """, MediaType.APPLICATION_JSON));
         cwMock.expect(requestTo("https://logs.us-east-1.amazonaws.com/"))
                 .andExpect(method(HttpMethod.POST))
@@ -324,6 +344,50 @@ class CloudInventoryPollerTests {
                         "X-Amz-Target", "Logs_20140328.FilterLogEvents"))
                 .andRespond(withSuccess("""
                         {"events":[{"logStreamName":"ecs/checkout/abc","timestamp":1764309600000,"message":"ERROR Bearer secret123 timeout for ops@example.com"}]}
+                        """, MediaType.APPLICATION_JSON));
+
+        // Second call with blank logGroupName discovers log groups via DescribeLogGroups first.
+        cwMock.expect(requestTo("https://monitoring.us-east-1.amazonaws.com/"))
+                .andExpect(method(HttpMethod.POST))
+                .andExpect(org.springframework.test.web.client.match.MockRestRequestMatchers.content().string(
+                        org.hamcrest.Matchers.containsString("Action=ListMetrics")))
+                .andRespond(withSuccess("""
+                        {"ListMetricsResponse":{"ListMetricsResult":{"Metrics":[{"Namespace":"AWS/Usage","MetricName":"CallCount","Dimensions":[{"Name":"Service","Value":"HealthLake"}]}]}}}
+                        """, MediaType.APPLICATION_JSON));
+        cwMock.expect(requestTo("https://monitoring.us-east-1.amazonaws.com/"))
+                .andExpect(method(HttpMethod.POST))
+                .andExpect(org.springframework.test.web.client.match.MockRestRequestMatchers.content().string(
+                        org.hamcrest.Matchers.containsString("Action=GetMetricData")))
+                .andRespond(withSuccess("""
+                        {"MetricDataResults":[{"Id":"q1","Label":"AWS/Usage CallCount","Values":[]}]}
+                        """, MediaType.APPLICATION_JSON));
+        cwMock.expect(requestTo("https://monitoring.us-east-1.amazonaws.com/"))
+                .andExpect(method(HttpMethod.POST))
+                .andExpect(org.springframework.test.web.client.match.MockRestRequestMatchers.content().string(
+                        org.hamcrest.Matchers.containsString("Period=86400")))
+                .andRespond(withSuccess("""
+                        {"MetricDataResults":[{"Id":"q1","Label":"AWS/Usage CallCount","Timestamps":[1764223200],"Values":[12.0]}]}
+                        """, MediaType.APPLICATION_JSON));
+        cwMock.expect(requestTo("https://logs.us-east-1.amazonaws.com/"))
+                .andExpect(method(HttpMethod.POST))
+                .andExpect(org.springframework.test.web.client.match.MockRestRequestMatchers.header(
+                        "X-Amz-Target", "Logs_20140328.DescribeLogGroups"))
+                .andRespond(withSuccess("""
+                        {"logGroups":[{"logGroupName":"/aws/sagemaker/studio","storedBytes":194824}]}
+                        """, MediaType.APPLICATION_JSON));
+        cwMock.expect(requestTo("https://logs.us-east-1.amazonaws.com/"))
+                .andExpect(method(HttpMethod.POST))
+                .andExpect(org.springframework.test.web.client.match.MockRestRequestMatchers.header(
+                        "X-Amz-Target", "Logs_20140328.FilterLogEvents"))
+                .andRespond(withSuccess("""
+                        {"events":[]}
+                        """, MediaType.APPLICATION_JSON));
+        cwMock.expect(requestTo("https://logs.us-east-1.amazonaws.com/"))
+                .andExpect(method(HttpMethod.POST))
+                .andExpect(org.springframework.test.web.client.match.MockRestRequestMatchers.header(
+                        "X-Amz-Target", "Logs_20140328.FilterLogEvents"))
+                .andRespond(withSuccess("""
+                        {"events":[{"logStreamName":"studio/session-1","timestamp":1758782807186,"message":"INFO SageMaker studio kernel ready"}]}
                         """, MediaType.APPLICATION_JSON));
 
         AwsRuntimeTelemetryPoller cwPoller = new AwsRuntimeTelemetryPoller(
@@ -339,6 +403,14 @@ class CloudInventoryPollerTests {
         assertTrue(cwResult.observations().stream().anyMatch(o -> "LOG_SIGNAL".equals(o.signalType())
                 && o.metricName().startsWith("cloudwatch-logs://us-east-1/")
                 && !o.rawReference().contains("ops@example.com")));
+
+        var autoResult = cwPoller.poll(new AwsRuntimeTelemetryPollRequest(
+                TENANT_ID, ENV_ID, "us-east-1", null, true, true, 60, false));
+        assertEquals(1, autoResult.metricsCount());
+        assertEquals(1, autoResult.logsCount());
+        assertTrue(autoResult.observations().stream().anyMatch(o -> "METRIC_SAMPLE".equals(o.signalType()) && o.metricValue() == 12.0));
+        assertTrue(autoResult.observations().stream().anyMatch(o -> "LOG_SIGNAL".equals(o.signalType())
+                && o.metricName().contains("studio/session-1")));
 
         stsMock.verify();
         invMock.verify();

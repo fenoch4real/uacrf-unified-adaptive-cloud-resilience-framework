@@ -141,6 +141,101 @@ public class AwsRuntimeTelemetryPoller {
     private List<ObservationDto> fetchCloudWatchMetrics(
             UUID tenantId, UUID envId, String region,
             AwsCredentials creds, String bearer, int windowMinutes) {
+        List<DiscoveredMetric> metrics = discoverCloudWatchMetrics(region, creds, bearer);
+        if (metrics.isEmpty()) {
+            metrics = DEFAULT_METRICS.stream()
+                    .map(m -> new DiscoveredMetric(m[0], m[1], List.of()))
+                    .toList();
+        }
+
+        List<ObservationDto> primary = executeGetMetricData(
+                tenantId, envId, region, creds, bearer, metrics, windowMinutes, 300);
+        if (!primary.isEmpty()) {
+            return primary;
+        }
+        // Fallback lookback (14 days, daily bucket) when low-traffic sandboxes have no datapoints inside windowMinutes.
+        if (windowMinutes < 14 * 24 * 60) {
+            return executeGetMetricData(
+                    tenantId, envId, region, creds, bearer, metrics, 14 * 24 * 60, 86400);
+        }
+        return primary;
+    }
+
+    private List<DiscoveredMetric> discoverCloudWatchMetrics(
+            String region, AwsCredentials creds, String bearer) {
+        String bodyStr = "Action=ListMetrics&Version=2010-08-01&RecentlyActive=PT3H";
+        List<DiscoveredMetric> discovered = queryListMetrics(region, creds, bearer, bodyStr);
+        if (discovered.isEmpty()) {
+            discovered = queryListMetrics(region, creds, bearer, "Action=ListMetrics&Version=2010-08-01");
+        }
+        return discovered.stream()
+                .sorted(Comparator.comparingInt(AwsRuntimeTelemetryPoller::namespacePriority))
+                .limit(10)
+                .toList();
+    }
+
+    private List<DiscoveredMetric> queryListMetrics(
+            String region, AwsCredentials creds, String bearer, String bodyStr) {
+        try {
+            URI uri = URI.create(cloudwatchBaseUrl + "/");
+            byte[] bodyBytes = bodyStr.getBytes(StandardCharsets.UTF_8);
+            var spec = restClient.post().uri(uri)
+                    .contentType(MediaType.APPLICATION_FORM_URLENCODED)
+                    .header(HttpHeaders.ACCEPT, MediaType.APPLICATION_JSON_VALUE);
+            applyAuthHeaders(spec, "POST", uri, "monitoring", region,
+                    Map.of("Content-Type", "application/x-www-form-urlencoded", "Accept", "application/json"),
+                    bodyBytes, creds, bearer);
+            String raw = spec.body(bodyStr).retrieve().body(String.class);
+            if (isBlank(raw)) {
+                return List.of();
+            }
+            JsonNode root = objectMapper.readTree(raw);
+            JsonNode metricsNode = root.path("ListMetricsResponse").path("ListMetricsResult").path("Metrics");
+            if (metricsNode.isMissingNode() || !metricsNode.isArray()) {
+                metricsNode = root.path("Metrics");
+            }
+            if (!metricsNode.isArray()) {
+                return List.of();
+            }
+            List<DiscoveredMetric> out = new ArrayList<>();
+            for (JsonNode m : metricsNode) {
+                String ns = m.path("Namespace").asText("");
+                String name = m.path("MetricName").asText("");
+                if (ns.isBlank() || name.isBlank()) {
+                    continue;
+                }
+                List<String[]> dims = new ArrayList<>();
+                for (JsonNode d : m.path("Dimensions")) {
+                    String dn = d.path("Name").asText("");
+                    String dv = d.path("Value").asText("");
+                    if (!dn.isBlank() && !dv.isBlank()) {
+                        dims.add(new String[]{dn, dv});
+                    }
+                }
+                out.add(new DiscoveredMetric(ns, name, dims));
+            }
+            return out;
+        } catch (Exception ex) {
+            return List.of();
+        }
+    }
+
+    private static int namespacePriority(DiscoveredMetric m) {
+        String ns = m.namespace();
+        if (ns.startsWith("AWS/ECS") || ns.startsWith("AWS/ApplicationELB")
+                || ns.startsWith("AWS/RDS") || ns.startsWith("AWS/Lambda")) {
+            return 0;
+        }
+        if (!"AWS/Usage".equals(ns)) {
+            return 1;
+        }
+        return 2;
+    }
+
+    private List<ObservationDto> executeGetMetricData(
+            UUID tenantId, UUID envId, String region,
+            AwsCredentials creds, String bearer,
+            List<DiscoveredMetric> metrics, int windowMinutes, int periodSeconds) {
         Instant end = Instant.now();
         Instant start = end.minus(windowMinutes, ChronoUnit.MINUTES);
         String isoStart = DateTimeFormatter.ISO_INSTANT.format(start);
@@ -149,14 +244,25 @@ public class AwsRuntimeTelemetryPoller {
         StringBuilder form = new StringBuilder("Action=GetMetricData&Version=2010-08-01")
                 .append("&StartTime=").append(urlEnc(isoStart))
                 .append("&EndTime=").append(urlEnc(isoEnd));
-        for (int i = 0; i < DEFAULT_METRICS.size(); i++) {
-            String[] m = DEFAULT_METRICS.get(i);
+        for (int i = 0; i < metrics.size(); i++) {
+            DiscoveredMetric m = metrics.get(i);
             int idx = i + 1;
+            String stat = m.namespace().equals("AWS/Usage") || m.metricName().contains("Count")
+                    || m.metricName().contains("Requests") || m.metricName().contains("Errors")
+                    ? "Sum" : "Average";
             form.append("&MetricDataQueries.member.").append(idx).append(".Id=q").append(idx)
-                    .append("&MetricDataQueries.member.").append(idx).append(".MetricStat.Metric.Namespace=").append(urlEnc(m[0]))
-                    .append("&MetricDataQueries.member.").append(idx).append(".MetricStat.Metric.MetricName=").append(urlEnc(m[1]))
-                    .append("&MetricDataQueries.member.").append(idx).append(".MetricStat.Period=300")
-                    .append("&MetricDataQueries.member.").append(idx).append(".MetricStat.Stat=Average");
+                    .append("&MetricDataQueries.member.").append(idx).append(".MetricStat.Metric.Namespace=").append(urlEnc(m.namespace()))
+                    .append("&MetricDataQueries.member.").append(idx).append(".MetricStat.Metric.MetricName=").append(urlEnc(m.metricName()))
+                    .append("&MetricDataQueries.member.").append(idx).append(".MetricStat.Period=").append(periodSeconds)
+                    .append("&MetricDataQueries.member.").append(idx).append(".MetricStat.Stat=").append(stat);
+            for (int d = 0; d < m.dimensions().size(); d++) {
+                int dIdx = d + 1;
+                String[] dim = m.dimensions().get(d);
+                form.append("&MetricDataQueries.member.").append(idx)
+                        .append(".MetricStat.Metric.Dimensions.member.").append(dIdx).append(".Name=").append(urlEnc(dim[0]))
+                        .append("&MetricDataQueries.member.").append(idx)
+                        .append(".MetricStat.Metric.Dimensions.member.").append(dIdx).append(".Value=").append(urlEnc(dim[1]));
+            }
         }
 
         URI uri = URI.create(cloudwatchBaseUrl + "/");
@@ -171,6 +277,9 @@ public class AwsRuntimeTelemetryPoller {
                 bodyBytes, creds, bearer);
         String raw = spec.body(bodyStr).retrieve().body(String.class);
         return parseCloudWatchMetrics(tenantId, envId, region, raw);
+    }
+
+    private record DiscoveredMetric(String namespace, String metricName, List<String[]> dimensions) {
     }
 
     public List<ObservationDto> parseCloudWatchMetrics(UUID tenantId, UUID envId, String region, String raw) {
@@ -192,6 +301,7 @@ public class AwsRuntimeTelemetryPoller {
                     continue;
                 }
                 double value = vals.get(0).asDouble(0.0);
+                Instant occurred = parseMetricTimestamp(entry.path("Timestamps"), now);
                 String subjectId = "urn:uacrf:aws:" + region + ":" + slug(label);
                 String safeLabel = scrubber.scrubText(label).sanitizedText();
                 String digest = CanonicalJson.digestObject(Map.of(
@@ -199,7 +309,7 @@ public class AwsRuntimeTelemetryPoller {
                 out.add(new ObservationDto(
                         UUID.randomUUID(), tenantId, envId, null, subjectId, "AWS", "METRIC_SAMPLE",
                         safeLabel, value, "count", null, value > 0 && safeLabel.contains("5XX") ? "WARN" : "INFO",
-                        "LIVE_ADAPTER", digest, safeLabel, now, now
+                        "LIVE_ADAPTER", digest, safeLabel, occurred, now
                 ));
             }
             return out;
@@ -209,36 +319,116 @@ public class AwsRuntimeTelemetryPoller {
         }
     }
 
+    private static Instant parseMetricTimestamp(JsonNode timestamps, Instant fallback) {
+        if (!timestamps.isArray() || timestamps.isEmpty()) {
+            return fallback;
+        }
+        JsonNode first = timestamps.get(0);
+        if (first.isNumber()) {
+            long val = first.asLong();
+            return val > 10_000_000_000L ? Instant.ofEpochMilli(val) : Instant.ofEpochSecond(val);
+        }
+        if (first.isTextual()) {
+            try {
+                return Instant.parse(first.asText());
+            } catch (Exception ignored) {
+                return fallback;
+            }
+        }
+        return fallback;
+    }
+
     private List<ObservationDto> fetchCloudWatchLogs(
             UUID tenantId, UUID envId, String region, String logGroupName,
             AwsCredentials creds, String bearer, int windowMinutes) {
-        long startMillis = Instant.now().minus(windowMinutes, ChronoUnit.MINUTES).toEpochMilli();
-        Map<String, Object> payload = new LinkedHashMap<>();
-        if (!isBlank(logGroupName)) {
-            payload.put("logGroupName", logGroupName.trim());
-        } else {
-            payload.put("logGroupNamePattern", "/aws/");
+        List<String> targetGroups = !isBlank(logGroupName)
+                ? List.of(logGroupName.trim())
+                : discoverLogGroups(region, creds, bearer);
+        if (targetGroups.isEmpty()) {
+            return List.of();
         }
-        payload.put("startTime", startMillis);
-        payload.put("limit", 25);
 
-        String jsonBody;
-        try {
-            jsonBody = objectMapper.writeValueAsString(payload);
-        } catch (Exception ex) {
-            throw new IllegalStateException(ex);
+        long startMillis = Instant.now().minus(windowMinutes, ChronoUnit.MINUTES).toEpochMilli();
+        List<ObservationDto> windowed = queryFilterLogEvents(
+                tenantId, envId, region, targetGroups, startMillis, 25, creds, bearer);
+        if (!windowed.isEmpty()) {
+            return windowed;
         }
+        // Fallback without startTime when low-traffic sandbox log groups have only historical entries.
+        return queryFilterLogEvents(
+                tenantId, envId, region, targetGroups, null, 10, creds, bearer);
+    }
+
+    private List<String> discoverLogGroups(String region, AwsCredentials creds, String bearer) {
         URI uri = URI.create(logsBaseUrl + "/");
+        String jsonBody = "{\"limit\":20}";
         byte[] bodyBytes = jsonBody.getBytes(StandardCharsets.UTF_8);
 
         var spec = restClient.post().uri(uri)
                 .contentType(MediaType.valueOf("application/x-amz-json-1.1"))
-                .header("X-Amz-Target", "Logs_20140328.FilterLogEvents");
+                .header("X-Amz-Target", "Logs_20140328.DescribeLogGroups");
         applyAuthHeaders(spec, "POST", uri, "logs", region,
-                Map.of("Content-Type", "application/x-amz-json-1.1", "X-Amz-Target", "Logs_20140328.FilterLogEvents"),
+                Map.of("Content-Type", "application/x-amz-json-1.1", "X-Amz-Target", "Logs_20140328.DescribeLogGroups"),
                 bodyBytes, creds, bearer);
         String raw = spec.body(jsonBody).retrieve().body(String.class);
-        return parseCloudWatchLogs(tenantId, envId, region, raw);
+        if (isBlank(raw)) {
+            return List.of();
+        }
+        try {
+            JsonNode root = objectMapper.readTree(raw);
+            List<JsonNode> groups = new ArrayList<>();
+            root.path("logGroups").forEach(groups::add);
+            groups.sort(Comparator.comparingLong((JsonNode g) -> g.path("storedBytes").asLong(0L)).reversed());
+            List<String> names = new ArrayList<>();
+            for (JsonNode g : groups) {
+                String name = g.path("logGroupName").asText("");
+                if (!name.isBlank()) {
+                    names.add(name);
+                }
+                if (names.size() >= 3) {
+                    break;
+                }
+            }
+            return names;
+        } catch (Exception ex) {
+            return List.of();
+        }
+    }
+
+    private List<ObservationDto> queryFilterLogEvents(
+            UUID tenantId, UUID envId, String region, List<String> targetGroups,
+            Long startMillis, int limit, AwsCredentials creds, String bearer) {
+        List<ObservationDto> collected = new ArrayList<>();
+        URI uri = URI.create(logsBaseUrl + "/");
+        for (String group : targetGroups) {
+            if (collected.size() >= limit) {
+                break;
+            }
+            Map<String, Object> payload = new LinkedHashMap<>();
+            payload.put("logGroupName", group);
+            if (startMillis != null) {
+                payload.put("startTime", startMillis);
+            }
+            payload.put("limit", limit - collected.size());
+
+            String jsonBody;
+            try {
+                jsonBody = objectMapper.writeValueAsString(payload);
+            } catch (Exception ex) {
+                throw new IllegalStateException(ex);
+            }
+            byte[] bodyBytes = jsonBody.getBytes(StandardCharsets.UTF_8);
+
+            var spec = restClient.post().uri(uri)
+                    .contentType(MediaType.valueOf("application/x-amz-json-1.1"))
+                    .header("X-Amz-Target", "Logs_20140328.FilterLogEvents");
+            applyAuthHeaders(spec, "POST", uri, "logs", region,
+                    Map.of("Content-Type", "application/x-amz-json-1.1", "X-Amz-Target", "Logs_20140328.FilterLogEvents"),
+                    bodyBytes, creds, bearer);
+            String raw = spec.body(jsonBody).retrieve().body(String.class);
+            collected.addAll(parseCloudWatchLogs(tenantId, envId, region, raw));
+        }
+        return collected;
     }
 
     public List<ObservationDto> parseCloudWatchLogs(UUID tenantId, UUID envId, String region, String raw) {

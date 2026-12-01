@@ -492,13 +492,36 @@ public class CloudInventoryPollerGateway {
         if (exact != null) {
             return exact;
         }
-        if (norm.contains("kubernetes") || norm.contains("eks") || norm.contains("gke") || norm.contains("aks") || norm.contains("oke")) {
+        if (norm.contains("kubernetes") || norm.contains("eks") || norm.contains("gke") || norm.contains("aks") || norm.contains("oke") || norm.contains("ecs:cluster")) {
             return new NativeTypeRule("PLT-K8S", "Cluster", "DEPLOYED_IN", "K8S", "MANDATORY");
         }
-        if (norm.contains("compute") || norm.contains("autoscal") || norm.contains("instance")) {
+        if (norm.contains("apigateway")) {
+            return new NativeTypeRule("PLT-MSH", "API", "ROUTES_TO", "APIGW", "MANDATORY");
+        }
+        if (norm.contains("route53") || norm.contains("dns") || norm.contains("hostedzone")) {
+            return new NativeTypeRule("INF-NET", "DNSService", "USES_DNS", "DNS", "MANDATORY");
+        }
+        if (norm.contains("subnet") || norm.contains("vpc") || norm.contains("security-group")
+                || norm.contains("network-acl") || norm.contains("route-table") || norm.contains("gateway")
+                || norm.contains("loadbalancer") || norm.contains("elasticloadbalancing") || norm.contains("network-interface")) {
+            return new NativeTypeRule("INF-NET", "Network", "ROUTES_TO", "NETWORK", "MANDATORY");
+        }
+        if (norm.contains("kms:") || norm.contains("secretsmanager") || norm.contains("keyvault")) {
+            return new NativeTypeRule("SEC-IAM", "EncryptionKey", "USES_KEY", "KMS", "MANDATORY");
+        }
+        if (norm.contains("lambda:function") || norm.contains("ecs:service")) {
+            return new NativeTypeRule("APP-SLO", "ApplicationComponent", "RUNS_ON", "APP_RUNTIME", "MANDATORY");
+        }
+        if (norm.contains("compute") || norm.contains("autoscal") || norm.contains("instance") || norm.contains("launch-template")) {
             return new NativeTypeRule("INF-CMP", "ComputeNode", "RUNS_ON", "COMPUTE", "MANDATORY");
         }
-        if (norm.contains("sql") || norm.contains("database") || norm.contains("rds") || norm.contains("dynamo") || norm.contains("cosmos") || norm.contains("spanner") || norm.contains("firestore") || norm.contains("bigtable")) {
+        if (norm.contains("dynamo") || norm.contains("cosmos")) {
+            return new NativeTypeRule("INF-DB-NOSQL", "Database", "WRITES_TO", "NOSQL_DATABASE", "MANDATORY");
+        }
+        if (norm.contains("sql") || norm.contains("database") || norm.contains("rds")
+                || norm.contains("spanner") || norm.contains("firestore") || norm.contains("bigtable")
+                || norm.contains("memorydb") || norm.contains("elasticache") || norm.contains("redshift")
+                || norm.contains("athena") || norm.contains("healthlake") || norm.contains("datazone")) {
             return new NativeTypeRule("INF-DB-REL", "Database", "READS_FROM", "DATABASE", "MANDATORY");
         }
         if (norm.contains("serviceaccount") || norm.contains("iam:") || norm.contains("iam.") || norm.contains("/role")) {
@@ -512,6 +535,9 @@ public class CloudInventoryPollerGateway {
         }
         if (norm.contains("model") || norm.contains("sagemaker") || norm.contains("aiplatform") || norm.contains("bedrock")) {
             return new NativeTypeRule("AI-MODEL", "ModelEndpoint", "CALLS", "AI_ENDPOINT", "MANDATORY");
+        }
+        if (norm.contains("cloudformation") || norm.contains("config:") || norm.contains("policy")) {
+            return new NativeTypeRule("PLT-OBS-INV", "Policy", "DEPENDS_ON", "GOVERNANCE", "OPTIONAL");
         }
         return new NativeTypeRule("PLT-OBS-INV", "CloudResource", "DEPENDS_ON", "CLOUD_RESOURCE", "OPTIONAL");
     }
