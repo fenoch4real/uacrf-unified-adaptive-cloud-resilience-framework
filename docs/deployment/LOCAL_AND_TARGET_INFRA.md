@@ -81,7 +81,7 @@ You do **not** need to install UACRF inside a cloud account to scan that account
 | Provider | Live API Endpoint (`S03`) | Auth Implemented Today | Live Sandbox Status |
 |---|---|---|---|
 | **GCP** | `cloudasset.googleapis.com/v1` + `monitoring.googleapis.com/v3` + `logging.googleapis.com/v2` | Native `GcpCredentialProvider` (Service Account RS256 JWT + `authorized_user` ADC refresh + explicit bearer token) | **Verified live** (`uacrf-sandbox-123`: Asset Inventory + Cloud Monitoring + Cloud Audit Logs) |
-| **AWS** | `resource-explorer-2.<region>.amazonaws.com/Search` + `monitoring.<region>.amazonaws.com` + `logs.<region>.amazonaws.com` | Native `AwsSigV4SignerSupport` + `AwsCredentialProvider` (`AWS4-HMAC-SHA256`, STS `AssumeRole`, `~/.aws/credentials`, `AWS_*` env) | Native SigV4 implemented & mock-verified (`enabled=false` standby until live AWS credentials supplied) |
+| **AWS** | `resource-explorer-2.<region>.amazonaws.com/Search` + `monitoring.<region>.amazonaws.com` + `logs.<region>.amazonaws.com` | Native `AwsSigV4SignerSupport` + `AwsCredentialProvider` (`AWS4-HMAC-SHA256`, STS `AssumeRole`, `~/.aws/credentials`, `AWS_*` env) | **Verified live** (`us-west-2` aggregator: Resource Explorer 2 + CloudWatch Metrics `ListMetrics`/`GetMetricData` + CloudWatch Logs `DescribeLogGroups`/`FilterLogEvents`) |
 | **Azure** | `management.azure.com/providers/Microsoft.ResourceGraph/resources` | Pre-minted short-lived Entra OAuth2 `bearer-token` (`UACRF_DISCOVERY_AZURE_TOKEN`) | Standby (`enabled=false`; Entra client-credential auto-refresh optional next step) |
 | **OCI** | `query.<region>.oci.oraclecloud.com/20180409/resources` | Bearer header / custom `endpoint-url` | Standby (`enabled=false`; native OCI HTTP Request Signing required before calling OCI directly without proxy) |
 | **OTel** | `http://otel-collector:4318` | `OtelReceiverAdapter` + [otel-collector-config.yaml](../../infra/otel/otel-collector-config.yaml) | Local OTLP collector runs debug pipeline; HTTP forwarding into `/v1/telemetry/events` optional next step |
@@ -160,26 +160,57 @@ By default, `S09 advisory-service` runs with `uacrf.advisory.llm.enabled=false` 
 
 ---
 
-### 4.2 Amazon Web Services (AWS) — Native SigV4 Setup (`S03` & Toggle-Gated `S11`)
+### 4.2 Amazon Web Services (AWS) — GUI Console & CLI SigV4 Setup (`Verified Live` for `S03`)
 
-#### AWS Console / CLI / Terraform Steps
-1. **Enable Resource Explorer:** Open **AWS Console -> AWS Resource Explorer** -> turn on Resource Explorer in your target region and create a default aggregator index/view.
-2. **Create Read-Only IAM Role (`uacrf-discovery-ro`):**
-   - Run `./infra/scripts/setup-aws-sandbox.sh us-east-1` or apply [infra/terraform/aws-sandbox-discovery/main.tf](../../infra/terraform/aws-sandbox-discovery/main.tf).
-   - Attach strictly read-only managed policies: `AWSResourceExplorerReadOnlyAccess`, `CloudWatchReadOnlyAccess`, and `CloudWatchLogsReadOnlyAccess` (separate from any execution role per `NFR-SEC-003`).
-3. **Optional Sample Sandbox Resource:** Create one tiny S3 bucket (`uacrf-sandbox-assets-...`) or SQS queue.
+#### Option A: AWS Console Web GUI (Recommended for First Local Test)
+1. **Enable AWS Resource Explorer Aggregator:** Open **AWS Console -> AWS Resource Explorer** in your target region (for example `us-west-2` or `us-east-1`), choose **Turn on Resource Explorer -> Quick setup** to create an **Aggregator index** and default view, and allow 1–2 minutes for resources to index.
+2. **Create Read-Only IAM Identity (`uacrf-discovery-ro`):**
+   - Open **IAM -> Users -> Create user** (for direct `~/.aws/credentials` testing) or **IAM -> Roles** (for cross-account STS `AssumeRole`), named `uacrf-discovery-ro`.
+   - Attach strictly read-only AWS managed policies (never attach write/recovery permissions per `NFR-SEC-003`):
+     - `AWSResourceExplorerReadOnlyAccess`
+     - `CloudWatchReadOnlyAccess`
+     - `CloudWatchLogsReadOnlyAccess`
+     - Optional: `ViewOnlyAccess`
+3. **Save Credentials Outside the Repo (`~/.aws/credentials`):**
+   - In **IAM -> Users -> `uacrf-discovery-ro` -> Security credentials -> Create access key** (select *Local code*).
+   - Store the key pair in a regular INI **file** at `~/.aws/credentials` with `chmod 600 ~/.aws/credentials` (important: `~/.aws/credentials` must be a **file**, not a directory):
+     ```ini
+     [uacrf-ro]
+     aws_access_key_id = <YOUR_READONLY_ACCESS_KEY_ID>
+     aws_secret_access_key = <YOUR_READONLY_SECRET_ACCESS_KEY>
+     region = us-west-2
+     ```
+   - Verify outside the repo with AWS CLI (or Dockerized `amazon/aws-cli`):
+     ```bash
+     AWS_PROFILE=uacrf-ro aws sts get-caller-identity
+     ```
+4. **Optional Sample Sandbox Resource:** Create a tiny S3 bucket (`uacrf-sandbox-assets-...`) or SQS queue so inventory & CloudWatch metrics show workloads right away.
+
+#### Option B: CLI / Docker `aws-cli` or Terraform (STS `AssumeRole` Pattern)
+- Automated script (provisions the `uacrf-discovery-ro` IAM Role + Resource Explorer aggregator index):
+  ```bash
+  ./infra/scripts/setup-aws-sandbox.sh us-west-2
+  ```
+- Or Terraform: [infra/terraform/aws-sandbox-discovery/main.tf](../../infra/terraform/aws-sandbox-discovery/main.tf)
 
 #### Connect & Run UACRF `S03` (Native SigV4)
-```bash
-export UACRF_DISCOVERY_AWS_ENABLED=true
-export UACRF_DISCOVERY_AWS_REGION=us-east-1
-export UACRF_DISCOVERY_AWS_ROLE_ARN=arn:aws:iam::<ACCOUNT_ID>:role/uacrf-discovery-ro
-export UACRF_DISCOVERY_AWS_EXTERNAL_ID=uacrf-sandbox
-# Supply base IAM keys via env (AWS_ACCESS_KEY_ID / AWS_SECRET_ACCESS_KEY), UACRF_DISCOVERY_AWS_ACCESS_KEY_ID, or ~/.aws/credentials
-```
-Trigger scans in UX01 (`/settings/connections` -> pick `AWS` and click **Poll Live Cloud Inventory & Telemetry**) or directly via API:
-- Resource Explorer 2 (`POST /v1/inventory/poll` with `"provider":"AWS"`).
-- CloudWatch Metrics + Logs (`POST /v1/telemetry/poll/aws` with `{"tenantId":"...","environmentId":"...","region":"us-east-1","includeMetrics":true,"includeLogs":true,"windowMinutes":60,"persist":true}`).
+- **Using local `~/.aws/credentials` IAM user profile (`uacrf-ro`):**
+  ```bash
+  export UACRF_DISCOVERY_AWS_ENABLED=true
+  export UACRF_DISCOVERY_AWS_REGION=us-west-2
+  export UACRF_DISCOVERY_AWS_PROFILE=uacrf-ro
+  # Or pass UACRF_DISCOVERY_AWS_CREDENTIALS_FILE="$HOME/.aws/credentials" explicitly
+  ```
+- **Or using STS `AssumeRole` (if using `setup-aws-sandbox.sh` / Terraform IAM Role):**
+  ```bash
+  export UACRF_DISCOVERY_AWS_ENABLED=true
+  export UACRF_DISCOVERY_AWS_REGION=us-west-2
+  export UACRF_DISCOVERY_AWS_ROLE_ARN=arn:aws:iam::<ACCOUNT_ID>:role/uacrf-discovery-ro
+  export UACRF_DISCOVERY_AWS_EXTERNAL_ID=uacrf-sandbox
+  ```
+Trigger live scans in UX01 (`/settings/connections` -> pick `AWS` and click **Poll Live Cloud Inventory & Telemetry**) or directly via API:
+- Resource Explorer 2 (`POST /v1/inventory/poll` with `{"tenantId":"...","environmentId":"...","provider":"AWS","scopeFilter":"*"}`).
+- CloudWatch Metrics (`ListMetrics` + `GetMetricData`) + CloudWatch Logs (`DescribeLogGroups` -> `FilterLogEvents`) via `POST /v1/telemetry/poll/aws` with `{"tenantId":"...","environmentId":"...","region":"us-west-2","includeMetrics":true,"includeLogs":true,"windowMinutes":60,"persist":true}` (omit `logGroupName` to auto-discover active log groups).
 
 #### Optional: Toggle-Gated Live AWS Recovery (`S11`, Disabled by Default — Live Execution Deferred)
 By default, `S11 recovery-service` stays in `DRY_RUN_SIMULATED`. `AwsLiveRecoveryGateway` is currently verified in `DRY_RUN_SIMULATED` and `MockRestServiceServer` tests only; provisioning separate `S11` execution IAM credentials, STS `AssumeRole` support in `S11`, and testing live ECS/ASG mutations on AWS is deferred for later. To allow bounded `AWS_ECS_ROLLBACK` or `AWS_ASG_SCALE` mutations against a non-prod sandbox (`AwsLiveRecoveryGateway`):
