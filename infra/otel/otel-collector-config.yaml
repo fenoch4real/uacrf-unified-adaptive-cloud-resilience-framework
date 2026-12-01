@@ -13,18 +13,23 @@ processors:
 exporters:
   debug:
     verbosity: basic
+  otlphttp/uacrf:
+    endpoint: http://host.docker.internal:8084/v1/telemetry/otel
+    encoding: json
+    tls:
+      insecure: true
 
 service:
   pipelines:
     traces:
       receivers: [otlp]
       processors: [batch]
-      exporters: [debug]
+      exporters: [otlphttp/uacrf, debug]
     metrics:
       receivers: [otlp]
       processors: [batch]
-      exporters: [debug]
+      exporters: [otlphttp/uacrf, debug]
     logs:
       receivers: [otlp]
       processors: [batch]
-      exporters: [debug]
+      exporters: [otlphttp/uacrf, debug]

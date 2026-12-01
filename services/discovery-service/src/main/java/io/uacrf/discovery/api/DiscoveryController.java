@@ -1,6 +1,8 @@
 package io.uacrf.discovery.api;
 
+import com.fasterxml.jackson.databind.JsonNode;
 import io.uacrf.discovery.api.DiscoveryDtos.*;
+import io.uacrf.discovery.service.ContinuousTelemetryStreamService;
 import io.uacrf.discovery.service.DiscoveryIngestionService;
 import jakarta.validation.Valid;
 import org.springframework.http.HttpStatus;
@@ -14,9 +16,11 @@ import java.util.UUID;
 public class DiscoveryController {
 
     private final DiscoveryIngestionService service;
+    private final ContinuousTelemetryStreamService streamService;
 
-    public DiscoveryController(DiscoveryIngestionService service) {
+    public DiscoveryController(DiscoveryIngestionService service, ContinuousTelemetryStreamService streamService) {
         this.service = service;
+        this.streamService = streamService;
     }
 
     @GetMapping("/connections")
@@ -95,5 +99,37 @@ public class DiscoveryController {
     @PostMapping("/telemetry/poll/oci")
     public OciRuntimeTelemetryPollResult pollOciRuntimeTelemetry(@Valid @RequestBody OciRuntimeTelemetryPollRequest request) {
         return service.pollOciRuntimeTelemetry(request);
+    }
+
+    @GetMapping("/telemetry/stream-policy")
+    public TelemetryStreamPolicyDto getStreamPolicy(@RequestParam UUID tenantId, @RequestParam UUID environmentId) {
+        return streamService.getPolicy(tenantId, environmentId);
+    }
+
+    @PostMapping("/telemetry/stream-policy")
+    public TelemetryStreamPolicyDto updateStreamPolicy(@Valid @RequestBody UpdateTelemetryStreamPolicyRequest request) {
+        return streamService.updatePolicy(request);
+    }
+
+    @PostMapping("/telemetry/stream-policy/tick")
+    public ContinuousStreamTickResult triggerStreamTick(
+            @RequestParam UUID tenantId,
+            @RequestParam UUID environmentId,
+            @RequestParam(defaultValue = "false") boolean force) {
+        return streamService.triggerCycle(tenantId, environmentId, force);
+    }
+
+    @PostMapping({"/telemetry/otel", "/telemetry/otel/**"})
+    @ResponseStatus(HttpStatus.ACCEPTED)
+    public OtelBatchIngestResult ingestOtelTelemetry(
+            @RequestParam(required = false) UUID tenantId,
+            @RequestParam(required = false) UUID environmentId,
+            @RequestHeader(value = "X-UACRF-Tenant-Id", required = false) UUID headerTenantId,
+            @RequestHeader(value = "X-UACRF-Environment-Id", required = false) UUID headerEnvironmentId,
+            @RequestParam(defaultValue = "false") boolean force,
+            @RequestBody(required = false) JsonNode payload) {
+        UUID resolvedTenant = tenantId != null ? tenantId : headerTenantId;
+        UUID resolvedEnv = environmentId != null ? environmentId : headerEnvironmentId;
+        return streamService.ingestOtelJson(resolvedTenant, resolvedEnv, force, payload);
     }
 }

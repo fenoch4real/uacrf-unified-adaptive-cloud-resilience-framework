@@ -301,4 +301,56 @@ public final class DiscoveryDtos {
             String note
     ) {
     }
+
+    public record TelemetryStreamPolicyDto(
+            UUID tenantId,
+            UUID environmentId,
+            String streamMode,
+            boolean continuousEnabled,
+            boolean otelIngestEnabled,
+            int pollIntervalSeconds,
+            String enabledProviders,
+            String reason,
+            String updatedBy,
+            Instant lastStreamRunAt,
+            String lastStreamStatus,
+            String lastStreamSummary,
+            Instant updatedAt
+    ) {
+    }
+
+    public record UpdateTelemetryStreamPolicyRequest(
+            @NotNull UUID tenantId,
+            @NotNull UUID environmentId,
+            boolean continuousEnabled,
+            Boolean otelIngestEnabled,
+            Integer pollIntervalSeconds,
+            String enabledProviders,
+            String reason,
+            String updatedBy
+    ) {
+    }
+
+    public record ContinuousStreamTickResult(
+            UUID tenantId,
+            UUID environmentId,
+            String streamMode,
+            boolean executed,
+            int providersPolled,
+            int assetsNormalized,
+            int observationsIngested,
+            int edgesDiscovered,
+            String summary,
+            Instant executedAt
+    ) {
+    }
+
+    public record OtelBatchIngestResult(
+            String streamMode,
+            boolean accepted,
+            int observationsIngested,
+            int edgesDiscovered,
+            String note
+    ) {
+    }
 }

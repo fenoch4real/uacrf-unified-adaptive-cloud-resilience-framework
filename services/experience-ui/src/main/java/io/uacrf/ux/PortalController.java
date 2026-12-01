@@ -523,7 +523,51 @@ public class PortalController {
         model.addAttribute("connections", edge.getList("/v1/connections?tenantId=" + tenantId + "&environmentId=" + envId, Map.class));
         model.addAttribute("observations", edge.getList("/v1/telemetry/events?tenantId=" + tenantId + "&environmentId=" + envId, Map.class));
         model.addAttribute("inventoryProfiles", edge.getList("/v1/inventory/profiles", Map.class));
+        model.addAttribute("streamPolicy", edge.getObjectOrEmpty(
+                "/v1/telemetry/stream-policy?tenantId=" + tenantId + "&environmentId=" + envId));
         return "connections";
+    }
+
+    @PostMapping("/settings/connections/stream-policy")
+    public String updateStreamPolicy(@ModelAttribute("tenantId") UUID tenantId,
+                                     @ModelAttribute("environmentId") UUID envId,
+                                     @ModelAttribute("actorName") String actorName,
+                                     @RequestParam boolean continuousEnabled,
+                                     @RequestParam(defaultValue = "60") int pollIntervalSeconds,
+                                     @RequestParam(defaultValue = "GCP,AWS,AZURE,OCI") String enabledProviders,
+                                     RedirectAttributes ra) {
+        try {
+            var res = edge.postJson("/v1/telemetry/stream-policy", null, null, Map.of(
+                    "tenantId", tenantId,
+                    "environmentId", envId,
+                    "continuousEnabled", continuousEnabled,
+                    "otelIngestEnabled", continuousEnabled,
+                    "pollIntervalSeconds", pollIntervalSeconds,
+                    "enabledProviders", enabledProviders,
+                    "updatedBy", actorName != null ? actorName : "Operator"
+            ));
+            ra.addFlashAttribute("flashSuccess",
+                    "Telemetry streaming mode set to " + res.getOrDefault("streamMode", continuousEnabled ? "CONTINUOUS_STREAM" : "ON_DEMAND_ONLY")
+                            + " (interval " + res.getOrDefault("pollIntervalSeconds", pollIntervalSeconds) + "s).");
+        } catch (RestClientResponseException ex) {
+            ra.addFlashAttribute("flashError", ex.getResponseBodyAsString());
+        }
+        return "redirect:/settings/connections";
+    }
+
+    @PostMapping("/settings/connections/stream-policy/tick")
+    public String triggerStreamTick(@ModelAttribute("tenantId") UUID tenantId,
+                                    @ModelAttribute("environmentId") UUID envId,
+                                    @RequestParam(defaultValue = "false") boolean force,
+                                    RedirectAttributes ra) {
+        try {
+            var res = edge.postJson("/v1/telemetry/stream-policy/tick?tenantId=" + tenantId
+                    + "&environmentId=" + envId + "&force=" + force, null, null, Map.of());
+            ra.addFlashAttribute("flashSuccess", String.valueOf(res.getOrDefault("summary", "Stream cycle processed.")));
+        } catch (RestClientResponseException ex) {
+            ra.addFlashAttribute("flashError", ex.getResponseBodyAsString());
+        }
+        return "redirect:/settings/connections";
     }
 
     @PostMapping("/settings/connections/sample-scenario")

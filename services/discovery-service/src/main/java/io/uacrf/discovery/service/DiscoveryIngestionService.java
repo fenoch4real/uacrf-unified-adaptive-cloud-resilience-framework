@@ -297,6 +297,36 @@ public class DiscoveryIngestionService {
                 result.computePlacements(), result.aliases());
     }
 
+    @Transactional
+    public void recordStreamedBatch(
+            UUID tenantId, UUID environmentId, String provider, String sourceTag,
+            List<ObservationDto> observations, List<DiscoveredEdgeDto> edges) {
+        Instant now = Instant.now();
+        for (ObservationDto obs : observations) {
+            repository.insertObservation(obs, CanonicalJson.toJson(obs));
+        }
+        for (DiscoveredEdgeDto edge : edges) {
+            Neo4jOntology.requireNodeLabel(edge.sourceLabel());
+            Neo4jOntology.requireNodeLabel(edge.targetLabel());
+            Neo4jOntology.requireRelationshipType(edge.relationshipType());
+            repository.upsertDiscoveredEdge(edge);
+        }
+        if (!observations.isEmpty() || !edges.isEmpty()) {
+            repository.updateConnectionCollection(tenantId, environmentId, provider, now);
+            repository.insertOutbox(
+                    tenantId, environmentId, "telemetry.stream.ingested",
+                    "CollectionRun", UUID.randomUUID().toString(), UUID.randomUUID(),
+                    CanonicalJson.toJson(Map.of(
+                            "provider", provider,
+                            "telemetrySource", sourceTag,
+                            "observationsCount", observations.size(),
+                            "edgesCount", edges.size()
+                    ))
+            );
+            forwardBatchDownstream(tenantId, environmentId, observations, edges, List.of(), List.of());
+        }
+    }
+
     private Map<String, String> loadKnownAliases(UUID tenantId, UUID environmentId) {
         if (!forwardDownstream) {
             return Map.of();

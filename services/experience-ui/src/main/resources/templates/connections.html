@@ -17,8 +17,59 @@
     <div class="uacrf-card mb-4">
         <div class="d-flex justify-content-between align-items-center flex-wrap gap-3 mb-3">
             <div>
-                <h2 class="h5 fw-bold mb-1">Live Cloud Discovery &amp; Runtime Telemetry Poll</h2>
-                <p class="text-secondary small mb-0">Execute a read-only Asset Inventory scan (plus GCP Cloud Monitoring v3 metrics &amp; Cloud Logging v2 audit entries).</p>
+                <h2 class="h5 fw-bold mb-1">Telemetry Ingestion Mode (Continuous Stream vs. On-Demand Only)</h2>
+                <p class="text-secondary small mb-0">Toggle between background multi-cloud &amp; OTel streaming or strict manual on-demand polling.</p>
+            </div>
+            <div>
+                <span class="badge fs-6"
+                      th:classappend="${streamPolicy != null and streamPolicy['continuousEnabled'] == true} ? 'text-bg-success' : 'text-bg-secondary'"
+                      th:text="${streamPolicy != null and streamPolicy['streamMode'] != null} ? ${streamPolicy['streamMode']} : 'ON_DEMAND_ONLY'">ON_DEMAND_ONLY</span>
+            </div>
+        </div>
+        <div class="row g-3 align-items-end">
+            <div class="col-md-8">
+                <form th:action="@{/settings/connections/stream-policy}" method="post" class="row g-2 align-items-end">
+                    <div class="col-md-3">
+                        <label for="pollIntervalSeconds" class="form-label small fw-semibold mb-1">Poll Interval (s)</label>
+                        <select id="pollIntervalSeconds" name="pollIntervalSeconds" class="form-select form-select-sm">
+                            <option value="30" th:selected="${streamPolicy != null and streamPolicy['pollIntervalSeconds'] == 30}">30s</option>
+                            <option value="60" th:selected="${streamPolicy == null or streamPolicy['pollIntervalSeconds'] == null or streamPolicy['pollIntervalSeconds'] == 60}">60s</option>
+                            <option value="300" th:selected="${streamPolicy != null and streamPolicy['pollIntervalSeconds'] == 300}">300s</option>
+                        </select>
+                    </div>
+                    <div class="col-md-5">
+                        <label for="enabledProviders" class="form-label small fw-semibold mb-1">Cloud Providers</label>
+                        <input id="enabledProviders" name="enabledProviders" type="text" class="form-control form-control-sm"
+                               th:value="${streamPolicy != null and streamPolicy['enabledProviders'] != null} ? ${streamPolicy['enabledProviders']} : 'GCP,AWS,AZURE,OCI'" />
+                    </div>
+                    <div class="col-md-4 d-flex gap-2">
+                        <button type="submit" name="continuousEnabled" value="true" class="btn btn-success btn-sm">
+                            Enable Continuous
+                        </button>
+                        <button type="submit" name="continuousEnabled" value="false" class="btn btn-outline-secondary btn-sm">
+                            On-Demand Only
+                        </button>
+                    </div>
+                </form>
+            </div>
+            <div class="col-md-4 text-md-end">
+                <form th:action="@{/settings/connections/stream-policy/tick}" method="post" class="d-inline">
+                    <button type="submit" class="btn btn-outline-primary btn-sm">
+                        <i class="bi bi-play-circle me-1"></i> Run Stream Cycle Check
+                    </button>
+                </form>
+            </div>
+        </div>
+        <p class="text-secondary small mt-2 mb-0" th:if="${streamPolicy != null and streamPolicy['lastStreamSummary'] != null}">
+            Last cycle (<span th:text="${streamPolicy['lastStreamStatus']}">IDLE</span>): <span th:text="${streamPolicy['lastStreamSummary']}"></span>
+        </p>
+    </div>
+
+    <div class="uacrf-card mb-4">
+        <div class="d-flex justify-content-between align-items-center flex-wrap gap-3 mb-3">
+            <div>
+                <h2 class="h5 fw-bold mb-1">On-Demand Cloud Discovery &amp; Runtime Telemetry Poll</h2>
+                <p class="text-secondary small mb-0">Execute an immediate read-only inventory &amp; runtime metrics/logs scan for any connected provider even when continuous streaming is off.</p>
             </div>
             <div class="d-flex flex-wrap gap-2">
                 <span th:each="p : ${inventoryProfiles}"

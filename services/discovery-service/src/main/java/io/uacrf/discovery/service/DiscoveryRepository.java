@@ -3,6 +3,7 @@ package io.uacrf.discovery.service;
 import io.uacrf.discovery.api.DiscoveryDtos.ConnectionDto;
 import io.uacrf.discovery.api.DiscoveryDtos.DiscoveredEdgeDto;
 import io.uacrf.discovery.api.DiscoveryDtos.ObservationDto;
+import io.uacrf.discovery.api.DiscoveryDtos.TelemetryStreamPolicyDto;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Repository;
 
@@ -118,6 +119,88 @@ public class DiscoveryRepository {
                     outbox_id, tenant_id, environment_id, event_type, aggregate_type, aggregate_id, correlation_id, payload_json
                 ) VALUES (?, ?, ?, ?, ?, ?, ?, ?::jsonb)
                 """, UUID.randomUUID(), tenantId, environmentId, eventType, aggregateType, aggregateId, correlationId, payloadJson);
+    }
+
+    public TelemetryStreamPolicyDto getOrCreateStreamPolicy(UUID tenantId, UUID environmentId, boolean defaultContinuous) {
+        String defaultMode = defaultContinuous ? "CONTINUOUS_STREAM" : "ON_DEMAND_ONLY";
+        jdbc.update("""
+                INSERT INTO discovery.telemetry_stream_policy (
+                    tenant_id, environment_id, stream_mode, continuous_enabled, otel_ingest_enabled,
+                    poll_interval_seconds, enabled_providers, reason, updated_by, last_stream_status
+                ) VALUES (?, ?, ?, ?, ?, 60, 'GCP,AWS,AZURE,OCI', 'Auto-initialized telemetry policy', 'System', 'IDLE')
+                ON CONFLICT (tenant_id, environment_id) DO NOTHING
+                """, tenantId, environmentId, defaultMode, defaultContinuous, defaultContinuous);
+        return jdbc.queryForObject("""
+                SELECT tenant_id, environment_id, stream_mode, continuous_enabled, otel_ingest_enabled,
+                       poll_interval_seconds, enabled_providers, reason, updated_by,
+                       last_stream_run_at, last_stream_status, last_stream_summary, updated_at
+                FROM discovery.telemetry_stream_policy
+                WHERE tenant_id = ? AND environment_id = ?
+                """, this::mapStreamPolicy, tenantId, environmentId);
+    }
+
+    public TelemetryStreamPolicyDto upsertStreamPolicy(
+            UUID tenantId, UUID environmentId, boolean continuousEnabled, boolean otelIngestEnabled,
+            int pollIntervalSeconds, String enabledProviders, String reason, String updatedBy) {
+        String mode = continuousEnabled ? "CONTINUOUS_STREAM" : "ON_DEMAND_ONLY";
+        jdbc.update("""
+                INSERT INTO discovery.telemetry_stream_policy (
+                    tenant_id, environment_id, stream_mode, continuous_enabled, otel_ingest_enabled,
+                    poll_interval_seconds, enabled_providers, reason, updated_by, last_stream_status, updated_at
+                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, CASE WHEN ? THEN 'ACTIVE' ELSE 'IDLE' END, now())
+                ON CONFLICT (tenant_id, environment_id) DO UPDATE SET
+                    stream_mode = EXCLUDED.stream_mode,
+                    continuous_enabled = EXCLUDED.continuous_enabled,
+                    otel_ingest_enabled = EXCLUDED.otel_ingest_enabled,
+                    poll_interval_seconds = EXCLUDED.poll_interval_seconds,
+                    enabled_providers = EXCLUDED.enabled_providers,
+                    reason = EXCLUDED.reason,
+                    updated_by = EXCLUDED.updated_by,
+                    last_stream_status = CASE WHEN EXCLUDED.continuous_enabled THEN 'ACTIVE' ELSE 'IDLE' END,
+                    updated_at = now()
+                """,
+                tenantId, environmentId, mode, continuousEnabled, otelIngestEnabled,
+                pollIntervalSeconds, enabledProviders, reason, updatedBy, continuousEnabled);
+        return getOrCreateStreamPolicy(tenantId, environmentId, continuousEnabled);
+    }
+
+    public List<TelemetryStreamPolicyDto> listContinuousStreamPolicies() {
+        return jdbc.query("""
+                SELECT tenant_id, environment_id, stream_mode, continuous_enabled, otel_ingest_enabled,
+                       poll_interval_seconds, enabled_providers, reason, updated_by,
+                       last_stream_run_at, last_stream_status, last_stream_summary, updated_at
+                FROM discovery.telemetry_stream_policy
+                WHERE continuous_enabled = TRUE
+                ORDER BY updated_at ASC
+                """, this::mapStreamPolicy);
+    }
+
+    public void updateStreamRunStatus(UUID tenantId, UUID environmentId, Instant runAt, String status, String summary) {
+        jdbc.update("""
+                UPDATE discovery.telemetry_stream_policy
+                SET last_stream_run_at = ?, last_stream_status = ?, last_stream_summary = ?, updated_at = now()
+                WHERE tenant_id = ? AND environment_id = ?
+                """, Timestamp.from(runAt), status, summary, tenantId, environmentId);
+    }
+
+    private TelemetryStreamPolicyDto mapStreamPolicy(ResultSet rs, int rowNum) throws SQLException {
+        Timestamp runTs = rs.getTimestamp("last_stream_run_at");
+        Timestamp updTs = rs.getTimestamp("updated_at");
+        return new TelemetryStreamPolicyDto(
+                rs.getObject("tenant_id", UUID.class),
+                rs.getObject("environment_id", UUID.class),
+                rs.getString("stream_mode"),
+                rs.getBoolean("continuous_enabled"),
+                rs.getBoolean("otel_ingest_enabled"),
+                rs.getInt("poll_interval_seconds"),
+                rs.getString("enabled_providers"),
+                rs.getString("reason"),
+                rs.getString("updated_by"),
+                runTs != null ? runTs.toInstant() : null,
+                rs.getString("last_stream_status"),
+                rs.getString("last_stream_summary"),
+                updTs != null ? updTs.toInstant() : Instant.now()
+        );
     }
 
     private ConnectionDto mapConnection(ResultSet rs, int rowNum) throws SQLException {

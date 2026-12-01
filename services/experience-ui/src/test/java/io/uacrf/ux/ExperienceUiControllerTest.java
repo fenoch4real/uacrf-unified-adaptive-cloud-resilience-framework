@@ -151,6 +151,25 @@ class ExperienceUiControllerTest {
                 .andExpect(redirectedUrl("/settings/connections"))
                 .andExpect(flash().attributeExists("flashSuccess"));
 
+        when(edgeClient.postJson(eq("/v1/telemetry/stream-policy"), any(), any(), any()))
+                .thenReturn(java.util.Map.of("streamMode", "CONTINUOUS_STREAM", "pollIntervalSeconds", 30));
+
+        mockMvc.perform(post("/settings/connections/stream-policy")
+                        .param("continuousEnabled", "true")
+                        .param("pollIntervalSeconds", "30")
+                        .param("enabledProviders", "GCP,AWS,AZURE,OCI"))
+                .andExpect(status().is3xxRedirection())
+                .andExpect(redirectedUrl("/settings/connections"))
+                .andExpect(flash().attributeExists("flashSuccess"));
+
+        when(edgeClient.postJson(eq("/v1/telemetry/stream-policy/tick?tenantId=11111111-1111-7111-8111-111111111111&environmentId=22222222-2222-7222-8222-222222222222&force=false"), any(), any(), any()))
+                .thenReturn(java.util.Map.of("summary", "Executed cycle"));
+
+        mockMvc.perform(post("/settings/connections/stream-policy/tick"))
+                .andExpect(status().is3xxRedirection())
+                .andExpect(redirectedUrl("/settings/connections"))
+                .andExpect(flash().attributeExists("flashSuccess"));
+
         when(edgeClient.postJson(eq("/v1/recovery/live-mode"), any(), any(), any()))
                 .thenReturn(java.util.Map.of("effectiveMode", "DRY_RUN_SIMULATED", "tenantToggleEnabled", true));
 

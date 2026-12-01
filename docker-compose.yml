@@ -149,6 +149,8 @@ services:
     image: otel/opentelemetry-collector-contrib:0.114.0
     container_name: uacrf-otel-collector
     command: ["--config=/etc/otel-collector-config.yaml"]
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
     ports:
       - "4317:4317"
       - "4318:4318"

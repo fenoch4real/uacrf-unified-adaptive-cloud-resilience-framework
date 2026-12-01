@@ -1,7 +1,10 @@
 package io.uacrf.discovery;
 
+import com.fasterxml.jackson.databind.ObjectMapper;
 import io.uacrf.discovery.api.DiscoveryDtos.SampleScenarioRequest;
 import io.uacrf.discovery.api.DiscoveryDtos.TelemetryIngestRequest;
+import io.uacrf.discovery.api.DiscoveryDtos.UpdateTelemetryStreamPolicyRequest;
+import io.uacrf.discovery.service.ContinuousTelemetryStreamService;
 import io.uacrf.discovery.service.DiscoveryIngestionService;
 import io.uacrf.discovery.service.PiiPhiScrubber;
 import org.junit.jupiter.api.Test;
@@ -30,6 +33,9 @@ class DiscoveryServiceIntegrationTest {
 
     @Autowired
     private DiscoveryIngestionService service;
+
+    @Autowired
+    private ContinuousTelemetryStreamService streamService;
 
     @Autowired
     private PiiPhiScrubber scrubber;
@@ -102,5 +108,96 @@ class DiscoveryServiceIntegrationTest {
                 () -> service.pollCloudInventory(new io.uacrf.discovery.api.DiscoveryDtos.InventoryPollRequest(
                         TENANT_ID, ENV_ID, "AZURE", "*")));
         assertEquals("PROVIDER_ADAPTER_DISABLED", pollEx.getCode());
+    }
+
+    @Test
+    void togglesContinuousStreamVsOnDemandAndIngestsOtelTelemetryWithGraphCorrelation() throws Exception {
+        // Seeded default tenant starts in ON_DEMAND_ONLY mode.
+        var seededPolicy = streamService.getPolicy(TENANT_ID, ENV_ID);
+        assertEquals("ON_DEMAND_ONLY", seededPolicy.streamMode());
+        assertFalse(seededPolicy.continuousEnabled());
+
+        // Use an isolated tenant/environment UUID so seeded discovered_edge assertions stay isolated.
+        UUID streamTenant = UUID.fromString("aaaaaaaa-aaaa-7aaa-8aaa-aaaaaaaaaaaa");
+        UUID streamEnv = UUID.fromString("bbbbbbbb-bbbb-7bbb-8bbb-bbbbbbbbbbbb");
+        var initialPolicy = streamService.getPolicy(streamTenant, streamEnv);
+        assertEquals("ON_DEMAND_ONLY", initialPolicy.streamMode());
+        assertFalse(initialPolicy.continuousEnabled());
+
+        var skippedTick = streamService.triggerCycle(streamTenant, streamEnv, false);
+        assertFalse(skippedTick.executed());
+
+        var otlpJson = new ObjectMapper().readTree("""
+                {
+                  "resourceSpans": [{
+                    "resource": {
+                      "attributes": [
+                        {"key": "service.name", "value": {"stringValue": "orders-api"}},
+                        {"key": "cloud.provider", "value": {"stringValue": "oci"}},
+                        {"key": "k8s.cluster.name", "value": {"stringValue": "prod-oke-1"}}
+                      ]
+                    },
+                    "scopeSpans": [{
+                      "spans": [{
+                        "name": "POST /orders",
+                        "attributes": [
+                          {"key": "peer.service", "value": {"stringValue": "inventory-api"}},
+                          {"key": "db.system", "value": {"stringValue": "postgresql"}},
+                          {"key": "db.name", "value": {"stringValue": "orders-adb"}},
+                          {"key": "oci.bucket", "value": {"stringValue": "orders-receipts"}}
+                        ],
+                        "status": {"code": 2}
+                      }]
+                    }]
+                  }],
+                  "resourceMetrics": [{
+                    "resource": {"attributes": [{"key": "service.name", "value": {"stringValue": "orders-api"}}]},
+                    "scopeMetrics": [{
+                      "metrics": [{"name": "http.server.duration", "unit": "ms", "gauge": {"dataPoints": [{"asDouble": 142.5}]}}]
+                    }]
+                  }],
+                  "resourceLogs": [{
+                    "resource": {"attributes": [{"key": "service.name", "value": {"stringValue": "orders-api"}}]},
+                    "scopeLogs": [{
+                      "logRecords": [{"severityText": "ERROR", "body": {"stringValue": "Retry budget exceeded for user@example.com"}}]
+                    }]
+                  }]
+                }
+                """);
+
+        // Blocked cleanly in ON_DEMAND_ONLY mode unless forced or switched to CONTINUOUS_STREAM.
+        var pausedOtel = streamService.ingestOtelJson(streamTenant, streamEnv, false, otlpJson);
+        assertFalse(pausedOtel.accepted());
+        assertEquals("ON_DEMAND_ONLY", pausedOtel.streamMode());
+
+        // Toggle to CONTINUOUS_STREAM
+        var continuous = streamService.updatePolicy(new UpdateTelemetryStreamPolicyRequest(
+                streamTenant, streamEnv, true, null, 30, "GCP,AWS,AZURE,OCI", "Enable live stream test", "TestRunner"));
+        assertEquals("CONTINUOUS_STREAM", continuous.streamMode());
+        assertTrue(continuous.continuousEnabled());
+        assertTrue(continuous.otelIngestEnabled());
+
+        var executedTick = streamService.triggerCycle(streamTenant, streamEnv, false);
+        assertTrue(executedTick.executed());
+
+        var otelResult = streamService.ingestOtelJson(streamTenant, streamEnv, false, otlpJson);
+        assertTrue(otelResult.accepted());
+        assertEquals(3, otelResult.observationsIngested());
+        assertEquals(4, otelResult.edgesDiscovered());
+
+        var edges = service.listDiscoveredEdges(streamTenant, streamEnv);
+        assertTrue(edges.stream().anyMatch(e -> "urn:uacrf:svc:orders-api".equals(e.sourceCanonicalId())
+                && "CALLS".equals(e.relationshipType()) && "urn:uacrf:svc:inventory-api".equals(e.targetCanonicalId())));
+        assertTrue(edges.stream().anyMatch(e -> "DEPLOYED_IN".equals(e.relationshipType()) && "Cluster".equals(e.targetLabel())));
+        assertTrue(edges.stream().anyMatch(e -> "READS_FROM".equals(e.relationshipType()) && "Database".equals(e.targetLabel())));
+        assertTrue(edges.stream().anyMatch(e -> "READS_FROM".equals(e.relationshipType()) && "DataStore".equals(e.targetLabel())));
+        assertTrue(service.listObservations(streamTenant, streamEnv).stream()
+                .noneMatch(o -> o.rawReference().contains("user@example.com")));
+
+        // Toggle cleanly back to ON_DEMAND_ONLY
+        var restored = streamService.updatePolicy(new UpdateTelemetryStreamPolicyRequest(
+                streamTenant, streamEnv, false, null, 60, "GCP,AWS,AZURE,OCI", "Return to on-demand", "TestRunner"));
+        assertEquals("ON_DEMAND_ONLY", restored.streamMode());
+        assertFalse(streamService.triggerCycle(streamTenant, streamEnv, false).executed());
     }
 }

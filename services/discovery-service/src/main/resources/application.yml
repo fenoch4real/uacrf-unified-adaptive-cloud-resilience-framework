@@ -18,6 +18,10 @@ uacrf:
     graph-base-url: ${UACRF_GRAPH_URL:http://localhost:8086}
     catalog-base-url: ${UACRF_CATALOG_URL:http://localhost:8083}
     forward-downstream: ${UACRF_DISCOVERY_FORWARD:false}
+    streaming:
+      scheduler-enabled: ${UACRF_DISCOVERY_STREAMING_SCHEDULER_ENABLED:true}
+      default-continuous: ${UACRF_DISCOVERY_STREAMING_DEFAULT_CONTINUOUS:false}
+      tick-ms: ${UACRF_DISCOVERY_STREAMING_TICK_MS:15000}
     adapters:
       aws:
         enabled: ${UACRF_DISCOVERY_AWS_ENABLED:false}
