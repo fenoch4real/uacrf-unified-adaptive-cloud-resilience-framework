@@ -1,11 +1,21 @@
-# UACRF Implemented Solution Class Diagrams (`CD-01`–`CD-06`)
+# UACRF Implemented Solution Class Diagrams (`CD-01`–`CD-07`)
 
-> Class architecture diagrams derived directly from the verified Java 25 / Spring Boot 4.1.2 codebase across shared libraries (`uacrf-contracts`, `uacrf-crypto`, `uacrf-outbox`) and all implemented platform components (`S01`–`S14`, `EDGE01`, `UX01`).
+> **How to Read This Guide:** Each diagram shows the exact Java (`Java 25` / `Spring Boot 4.1.2`) and Python (`3.12` / `Keras 3` + `Ray 2.60`) building blocks implemented in the codebase—with a quick plain-English explanation before every chart so you always know **why** these classes work together before reading method names.
+
+### Table of Contents
+1. [`CD-01`: Shared Contracts, Cryptography & Transactional Outbox (`libs/*`)](#cd-01-shared-contracts-cryptography--transactional-outbox-libs)
+2. [`CD-02`: Identity Authority & Service/Journey Catalog (`S01`, `S02`)](#cd-02-identity-authority--servicejourney-catalog-s01-s02)
+3. [`CD-03`: 4-Cloud Discovery, Scrubbing, WORM Evidence & Sole Graph Writer (`S03`, `S04`, `S06`)](#cd-03-4-cloud-discovery-scrubbing-worm-evidence--sole-graph-writer-s03-s04-s06)
+4. [`CD-04`: Objectives Rules, Safe Imports, Path Independence & Sealed Receipts (`S05`, `S07`, `P1`, `P5`)](#cd-04-objectives-rules-safe-imports-path-independence--sealed-receipts-s05-s07-p1-p5)
+5. [`CD-05`: Policy Gates, Break-Glass, Temporal Recovery & 8-Layer Rollback (`S10`, `S11`, `P2`, `P3`, `P6`)](#cd-05-policy-gates-break-glass-temporal-recovery--8-layer-rollback-s10-s11-p2-p3-p6)
+6. [`CD-06`: Knowledge, ML Governance, AI Advisory, Commercial Assurance & Edge/UI (`S08`–`UX01`)](#cd-06-knowledge-ml-governance-ai-advisory-commercial-assurance--edgeui-s08ux01)
+7. [`CD-07`: Optional Python Keras 3 + Ray (`Data / Tune / Train / Serve`) Sidecar (`services/ml-trainer`)](#cd-07-optional-python-keras-3--ray-data--tune--train--serve-sidecar-servicesml-trainer)
 
 ---
 
-## CD-01: Shared Contracts, FIPS Cryptographic Integrity & Transactional Outbox
-*Shows the core contract records, ontology validator, canonical hashing, FIPS 140-3 key compliance checks, and Postgres-to-Kafka outbox helper shared across all services.*
+## `CD-01`: Shared Contracts, Cryptography & Transactional Outbox (`libs/*`)
+
+**In plain English:** Before any microservice sends an alert or approves an emergency fix, every service agrees on the exact data shapes (`uacrf-contracts`), digital locks and cloud request signers (`uacrf-crypto`), and database tenant fences + safe event queues (`uacrf-outbox`).
 
 ```mermaid
 classDiagram
@@ -36,7 +46,8 @@ classDiagram
     }
     class CanonicalJson {
         <<utility>>
-        +toJson(value: Object) String
+        +canonicalizeBytes(value: Object) byte[]
+        +sha256Hex(bytes: byte[]) String
         +digestObject(value: Object) String
     }
     class EnvelopeSigner {
@@ -51,16 +62,21 @@ classDiagram
         +generateKey(keyId, fipsMode) RSAKey
         +assertKeyCompliant(key, fipsMode)
     }
-    class GcpOAuthAssertionSupport {
-        <<utility>>
-        +resolveCredentialsPath(explicit, env, home) Path
-        +isUnsafeEgressHost(url) boolean
-        +signServiceAccountAssertion(email, pem, scope, aud, iat) String
-    }
     class AwsSigV4SignerSupport {
         <<utility>>
         +resolveCredentials(...) AwsCredentials
-        +signRequest(method, uri, service, region, headers, body, creds, ts) Map
+        +signRequest(...) Map
+    }
+    class GcpOAuthAssertionSupport {
+        <<utility>>
+        +resolveCredentialsPath(...) Path
+        +isUnsafeEgressHost(url) boolean
+        +signServiceAccountAssertion(...) String
+    }
+    class OciRequestSignerSupport {
+        <<utility>>
+        +loadConfig(path, profile) OciConfig
+        +signRequest(...) Map
     }
     class KmsKeyProvider {
         <<interface>>
@@ -74,7 +90,7 @@ classDiagram
         +resolveSigningKey(keyId) RSAKey
     }
     class OutboxKafkaRelay {
-        +relayBatch(jdbc, producer, topic, limit) int
+        +relayPendingBatch(jdbc, producer, topic, limit) int
     }
     class TenantRlsSession {
         <<utility>>
@@ -89,8 +105,9 @@ classDiagram
 
 ---
 
-## CD-02: Identity Authority & Catalog / Customer Journey Domain (`S01`, `S02`)
-*Illustrates `S01` identity/delegation controllers and `S02` service, agent workload, customer journey, compute placement, and provider alias components.*
+## `CD-02`: Identity Authority & Service/Journey Catalog (`S01`, `S02`)
+
+**In plain English:** `identity-service` ensures no single engineer can quietly give themselves keys or lock out all admins, while `catalog-service` maps raw cloud resources into business services, multi-step customer journeys, AI agent workloads, and cross-cloud aliases.
 
 ```mermaid
 classDiagram
@@ -118,7 +135,9 @@ classDiagram
         +listServices(...)
         +listAgentWorkloads(...)
         +createCustomerJourney(...)
-        +reviewImpactProfile(...)
+        +reorderSteps(...)
+        +listComputePlacements(...)
+        +listProviderAliases(...)
     }
     class CatalogService {
         -CatalogRepository repository
@@ -126,6 +145,11 @@ classDiagram
         +registerAgentWorkload(...)
         +activateAgentVersion(...)
         +submitAndReviewImpactProfile(...)
+    }
+    class ComputeAndAliasService {
+        +registerPlacement(...)
+        +registerProviderAlias(...)
+        +listPlacements(...)
     }
     class CatalogRepository {
         -JdbcTemplate jdbc
@@ -138,13 +162,15 @@ classDiagram
     IdentityAuthorityService --> IdentityRepository
     IdentityAuthorityService ..> EnvelopeSigner
     CatalogController --> CatalogService
+    CatalogController --> ComputeAndAliasService
     CatalogService --> CatalogRepository
 ```
 
 ---
 
-## CD-03: Multi-Cloud Discovery, PII Scrubbing, Evidence Qualification & Knowledge Graph (`S03`, `S04`, `S06`)
-*Captures read-only multi-cloud collectors, pre-storage PII/PHI scrubbing, S3 Object Lock evidence qualification, and Neo4j projection with drift reconciliation.*
+## `CD-03`: 4-Cloud Discovery, Scrubbing, WORM Evidence & Sole Graph Writer (`S03`, `S04`, `S06`)
+
+**In plain English:** These three services gather cloud signals across `AWS`, `Azure`, `GCP`, `OCI`, and `OTel`, erase sensitive personal secrets (`PiiPhiScrubber`), reject fake/synthetic data and lock real proof in write-once storage (`QualificationEngine` + `ObjectLockWormClient`), and keep the Neo4j map honest against silent tampering (`GraphDriftReconciler`).
 
 ```mermaid
 classDiagram
@@ -154,53 +180,41 @@ classDiagram
         +telemetrySource() String
         +collectSnapshot(tenantId, envId, scenarioKey) AdapterBatch
     }
-    class SampleLocalScenarioGenerator {
-        +collectSnapshot(...) AdapterBatch
-    }
-    class AwsTelemetryAdapter
-    class GcpTelemetryAdapter
-    class AzureTelemetryAdapter
-    class OciTelemetryAdapter
-    class OtelReceiverAdapter
+    class SampleLocalScenarioGenerator
+    class MultiCloudTelemetryAdapters
     class PiiPhiScrubber {
         +scrubText(input) ScrubResult
         +scrubDimensions(dimensions) Map
     }
+    class ContinuousTelemetryStreamService {
+        +upsertPolicy(...)
+        +runScheduledPollCycle()
+    }
+    class CorrelationWindowService {
+        +correlateWindowBatch(...) CorrelationOutcome
+        +getStats(...) CorrelationStatsDto
+    }
     class DiscoveryIngestionService {
-        -DiscoveryRepository repository
         -PiiPhiScrubber scrubber
         -CloudInventoryPollerGateway inventoryGateway
-        -GcpRuntimeTelemetryPoller gcpRuntimePoller
-        -Map~String, TelemetryAdapter~ adapters
+        -AwsRuntimeTelemetryPoller awsPoller
+        -AzureRuntimeTelemetryPoller azurePoller
+        -GcpRuntimeTelemetryPoller gcpPoller
+        -OciRuntimeTelemetryPoller ociPoller
         +ingestObservation(req) ObservationDto
         +pollCloudInventory(req) InventoryNormalizationResult
-        +pollGcpRuntimeTelemetry(req) RuntimeTelemetryPollResult
         +loadSampleLocalScenario(req) SampleScenarioResult
-        +listRegisteredAdapters() List
     }
     class CloudInventoryPollerGateway {
-        -AwsCredentialProvider awsCredentialProvider
-        -GcpCredentialProvider gcpCredentialProvider
+        -AwsCredentialProvider awsCreds
+        -AzureCredentialProvider azureCreds
+        -GcpCredentialProvider gcpCreds
+        -OciCredentialProvider ociCreds
         +pollAndNormalize(provider, scopeFilter) InventoryNormalizationResult
     }
-    class AwsCredentialProvider {
-        +resolveSigV4Credentials() AwsCredentials
-    }
-    class AwsRuntimeTelemetryPoller {
-        -AwsCredentialProvider credentialProvider
-        +poll(req) AwsRuntimeTelemetryPollResult
-    }
-    class GcpCredentialProvider {
-        +resolveAccessToken() String
-    }
-    class GcpRuntimeTelemetryPoller {
-        -GcpCredentialProvider credentialProvider
-        +pollRuntimeTelemetry(projectId, filter, windowMinutes) RuntimePollOutcome
-    }
     class EvidenceQualificationService {
-        -EvidenceRepository repository
         -QualificationEngine engine
-        -ObjectLockWormClient s3WormClient
+        -ObjectLockWormClient wormClient
         +submitEvidence(pkgId, req) EvidencePackageDto
         +exportPackage(pkgId) ExportBundleDto
     }
@@ -208,11 +222,10 @@ classDiagram
         +qualify(itemKey, sourceKind, detail, expectedRevision, ttl) QualificationVerdict
     }
     class ObjectLockWormClient {
-        -S3Client s3Client
         +storeWormObject(key, payloadJson, sha256Digest) boolean
+        +verifyWormObject(key, expectedSha256) boolean
     }
     class KnowledgeGraphService {
-        -GraphRepository repository
         -Neo4jGraphGateway neo4jGateway
         -GraphDriftReconciler driftReconciler
         +projectEdges(req) ProjectionResult
@@ -227,43 +240,39 @@ classDiagram
     }
 
     TelemetryAdapter <|.. SampleLocalScenarioGenerator
-    TelemetryAdapter <|.. AwsTelemetryAdapter
-    TelemetryAdapter <|.. GcpTelemetryAdapter
-    TelemetryAdapter <|.. AzureTelemetryAdapter
-    TelemetryAdapter <|.. OciTelemetryAdapter
-    TelemetryAdapter <|.. OtelReceiverAdapter
+    TelemetryAdapter <|.. MultiCloudTelemetryAdapters
     DiscoveryIngestionService --> TelemetryAdapter
     DiscoveryIngestionService --> PiiPhiScrubber
     DiscoveryIngestionService --> CloudInventoryPollerGateway
-    DiscoveryIngestionService --> GcpRuntimeTelemetryPoller
-    CloudInventoryPollerGateway --> GcpCredentialProvider
-    GcpRuntimeTelemetryPoller --> GcpCredentialProvider
-    GcpRuntimeTelemetryPoller --> PiiPhiScrubber
+    ContinuousTelemetryStreamService --> DiscoveryIngestionService
+    DiscoveryIngestionService --> CorrelationWindowService
     EvidenceQualificationService --> QualificationEngine
     EvidenceQualificationService --> ObjectLockWormClient
     KnowledgeGraphService --> Neo4jGraphGateway
     KnowledgeGraphService --> GraphDriftReconciler
-    KnowledgeGraphService ..> Neo4jOntology
 ```
 
 ---
 
-## CD-04: Objectives Rules, Path Independence & Sealed Decision Envelopes (`S05`, `S07`, `P1`, `P5`)
-*Depicts continuous SLO rule evaluation, upstream conflict checks, correlation-domain path certification, and RS256 decision sealing.*
+## `CD-04`: Objectives Rules, Safe Imports, Path Independence & Sealed Receipts (`S05`, `S07`, `P1`, `P5`)
+
+**In plain English:** `S05` turns live numbers into clear stoplights (`NORMAL`..`CRITICAL` or fail-closed `UNKNOWN`) while staging conflicting objective imports safely, and `S07` proves backup routes don't share hidden failure axes before sealing every report with an unforgeable RS256 signature.
 
 ```mermaid
 classDiagram
     class ObjectivesControlService {
-        -ObjectivesRepository repository
         -CoreRuleEvaluator ruleEvaluator
         +createObjective(req) ObjectiveDto
         +evaluateRisk(req) RiskEvaluationDto
     }
     class CoreRuleEvaluator {
-        +evaluate(sliValues, ttlSeconds, rulePacks) RiskOutcome
+        +evaluate(req) EvaluationVerdict
+    }
+    class ObjectiveImportService {
+        +previewImport(req) ImportPreviewDto
+        +resolveConflict(conflictId, req) ObjectiveDto
     }
     class AssessmentEngineService {
-        -AssessmentRepository repository
         -PathIndependenceCertifier certifier
         -EnvelopeSigner signer
         +runAssessment(req) AssessmentDto
@@ -276,19 +285,20 @@ classDiagram
     }
 
     ObjectivesControlService --> CoreRuleEvaluator
+    ObjectiveImportService --> ObjectivesControlService
     AssessmentEngineService --> PathIndependenceCertifier
     AssessmentEngineService ..> EnvelopeSigner
 ```
 
 ---
 
-## CD-05: Policy Authority, Temporal Recovery Orchestrator & P6 Validation (`S10`, `S11`, `P2`, `P3`, `P6`)
-*Maps OPA policy gating, break-glass escalation, `P2` graph delta checks, durable Temporal workflows, multi-cloud compute/traffic adapters, and 8-layer validation.*
+## `CD-05`: Policy Gates, Break-Glass, Temporal Recovery & 8-Layer Rollback (`S10`, `S11`, `P2`, `P3`, `P6`)
+
+**In plain English:** `S10` acts like a two-key launch panel checking OPA rules, topology deltas, and emergency break-glass limits before handing out a single-use key. `S11` executes recovery through crash-proof Temporal workflows and automatically undoes the action if *any* of the 8 validation layers fails.
 
 ```mermaid
 classDiagram
     class PolicyAuthorityService {
-        -PolicyRepository repository
         -PolicyEvaluator evaluator
         -MaterialGraphDeltaClassifier deltaClassifier
         -EnvelopeSigner signer
@@ -302,9 +312,13 @@ classDiagram
     class MaterialGraphDeltaClassifier {
         +classify(baselineDigest, currentDigest, wideningDetected) DeltaVerdict
     }
+    class BreakGlassService {
+        +requestEmergencyBreakGlass(req) BreakGlassGrantDto
+        +completePostIncidentReview(grantId, req) BreakGlassGrantDto
+    }
     class RecoveryWorkflow {
         <<interface>>
-        +executeBoundedRecovery(auth, adapterKey, targetId, version, simulateFailure) WorkflowOutcome
+        +executeBoundedRecovery(...) WorkflowOutcome
     }
     class RecoveryWorkflowImpl {
         -RecoveryActivities activities
@@ -313,7 +327,7 @@ classDiagram
     class RecoveryActivities {
         <<interface>>
         +executeBoundedAction(...) ActionResult
-        +runCrossLayerValidation(simulateFailure) ValidationResult
+        +runCrossLayerValidation(...) ValidationResult
         +compensateBoundedAction(...) ActionResult
     }
     class RecoveryActivitiesImpl {
@@ -321,35 +335,25 @@ classDiagram
         -CrossLayerValidator validator
     }
     class RecoveryOrchestrationService {
-        -RecoveryRepository repository
         -CrossLayerValidator validator
         -Map~String, ProviderActionAdapter~ adapters
+        +getKillSwitch(...) KillSwitchDto
+        +setLiveExecutionPolicy(...) LiveExecutionPolicyDto
         +executeRecovery(req) RecoveryExecutionDto
     }
     class ProviderActionAdapter {
         <<interface>>
         +adapterKey() String
-        +supportsAction(actionType) boolean
-        +execute(auth, targetCanonicalId, targetVersion) AdapterOutcome
-        +compensate(auth, targetCanonicalId, previousVersion) AdapterOutcome
+        +execute(...) AdapterOutcome
+        +compensate(...) AdapterOutcome
     }
     class KubernetesLocalRollbackAdapter
-    class CloudTrafficFailoverAdapter {
-        -GcpLiveRecoveryGateway gcpGateway
-    }
-    class CloudComputeScalingAdapter {
-        -GcpLiveRecoveryGateway gcpGateway
-    }
-    class GcpLiveRecoveryGateway {
-        +isEnabled() boolean
-        +executeGcpMutation(auth, targetCanonicalId, targetVersion) String
-        +compensateGcpMutation(auth, targetCanonicalId, previousVersion) String
-    }
-    class AwsLiveRecoveryGateway {
-        +isEnabled() boolean
-        +executeAwsMutation(auth, targetCanonicalId, targetVersion) String
-        +compensateAwsMutation(auth, targetCanonicalId, previousVersion) String
-    }
+    class CloudTrafficFailoverAdapter
+    class CloudComputeScalingAdapter
+    class AwsLiveRecoveryGateway
+    class AzureLiveRecoveryGateway
+    class GcpLiveRecoveryGateway
+    class OciLiveRecoveryGateway
     class CrossLayerValidator {
         +validateExecution(simulateProbeFailure) ValidationOutcome
     }
@@ -364,106 +368,145 @@ classDiagram
     RecoveryActivitiesImpl --> CrossLayerValidator
     RecoveryOrchestrationService --> ProviderActionAdapter
     RecoveryOrchestrationService --> CrossLayerValidator
-    RecoveryOrchestrationService --> GcpLiveRecoveryGateway
-    RecoveryOrchestrationService --> AwsLiveRecoveryGateway
     ProviderActionAdapter <|.. KubernetesLocalRollbackAdapter
     ProviderActionAdapter <|.. CloudTrafficFailoverAdapter
     ProviderActionAdapter <|.. CloudComputeScalingAdapter
-    CloudTrafficFailoverAdapter --> GcpLiveRecoveryGateway
     CloudTrafficFailoverAdapter --> AwsLiveRecoveryGateway
-    CloudComputeScalingAdapter --> GcpLiveRecoveryGateway
+    CloudTrafficFailoverAdapter --> AzureLiveRecoveryGateway
+    CloudTrafficFailoverAdapter --> GcpLiveRecoveryGateway
+    CloudTrafficFailoverAdapter --> OciLiveRecoveryGateway
     CloudComputeScalingAdapter --> AwsLiveRecoveryGateway
+    CloudComputeScalingAdapter --> AzureLiveRecoveryGateway
+    CloudComputeScalingAdapter --> GcpLiveRecoveryGateway
+    CloudComputeScalingAdapter --> OciLiveRecoveryGateway
 ```
 
 ---
 
-## CD-06: Knowledge, Agent Advisors, Commercial Reporting & Edge/UI (`S08`, `S09`, `S12`, `S13`, `S14`, `EDGE01`, `UX01`)
-*Shows ML model promotion, quantitative benchmarking, multi-provider LLM advisors (`OpenAI`/`Bedrock`/`Azure`/`Vertex`/`OCI`), agent runtime ledgers, `S14` assurance/FinOps reporting, and edge/portal wiring.*
+## `CD-06`: Knowledge, ML Governance, AI Advisory, Commercial Assurance & Edge/UI (`S08`–`UX01`)
+
+**In plain English:** Covers verified post-incident learning, ML Model Cards & dual-gated training orchestration, safe LLM advisory agents that never mute Critic dissent, commercial lifecycle/OSCAL/webhook reporting, and the locked-down Edge + Portal front door.
 
 ```mermaid
 classDiagram
     class KnowledgeGovernanceService {
-        -KnowledgeRepository repository
-        +publishArticle(...)
+        +submitArticle(...)
         +closeLearningItem(id, req)
-        +runFaultExperiment(req)
+        +runExperiment(req)
+    }
+    class MlPromotionService {
+        +registerModelCard(ownerId, req) ModelCardDto
+        +promoteModel(id, approverId, stage) ModelCardDto
+        +evaluateDriftAndAutoDemote(id, drift) ModelCardDto
+    }
+    class MlTrainingOrchestrationService {
+        -MlPromotionService mlPromotionService
+        +getTrainingPolicy(...) TrainingPolicyDto
+        +updateTrainingPolicy(...) TrainingPolicyDto
+        +triggerTrainingJob(...) TrainingJobDto
+        +predictShadowViaRayServe(...) Map
     }
     class QuantitativeShadowEngine {
-        +simulateTrajectory(params) ShadowModelResult
+        +computeShadowState(...) QuantitativeSnapshot
+        +runSection105Benchmark() PaperBenchmarkReport
     }
     class AdvisoryAgentService {
-        -AdvisoryRepository repository
         -DeterministicArbiter arbiter
         -EnterpriseLlmGateway llmGateway
         +runAdvisory(req) AdvisoryFindingDto
         +reviewFinding(id, req) List
-        +arbitrate(proposals) ArbitratedOutcome
     }
     class DeterministicArbiter {
         +arbitrate(proposals) ArbitratedOutcome
     }
     class EnterpriseLlmGateway {
-        -GcpVertexCredentialResolver gcpVertexCredentialResolver
+        -GcpVertexCredentialResolver vertexResolver
         +scrubOutboundPrompt(prompt) String
-        +validateSafeEndpoint(url)
         +synthesize(queryPrompt, contextRef) SynthesisOutcome
-    }
-    class GcpVertexCredentialResolver {
-        +resolveAccessToken(explicitToken) String
     }
     class OrchestrationRunService {
         +admitRun(req) OrchestrationRunDto
         +recordStepCheckpoint(runId, req) OrchestrationRunDto
-        +cancelRun(runId, reason) OrchestrationRunDto
-        +resumeFromCheckpoint(runId, req) OrchestrationRunDto
     }
     class ComplianceAssuranceService {
-        -ReportingRepository repository
-        +recordMetering(req) MeteringEventDto
         +getComplianceCrosswalk(framework) List
         +createAssuranceRoom(req) CreatedAssuranceRoomResponse
-        +accessAssuranceBundle(roomId, token) AssuranceEvidenceBundleDto
     }
-    class EdgeSecurityConfig {
-        +securityFilterChain(http) SecurityFilterChain
+    class CommercialFinOpsService {
+        +recordMetering(...)
+        +verifyBillingOutageIsolation() Map
     }
-    class EdgeProxyController {
-        +routeToIdentity(...)
-        +routeToCatalog(...)
-        +routeToDiscovery(...)
-        +routeToEvidence(...)
-        +routeToGraph(...)
-        +routeToAssessment(...)
-        +routeToObjectives(...)
-        +routeToPolicy(...)
-        +routeToRecovery(...)
-        +routeToKnowledge(...)
-        +routeToAdvisory(...)
-        +routeToReporting(...)
+    class CommercialLifecycleService {
+        +advanceStage(...)
+        +exportErpCsv(...)
+        +generateOscalSsp() Map
     }
+    class WebhookDeliveryDispatcher {
+        +dispatchSignedCloudEvent(...)
+    }
+    class EdgeSecurityConfig
+    class EdgeProxyController
     class PortalController {
         -UacrfEdgeClient edge
-        +overview(...)
-        +journeys(...)
-        +agents(...)
-        +assess(...)
-        +control(...)
-        +recover(...)
-        +evidence(...)
-        +knowledge(...)
-        +advisory(...)
-        +assurance(...)
     }
 
+    MlTrainingOrchestrationService --> MlPromotionService
     AdvisoryAgentService --> DeterministicArbiter
     AdvisoryAgentService --> EnterpriseLlmGateway
-    EnterpriseLlmGateway --> GcpVertexCredentialResolver
-    EdgeProxyController ..> OrchestrationRunService
     PortalController --> UacrfEdgeClient
     UacrfEdgeClient ..> EdgeProxyController
     EdgeSecurityConfig ..> EdgeProxyController
-    EdgeProxyController ..> ComplianceAssuranceService
-    EdgeProxyController ..> AdvisoryAgentService
     EdgeProxyController ..> KnowledgeGovernanceService
-    KnowledgeGovernanceService ..> QuantitativeShadowEngine
+    EdgeProxyController ..> MlTrainingOrchestrationService
+    EdgeProxyController ..> QuantitativeShadowEngine
+    EdgeProxyController ..> AdvisoryAgentService
+    EdgeProxyController ..> OrchestrationRunService
+    EdgeProxyController ..> ComplianceAssuranceService
+    EdgeProxyController ..> CommercialFinOpsService
+    EdgeProxyController ..> CommercialLifecycleService
+```
+
+---
+
+## `CD-07`: Optional Python Keras 3 + Ray (`Data / Tune / Train / Serve`) Sidecar (`services/ml-trainer`)
+
+**In plain English:** When opted into (`UACRF_ML_TRAINING_ENABLED=true` + `--profile ml-training`), this separate Python container prepares telemetry batches with **Ray Data**, searches best model settings with **Ray Tune**, trains **Keras 3** models with **Ray Train**, and serves live non-authoritative shadow scores with **Ray Serve**.
+
+```mermaid
+classDiagram
+    class FastApiSidecarApp {
+        +health() Map
+        +train_model(TrainJobRequest) TrainJobResponse
+        +deploy_model(ServeDeployRequest) Map
+        +predict_shadow(ShadowPredictRequest) Map
+    }
+    class TrainerSettings {
+        +boolean enabled
+        +String keras_backend
+        +String ray_address
+        +int default_num_workers
+        +from_env() TrainerSettings
+    }
+    class FeaturesAndMetrics {
+        +prepare_telemetry_windows(...) Map
+        +compute_empirical_metrics(...) Map
+        +dataset_sha256(...) String
+    }
+    class KerasRayPipeline {
+        +_build_ray_data_splits(...) Tuple
+        +_run_ray_tune_hpo(...) Tuple
+        +run_distributed_keras_ray_training(...) TrainingResult
+    }
+    class ResilienceShadowPredictorDeployment {
+        +String model_name
+        +String model_version
+        +String keras_backend
+        +predict_shadow(features: Map) Map
+    }
+
+    FastApiSidecarApp --> TrainerSettings
+    FastApiSidecarApp --> KerasRayPipeline
+    FastApiSidecarApp --> ResilienceShadowPredictorDeployment
+    KerasRayPipeline --> FeaturesAndMetrics
+    KerasRayPipeline --> ResilienceShadowPredictorDeployment
 ```

@@ -1,6 +1,6 @@
 # UACRF platform reference
 
-This document holds the repository module map, commercial catalog and requirements traceability summary, multi-cloud inventory status, and architecture documentation index referenced from the root [readme](../README.md).
+This document holds the repository module map, commercial catalog and requirements traceability summary, multi-cloud inventory status, and architecture documentation index referenced from the root [readme](../README.md) and organized inside the [Master Documentation Table of Contents](README.md).
 
 ---
 
@@ -20,12 +20,13 @@ This document holds the repository module map, commercial catalog and requiremen
 | `services/objectives-service` (`S05`)         | `8088` | SLI/SLO/RTO/RPO objectives, Appendix I Core rule engine, continuous `RiskState` evaluations                                                                                                      |
 | `services/policy-service` (`S10`)             | `8089` | OPA Rego evaluator, two-person recovery approvals, `P2` graph delta classifier, `P3` RS256 single-use authorizations                                                                             |
 | `services/recovery-service` (`S11`)           | `8090` | Recovery orchestrator, allowlisted `ProviderActionAdapter` SPI (`P3`), toggle-gated `GcpLiveRecoveryGateway`, `AwsLiveRecoveryGateway`, `AzureLiveRecoveryGateway` & `OciLiveRecoveryGateway` (`DRY_RUN_SIMULATED` default), 8-layer validator (`P6`) |
-| `services/knowledge-service` (`S08/S12/S13`)  | `8091` | Governed knowledge base, closed-loop learning gate (`FR-LRN-002`), guarded fault experiments, Section 10.5 quantitative shadow model & benchmarks                                                 |
+| `services/knowledge-service` (`S08/S12/S13`)  | `8091` | Governed knowledge base, closed-loop learning gate (`FR-LRN-002`), guarded fault experiments, Section 10.5 quantitative shadow model, AI Model Card gates & drift auto-demotion (`MlPromotionService`), and dual-gated ML training coordinator (`MlTrainingOrchestrationService`) |
+| `services/ml-trainer` (`MLT01`, Python)      | `8094` | Optional separate Python `3.12` sidecar (**Keras `3.15+` + Ray `2.60+` Data/Tune/Train/Serve**), disabled by default (`profiles: ["ml-training"]` + `UACRF_ML_TRAINING_ENABLED=false`) |
 | `services/advisory-service` (`S09`)           | `8092` | Solution-specific agent advisors (`Evidence Assistant`, `Critic`), OpenAI/Bedrock/Azure/Vertex (`GcpVertexCredentialResolver` OAuth2/ADC)/OCI LLM SPI, agent runtime ledgers, `P7` arbitration   |
-| `services/reporting-service` (`S14`)          | `8093` | Commercial asset metering, FinOps quotas, pilot locking, multi-framework crosswalk, watermarked External Assurance Rooms                                                                         |
+| `services/reporting-service` (`S14`)          | `8093` | Commercial asset metering, FinOps quotas, pilot locking, 6-role lifecycle, ERP export, OSCAL `1.1.2` SSP, signed CloudEvents webhooks, multi-framework crosswalk, watermarked External Assurance Rooms |
 | `services/edge-gateway` (`EDGE01`)            | `8080` | Public API gateway forwarding to backend owners, OAuth2 Bearer JWT + CSP headers, `Cache-Control: no-store`, concealing internal delegation routes                                               |
-| `services/experience-ui` (`UX01`)             | `8081` | Spring Boot + Thymeleaf + Bootstrap 5.3 + Cytoscape.js web portal (`23` page templates incl. `/compute`, `/models`, `/orchestration`, `/assurance`, `/settings/admin-suite`)                     |
-| `contracts/`, `infra/`, `policies/`           | —      | OpenAPI 3.1, AsyncAPI 3.0, Neo4j constraints/catalog, Helm + K8s/Istio mTLS, multi-cloud Terraform, PITR & SOC 2 scripts, OPA baseline Rego                                                      |
+| `services/experience-ui` (`UX01`)             | `8081` | Spring Boot + Thymeleaf + Bootstrap 5.3 + Cytoscape.js web portal (`27` HTML templates across bookmarkable routes + `/events/stream` SSE) |
+| `contracts/`, `infra/`, `policies/`           | —      | OpenAPI 3.1, AsyncAPI 3.0, Neo4j constraints/catalog, Helm + K8s/Istio mTLS, multi-cloud Terraform, PITR & SOC 2 scripts, OPA baseline Rego |
 
 ---
 
@@ -41,7 +42,7 @@ Everything in `UACRF_Technical_Approach_v1.0_rev23` (`7` Commercial Package SKUs
 | `SKU-CONTROL` · Control            | *UACRF Control (Foundation Subscription)*     | `IMPLEMENTED`            | S05, S10, `/control`, Section 8 multi-layer rules, `ObjectiveImportService` conflict preview                                                               | Live OTel collector streaming soak run against customer production traffic                    |
 | `SKU-RECOVER` · Recover            | *UACRF Recover (Add-On)*                      | `IMPLEMENTED`            | S10, S11, `BreakGlassService`, `MaterialGraphDeltaClassifier`, Kubernetes & multi-cloud adapters, toggle-gated `GcpLiveRecoveryGateway` & `AwsLiveRecoveryGateway` (`/recover`) | Live cloud IAM execution roles, end-to-end live recovery drills against real cloud targets (GCP/AWS/Azure/OCI — deferred for later; currently verified via `DRY_RUN_SIMULATED` & HTTP mocks), and live AWS FIS / Azure Chaos / GCP Fault Injection mutations |
 | `SKU-EVIDENCE` · Evidence          | *UACRF Evidence (Add-On)*                     | `IMPLEMENTED`            | S04, S14, `ObjectLockWormClient`, `ComplianceAssuranceService`, `/assurance`, `collect-soc2-evidence.sh`                                                   | Live WORM S3/GCS/Blob/OCI Vault credentials and external CPA walkthrough in Phase E4          |
-| `SKU-ADAPTIVE` · Adaptive          | *UACRF Adaptive Intelligence (Add-On)*        | `IMPLEMENTED`            | S08/S13 `QuantitativeShadowEngine`, `MlPromotionService`, S09 `EnterpriseLlmGateway` + `GcpVertexCredentialResolver` (Vertex OAuth2/ADC), `/advisory`      | Customer LLM keys / enabling Vertex AI API in GCP & offline calibration datasets              |
+| `SKU-ADAPTIVE` · Adaptive          | *UACRF Adaptive Intelligence (Add-On)*        | `IMPLEMENTED`            | S08/S13 `QuantitativeShadowEngine`, `MlPromotionService` (+ drift auto-demotion), `MlTrainingOrchestrationService`, optional `services/ml-trainer` (Keras 3 + Ray Data/Tune/Train/Serve), S09 `EnterpriseLlmGateway` + `GcpVertexCredentialResolver`, `/models` & `/advisory` toggles | Customer LLM keys / Vertex AI enablement, wiring live `S03`/`S04` telemetry exports into `features.py`, and optional Helm deployment manifest for `ml-trainer` |
 | `SKU-ENTERPRISE` · Enterprise      | *UACRF Enterprise Platform Suite*             | `IMPLEMENTED`            | `EDGE01` JWT/CSP, `V2__enable_rls.sql` across all 12 DBs, `FipsCryptoProfile`, Helm + Istio STRICT mTLS, Terraform, CI gates                               | Customer Kubernetes deployment, hardware HSM/KMS key binding & GitHub branch protection       |
 | `SKU-SERVICES` · Managed Services  | *Services & Managed Operations*               | `PARTIAL / CONFIG_GATED` | Pilot locking, onboarding lead time & time-to-first-outcome metrics tracked in S14 (`CommercialFinOpsService`) + `/settings/admin-suite`                  | Organizational delivery workflows, CRM/ERP invoicing integration & support SLA contracts      |
 
@@ -63,7 +64,16 @@ Everything in `UACRF_Technical_Approach_v1.0_rev23` (`7` Commercial Package SKUs
 
 ### Complete requirements rollup (103 FRs + 28 NFRs = 131 total requirements)
 
-> Exact codebase accounting: `96/103` FRs `IMPLEMENTED` (`7` `PARTIAL / CONFIG_GATED`), `22/28` NFRs `IMPLEMENTED` (`5` `PARTIAL / CONFIG_GATED`, `1` `NOT_IMPLEMENTED / EXTERNAL_ORG`: `NFR-OPS-002`). See all `131` individual rows in [Requirements traceability matrix](traceability/REQUIREMENTS_TRACEABILITY_MATRIX.md).
+> **Honest Snapshot:** All **`18`** Maven modules (`S01`–`S14`, `EDGE01`, `UX01`, `3` shared libs) plus the optional Python **`ml-trainer`** sidecar (`Keras 3.15.1` + `Ray 2.60.1`) are implemented and tested. What remains is tracked transparently below and in [Section 7 of the Traceability Matrix](traceability/REQUIREMENTS_TRACEABILITY_MATRIX.md#7-consolidated-pending-work-register-plain-english-checklist).
+
+#### Pending Work at a Glance (Outside Core Code)
+
+| Category | What Still Remains | Where Tracked |
+|---|---|---|
+| **Optional Live ML Hooks** | Wire live `S03`/`S04` Parquet/SQL telemetry exports into `ml-trainer`'s `features.py`; add conditional Helm template for `ml-trainer` if deploying to K8s | [Traceability Matrix](traceability/REQUIREMENTS_TRACEABILITY_MATRIX.md#L64-L65), [Rollout Approach](deployment/EXTERNAL_ROLLOUT_AND_CERTIFICATION_APPROACH.md) |
+| **Live Cloud Credentials & Drills** | Provision target `AWS`/`GCP`/`Azure`/`OCI` read-only discovery & separate `NFR-SEC-003` recovery execution roles; run live recovery & chaos drills (`F01`–`F14`) | [Rollout Approach Phases 1, 2 & 4](deployment/EXTERNAL_ROLLOUT_AND_CERTIFICATION_APPROACH.md) |
+| **Scale, Regression & PITR Ops** | Distributed multi-node `k6` load certification (`NFR-PRF-001/002`), live cluster Kafka stream soak, automated PITR cron, golden LLM red-team corpus runs (`FR-AGT`/`FR-ORC`), and manual NVDA/JAWS audit | [Rollout Approach Phase 3 & 5](deployment/EXTERNAL_ROLLOUT_AND_CERTIFICATION_APPROACH.md) |
+| **Phase E4 Organizational & Audits** | Appoint named employees in `OPERATIONAL_OWNERSHIP_CHARTER.md`, execute BAAs/ISMs, hardware HSM binding, and complete SOC 2 / ISO / DORA / FedRAMP external CPA/3PAO audits | [Compliance Roadmap](compliance/ENTERPRISE_COMPLIANCE_AND_ROADMAP.md) |
 
 | Requirement IDs (Count)           | Area / Section              | Status                                     | What Is Left                                                                                            |
 |-----------------------------------|-----------------------------|--------------------------------------------|---------------------------------------------------------------------------------------------------------|

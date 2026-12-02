@@ -1,11 +1,29 @@
-# UACRF Activity Diagrams (Decision Logic, Guardrails & Control Workflows)
+# UACRF Activity Diagrams (Step-by-Step Decision Branches)
 
-> Activity diagrams detailing every deterministic gate, fail-closed branch, and closed-loop verification workflow implemented across `S01`–`S13`.
+> **How to Read This Guide:** Activity diagrams work like **safety checklists or flowcharts**. Follow the arrows from top to bottom to see every yes/no rule, safety cutoff, and automatic undo branch inside UACRF.
+
+### Table of Contents
+| ID | Decision Workflow | Services |
+|---|---|---|
+| [`AD-01`](#ad-01-unified-uacrf-lifecycle-assess---control---recover---evidence---learn) | Unified Closed-Loop Resilience Lifecycle | `S03`–`S12` |
+| [`AD-02`](#ad-02-deterministic-evidence-qualification--no-synthetic-fallback-activity-s04) | No-Synthetic-Fallback Evidence Gate (`P4`) | `S04` |
+| [`AD-03`](#ad-03-neo4j-58-label-ontology-validation--dependency-inspection-s06) | Neo4j `58`-Label/`55`-Rel Ontology Check | `S06`, `UX01` |
+| [`AD-04`](#ad-04-correlation-domain-path-certification-p5--report-issuance-s07) | 9-Axis Path Independence (`P5`) & Report Review | `S07` |
+| [`AD-05`](#ad-05-continuous-core-control-rule-evaluation-state-machine-s05) | Core Control Risk State Machine | `S05` |
+| [`AD-06`](#ad-06-pre-execution-materialgraphdelta-p2--bounded-recovery-activity-s10-s11) | Kill Switch, `P2` Graph Delta & `P6` Auto-Undo | `S10`, `S11` |
+| [`AD-07`](#ad-07-controlled-experiment-guardrails--learning-closure-activity-s12-s13) | Guarded Experiments & Verified Learning Gate | `S12`, `S13` |
+| [`AD-08`](#ad-08-solution-specific-agent-advisors-s09--quantitative-shadow-isolation) | AI Advisors (`P7` Dissent) & Quantitative Shadow | `S09`, `S13` |
+| [`AD-09`](#ad-09-piiphipan-scrubbing-data-residency-routing--worm-retention-reg-gdpr-reg-hipaa) | Privacy Scrubbing, Residency & WORM Lock | `S03`, `S04` |
+| [`AD-10`](#ad-10-scheduled-neo4j-anti-tamper-drift-reconciliation-activity-fr-gph-007) | Scheduled Neo4j Anti-Tamper Drift Scanner | `S06` |
+| [`AD-11`](#ad-11-cicd-supply-chain-security--ssdf--slsa-gate-activity-reg-ssdf-reg-fedramp) | CI/CD SSDF Supply-Chain & Security Gate | `CI`, `Services` |
+| [`AD-12`](#ad-12-multi-framework-common-control-crosswalk--external-assurance-room-activity-s14) | Compliance Crosswalk & Watermarked Rooms | `S14` |
+| [`AD-13`](#ad-13-four-cloud-provider-onboarding-workload-identity--cross-cloud-recovery-selection-gcp-aws-azure-oci) | 4-Cloud Onboarding & Cross-Cloud Failover | `S03`, `S07` |
+| [`AD-14`](#ad-14-dual-gated-keras-3--ray-ml-training-promotion-gate--auto-drift-demotion-fr-adp-001-fr-adp-002) | Dual-Gated Keras 3 + Ray ML & Drift Demotion | `S08`, `ml-trainer` |
 
 ---
 
-## AD-01: Unified UACRF Lifecycle Activity (`Assess -> Control -> Recover -> Evidence -> Learn`)
-*End-to-end decision loop showing how telemetry moves from ingestion through topology projection, evidence qualification, SLO rules, policy gates, bounded recovery, and verified learning.*
+## `AD-01`: Unified UACRF Lifecycle (`Assess -> Control -> Recover -> Evidence -> Learn`)
+*Walks through the complete loop from telemetry arriving to verified learning closure after an incident.*
 
 ```mermaid
 flowchart TD
@@ -269,4 +287,26 @@ flowchart TD
     PathCheck --> SharedDom{"Alternate Cloud Shares IdP, DNS, or KMS Domain?"}
     SharedDom -- "Yes" --> NotIndep["Classify NOT_INDEPENDENT (Require Mitigation Plan)"]
     SharedDom -- "No" --> Certified["Certify Cross-Cloud Failover (e.g. GCP <-> AWS <-> OCI <-> Azure)"]
+```
+
+---
+
+## `AD-14`: Dual-Gated Keras 3 + Ray ML Training, Promotion Gate & Auto-Drift Demotion (`FR-ADP-001`, `FR-ADP-002`)
+*Shows why customer ML training never surprises production: both toggles must be ON, synthetic training datasets are blocked, trained models start in `SHADOW`, promotion requires passing Brier/fairness/drift thresholds plus a second human approver, and live drift automatically demotes models back to `SHADOW`.*
+
+```mermaid
+flowchart TD
+    StartML([Submit Keras 3 + Ray Training Job]) --> GateCheck{"Server Flag ON AND Tenant Toggle ON?"}
+    GateCheck -- "No" --> FailClosed403["Reject 403 ML_TRAINING_DISABLED"]
+    GateCheck -- "Yes" --> DataCheck{"Non-Synthetic Dataset Reference?"}
+    DataCheck -- "No" --> Reject422["Reject 422 SYNTHETIC_FALLBACK_FORBIDDEN"]
+    DataCheck -- "Yes" --> Pipeline["Run Ray Data -> Ray Tune -> Ray Train (Keras 3) -> Ray Serve"]
+    Pipeline --> ShadowCard["Register ModelCard in SHADOW Stage (No Production Power)"]
+    ShadowCard --> PromoteReq{"Request Promotion to BOUNDED_AUTOMATION?"}
+    PromoteReq -- "Reviewer == Owner" --> DenySelf["Reject 403 SELF_APPROVAL_FORBIDDEN"]
+    PromoteReq -- "Brier > 0.12 or Fairness > 0.05 or Drift > 0.15" --> FailGate["Reject 409 PROMOTION_GATE_FAILED (Keep SHADOW)"]
+    PromoteReq -- "All Metrics Clean + Distinct Approver" --> Promoted["Stage = BOUNDED_AUTOMATION (Policy-Gated)"]
+    Promoted --> DriftTick{"Live Drift Check > 0.15?"}
+    DriftTick -- "Yes" --> AutoDemote["Auto-Demote Back to SHADOW + Fall Back to S05 Rules"]
+    DriftTick -- "No" --> Promoted
 ```

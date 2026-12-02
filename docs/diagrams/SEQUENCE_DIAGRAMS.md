@@ -1,11 +1,30 @@
-# UACRF Sequence Diagrams (End-to-End Architecture & Subsystem Flows)
+# UACRF Sequence Diagrams (End-to-End Message Flows)
 
-> Every sequence diagram below maps directly to the implemented microservices (`S01`–`S13`), `EDGE01` gateway routes, `UX01` Thymeleaf views, and cryptographic/safety invariants (`P1`–`P7`).
+> **How to Read This Guide:** Sequence diagrams show **who talks to whom, in exact time order**—from left to right—whenever telemetry enters the platform, an operator approves recovery, or an auditor opens a sealed report.
+
+### Table of Contents
+| ID | Sequence Flow | Services Involved |
+|---|---|---|
+| [`SD-01`](#sd-01-end-to-end-closed-loop-incident-flow-s03---s12) | End-to-End Closed-Loop Incident Flow | `S03` -> `S12` |
+| [`SD-02`](#sd-02-two-person-grant-approval--principal-isolation-s01) | Two-Person Grant Approval & Principal Isolation | `S01`, `EDGE01` |
+| [`SD-03`](#sd-03-telemetry-adapter-spi-sample_local-fixtures--no-synthetic-fallback-evidence-qualification-s03-s04) | Telemetry Adapter SPI & No-Synthetic-Fallback | `S03`, `S04` |
+| [`SD-04`](#sd-04-sole-neo4j-526-projection-58-labels--55-relationships--edge-confirmation-s06) | Sole Neo4j Projection & Ontology Guard | `S06` |
+| [`SD-05`](#sd-05-journey-resilience-assessment-path-independence-p5--rs256-envelope-replay-p1-s07) | Path Independence (`P5`) & RS256 Replay (`P1`) | `S07` |
+| [`SD-06`](#sd-06-continuous-rules-s05-opa-evaluation-p2-graph-delta--p3-bounded-authorization-s10) | Rules, OPA Policy, `P2` Delta & `P3` Token | `S05`, `S10` |
+| [`SD-07`](#sd-07-recovery-execution-allowlisted-adapters-p3-p6-cross-layer-validation--compensation-s11) | Recovery Execution, 8-Layer Validation & Undo (`P6`) | `S11` |
+| [`SD-08`](#sd-08-solution-specific-agent-advisors-s09-prompt-injection-firewall--p7-arbitration) | AI Agent Firewall & Blocking Critic Dissent (`P7`) | `S09`, `S08` |
+| [`SD-09`](#sd-09-enterprise-zero-trust-oidc-login-delegation-exchange--postgresql-rls-reg-soc2-reg-iso27001-reg-pra) | OIDC Login, 30s Delegation & PostgreSQL RLS | `EDGE01`, `S01` |
+| [`SD-10`](#sd-10-async-kafka-outbox-relay-piiphi-scrubbing--s3-object-lock-worm-reg-gdpr-reg-hipaa-reg-dora) | Kafka Outbox Relay, PII Scrub & WORM Lock | `S03`, `S04`, `S06` |
+| [`SD-11`](#sd-11-temporal-durable-recovery-worker-live-opa-bundle-kmsfips-signing--live-cluster-reg-fedramp-reg-pci-reg-nerc) | Temporal Durable Recovery, Live OPA & FIPS KMS | `S10`, `S11` |
+| [`SD-12`](#sd-12-external-auditor-assurance-room-regulatory-crosswalk-export-s14--ssdf-provenance) | Watermarked Assurance Rooms & SSDF Provenance | `S14`, `S07`, `S04` |
+| [`SD-13`](#sd-13-four-cloud-federated-discovery-cross-cloud-dependency-projection--bounded-recovery-gcp-aws-azure-oci) | 4-Cloud Federated Discovery & Recovery (`GCP`/`AWS`/`Azure`/`OCI`) | `S03`, `S04`, `S06`, `S11` |
+| [`SD-14`](#sd-14-dual-gated-keras-3--ray-data--tune--train--serve--drift-demotion-s08--ml-trainer) | Toggle-Gated Keras 3 + Ray Pipeline & Drift Demotion | `S08`, `ml-trainer`, `UX01` |
+| [`SD-15`](#sd-15-commercial-lifecycle-signed-cloudevents-webhooks--oscal-112-ssp-s14) | 6-Role RACI Lifecycle, Signed Webhooks & OSCAL `1.1.2` | `S14`, `UX01` |
 
 ---
 
-## SD-01: End-to-End UACRF Closed-Loop Resilience Flow (`S03` -> `S12`)
-*Traces a full multi-service incident loop from telemetry ingestion and graph projection through SLO evaluation, OPA approval, bounded execution, 8-layer validation, and verified learning closure.*
+## `SD-01`: End-to-End Closed-Loop Incident Flow (`S03` -> `S12`)
+*Walks through an entire incident from start to finish: telemetry enters `S03`, gets locked in `S04`, maps onto Neo4j in `S06`, trips a risk rule in `S05`, passes two-person approval in `S10`, recovers & verifies 8 layers in `S11`, and closes a verified lesson in `S12`.*
 
 ```mermaid
 sequenceDiagram
@@ -444,4 +463,63 @@ sequenceDiagram
     Note over S11,OCI: Bounded recovery executes on target cloud only after S10 approval & P2 delta check
     S11->>GCP: (Example) Roll back defective GKE deployment OR shift traffic to healthy AWS/OCI endpoint
     S11->>S11: Run P6 8-layer validation DAG & cross-cloud synthetic journey probe
+```
+
+---
+
+## `SD-14`: Dual-Gated Keras 3 + Ray (`Data / Tune / Train / Serve`) & Drift Demotion (`S08` + `ml-trainer`)
+*Shows how training is blocked by default until both server and tenant toggles are ON, how Ray Data -> Tune -> Train -> Serve produces a `SHADOW` Model Card, and how live drift automatically demotes risky models back to `SHADOW`.*
+
+```mermaid
+sequenceDiagram
+    actor Operator as ML / SRE Operator
+    participant UX as UX01 /models (:8081)
+    participant S08 as S08 Knowledge Service (:8091)
+    participant MLT as ml-trainer (:8094 Python)
+    participant RAY as Ray ("Data -> Tune -> Train -> Serve")
+
+    Operator->>UX: Flip tenant training toggle ON & launch training job
+    UX->>S08: POST /v1/models/training-jobs
+    S08->>S08: Check server flag UACRF_ML_TRAINING_ENABLED + tenant toggle
+
+    alt Either toggle is OFF
+        S08-->>UX: 403 ML_TRAINING_DISABLED (Fail-closed safe default)
+    else Both toggles ON & non-synthetic dataset
+        S08->>MLT: POST /v1/train (Keras backend, Ray workers, dataset_ref)
+        MLT->>RAY: 1. Ray Data map_batches + train_test_split
+        MLT->>RAY: 2. Ray Tune search ("learning_rate", "hidden_units")
+        MLT->>RAY: 3. Ray Train + Keras 3 fit on get_dataset_shard("train")
+        MLT->>RAY: 4. Ray Serve deploy ResilienceShadowPredictorDeployment
+        RAY-->>MLT: calibration_brier, fairness_gap, drift_score + .keras URI
+        MLT-->>S08: Return SHADOW candidate metrics
+        S08->>S08: Register ModelCard (promotion_stage = SHADOW)
+        S08-->>UX: Show job COMPLETED & SHADOW Model Card
+    end
+
+    Note over Operator,S08: Anytime observed drift > 0.15, POST /v1/models/{id}/drift-check auto-demotes BOUNDED_AUTOMATION -> SHADOW
+```
+
+---
+
+## `SD-15`: Commercial Lifecycle, Signed CloudEvents Webhooks & OSCAL `1.1.2` SSP (`S14`)
+*Follows enterprise engagement tracking across the 6-role RACI workflow, ERP billing export, SSRF-checked CloudEvents webhooks signed with HMAC-SHA256, and OSCAL `1.1.2` SSP compliance output.*
+
+```mermaid
+sequenceDiagram
+    actor Admin as Engagement Admin
+    participant UX as UX01 Admin Suite / Webhooks
+    participant S14 as S14 Reporting Service (:8093)
+    participant WH as Customer HTTPS Webhook Endpoint
+
+    Admin->>UX: Advance commercial pilot engagement / inspect ERP billing feed
+    UX->>S14: POST /v1/reporting/engagements/{id}/advance (6-Role RACI)
+    S14-->>UX: Engagement stage & readiness summary
+
+    Admin->>UX: Export OSCAL 1.1.2 System Security Plan
+    UX->>S14: GET /v1/reporting/oscal-ssp
+    S14-->>UX: OSCAL 1.1.2 SSP JSON
+
+    S14->>S14: Validate destination URL (block loopback/SSRF) & sign CloudEvent v1.0 (HMAC-SHA256)
+    S14->>WH: POST CloudEvent + X-UACRF-Signature header
+    S14->>S14: Persist immutable webhook_delivery_log entry
 ```

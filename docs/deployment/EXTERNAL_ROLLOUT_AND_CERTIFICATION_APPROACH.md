@@ -116,6 +116,16 @@ Refer to `services/discovery-service/src/main/resources/application.yml` for ful
 2. Register HTTPS customer endpoints via `/settings/webhooks` in `UX01` or `POST /v1/reporting/webhooks`.
 3. Send a signed test ping (`POST /v1/reporting/webhooks/{webhookId}/test`) and confirm HTTP delivery status in `/settings/webhooks` or `GET /v1/reporting/webhooks/deliveries`.
 
+### 2.5 Optional: Toggle-Gated Keras 3 + Ray ML Trainer & Serve (`services/ml-trainer`, port `8094`)
+By default, ML training is **disabled** in both `services/ml-trainer` and `knowledge-service` (`UACRF_ML_TRAINING_ENABLED=false`). When opting in for customer predictive modeling (`FR-ADP-001/002`):
+1. Start the separate Python container alongside core infrastructure:
+   ```bash
+   UACRF_ML_TRAINING_ENABLED=true docker compose --profile ml-training up -d ml-trainer
+   ```
+2. Set `UACRF_ML_TRAINING_ENABLED=true` and `UACRF_ML_TRAINER_URL=http://ml-trainer:8094` (or cluster Service DNS) on `knowledge-service`.
+3. Switch the per-tenant training toggle **ON** inside `UX01` (`/models`) or via `POST /v1/models/training-policy`.
+4. **Live Production Remaining Step:** Swap the synthetic-window dataset generator in `services/ml-trainer/uacrf_ml_trainer/features.py` for live exported `VERIFIED` Parquet/SQL telemetry from `S03`/`S04`, and add a conditional Helm Deployment template under `infra/helm/uacrf/` if running in Kubernetes. Every trained model still enters `SHADOW` and auto-demotes if live `driftScore > 0.15`.
+
 ---
 
 ## Phase 3: Kubernetes Cluster Deployment, Performance (`k6`) & Continuity (`PITR`)

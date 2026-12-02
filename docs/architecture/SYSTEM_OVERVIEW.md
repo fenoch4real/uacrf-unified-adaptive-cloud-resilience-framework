@@ -1,4 +1,6 @@
-# UACRF System Architecture Overview (Multi-Cloud & Enterprise Compliance Rev 23)
+# UACRF System Architecture Overview (Multi-Cloud & Enterprise Compliance)
+
+> **In Plain English:** Think of UACRF like an airport air-traffic control tower. Every microservice has one clear job—watching incoming weather (`S03`), checking whether instruments are trustworthy (`S04`), maintaining the live runway map (`S06`), watching safety limits (`S05`/`S07`), requiring two-person clearance before moving traffic (`S10`), verifying the runway is actually clear after a move (`S11`), and locking every black-box recording (`S14`). Optional AI advisors (`S09`) and ML forecasters (`ml-trainer`) only suggest improvements; they can **never** grab the controls directly.
 
 ## 1. Enterprise Logical Microservice & Polyglot Authority Architecture
 
@@ -19,6 +21,8 @@ flowchart TB
     EDGE --> S10["S10: OPA Policy & P2/P3 Authority (:8089)"]
     EDGE --> S11["S11: Recovery Orchestrator P3/P6 (:8090)"]
     EDGE --> S14
+
+    S08 -.->|"Toggle-Gated Sidecar (Off by Default)"| MLT["MLT01: ml-trainer (:8094)\nKeras 3 + Ray (Data / Tune / Train / Serve)"]
 
     S01 & S02 & S03 & S04 & S05 & S07 & S08 & S09 & S10 & S11 & S14 --> PG[("PostgreSQL 17 (Schema-per-Service + RLS + Outbox)")]
     PG -->|Leased Outbox Relay| BUS[("Kafka / Redpanda Event Spine")]
