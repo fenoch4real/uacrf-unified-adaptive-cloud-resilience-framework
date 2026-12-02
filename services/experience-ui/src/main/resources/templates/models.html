@@ -10,17 +10,94 @@
         <span class="uacrf-pill uacrf-pill-unknown"><i class="bi bi-diagram-2 me-1"></i> Dual-Approval Gate</span>
     </div>
 
-    <div class="uacrf-card">
+    <!-- Optional Toggle-Enabled Keras 3 + Ray Distributed Training Gate -->
+    <div class="uacrf-card mb-4">
+        <div class="d-flex justify-content-between align-items-center flex-wrap gap-3">
+            <div>
+                <h2 class="h5 fw-bold mb-1">Optional Keras 3 + Ray Anomaly Training Pipeline (Disabled by Default)</h2>
+                <p class="text-secondary small mb-0">
+                    Requires both tenant toggle ON <strong>and</strong> server flag <code>UACRF_ML_TRAINING_ENABLED=true</code> with the Python <code>ml-trainer</code> sidecar. Newly trained models always enter <code>SHADOW</code>.
+                </p>
+            </div>
+            <form th:action="@{/models/training-policy}" method="post" class="d-flex align-items-center gap-2 flex-wrap">
+                <span class="uacrf-pill"
+                      th:classappend="${trainingPolicy['effectiveMode'] == 'EFFECTIVE_ENABLED'} ? 'uacrf-pill-success' : 'uacrf-pill-unknown'"
+                      th:text="${trainingPolicy['effectiveMode'] == 'EFFECTIVE_ENABLED'} ? 'TRAINING ENABLED (KERAS 3 + RAY)' : 'TRAINING DISABLED (DEFAULT SAFE)'"></span>
+                <input type="hidden" name="enabled" th:value="${trainingPolicy['tenantToggleEnabled'] == true ? 'false' : 'true'}">
+                <input type="hidden" name="kerasBackend" th:value="${trainingPolicy['kerasBackend'] != null ? trainingPolicy['kerasBackend'] : 'torch'}">
+                <input type="hidden" name="rayWorkers" th:value="${trainingPolicy['rayWorkers'] != null ? trainingPolicy['rayWorkers'] : 2}">
+                <button type="submit" class="btn btn-sm btn-outline-primary"
+                        th:text="${trainingPolicy['tenantToggleEnabled'] == true} ? 'Disable Tenant Training Toggle' : 'Enable Tenant Training Toggle'"></button>
+            </form>
+        </div>
+    </div>
+
+    <!-- Trigger Distributed Keras 3 + Ray Training Run -->
+    <div class="uacrf-card mb-4">
+        <h2 class="h6 fw-bold mb-3">Launch Keras 3 + Ray Distributed Anomaly Training Job</h2>
+        <form th:action="@{/models/training-jobs}" method="post" class="row g-2 align-items-end">
+            <div class="col-md-3">
+                <label class="form-label small mb-1" for="modelName">Model Name</label>
+                <input id="modelName" name="modelName" class="form-control form-control-sm" value="checkout-anomaly-forecaster" required>
+            </div>
+            <div class="col-md-2">
+                <label class="form-label small mb-1" for="modelVersion">Version</label>
+                <input id="modelVersion" name="modelVersion" class="form-control form-control-sm" value="v1.0" required>
+            </div>
+            <div class="col-md-3">
+                <label class="form-label small mb-1" for="datasetRef">Verified Dataset Ref</label>
+                <input id="datasetRef" name="datasetRef" class="form-control form-control-sm" value="dataset://verified-telemetry-q4" required>
+            </div>
+            <div class="col-md-2">
+                <label class="form-label small mb-1" for="kerasBackend">Keras 3 Backend</label>
+                <select id="kerasBackend" name="kerasBackend" class="form-select form-select-sm">
+                    <option value="torch" selected>torch (Ray Train)</option>
+                    <option value="jax">jax (Ray Remote)</option>
+                    <option value="tensorflow">tensorflow (Ray Remote)</option>
+                </select>
+            </div>
+            <div class="col-md-1">
+                <label class="form-label small mb-1" for="rayWorkers">Workers</label>
+                <input id="rayWorkers" name="rayWorkers" type="number" min="1" max="8" value="2" class="form-control form-control-sm">
+            </div>
+            <div class="col-md-1">
+                <button type="submit" class="btn btn-sm btn-primary w-100">Train</button>
+            </div>
+        </form>
+    </div>
+
+    <!-- Registered Model Cards -->
+    <div class="uacrf-card mb-4">
+        <h2 class="h6 fw-bold mb-3">Registered Model Cards</h2>
         <table class="table table-sm align-middle mb-0">
-            <thead class="table-light"><tr><th>Model</th><th>Version</th><th>Brier / Fairness / Drift</th><th>Stage</th><th>Digest</th></tr></thead>
+            <thead class="table-light"><tr><th>Model</th><th>Version</th><th>Framework</th><th>Brier / Fairness / Drift</th><th>Stage</th><th>Digest</th></tr></thead>
             <tbody>
-            <tr th:if="${#lists.isEmpty(models)}"><td colspan="5" class="small text-secondary">No model cards registered.</td></tr>
+            <tr th:if="${#lists.isEmpty(models)}"><td colspan="6" class="small text-secondary">No model cards registered.</td></tr>
             <tr th:each="m : ${models}">
                 <td class="small fw-bold" th:text="${m['modelName']}"></td>
                 <td class="small font-monospace" th:text="${m['modelVersion']}"></td>
+                <td class="small" th:text="${m['framework']}"></td>
                 <td class="small" th:text="${m['calibrationBrier'] + ' / ' + m['fairnessGap'] + ' / ' + m['driftScore']}"></td>
                 <td><span class="uacrf-pill uacrf-pill-info" th:text="${m['promotionStage']}"></span></td>
                 <td class="small font-monospace text-truncate" style="max-width: 12rem;" th:text="${m['modelCardDigest']}"></td>
+            </tr>
+            </tbody>
+        </table>
+    </div>
+
+    <!-- Training Job Ledger -->
+    <div class="uacrf-card">
+        <h2 class="h6 fw-bold mb-3">Keras 3 + Ray Training Job History</h2>
+        <table class="table table-sm align-middle mb-0">
+            <thead class="table-light"><tr><th>Model</th><th>Backend / Ray</th><th>Status</th><th>Brier / Fairness / Drift</th><th>Dataset</th></tr></thead>
+            <tbody>
+            <tr th:if="${#lists.isEmpty(trainingJobs)}"><td colspan="5" class="small text-secondary">No ML training runs recorded.</td></tr>
+            <tr th:each="j : ${trainingJobs}">
+                <td class="small fw-bold" th:text="${j['modelName'] + ' ' + j['modelVersion']}"></td>
+                <td class="small" th:text="${j['kerasBackend'] + ' / ' + j['rayWorkers'] + ' workers'}"></td>
+                <td><span class="uacrf-pill uacrf-pill-info" th:text="${j['status']}"></span></td>
+                <td class="small" th:text="${j['calibrationBrier'] != null ? j['calibrationBrier'] + ' / ' + j['fairnessGap'] + ' / ' + j['driftScore'] : '-'}"></td>
+                <td class="small font-monospace text-truncate" style="max-width: 14rem;" th:text="${j['datasetRef']}"></td>
             </tr>
             </tbody>
         </table>

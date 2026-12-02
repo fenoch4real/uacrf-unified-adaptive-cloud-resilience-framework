@@ -79,11 +79,12 @@ Why are `S08`, `S12`, and `S13` together here? They share the learning, experime
 |---|---|
 | `KnowledgeController` | Endpoints under `/v1/knowledge/articles*`, `/v1/learning/items*`, `/v1/experiments*`, `/v1/quantitative/benchmarks*`, `/v1/models*` |
 | `KnowledgeGovernanceService` | Manages verified knowledge articles and **`FR-LRN-002` closed-loop learning promotions** (lessons from incidents must pass approval/verification before altering playbooks or recommendations) |
-| `MlPromotionService` | Manages resilience experiment runs (guarded hypotheses & blast limits) and AI Model Card lifecycle governance |
+| `MlPromotionService` | Manages resilience experiment runs, Model Card lifecycle governance, and **`FR-ADP-002` drift-triggered auto-demotion** (`evaluateDriftAndAutoDemote` reverts `BOUNDED_AUTOMATION` -> `SHADOW` if `driftScore > 0.15`) |
+| `MlTrainingOrchestrationService` | Dual-gated coordinator (**both** `UACRF_ML_TRAINING_ENABLED=true` and per-tenant `knowledge.ml_training_policy` toggle required, defaulting to `DISABLED`) dispatching distributed training jobs to the separate Python **Keras 3 + Ray** sidecar (`services/ml-trainer`, `:8094`) and auto-registering Model Cards in `SHADOW` |
 | `QuantitativeShadowEngine` | Computes **non-authoritative quantitative resilience scores**—step transition predictions `r(t+1)`, survival metric `S(t)`, and Resilience Capability Index `RCI(t)`—plus CSV benchmark exports. Kept strictly in **shadow mode** (`ADR-002`) so probabilistic scores inform operators without overriding deterministic `CoreRuleEvaluator` gates |
 
 ### Flyway Database Schema (`knowledge.*`)
-- `knowledge.knowledge_article`, `knowledge.learning_item`, `knowledge.resilience_experiment`, `knowledge.ai_model_card` (+ RLS & Outbox)
+- `knowledge.knowledge_article`, `knowledge.learning_item`, `knowledge.resilience_experiment`, `knowledge.ai_model_card`, `knowledge.ml_training_policy`, `knowledge.ml_training_job` (+ RLS & Outbox)
 
 ---
 

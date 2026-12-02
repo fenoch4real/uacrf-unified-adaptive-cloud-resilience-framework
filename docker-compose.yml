@@ -157,6 +157,18 @@ services:
     volumes:
       - ./infra/otel/otel-collector-config.yaml:/etc/otel-collector-config.yaml:ro
 
+  ml-trainer:
+    build:
+      context: ./services/ml-trainer
+    container_name: uacrf-ml-trainer
+    profiles: ["ml-training"]
+    environment:
+      UACRF_ML_TRAINING_ENABLED: ${UACRF_ML_TRAINING_ENABLED:-false}
+      KERAS_BACKEND: ${UACRF_KERAS_BACKEND:-torch}
+      UACRF_RAY_WORKERS: ${UACRF_RAY_WORKERS:-2}
+    ports:
+      - "8094:8094"
+
 volumes:
   uacrf_pg_data:
   uacrf_neo4j_data:

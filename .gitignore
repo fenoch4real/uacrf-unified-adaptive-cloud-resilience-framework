@@ -36,3 +36,10 @@ e2e/playwright-report/
 infra/e2e/test-results/
 infra/e2e/playwright-report/
 artifacts/
+
+# Python virtualenvs & caches
+.venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+*.egg-info/

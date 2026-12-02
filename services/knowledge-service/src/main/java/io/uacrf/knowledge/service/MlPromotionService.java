@@ -100,6 +100,24 @@ public class MlPromotionService {
         return getModelCard(modelCardId);
     }
 
+    /**
+     * Evaluates observed live drift and automatically demotes BOUNDED_AUTOMATION models back to
+     * SHADOW when drift exceeds MAX_DRIFT (0.15) (FR-ADP-002).
+     */
+    @Transactional
+    public ModelCardDto evaluateDriftAndAutoDemote(UUID modelCardId, BigDecimal observedDrift) {
+        ModelCardDto card = getModelCard(modelCardId);
+        String nextStage = observedDrift.compareTo(MAX_DRIFT) > 0 && "BOUNDED_AUTOMATION".equalsIgnoreCase(card.promotionStage())
+                ? "SHADOW"
+                : card.promotionStage();
+        jdbc.update("""
+                UPDATE knowledge.ai_model_card
+                SET drift_score = ?, promotion_stage = ?
+                WHERE model_card_id = ?
+                """, observedDrift, nextStage, modelCardId);
+        return getModelCard(modelCardId);
+    }
+
     private ModelCardDto getModelCard(UUID modelCardId) {
         var list = jdbc.query("SELECT * FROM knowledge.ai_model_card WHERE model_card_id = ?", MAPPER, modelCardId);
         if (list.isEmpty()) {

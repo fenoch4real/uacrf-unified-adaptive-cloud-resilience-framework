@@ -121,3 +121,23 @@ jobs:
             sleep 2
           done
           cd infra/e2e && npx playwright test
+
+  python-ml-trainer-test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+          cache: 'pip'
+          cache-dependency-path: 'services/ml-trainer/requirements.txt'
+      - name: Create venv and install Keras 3 + Ray dependencies
+        working-directory: services/ml-trainer
+        run: |
+          python -m venv .venv
+          .venv/bin/pip install --upgrade pip
+          .venv/bin/pip install -r requirements.txt
+          .venv/bin/pip install --no-build-isolation --no-deps -e .
+      - name: Run Keras 3 + Ray ML trainer tests
+        working-directory: services/ml-trainer
+        run: .venv/bin/pytest -v tests

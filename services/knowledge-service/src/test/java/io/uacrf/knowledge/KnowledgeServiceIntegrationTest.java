@@ -39,6 +39,9 @@ class KnowledgeServiceIntegrationTest {
     @Autowired
     private io.uacrf.knowledge.service.MlPromotionService mlPromotionService;
 
+    @Autowired
+    private io.uacrf.knowledge.service.MlTrainingOrchestrationService mlTrainingService;
+
     @Test
     void enforcesKnowledgeQuarantineLearningClosureExperimentAbortAndQuantitativeBenchmarks() {
         // S08 Knowledge quarantine + separation of duties
@@ -105,5 +108,27 @@ class KnowledgeServiceIntegrationTest {
                         new java.math.BigDecimal("0.02"), "Deterministic rule fallback"));
         var promoted = mlPromotionService.promoteModel(goodModel.modelCardId(), REVIEWER_ID, "BOUNDED_AUTOMATION");
         assertEquals("BOUNDED_AUTOMATION", promoted.promotionStage());
+
+        // FR-ADP-002 Automated drift-triggered demotion back to SHADOW
+        var demoted = mlPromotionService.evaluateDriftAndAutoDemote(
+                goodModel.modelCardId(), new java.math.BigDecimal("0.21"));
+        assertEquals("SHADOW", demoted.promotionStage());
+
+        // Dual-gated Keras 3 + Ray ML training toggle defaults to DISABLED
+        var defaultPolicy = mlTrainingService.getTrainingPolicy(TENANT_ID, ENV_ID);
+        assertEquals("DISABLED", defaultPolicy.effectiveMode());
+        KnowledgeDomainException mlDisabledEx = assertThrows(KnowledgeDomainException.class, () ->
+                mlTrainingService.triggerTrainingJob(AUTHOR_ID,
+                        new io.uacrf.knowledge.service.MlTrainingOrchestrationService.TriggerTrainingRequest(
+                                TENANT_ID, ENV_ID, "checkout-keras-forecaster", "v1.0",
+                                "dataset://verified-windows@v1", "torch", 2, 10, null, null)));
+        assertEquals("ML_TRAINING_DISABLED", mlDisabledEx.getCode());
+
+        var updatedPolicy = mlTrainingService.updateTrainingPolicy(
+                new io.uacrf.knowledge.service.MlTrainingOrchestrationService.UpdateTrainingPolicyRequest(
+                        TENANT_ID, ENV_ID, true, "torch", 2, true),
+                "Maya Chen");
+        assertTrue(updatedPolicy.tenantToggleEnabled());
+        assertEquals("DISABLED", updatedPolicy.effectiveMode());
     }
 }

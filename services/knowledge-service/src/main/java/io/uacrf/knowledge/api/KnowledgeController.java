@@ -3,11 +3,13 @@ package io.uacrf.knowledge.api;
 import io.uacrf.knowledge.api.KnowledgeDtos.*;
 import io.uacrf.knowledge.service.KnowledgeGovernanceService;
 import io.uacrf.knowledge.service.MlPromotionService;
+import io.uacrf.knowledge.service.MlTrainingOrchestrationService;
 import io.uacrf.knowledge.service.QuantitativeShadowEngine;
 import jakarta.validation.Valid;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.bind.annotation.*;
 
+import java.math.BigDecimal;
 import java.util.List;
 import java.util.UUID;
 
@@ -18,13 +20,16 @@ public class KnowledgeController {
     private final KnowledgeGovernanceService service;
     private final QuantitativeShadowEngine quantitative;
     private final MlPromotionService mlPromotionService;
+    private final MlTrainingOrchestrationService mlTrainingService;
 
     public KnowledgeController(KnowledgeGovernanceService service,
                                QuantitativeShadowEngine quantitative,
-                               MlPromotionService mlPromotionService) {
+                               MlPromotionService mlPromotionService,
+                               MlTrainingOrchestrationService mlTrainingService) {
         this.service = service;
         this.quantitative = quantitative;
         this.mlPromotionService = mlPromotionService;
+        this.mlTrainingService = mlTrainingService;
     }
 
     @GetMapping("/knowledge/articles")
@@ -96,5 +101,47 @@ public class KnowledgeController {
             @RequestHeader("X-UACRF-Actor-Id") UUID approverId,
             @RequestParam String targetStage) {
         return mlPromotionService.promoteModel(modelCardId, approverId, targetStage);
+    }
+
+    @PostMapping("/models/{modelCardId}/drift-check")
+    public MlPromotionService.ModelCardDto checkModelDrift(
+            @PathVariable UUID modelCardId,
+            @RequestParam BigDecimal observedDrift) {
+        return mlPromotionService.evaluateDriftAndAutoDemote(modelCardId, observedDrift);
+    }
+
+    @GetMapping("/models/training-policy")
+    public MlTrainingOrchestrationService.TrainingPolicyDto getTrainingPolicy(
+            @RequestParam UUID tenantId, @RequestParam UUID environmentId) {
+        return mlTrainingService.getTrainingPolicy(tenantId, environmentId);
+    }
+
+    @PostMapping("/models/training-policy")
+    public MlTrainingOrchestrationService.TrainingPolicyDto updateTrainingPolicy(
+            @RequestHeader(value = "X-UACRF-Actor-Name", required = false) String actorName,
+            @Valid @RequestBody MlTrainingOrchestrationService.UpdateTrainingPolicyRequest request) {
+        return mlTrainingService.updateTrainingPolicy(request, actorName);
+    }
+
+    @GetMapping("/models/training-jobs")
+    public List<MlTrainingOrchestrationService.TrainingJobDto> listTrainingJobs(
+            @RequestParam UUID tenantId, @RequestParam UUID environmentId) {
+        return mlTrainingService.listTrainingJobs(tenantId, environmentId);
+    }
+
+    @PostMapping("/models/training-jobs")
+    @ResponseStatus(HttpStatus.CREATED)
+    public MlTrainingOrchestrationService.TrainingJobDto triggerTrainingJob(
+            @RequestHeader("X-UACRF-Actor-Id") UUID actorId,
+            @Valid @RequestBody MlTrainingOrchestrationService.TriggerTrainingRequest request) {
+        return mlTrainingService.triggerTrainingJob(actorId, request);
+    }
+
+    @PostMapping("/models/training-jobs/{jobId}/complete")
+    public MlTrainingOrchestrationService.TrainingJobDto completeTrainingJob(
+            @PathVariable UUID jobId,
+            @RequestHeader("X-UACRF-Actor-Id") UUID actorId,
+            @Valid @RequestBody MlTrainingOrchestrationService.CompleteTrainingJobRequest request) {
+        return mlTrainingService.completeTrainingJob(jobId, actorId, request);
     }
 }

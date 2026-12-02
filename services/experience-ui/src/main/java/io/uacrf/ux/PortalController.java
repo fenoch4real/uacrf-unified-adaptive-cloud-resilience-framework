@@ -1270,7 +1270,70 @@ public class PortalController {
                          @ModelAttribute("environmentId") UUID envId) {
         model.addAttribute("activeNav", "models");
         model.addAttribute("models", edge.getList("/v1/models?tenantId=" + tenantId + "&environmentId=" + envId, Map.class));
+        model.addAttribute("trainingPolicy", edge.getObjectOrEmpty("/v1/models/training-policy?tenantId=" + tenantId + "&environmentId=" + envId));
+        model.addAttribute("trainingJobs", edge.getList("/v1/models/training-jobs?tenantId=" + tenantId + "&environmentId=" + envId, Map.class));
         return "models";
+    }
+
+    @PostMapping("/models/training-policy")
+    public String toggleMlTrainingPolicy(@ModelAttribute("tenantId") UUID tenantId,
+                                         @ModelAttribute("environmentId") UUID envId,
+                                         @ModelAttribute("actorId") UUID actorId,
+                                         @RequestParam boolean enabled,
+                                         @RequestParam(defaultValue = "torch") String kerasBackend,
+                                         @RequestParam(defaultValue = "2") int rayWorkers,
+                                         RedirectAttributes ra) {
+        try {
+            var res = edge.postJson("/v1/models/training-policy", actorId, null, Map.of(
+                    "tenantId", tenantId,
+                    "environmentId", envId,
+                    "enabled", enabled,
+                    "kerasBackend", kerasBackend,
+                    "rayWorkers", rayWorkers,
+                    "autoDemoteOnDrift", true
+            ));
+            String effectiveMode = String.valueOf(res.getOrDefault("effectiveMode", "DISABLED"));
+            if (enabled && "DISABLED".equals(effectiveMode)) {
+                ra.addFlashAttribute("flashSuccess",
+                        "Tenant ML training toggle set to ON, while server lock UACRF_ML_TRAINING_ENABLED=false keeps effectiveMode=DISABLED.");
+            } else {
+                ra.addFlashAttribute("flashSuccess", "ML training toggle updated: " + effectiveMode);
+            }
+        } catch (RestClientResponseException ex) {
+            ra.addFlashAttribute("flashError", ex.getResponseBodyAsString());
+        }
+        return "redirect:/models";
+    }
+
+    @PostMapping("/models/training-jobs")
+    public String triggerMlTrainingJob(@ModelAttribute("tenantId") UUID tenantId,
+                                       @ModelAttribute("environmentId") UUID envId,
+                                       @ModelAttribute("actorId") UUID actorId,
+                                       @RequestParam String modelName,
+                                       @RequestParam String modelVersion,
+                                       @RequestParam String datasetRef,
+                                       @RequestParam(defaultValue = "torch") String kerasBackend,
+                                       @RequestParam(defaultValue = "2") int rayWorkers,
+                                       @RequestParam(defaultValue = "12") int epochs,
+                                       RedirectAttributes ra) {
+        try {
+            var job = edge.postJson("/v1/models/training-jobs", actorId, null, Map.of(
+                    "tenantId", tenantId,
+                    "environmentId", envId,
+                    "modelName", modelName,
+                    "modelVersion", modelVersion,
+                    "datasetRef", datasetRef,
+                    "kerasBackend", kerasBackend,
+                    "rayWorkers", rayWorkers,
+                    "epochs", epochs
+            ));
+            ra.addFlashAttribute("flashSuccess",
+                    "Keras + Ray training finished (" + job.getOrDefault("framework", kerasBackend)
+                            + ") and registered Model Card in SHADOW stage.");
+        } catch (RestClientResponseException ex) {
+            ra.addFlashAttribute("flashError", ex.getResponseBodyAsString());
+        }
+        return "redirect:/models";
     }
 
     @GetMapping("/orchestration")

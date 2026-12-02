@@ -12,6 +12,15 @@ spring:
     schemas: knowledge,integration
     default-schema: knowledge
 
+uacrf:
+  ml:
+    training:
+      # Feature toggle disabled by default; both this server flag AND per-tenant toggle must be ON.
+      enabled: ${UACRF_ML_TRAINING_ENABLED:false}
+      trainer-base-url: ${UACRF_ML_TRAINER_URL:http://localhost:8094}
+      default-keras-backend: ${UACRF_KERAS_BACKEND:torch}
+      default-ray-workers: ${UACRF_RAY_WORKERS:2}
+
 management:
   endpoints:
     web:
