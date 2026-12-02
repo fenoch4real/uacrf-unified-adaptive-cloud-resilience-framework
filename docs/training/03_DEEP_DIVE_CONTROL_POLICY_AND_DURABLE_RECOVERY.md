@@ -67,17 +67,14 @@ Weeks or years later, calling `/v1/decision-replays` re-runs the exact determini
 
 Suppose someone proposes restarting a fleet or shifting 40% of traffic during an incident. `S10` acts like a strict airport security checkpoint:
 
-1. **OPA Rego Decision (`PolicyEvaluator`):** Evaluates `./policies/baseline.rego` (supporting `sectorMaxBlastRadius`, `graphReconciliationStatus`, `runbookCertified`, and `requireDistinctApproval`) and produces one of four verdicts:
-   - `DENY` (blocked completely — including `OPA_UNAVAILABLE_FAIL_CLOSED` when `uacrf.policy.opa.strict-fail-closed=true` in Helm prod)
-   - `RECOMMEND` (advice only, no execution)
-   - `APPROVAL_REQUIRED` (needs human sign-off)
-   - `PREAUTHORIZED` (pre-approved narrow guardrail)
-   Every decision records `evaluation_engine`, `policy_version`, and SHA-256 `decision_input_digest` (`V4__opa_decision_audit.sql`), while runtime posture is queryable via `GET /v1/policy/status`.
+1. **OPA Rego Decision (`PolicyEvaluator`):** Evaluates `./policies/baseline.rego` (supporting `sectorMaxBlastRadius`, `graphReconciliationStatus`, `runbookCertified`, and `requireDistinctApproval`) and produces one of four verdicts (`DENY` including `OPA_UNAVAILABLE_FAIL_CLOSED`, `RECOMMEND`, `APPROVAL_REQUIRED`, `PREAUTHORIZED`), recording `evaluation_engine`, `policy_version`, and SHA-256 `decision_input_digest` (`V4__opa_decision_audit.sql`, queryable via `GET /v1/policy/status`).
+
 2. **Two-Person Sign-Off (`PolicyAuthorityService`):** The requester **cannot** approve their own recovery proposal (`SELF_APPROVAL_FORBIDDEN`). A distinct authorized human must approve.
+
 3. **Break-Glass Emergency Path (`BreakGlassService`):** During a true disaster when approvers are unreachable, break-glass grants require **MFA step-up**, strictly bound expiry (`TTL <= 120m`), and lock the record into mandatory post-incident audit review (`policy.break_glass_grant`).
-4. **Material Graph Delta Check (`MaterialGraphDeltaClassifier` — Patent 2):** Right before minting the execution token, `S10` checks whether Neo4j's `graphRevision` changed since approval:
-   - `IMMATERIAL` (e.g., an unrelated log volume added) -> safe to proceed.
-   - `WIDENING` (e.g., new downstream AI or customer journey joined the blast radius) -> **invalidates the approval** and forces fresh re-evaluation!
+
+4. **Material Graph Delta Check (`MaterialGraphDeltaClassifier` — Patent 2):** Right before minting the execution token, `S10` checks whether Neo4j's `graphRevision` changed since approval (`IMMATERIAL` proceeds; `WIDENING` **invalidates the approval** and forces fresh re-evaluation!).
+
 5. **Single-Use Token Issuance (Patent 3):** Only after passing all checks does `S10` sign and mint a short-lived `BoundedRecoveryAuthorization` JWS.
 
 ---

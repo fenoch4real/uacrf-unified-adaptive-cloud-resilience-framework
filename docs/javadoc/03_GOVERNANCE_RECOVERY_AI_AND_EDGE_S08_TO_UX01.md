@@ -10,9 +10,12 @@
 **Core Concept:** *Deterministic policy gates, material delta checks, two-person approvals, and time-boxed emergency glass breaking.*
 
 Before any automated recovery runs, three hard gates protect production:
+
 1. **OPA Rego Policy Outcome (`PolicyEvaluator`)** classifies actions into `DENY`, `RECOMMEND`, `APPROVAL_REQUIRED`, or `PREAUTHORIZED` using `policies/baseline.rego` (`sectorMaxBlastRadius`, `graphReconciliationStatus`, `runbookCertified`, `requireDistinctApproval`), enforces `uacrf.policy.opa.strict-fail-closed=true` in production Helm (`openpolicyagent/opa:1.0.0` sidecar on `127.0.0.1:8181`), and records `evaluationEngine`, `policyVersion`, and SHA-256 `decisionInputDigest`.
+
 2. **Material Graph Delta Check (Patent 2 — `MaterialGraphDeltaClassifier`)** compares the current Neo4j `graphRevision` against the revision captured when policy evaluated the proposal. Tiny unrelated changes (`IMMATERIAL`) are fine; anything expanding blast radius (`WIDENING`) forces re-evaluation and invalidates stale approvals.
-3. **Human Two-Person Rule & Break-Glass (`PolicyAuthorityService`, `BreakGlassService`)**
+
+3. **Human Two-Person Rule & Break-Glass (`PolicyAuthorityService`, `BreakGlassService`):**
    - `PolicyAuthorityService`: Rejects self-approval (`SELF_APPROVAL_FORBIDDEN`) and mints **Patent 3** RS256 single-use `BoundedRecoveryAuthorization` tokens containing a unique `nonce` and short expiry.
    - `BreakGlassService`: Emergency bypass requires MFA step-up authentication, strict expiry (`TTL <= 120m`), and triggers a mandatory post-incident review lock until reviewed.
 

@@ -4,63 +4,26 @@
 
 ---
 
-## 1. Architecture & Look-and-Feel (`Site-Consistent`)
+## 1. Architecture Blueprint
 
 ![UACRF Chaos Simulation Sandbox & 4 Multi-Cloud Case Studies](../assets/uacrf-chaos-sandbox-blueprint.svg)
 
-```mermaid
-%%{init: {'theme': 'base', 'themeVariables': {'background': '#ffffff', 'fontFamily': '"SF Pro Text", -apple-system, BlinkMacSystemFont, "Inter", "Segoe UI", Roboto, sans-serif', 'fontSize': '13px', 'primaryColor': '#ffffff', 'primaryTextColor': '#0f172a', 'primaryBorderColor': '#cbd5e1', 'lineColor': '#64748b', 'secondaryColor': '#eff6ff', 'secondaryBorderColor': '#2563eb', 'tertiaryColor': '#f8fafc', 'tertiaryBorderColor': '#cbd5e1', 'clusterBkg': '#f8fafc', 'clusterBorder': '#cbd5e1', 'edgeLabelBackground': '#ffffff', 'actorBkg': '#ffffff', 'actorBorder': '#059669', 'actorTextColor': '#0f172a', 'activationBkgColor': '#ecfdf5', 'activationBorderColor': '#059669', 'signalColor': '#334155', 'signalTextColor': '#0f172a', 'noteBkgColor': '#fffbeb', 'noteBorderColor': '#d97706', 'noteTextColor': '#78350f', 'labelBoxBkgColor': '#eff6ff', 'labelBoxBorderColor': '#bfdbfe', 'labelTextColor': '#1e3a8a', 'loopTextColor': '#065f46', 'classText': '#0f172a'}, 'flowchart': {'curve': 'basis', 'nodeSpacing': 40, 'rankSpacing': 48, 'padding': 16, 'htmlLabels': true}, 'sequence': {'mirrorActors': false, 'actorMargin': 44, 'messageMargin': 32, 'boxMargin': 10, 'noteMargin': 12}}}%%
-flowchart TB
-    Runner["Chaos Toolkit Orchestrator (infra/chaos/run_sandbox.py)\nExecutes 12+ JSON Experiments & Generates Scorecard"]
-    Toxi["Toxiproxy Fault Plane (:8474 Admin)\nLatency · Packet Loss · Blackhole · HTTP 500/429"]
-
-    subgraph Targets["Configurable Commerce Case-Study Targets"]
-        CS0["Case 0: Northstar Checkout (Baseline)\nCheckout · Payments · Shared IdP/KMS Stub"]
-        CS1["Case 1: AWS Retail Store Sample App\nUI · Catalog · Cart/DynamoDB · Orders/RDS · RabbitMQ"]
-        CS2["Case 2: GCP Online Boutique Microservices\nFrontend · Cart/Redis · Checkout · Payment · AI Recommender"]
-        CS3["Case 3: Azure AKS Store Demo\nStore Front · Order · Service Bus · Cosmos DB · Azure OpenAI"]
-    end
-
-    subgraph ControlPlane["Live UACRF Control Plane (EDGE01 + S01..S14 + Sidecars)"]
-        ING["S03 Discovery + S04 WORM Evidence + S06 Neo4j"]
-        CTRL["S05 Core Rules + S07 P1/P5 + S10 Strict OPA + Keycloak JWT"]
-        REC["S11 Temporal Saga + P6 8-Layer Validator + Auto-Undo"]
-        LEARN["S08/S12 Learn->Adapt + S09 P7 Dissent + S14 Crosswalk & Evidence"]
-    end
-
-    Runner -->|"Inject / Remove Toxics & Faults"| Toxi
-    Runner -->|"Trigger / Probe Capabilities"| CTRL
-    Toxi -->|"Faulted Service & DB Hops"| Targets
-    Targets -->|"OTel / Discovery Telemetry & Probe Status"| ING
-    ING --> CTRL --> REC --> LEARN
-    LEARN -.->|"Audit Journal + SOC 2 Manifest + Scorecard"| Runner
-
-    classDef coreStyle fill:#ecfdf5,stroke:#059669,color:#064e3b,stroke-width:1.5px;
-    classDef advisoryStyle fill:#eff6ff,stroke:#2563eb,color:#1e3a8a,stroke-width:1.5px;
-    classDef triggerStyle fill:#fffbeb,stroke:#d97706,color:#78350f,stroke-width:1.5px;
-    classDef storageStyle fill:#f8fafc,stroke:#475569,color:#0f172a,stroke-width:1.5px;
-    class Runner,Toxi triggerStyle;
-    class ING,CTRL,REC coreStyle;
-    class LEARN advisoryStyle;
-    class CS0,CS1,CS2,CS3 storageStyle;
-```
-
 ---
 
-## 2. Two Execution Modes (Offline Local Fidelity + Live Upstream Overlay)
+## 2. Two Execution Modes (Local Embedded / Docker Simulator + Live Control Plane / Upstream Overlay)
 
-To make every case study runnable immediately on a single laptop **and** usable against real Kubernetes/cloud deployments:
+To make every case study runnable immediately on a single laptop **and** usable against live UACRF containers or upstream cloud clusters:
 
-1. **Mode 1 — Local Multi-Topology Simulator + Toxiproxy (`--mode local` default):**
-   - A compact Python/FastAPI target cluster in `infra/chaos/target_app/` boots the selected case study's exact service graph (`northstar`, `aws-retail`, `gcp-boutique`, `azure-store`), routes inter-service/DB/queue calls through **Toxiproxy**, exposes synthetic `/checkout`, `/cart`, and `/health` probes, and streams realistic OpenTelemetry/discovery events to UACRF (`S03`).
-   - Seeds the matching canonical `58`-label/`55`-relationship service topology into `S02` + `S06` (`Neo4j`), sector profile, SLOs (`S05`), and model cards (`S08`).
-   - Can target either a live running UACRF stack (`EDGE01` `:8080` + `S01`–`S14` + `OPA` + `Keycloak`) or a standalone mock-free self-test mode when validating `infra/chaos/` in CI.
-2. **Mode 2 — Upstream Reference Cluster Overlay (`--mode upstream`):**
+1. **Mode 1 — Local Multi-Topology Simulator + Toxiproxy (default):**
+   - A compact Python/FastAPI target cluster in `infra/chaos/uacrf_chaos/target_server.py` (with profiles in `profiles.py`) boots the selected case study's exact service graph (`northstar`, `aws-retail`, `gcp-boutique`, `azure-store`), routes inter-service/DB/queue calls through **Toxiproxy**, exposes synthetic `/checkout` and `/health` probes, and enforces UACRF's exact `P1`–`P7` safety checks.
+   - Runs automatically via an embedded FastAPI server in `run_sandbox.py --case-study all`, or against the containerized target + Toxiproxy stack via `docker compose -f infra/chaos/docker-compose.chaos.yml up -d` and `--sandbox-url http://127.0.0.1:8490`.
+
+2. **Mode 2 — Live Control Plane & Upstream Reference Cluster Overlay (`--sandbox-url` / `UACRF_CHAOS_SANDBOX_URL`):**
    - Optional overlays under `infra/chaos/case-studies/<cloud>/` for targeting deployed upstream instances of:
      - **AWS Retail Store Sample App** (`aws-containers/retail-store-sample-app`)
      - **Google Cloud Online Boutique** (`GoogleCloudPlatform/microservices-demo`)
      - **Azure AKS Store Demo** (`Azure-Samples/aks-store-demo`)
-   - Maps Chaos Toolkit Kubernetes/Toxiproxy actions against live pods/namespaces while UACRF evaluates the exact same `P1`–`P7` safety gates (`S10` OPA fail-closed, `P2` graph delta, `P6` probe rollback).
+   - Maps Chaos Toolkit HTTP/Toxiproxy actions against live pods/namespaces while UACRF evaluates the exact same `P1`–`P7` safety gates (`S10` OPA fail-closed, `P2` graph delta, `P6` probe rollback).
 
 ---
 
@@ -75,7 +38,7 @@ To make every case study runnable immediately on a single laptop **and** usable 
 
 ---
 
-## 4. Planned Directory Layout & Artifacts (`infra/chaos/`)
+## 4. Implemented Directory Layout & Artifacts (`infra/chaos/`)
 
 ```text
 infra/chaos/

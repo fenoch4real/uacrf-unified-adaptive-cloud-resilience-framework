@@ -60,12 +60,16 @@ Cloud providers see raw resource IDs like `arn:aws:ecs:...` or `projects/demo/in
 
 1. **Lightweight Native Signers (No SDK Bloat):**
    Using `AwsSigV4SignerSupport`, `GcpOAuthAssertionSupport`, and `OciRequestSignerSupport` from `uacrf-crypto`, `{Aws,Azure,Gcp,Oci}CredentialProvider` + `CloudInventoryPollerGateway` inspect **all `20` cloud resource families** across AWS, Azure, GCP, and OCI.
+
 2. **Continuous Stream Policies (`ContinuousTelemetryStreamService`):**
    Operators configure continuous polling rules (`/v1/telemetry/stream-policy*`) alongside on-demand polls (`/v1/telemetry/poll/{gcp,aws,azure,oci}`).
+
 3. **PII / PHI Scrubbing *Before* Disk (`PiiPhiScrubber`):**
    Cloud audit logs sometimes contain user emails, IP/session tokens, or medical hints. `PiiPhiScrubber` masks sensitive fields right at ingestion so raw secrets never land in PostgreSQL (`discovery.telemetry_observation`) or travel upstream to AI models.
+
 4. **Correlation Windows (`CorrelationWindowService`):**
    Events landing within matching time windows are stitched together (`/v1/telemetry/correlate-batch`) to discover live runtime edges (`discovery.discovered_edge`)—revealing dependencies engineers forgot existed!
+
 5. **Safe Local Testing (`SampleLocalScenarioGenerator`):**
    Generates realistic multi-layer incidents offline (`/v1/telemetry/sample-scenario`) when no live cloud credentials are wired.
 

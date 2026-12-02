@@ -1,10 +1,25 @@
 # S11 Temporal Recovery Orchestrator, P3 Adapters & P6 Validation Specification
 
-## Overview
-`recovery-service` (`S11`, port `8090`, database `uacrf_recovery`) executes policy-authorized recovery actions durably and refuses to mark any recovery successful based solely on cloud control-plane acknowledgments.
+> **Purpose:** Executes policy-authorized recovery actions as crash-proof Temporal workflows and refuses to declare recovery complete until all 8 stack layers—ending with a live synthetic customer probe—pass or automatically roll back.
 
-## Simple Requirements & Invariants
+---
+
+## Service Snapshot
+
+| Service | Module | Port | Owned Store | Exclusive Authority |
+|---|---|---|---|---|
+| **S11** Recovery Orchestrator | `services/recovery-service` | `8090` | `uacrf_recovery` (+ **Temporal `1.25`** `:7233`) | Kill switch enforcement, single-use nonce consumption (`P3`), durable sagas, 8-layer validator (`P6`) |
+
+---
+
+## Core Requirements & Invariants
+
 1. **Operator Kill Switch & Authorization Validation (`P3`):** Rejects execution immediately when the tenant/environment kill switch is active (`409 KILL_SWITCH_ACTIVE`), validates RS256 expiration, tenant/environment scope, exact adapter audience binding, and target canonical ID allowlists (`403 TARGET_SUBSTITUTION_FORBIDDEN`), and consumes single-use nonces atomically (`409 NONCE_REPLAY_DETECTED`).
-2. **Durable Temporal Orchestration:** Executes bounded remediation workflows (`RecoveryWorkflow` / `RecoveryWorkflowImpl`) through allowlisted `ProviderActionAdapter` implementations (`KubernetesLocalRollbackAdapter`, `CloudTrafficFailoverAdapter`, `CloudComputeScalingAdapter`) spanning Kubernetes, AWS, GCP, Azure, and OCI. Live GCP (`GcpLiveRecoveryGateway` for Cloud Run v2 traffic splits and Compute MIG rollbacks), live AWS (`AwsLiveRecoveryGateway` using SigV4 for ECS `UpdateService` and Auto Scaling `SetDesiredCapacity`), live Azure (`AzureLiveRecoveryGateway` using Entra OAuth2 for VMSS scaling/reimage and Traffic Manager drain), and live OCI (`OciLiveRecoveryGateway` using OCI Request Signature v1 for Instance Pool sizing and Load Balancer backend drain) mutations remain disabled by default (`DRY_RUN_SIMULATED`) unless server config, tenant toggle, and separate execution credentials (`NFR-SEC-003`) are all enabled.
-3. **8-Layer Cross-Layer Validation & Auto-Compensation (`P6`):** Validates recovery sequentially through `CrossLayerValidator` across Infrastructure, Platform, Application, Data, Security, AI Workload, SLO, and Synthetic Customer Journey Probe (`JOURNEY_PROBE`). Any mandatory layer failure triggers automatic `adapter.compensate(...)` (`COMPENSATED`).
-4. **Deferred Live Cloud Recovery Verification (`Pending Later`):** While `GcpLiveRecoveryGateway`, `AwsLiveRecoveryGateway`, `AzureLiveRecoveryGateway`, and `OciLiveRecoveryGateway` are implemented and verified with `MockRestServiceServer` unit tests and `DRY_RUN_SIMULATED` integration tests, **live recovery execution against real GCP, AWS, Azure, and OCI cloud targets** (separate S11 IAM/SA/Entra/OCI execution roles, AWS STS `AssumeRole` in `S11`, setup scripts, and live rollback/scale drills) has **not** yet been run and is deferred for later.
+
+2. **Durable Temporal Orchestration & Bounded Cloud Adapters:**
+   - Executes remediation workflows (`RecoveryWorkflow` / `RecoveryWorkflowImpl`) through allowlisted `ProviderActionAdapter` implementations (`KubernetesLocalRollbackAdapter`, `CloudTrafficFailoverAdapter`, `CloudComputeScalingAdapter`) spanning Kubernetes, AWS, GCP, Azure, and OCI.
+   - Live gateways (`{Gcp,Aws,Azure,Oci}LiveRecoveryGateway`) remain disabled by default (`DRY_RUN_SIMULATED`) unless server config, per-tenant live toggle, and separate execution credentials (`NFR-SEC-003`) are all enabled.
+
+3. **8-Layer Cross-Layer Validation & Auto-Compensation (`P6`):** Validates recovery sequentially through `CrossLayerValidator` across `Infra -> Platform -> App -> Data -> Security -> AI Workload -> SLO -> Synthetic Customer Journey Probe` (`JOURNEY_PROBE`). Any mandatory layer failure triggers automatic `adapter.compensate(...)` (`COMPENSATED`).
+
+4. **Deferred Live Cloud Recovery Verification (`Pending Later`):** While `{Gcp,Aws,Azure,Oci}LiveRecoveryGateway` are implemented and verified with `MockRestServiceServer` unit tests and `DRY_RUN_SIMULATED` integration tests, **live recovery execution against real cloud accounts** (separate `S11` IAM/SA/Entra/OCI execution roles, AWS STS `AssumeRole` in `S11`, setup scripts, and live rollback/scale drills) is deferred for Phase 4 customer rollout.

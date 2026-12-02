@@ -1,5 +1,9 @@
 # UACRF Local & Multi-Cloud Enterprise Deployment Infrastructure (`GCP`, `AWS`, `Azure`, `OCI`)
 
+> **Sections:** [1. SSDF Pipeline](#1-ssdf--slsa-devsecops-promotion--supply-chain-integrity-pipeline) · [2. Zero-Trust Topology](#2-zero-trust-four-cloud-network-identity--infrastructure-topology) · [3. Control Mapping](#3-compliance--resilience-controls-mapped-to-cloud-infrastructure) · [4. Provider Onboarding](#4-multi-cloud-sandbox-connection--onboarding-guide-gcp-aws-azure-oci-otel) ([GCP](#41-google-cloud-platform-gcp--gui-console--cli-setup-verified-live) · [AWS](#42-amazon-web-services-aws--gui-console--cli-sigv4-setup-verified-live-for-s03) · [Azure](#43-microsoft-azure--gui-console--cli-entra-setup-verified-live-for-s03) · [OCI](#44-oracle-cloud-infrastructure-oci--gui-console--cli-api-key-setup-verified-live-for-s03) · [OTel](#45-opentelemetry-collector-otel--local-collector-setup))
+
+---
+
 ## 1. SSDF / SLSA DevSecOps Promotion & Supply-Chain Integrity Pipeline
 
 ```mermaid
@@ -17,76 +21,25 @@ flowchart LR
     class CI,Prod storageStyle;
 ```
 
+---
+
 ## 2. Zero-Trust Four-Cloud Network, Identity & Infrastructure Topology
 
 ![UACRF Zero-Trust Network, Identity, OPA & Four-Cloud Topology](../assets/uacrf-zero-trust-deployment.svg)
 
-```mermaid
-%%{init: {'theme': 'base', 'themeVariables': {'background': '#ffffff', 'fontFamily': '"SF Pro Text", -apple-system, BlinkMacSystemFont, "Inter", "Segoe UI", Roboto, sans-serif', 'fontSize': '13px', 'primaryColor': '#ffffff', 'primaryTextColor': '#0f172a', 'primaryBorderColor': '#cbd5e1', 'lineColor': '#64748b', 'secondaryColor': '#eff6ff', 'secondaryBorderColor': '#2563eb', 'tertiaryColor': '#f8fafc', 'tertiaryBorderColor': '#cbd5e1', 'clusterBkg': '#f8fafc', 'clusterBorder': '#cbd5e1', 'edgeLabelBackground': '#ffffff', 'actorBkg': '#ffffff', 'actorBorder': '#059669', 'actorTextColor': '#0f172a', 'activationBkgColor': '#ecfdf5', 'activationBorderColor': '#059669', 'signalColor': '#334155', 'signalTextColor': '#0f172a', 'noteBkgColor': '#fffbeb', 'noteBorderColor': '#d97706', 'noteTextColor': '#78350f', 'labelBoxBkgColor': '#eff6ff', 'labelBoxBorderColor': '#bfdbfe', 'labelTextColor': '#1e3a8a', 'loopTextColor': '#065f46', 'classText': '#0f172a'}, 'flowchart': {'curve': 'basis', 'nodeSpacing': 40, 'rankSpacing': 48, 'padding': 16, 'htmlLabels': true}, 'sequence': {'mirrorActors': false, 'actorMargin': 44, 'messageMargin': 32, 'boxMargin': 10, 'noteMargin': 12}}}%%
-flowchart TB
-    subgraph IdentityTrust["Identity & Cryptographic Trust Plane"]
-        IDP["Keycloak / Corporate OIDC + MFA (OIDC Federation -> GCP / AWS / Azure / OCI)"]
-        KMS["Vault Transit / Cloud HSM (AWS KMS, GCP KMS, Azure Key Vault, OCI Vault · FIPS 140-3)"]
-        CIAM["CI/CD Provenance & OPA Policy Signing"]
-    end
-
-    subgraph ControlPlane["UACRF Control Plane (Private VPC / VCN + Istio mTLS Mesh)"]
-        EDGE["EDGE01 JWT Gateway (:8080) & UX01 Portal (:8081)"]
-        CoreSvc["Core Services (S01..S14 Spring Boot Pods + HPA/PDB)"]
-        PG[("PostgreSQL 17 Multi-AZ (RLS + PITR Encrypted)")]
-        KAFKA[("Kafka / Redpanda TLS Event Mesh")]
-        NEO[("Neo4j 5.26 Enterprise Cluster")]
-        WORM[("WORM Storage (S3 Object Lock / GCS Lock / Azure Immutable / OCI Retention)")]
-        OPA["OPA Bundle Server"]
-        TEMP["Temporal Durable Cluster"]
-    end
-
-    subgraph CloudGCP["GCP Production Boundary (Cloud Interconnect)"]
-        GCP_RO["Read-Only Service Account (Asset Inventory + Monitoring)"]
-        GCP_ACT["Scoped GKE / Cloud Run Rollback Identity (P3 Nonce)"]
-    end
-
-    subgraph CloudAWS["AWS Production Boundary (AWS PrivateLink)"]
-        AWS_RO["Read-Only IAM Cross-Account Role (Config + CloudWatch)"]
-        AWS_ACT["Scoped EKS / ECS Action Identity (P3 Nonce)"]
-    end
-
-    subgraph CloudAzure["Azure Production Boundary (ExpressRoute / Private Link)"]
-        AZ_RO["Read-Only Entra Managed Identity (Resource Graph + Monitor)"]
-        AZ_ACT["Scoped AKS / Container Apps Action Identity (P3 Nonce)"]
-    end
-
-    subgraph CloudOCI["OCI Production Boundary (FastConnect / Service Gateway)"]
-        OCI_RO["Read-Only OCI Dynamic Group (Resource Search + Cloud Guard + APM)"]
-        OCI_ACT["Scoped OKE / OCI Functions Action Identity (P3 Nonce)"]
-    end
-
-    EDGE --> CoreSvc
-    CoreSvc <--> IDP
-    CoreSvc --> KMS
-    CoreSvc --> PG
-    CoreSvc <--> KAFKA
-    CoreSvc --> NEO
-    CoreSvc --> WORM
-    CoreSvc --> OPA
-    CoreSvc --> TEMP
-
-    CoreSvc -->|Read-Only PII-Scrubbed Ingestion| GCP_RO & AWS_RO & AZ_RO & OCI_RO
-    CoreSvc -.->|Single-Use Signed P3 Execution| GCP_ACT & AWS_ACT & AZ_ACT & OCI_ACT
-
-    classDef coreStyle fill:#ecfdf5,stroke:#059669,color:#064e3b,stroke-width:1.5px;
-    classDef advisoryStyle fill:#eff6ff,stroke:#2563eb,color:#1e3a8a,stroke-width:1.5px;
-    classDef storageStyle fill:#f8fafc,stroke:#475569,color:#0f172a,stroke-width:1.5px;
-    class IDP,CIAM,CoreSvc,OPA,TEMP,GCP_ACT,AWS_ACT,AZ_ACT,OCI_ACT coreStyle;
-    class EDGE advisoryStyle;
-    class KMS,PG,KAFKA,NEO,WORM storageStyle;
-```
+---
 
 ## 3. Compliance & Resilience Controls Mapped to Cloud Infrastructure
+
 - **Separate Read-Only vs. Action Identities Across All 4 Clouds:** Discovery (`S03`) uses zero-write OIDC-federated identities (`GCP Service Account`, `AWS AssumeRole`, `Azure Managed Identity`, `OCI Dynamic Group`), while recovery (`S11`) assumes short-lived execution roles strictly gated by `P3` single-use RS256 JWS tokens and target allowlists.
+
 - **Cross-Cloud Correlation-Domain Mapping (`P5`):** UACRF explicitly inspects whether multi-cloud paths (`AWS`, `GCP`, `Azure`, `OCI`) share underlying failure domains such as federated IdP, global DNS, shared KMS/Vault, or upstream third-party AI APIs.
+
 - **Data Residency & Immutable Retention (`GDPR`, `HIPAA`, `DORA`):** Regional clusters pin PostgreSQL, Neo4j, and native cloud WORM buckets (**AWS S3 Object Lock**, **GCS Bucket Lock**, **Azure Immutable Blob**, **OCI Object Storage Retention Rules**) inside approved jurisdictions (`US`, `EU`).
+
 - **PCI DSS v4.0 / FedRAMP Enclaves:** Cardholder Data Environments and FedRAMP workloads isolate telemetry collectors behind private interconnects (`PrivateLink`, `Cloud Interconnect`, `ExpressRoute`, `OCI Service Gateway`) with PII/PHI/PAN scrubbing prior to leaving the customer boundary.
+
+---
 
 ## 4. Multi-Cloud Sandbox Connection & Onboarding Guide (`GCP`, `AWS`, `Azure`, `OCI`, `OTel`)
 
@@ -107,19 +60,23 @@ You do **not** need to install UACRF inside a cloud account to scan that account
 ### 4.1 Google Cloud Platform (GCP) — GUI Console & CLI Setup (`Verified Live`)
 
 #### Option A: Google Cloud Console Web GUI
+
 1. **Create/Select Sandbox Project:** Open [Google Cloud Console](https://console.cloud.google.com/) and create or pick a sandbox project (note its **Project ID**, e.g. `uacrf-sandbox-123`).
+
 2. **Enable Discovery APIs:** Go to **APIs & Services -> Library** and enable:
    - `Cloud Asset API` (`cloudasset.googleapis.com`)
    - `Cloud Monitoring API` (`monitoring.googleapis.com`)
    - `Cloud Logging API` (`logging.googleapis.com`)
    - `Cloud Resource Manager API` (`cloudresourcemanager.googleapis.com`)
+
 3. **Create Read-Only Service Account (`uacrf-discovery-ro`):** Go to **IAM & Admin -> Service Accounts -> + Create Service Account** and grant only read-only roles:
    - `Cloud Asset Viewer` (`roles/cloudasset.viewer`)
    - `Monitoring Viewer` (`roles/monitoring.viewer`)
-   - `Logs Viewer` (`roles/logging.viewer`) *(if adding later, open **IAM & Admin -> IAM**, edit `uacrf-discovery-ro`, click **+ Add Another Role -> Logs Viewer**, and wait ~30–60s for IAM propagation)*
+   - `Logs Viewer` (`roles/logging.viewer`) *(if adding later, wait ~30–60s for IAM propagation)*
    - `Browser` (`roles/browser`)
-   *(Note: UACRF stores only compact change/error signals + `logging://` pointers from Cloud Audit Logs—never duplicating raw log archives.)*
+
 4. **Download Sandbox JSON Key:** Open `uacrf-discovery-ro` -> **Keys -> Add Key -> Create new key -> JSON** and save outside the repo (e.g. `~/.config/gcloud/uacrf-gcp-sandbox.json`).
+
 5. **Create Sample Resource(s):** In **Cloud Storage -> Buckets** or **Pub/Sub -> Topics**, create one tiny test resource so Cloud Asset Inventory returns real assets.
 
 #### Option B: CLI / Docker `gcloud` or Terraform
@@ -179,28 +136,24 @@ By default, `S09 advisory-service` runs with `uacrf.advisory.llm.enabled=false` 
 ### 4.2 Amazon Web Services (AWS) — GUI Console & CLI SigV4 Setup (`Verified Live` for `S03`)
 
 #### Option A: AWS Console Web GUI (Recommended for First Local Test)
-1. **Enable AWS Resource Explorer Aggregator:** Open **AWS Console -> AWS Resource Explorer** in your target region (for example `us-west-2` or `us-east-1`), choose **Turn on Resource Explorer -> Quick setup** to create an **Aggregator index** and default view, and allow 1–2 minutes for resources to index.
+
+1. **Enable AWS Resource Explorer Aggregator:** Open **AWS Console -> AWS Resource Explorer** in your target region (e.g., `us-west-2` or `us-east-1`), choose **Turn on Resource Explorer -> Quick setup** to create an **Aggregator index** and default view, and allow 1–2 minutes for indexing.
+
 2. **Create Read-Only IAM Identity (`uacrf-discovery-ro`):**
    - Open **IAM -> Users -> Create user** (for direct `~/.aws/credentials` testing) or **IAM -> Roles** (for cross-account STS `AssumeRole`), named `uacrf-discovery-ro`.
-   - Attach strictly read-only AWS managed policies (never attach write/recovery permissions per `NFR-SEC-003`):
-     - `AWSResourceExplorerReadOnlyAccess`
-     - `CloudWatchReadOnlyAccess`
-     - `CloudWatchLogsReadOnlyAccess`
-     - Optional: `ViewOnlyAccess`
+   - Attach strictly read-only AWS managed policies (`AWSResourceExplorerReadOnlyAccess`, `CloudWatchReadOnlyAccess`, `CloudWatchLogsReadOnlyAccess`, optional `ViewOnlyAccess` — never write permissions per `NFR-SEC-003`).
+
 3. **Save Credentials Outside the Repo (`~/.aws/credentials`):**
-   - In **IAM -> Users -> `uacrf-discovery-ro` -> Security credentials -> Create access key** (select *Local code*).
-   - Store the key pair in a regular INI **file** at `~/.aws/credentials` with `chmod 600 ~/.aws/credentials` (important: `~/.aws/credentials` must be a **file**, not a directory):
+   - Create an access key in **IAM -> Users -> `uacrf-discovery-ro` -> Security credentials**, store it in a regular INI **file** (`chmod 600 ~/.aws/credentials`):
      ```ini
      [uacrf-ro]
      aws_access_key_id = <YOUR_READONLY_ACCESS_KEY_ID>
      aws_secret_access_key = <YOUR_READONLY_SECRET_ACCESS_KEY>
      region = us-west-2
      ```
-   - Verify outside the repo with AWS CLI (or Dockerized `amazon/aws-cli`):
-     ```bash
-     AWS_PROFILE=uacrf-ro aws sts get-caller-identity
-     ```
-4. **Optional Sample Sandbox Resource:** Create a tiny S3 bucket (`uacrf-sandbox-assets-...`) or SQS queue so inventory & CloudWatch metrics show workloads right away.
+   - Verify with `AWS_PROFILE=uacrf-ro aws sts get-caller-identity`.
+
+4. **Optional Sample Sandbox Resource:** Create a tiny S3 bucket (`uacrf-sandbox-assets-...`) or SQS queue so inventory & CloudWatch metrics show workloads immediately.
 
 #### Option B: CLI / Docker `aws-cli` or Terraform (STS `AssumeRole` Pattern)
 - Automated script (provisions the `uacrf-discovery-ro` IAM Role + Resource Explorer aggregator index):
@@ -245,11 +198,13 @@ Then flip the tenant live-mode toggle ON in UX01 (`/recover`) or via `POST /v1/r
 ### 4.3 Microsoft Azure — GUI Console & CLI Entra Setup (`Verified Live` for `S03`)
 
 #### Option A: Azure Portal GUI Steps
+
 1. **Register Resource Providers & Pick Subscription:** In **Azure Portal -> Subscriptions**, copy your **Subscription ID**, open **Settings -> Resource providers**, and register `Microsoft.ResourceGraph` and `Microsoft.Insights`.
-2. **Create Read-Only Service Principal (`uacrf-discovery-ro`):** Go to **Microsoft Entra ID -> App registrations -> + New registration** (`uacrf-discovery-ro`), copy the **Application (client) ID** and **Directory (tenant) ID**, and under **Certificates & secrets** create a **Client secret** (or configure federated OIDC). Save it outside the repo (`~/.config/azure/uacrf-azure-sandbox.json`, `chmod 600`) with keys `{"tenantId":"...","clientId":"...","clientSecret":"..."}`.
-3. **Assign Read-Only RBAC Roles:** In **Subscriptions -> Access control (IAM) -> + Add role assignment**, grant ONLY:
-   - `Reader`
-   - `Monitoring Reader`
+
+2. **Create Read-Only Service Principal (`uacrf-discovery-ro`):** Go to **Microsoft Entra ID -> App registrations -> + New registration**, copy the **Application (client) ID** and **Directory (tenant) ID**, create a **Client secret**, and save outside the repo (`~/.config/azure/uacrf-azure-sandbox.json`, `chmod 600`).
+
+3. **Assign Read-Only RBAC Roles:** In **Subscriptions -> Access control (IAM) -> + Add role assignment**, grant ONLY `Reader` and `Monitoring Reader`.
+
 4. **Optional Sample Sandbox Resource:** Create a tiny resource group (`uacrf-sandbox-rg`) and Standard LRS Storage Account or Virtual Network so Resource Graph & Monitor return live resources.
 
 #### Option B: CLI / Docker `az` or Terraform
@@ -296,35 +251,38 @@ Then flip the tenant live-mode toggle ON in UX01 (`/recover`) or via `POST /v1/r
 > **Why OCI takes a few extra steps:** Newer OCI tenancies use **OCI Identity Domains**, so **Users** and **Groups** are nested inside **Domains -> Default domain** (only **Dynamic Groups** appear at the top level of *Identity & Security*), and local UACRF polling uses an asymmetric RSA API signing key stored in a plain-text `~/.oci/config` file rather than a single JSON download.
 
 #### Option A: OCI Console Web GUI (Step-by-Step)
+
 1. **Collect Tenancy OCID, Compartment OCID & Home Region:**
-   - Open **OCI Console -> Governance & Administration -> Tenancy details**. Copy your **Tenancy OCID** (`ocid1.tenancy.oc1..aaaa...`) and note your **Home Region identifier** (for example `us-ashburn-1`, `us-phoenix-1`, or `us-sanjose-1` — not just the display city name).
+   - Open **OCI Console -> Governance & Administration -> Tenancy details**. Copy your **Tenancy OCID** (`ocid1.tenancy.oc1..aaaa...`) and note your **Home Region identifier** (e.g., `us-ashburn-1`, `us-phoenix-1`, `us-sanjose-1`).
    - Open **Identity & Security -> Compartments** to copy your sandbox **Compartment OCID** (or use the root Tenancy OCID to scan the whole tenancy).
+
 2. **Create BOTH a Read-Only Group AND a Dedicated Service User (`uacrf-discovery-ro`):**
-   - Policy statements target a **Group**, while API signing keys live on a **User** inside that Group (create a dedicated read-only user rather than generating keys on your Tenancy Admin account).
+   - Policy statements target a **Group**, while API signing keys live on a **User** inside that Group (never generate keys on your Tenancy Admin account).
    - **If you only see Dynamic Groups under *Identity & Security*:** Open **Identity & Security -> Domains -> Default domain** (on older non-domain tenancies, *Groups* and *Users* appear directly under *Identity & Security*):
      1. Go to **Groups -> Create group**: enter name `uacrf-discovery-ro` and click **Create**.
-     2. Go to **Users -> Create user**: enter `uacrf-discovery-ro` for First/Last/Username (provide a service email if your domain form requires one), assign it to the `uacrf-discovery-ro` group, and click **Create**.
-   - *(Dynamic Groups are only needed later if deploying UACRF inside OCI Compute/OKE using Instance Principals — skip them for local API-key polling.)*
+     2. Go to **Users -> Create user**: enter `uacrf-discovery-ro` for First/Last/Username (provide a service email if required), assign it to the `uacrf-discovery-ro` group, and click **Create**.
+   - *(Dynamic Groups are only needed later if deploying UACRF inside OCI Compute/OKE using Instance Principals—skip them for local API-key polling.)*
+
 3. **Create the Read-Only IAM Policy at the Root Compartment:**
    - Go to **Identity & Security -> Policies**, verify the left-hand Compartment filter is set to your **root compartment** (required for `in tenancy` rules), and click **Create Policy**.
-   - Set **Name:** `uacrf-discovery-ro-policy`
-   - Click **Show manual editor** and paste these three read-only statements (never attach `use` or `manage` permissions per `NFR-SEC-003`):
+   - Set **Name:** `uacrf-discovery-ro-policy`, click **Show manual editor**, and paste these three read-only statements (never attach `use` or `manage` permissions per `NFR-SEC-003`):
      ```text
      Allow group uacrf-discovery-ro to inspect all-resources in tenancy
      Allow group uacrf-discovery-ro to read metrics in tenancy
      Allow group uacrf-discovery-ro to read audit-events in tenancy
      ```
-   - *(Note: If your `uacrf-discovery-ro` group was created inside a non-default Identity Domain, qualify the group name as `Allow group '<DomainName>'/'uacrf-discovery-ro' to ...`; in `Default` domain, OCI Console also accepts `'Default'/'uacrf-discovery-ro'`.)*
+   - *(Note: If your group lives in a non-default Identity Domain, qualify it as `Allow group '<DomainName>'/'uacrf-discovery-ro' to ...`.)*
+
 4. **Generate the API Signing Key & Save Plain-Text `~/.oci/config` Outside the Repo:**
    - Open **Identity & Security -> Domains -> Default domain -> Users -> `uacrf-discovery-ro`** -> **API keys** -> **Add API key** -> **Generate API key pair**:
-     1. Click **Download private key** (`.pem`) and move it outside the repo into `~/.oci/` with restricted permissions:
+     1. Click **Download private key** (`.pem`) and move it into `~/.oci/` with `chmod 600`:
         ```bash
         mkdir -p ~/.oci
         mv ~/Downloads/*.pem ~/.oci/uacrf_ro_api_key.pem
         chmod 600 ~/.oci/uacrf_ro_api_key.pem
         ```
-     2. Click **Add** inside the modal (important — closing before clicking **Add** discards the public key registration on the user).
-     3. From the **Configuration File Preview** modal, copy the `user`, `fingerprint`, `tenancy`, and `region` values, and save a **plain-text** file named **exactly `~/.oci/config`** (no `.txt` or `.rtf` extension):
+     2. Click **Add** inside the modal (closing before clicking **Add** discards the public key registration).
+     3. From **Configuration File Preview**, save a **plain-text** file named **exactly `~/.oci/config`** (avoid macOS TextEdit `.rtf` files):
         ```bash
         cat <<'EOF' > ~/.oci/config
         [DEFAULT]
@@ -336,10 +294,10 @@ Then flip the tenant live-mode toggle ON in UX01 (`/recover`) or via `POST /v1/r
         EOF
         chmod 600 ~/.oci/config
         ```
-   - **macOS TextEdit pitfall:** TextEdit defaults to Rich Text (`config.rtf`), which causes config parsing to fail. Either write `~/.oci/config` via `cat <<'EOF' > ~/.oci/config` above, or in TextEdit use **Format -> Make Plain Text** (`Shift+Cmd+T`) and save without an extension (`file ~/.oci/config` should report `ASCII text`).
-   - **Key format note:** UACRF's `OciRequestSignerSupport` accepts unencrypted **PKCS#8** and **PKCS#1** RSA `.pem` keys and automatically strips trailing metadata lines appended by OCI Console (such as `OCI_API_KEY` after `-----END PRIVATE KEY-----`). Encrypted keys with passphrases are not supported directly.
+   - **Key format note:** UACRF's `OciRequestSignerSupport` accepts unencrypted **PKCS#8** and **PKCS#1** RSA `.pem` keys and automatically strips trailing `OCI_API_KEY` lines.
+
 5. **Optional Sample Sandbox Resource (for Monitoring Metrics):**
-   - Even on an empty tenancy, Resource Search and Audit immediately return IAM/Policy inventory and Identity Control Plane audit events (`logs > 0`, `metrics = 0`). To see live OCI **Monitoring metrics** as well, create one tiny Object Storage bucket (`uacrf-sandbox-assets`) or Compute/VCN resource in your configured `region`.
+   - Even on an empty tenancy, Resource Search and Audit immediately return IAM/Policy inventory and Identity Control Plane audit events (`logs > 0`, `metrics = 0`). Create one tiny Object Storage bucket (`uacrf-sandbox-assets`) or Compute/VCN resource in your `region` to see live Monitoring metrics too.
 
 #### Common OCI Setup Troubleshooting
 - **"No Group option under Identity & Security":** Your tenancy uses OCI Identity Domains — look inside **Identity & Security -> Domains -> Default domain -> Groups** (and **Users**).

@@ -3,6 +3,8 @@
 > **Purpose:** Step-by-step execution runbook for everything outside the local repository build — provisioning target multi-cloud infrastructure, activating live customer cloud/AI/webhook credentials, validating cluster-scale SLAs and continuity drills, enabling controlled live cloud recovery, and executing Phase E4 organizational & regulatory certifications.
 >
 > **Prerequisite Baseline:** All `103/103` functional requirements (`FR-*`), UI screens (`UX01` `27` routes), `17` Maven child modules (`18` reactor artifacts including parent POM), Playwright WCAG 2.2 AA automated suite, local concurrent performance smoke gate, clean-database restore drill, and SSDF CI security gates are implemented in code (`docs/traceability/REQUIREMENTS_TRACEABILITY_MATRIX.md`).
+>
+> **Phases:** [1. Cloud Infra & IAM](#phase-1-multi-cloud-infrastructure-kms--identity-provisioning-infraterraform) · [2. Live Credentials](#phase-2-service-credential--feature-activation-s03-s04-s09-s14) · [3. Cluster, Load & PITR](#phase-3-kubernetes-cluster-deployment-performance-k6--continuity-pitr) · [4. Live Recovery Cutover](#phase-4-controlled-cutover-to-live-cloud-recovery-s10--s11) · [5. Org & Audits (`E4`)](#phase-5-organizational-onboarding--external-phase-e4-certifications)
 
 ---
 
@@ -198,16 +200,18 @@ Live cloud mutation (`AWS`, `GCP`, `Azure`, `OCI`, `Kubernetes`) is double-gated
 
 1. **Provision Separate Least-Privilege Action Identities (`NFR-SEC-003`):**
    Create dedicated execution accounts/roles scoped **only** to allowlisted non-critical sandbox/staging targets first, separate from `S03` discovery identities (`AwsLiveRecoveryGateway`, `GcpLiveRecoveryGateway`, `AzureLiveRecoveryGateway`, `OciLiveRecoveryGateway`).
+
 2. **Configure `S11` Recovery Environment Variables (`services/recovery-service/src/main/resources/application.yml`):**
-   - Master server switch: `UACRF_RECOVERY_LIVE_ENABLED=true`
-   - Provider-specific switches & separate execution credentials:
-     - **GCP:** `UACRF_RECOVERY_GCP_ENABLED=true`, `UACRF_RECOVERY_GCP_PROJECT`, `UACRF_RECOVERY_GCP_REGION`, `UACRF_RECOVERY_GCP_ZONE`, `UACRF_RECOVERY_GCP_CREDENTIALS_FILE` (or workload token)
-     - **AWS:** `UACRF_RECOVERY_AWS_ENABLED=true`, `UACRF_RECOVERY_AWS_REGION`, `UACRF_RECOVERY_AWS_ECS_CLUSTER`, dedicated `UACRF_RECOVERY_AWS_*` credentials
-     - **Azure:** `UACRF_RECOVERY_AZURE_ENABLED=true`, `UACRF_RECOVERY_AZURE_SUB`, `UACRF_RECOVERY_AZURE_RG`, dedicated `UACRF_RECOVERY_AZURE_*` credentials
-     - **OCI:** `UACRF_RECOVERY_OCI_ENABLED=true`, `UACRF_RECOVERY_OCI_REGION`, `UACRF_RECOVERY_OCI_TENANCY`, `UACRF_RECOVERY_OCI_LB_OCID`, dedicated `UACRF_RECOVERY_OCI_*` credentials
-     - **Kubernetes:** `UACRF_RECOVERY_K8S_ENABLED=true`, `UACRF_RECOVERY_K8S_API_URL`, `UACRF_RECOVERY_K8S_NAMESPACE`, service account token
+   - **Master switch:** `UACRF_RECOVERY_LIVE_ENABLED=true`
+   - **GCP:** `UACRF_RECOVERY_GCP_ENABLED=true`, `UACRF_RECOVERY_GCP_PROJECT`, `UACRF_RECOVERY_GCP_REGION`, `UACRF_RECOVERY_GCP_ZONE`, `UACRF_RECOVERY_GCP_CREDENTIALS_FILE`
+   - **AWS:** `UACRF_RECOVERY_AWS_ENABLED=true`, `UACRF_RECOVERY_AWS_REGION`, `UACRF_RECOVERY_AWS_ECS_CLUSTER`, dedicated `UACRF_RECOVERY_AWS_*` credentials
+   - **Azure:** `UACRF_RECOVERY_AZURE_ENABLED=true`, `UACRF_RECOVERY_AZURE_SUB`, `UACRF_RECOVERY_AZURE_RG`, dedicated `UACRF_RECOVERY_AZURE_*` credentials
+   - **OCI:** `UACRF_RECOVERY_OCI_ENABLED=true`, `UACRF_RECOVERY_OCI_REGION`, `UACRF_RECOVERY_OCI_TENANCY`, `UACRF_RECOVERY_OCI_LB_OCID`, dedicated `UACRF_RECOVERY_OCI_*` credentials
+   - **Kubernetes:** `UACRF_RECOVERY_K8S_ENABLED=true`, `UACRF_RECOVERY_K8S_API_URL`, `UACRF_RECOVERY_K8S_NAMESPACE`, service account token
+
 3. **Enable Per-Tenant Live Mode Explicitly:**
    Even when `UACRF_RECOVERY_LIVE_ENABLED=true` is set, execution stays simulated until explicitly activated per tenant via `POST /v1/recovery/live-mode` (verified alongside `GET /v1/recovery/kill-switch`).
+
 4. **Execute Staging Game-Day Scenarios (`F01–F14`):**
    - Run `F01` (compute scale/restart), `F02` (zone impairment), `F05` (canary rollback), `F07` (permission denial -> safe `UNKNOWN`), `F08` (telemetry loss -> policy block), `F12` (approval expiry / break-glass audit), `F13` (multi-region failover), and `F14` (backup restore) in customer pre-production.
    - Confirm `P3` single-use authorization enforcement (`SELF_APPROVAL_FORBIDDEN`, `TARGET_SUBSTITUTION_FORBIDDEN`) and automatic `Temporal` saga `compensate()` rollback on synthetic `P6` validation failure before enabling any production tenant live mode.
@@ -219,24 +223,30 @@ Live cloud mutation (`AWS`, `GCP`, `Azure`, `OCI`, `Kubernetes`) is double-gated
 The remaining non-software work (`NFR-OPS-002`, external `Phase E4` audits) requires corporate governance execution using UACRF's generated compliance artifacts:
 
 1. **Staff Accountable Owners & Support Desk (`NFR-OPS-002`):**
-   - Appoint named corporate employees to every role in [`docs/compliance/OPERATIONAL_OWNERSHIP_CHARTER.md`](../compliance/OPERATIONAL_OWNERSHIP_CHARTER.md) (`Product Owner`, `Engineering Owner`, `Operational / SRE Owner`, `Security Owner`, `Customer Support Lead`, `Documentation & Compliance Lead`).
+   - Appoint named corporate employees to every role in [`OPERATIONAL_OWNERSHIP_CHARTER.md`](../compliance/OPERATIONAL_OWNERSHIP_CHARTER.md) (`Product Owner`, `Engineering Owner`, `Operational / SRE Owner`, `Security Owner`, `Customer Support Lead`, `Documentation & Compliance Lead`).
    - Establish staffed 24x7 P0/P1 on-call rotation (15-min P0 security/SRE escalation SLA) and funded operational support budget.
+
 2. **Integrate Enterprise Commercial & Billing Systems (`FR-PRD-*`):**
    - Configure scheduled retrieval from `GET /v1/reporting/erp-export?tenantId=...&environmentId=...&format=csv` (or `format=json`) into corporate ERP/GL billing workflows.
    - Onboard active customer engagements and 6-role RACI accountability checklists in `/settings/admin-suite`.
+
 3. **Complete Accessibility Human Assistive Audit (`NFR-ACC-001`):**
    - Complement automated `@axe-core/playwright` (`29/29` passing in `infra/e2e`) with manual **NVDA** (Windows) and **JAWS / VoiceOver** screen-reader walkthroughs across all `27` routes, documenting sign-off in the compliance dossier.
+
 4. **Generate External Auditor Packages (`S14`, `OSCAL`, `SOC 2`):**
    - Export OSCAL 1.1.2 System Security Plan JSON via `GET /v1/reporting/oscal-ssp` (or `/settings/admin-suite/oscal-ssp` in `UX01`).
    - Run `bash infra/scripts/collect-soc2-evidence.sh` after each production release / quarterly audit checkpoint to bundle signed SHA-256 manifests (`MANIFEST.sha256`), `policies/baseline.rego`, `contracts/neo4j/ontology_catalog.json`, `contracts/traceability/requirements_traceability.json`, PITR script & receipts, and JUnit XML results.
    - Issue time-bound, watermarked external auditor portals under `/assurance` (`POST /v1/assurance-rooms`).
-5. **Execute External `Phase E4` Accredited Audits:**
-   - **NIST SSDF / SLSA (`REG-SSDF`):** Enforce branch protection reviews & hardware signing keys on `main`.
-   - **Hardware FIPS 140-3 & FedRAMP (`REG-FEDRAMP`):** Validate cloud HSM/CMK FIPS 140-3 module certificates, attach the OSCAL 1.1.2 SSP, and engage an accredited **3PAO** for Readiness Assessment Report (RAR) & agency sponsorship.
-   - **SOC 2 Type I & Type II (`REG-SOC2`):** Complete CPA Type I readiness check, followed by the `3`–`12` month Type II operating-effectiveness observation window using automated `collect-soc2-evidence.sh` bundles + `S14` Assurance Rooms.
-   - **ISO/IEC 27001 / 22301 / 42001 (`REG-ISO27001`, `REG-ISO22301`, `REG-ISO42001`):** Adopt formal ISMS, BCMS, and AI Management System policies, complete management review & internal audit, then pass accredited registrar Stage 1 & Stage 2 audits.
-   - **Sector Attestations:**
-     - **PCI DSS v4.0 (`REG-PCI`):** Scoped **QSA** CDE boundary assessment & Attestation of Compliance (AOC).
-     - **HIPAA / HITECH (`REG-HIPAA`):** Execute Business Associate Agreements (**BAA**) and optional HITRUST CSF assessment.
-     - **EU DORA / NIS2 & UK PRA / FCA (`REG-DORA`, `REG-NIS2`, `REG-PRA`):** Export ICT dependency registers, scenario-test reports, and P5 path-independence dossiers for board attestation and supervisory filing.
-     - **GDPR / ISO 27701 & EU AI Act (`REG-GDPR`, `REG-NIST-AI`):** Counsel sign-off on DPA/ROPA records and AI conformity assessment documentation.
+
+### 5.1 Accredited `Phase E4` Audit Checklist
+
+| Mandate Coverage | Primary Technical Inputs From UACRF | Required Organizational / Assessor Action |
+|---|---|---|
+| **NIST SSDF / SLSA (`REG-SSDF`)** | CodeQL, Gitleaks, Trivy, CycloneDX SBOM, Cosign CI gates | Enforce branch protection reviews & hardware signing keys on `main` |
+| **FIPS 140-3 & FedRAMP (`REG-FEDRAMP`)** | OSCAL 1.1.2 SSP export, `FipsCryptoProfile`, RLS/mTLS Helm | Validate cloud HSM/CMK FIPS certificates & engage accredited **3PAO** for RAR/sponsorship |
+| **SOC 2 Type I & Type II (`REG-SOC2`)** | `collect-soc2-evidence.sh` manifests + `S14` Assurance Rooms | CPA Type I readiness check followed by `3`–`12` month Type II observation window |
+| **ISO/IEC 27001 / 22301 / 42001** | WORM Object Lock digests, 9-domain proofs, AI safeguards | Formal ISMS/BCMS/AIMS policies, management review, internal audit & registrar Stage 1/2 |
+| **PCI DSS v4.0 (`REG-PCI`)** | Pre-storage PAN redaction, CDE isolation, WORM audit trail | Scoped **QSA** CDE boundary assessment & Attestation of Compliance (AOC) |
+| **HIPAA / HITECH (`REG-HIPAA`)** | Pre-storage PHI redaction, Healthcare sector profile | Execute Business Associate Agreements (**BAA**) & optional HITRUST CSF review |
+| **EU DORA / NIS2 & UK PRA / FCA** | ICT dependency registers, scenario tests, P5 independence dossiers | Board impact-tolerance sign-off & supervisory submission |
+| **GDPR / ISO 27701 & EU AI Act** | Pre-storage PII redaction, Critic dissent logs, Model Cards | Legal counsel DPA/ROPA sign-off & AI conformity assessment dossier |
