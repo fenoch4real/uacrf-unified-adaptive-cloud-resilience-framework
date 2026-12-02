@@ -56,19 +56,30 @@ public class PolicyAuthorityService {
         return repository.listProposals(tenantId, environmentId);
     }
 
+    public PolicyEvaluator.OpaStatus getOpaStatus() {
+        return policyEvaluator.status();
+    }
+
     public List<IssuedAuthorizationDto> listAuthorizations(UUID tenantId, UUID environmentId) {
         return repository.listAuthorizations(tenantId, environmentId);
     }
 
     @Transactional
     public ProposalDto createProposal(UUID actorId, CreateProposalRequest req) {
-        var verdict = policyEvaluator.evaluate(
-                req.environmentKind(), req.evidenceQualification(),
-                req.reversible(), req.blastRadiusCount(), true
-        );
+        var verdict = policyEvaluator.evaluate(new PolicyEvaluator.PolicyEvaluationRequest(
+                req.tenantId(),
+                req.environmentKind(),
+                req.evidenceQualification(),
+                req.resolvedGraphReconciliationStatus(),
+                req.reversible(),
+                req.blastRadiusCount(),
+                req.resolvedRunbookCertified(),
+                req.sectorMaxBlastRadius(),
+                req.resolvedRequireDistinctApproval()
+        ));
         if ("DENY".equals(verdict.outcome())) {
             throw new PolicyDomainException(HttpStatus.UNPROCESSABLE_ENTITY, "POLICY_DENIED",
-                    "OPA baseline policy denied recovery action: " + verdict.reasons());
+                    "OPA policy denied recovery action (" + verdict.evaluationEngine() + "): " + verdict.reasons());
         }
 
         ProposalDto dto = new ProposalDto(
@@ -77,7 +88,8 @@ public class PolicyAuthorityService {
                 req.blastRadiusCount(), actorId, req.proposerName(), null, null,
                 "PREAUTHORIZED".equals(verdict.outcome()) ? "APPROVED" : "PENDING_APPROVAL",
                 verdict.outcome(), verdict.reasons(), req.graphRevision(), req.subgraphDigest(),
-                req.evidenceQualification(), req.rationale(), Instant.now()
+                req.evidenceQualification(), req.rationale(), Instant.now(),
+                verdict.evaluationEngine(), verdict.policyVersion(), verdict.inputDigest()
         );
         repository.insertProposal(dto);
         repository.insertOutbox(req.tenantId(), req.environmentId(), "policy.proposal.created",

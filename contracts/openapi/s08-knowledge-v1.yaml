@@ -17,3 +17,9 @@ paths:
     post: { summary: Run experiment with automatic SLO abort trigger, responses: { '200': { description: COMPLETED or ABORTED_BY_GUARDRAIL } } }
   /v1/quantitative/benchmarks:
     get: { summary: Run Paper Section 10.5 shadow state & ablation benchmark suite, responses: { '200': { description: PaperBenchmarkReport } } }
+  /v1/adaptations:
+    get: { summary: List closed-loop Learn->Adapt proposals tied to learning items, responses: { '200': { description: Adaptation proposals } } }
+  /v1/adaptations/propose:
+    post: { summary: Propose owner-assigned adaptation (POLICY_THRESHOLD, RUNBOOK, FAULT_DRILL), responses: { '201': { description: Proposed adaptation } } }
+  /v1/adaptations/{proposalId}/decision:
+    post: { summary: Approve or reject adaptation proposal enforcing separation of duties, responses: { '200': { description: Decided proposal }, '403': { description: SELF_APPROVAL_FORBIDDEN } } }

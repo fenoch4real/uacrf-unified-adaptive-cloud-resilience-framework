@@ -17,6 +17,55 @@
         </div>
     </div>
 
+    <div class="uacrf-card mb-4">
+        <div class="d-flex justify-content-between align-items-start flex-wrap gap-2 mb-3">
+            <div>
+                <h2 class="h5 fw-bold mb-1">Critical Sector Profile &amp; Governed Autonomy Ceiling (NJBEI Table 7 &amp; 8)</h2>
+                <p class="small text-secondary mb-0">Bind your tenant environment to a sector compliance baseline, governed-autonomy ceiling (Levels 0–4), and mandatory dual-approval guardrail.</p>
+            </div>
+            <span class="uacrf-pill uacrf-pill-info"
+                  th:text="${sectorProfile['sectorCode'] != null} ? (${sectorProfile['displayName']} + ' · Level ' + ${sectorProfile['maxAutonomyLevel']}) : 'GENERAL_ENTERPRISE · Level 3'"></span>
+        </div>
+
+        <form th:action="@{/settings/admin-suite/sector-profile}" method="post" class="row g-2 align-items-end mb-3">
+            <div class="col-md-5">
+                <label for="sectorCodeSelect" class="form-label small fw-semibold mb-1">Target Critical Sector</label>
+                <select id="sectorCodeSelect" name="sectorCode" class="form-select form-select-sm">
+                    <option th:if="${#lists.isEmpty(sectorTemplates)}" value="FINANCIAL_SERVICES">Financial Services (DORA / PCI / SOC 2)</option>
+                    <option th:each="t : ${sectorTemplates}"
+                            th:value="${t['sectorCode']}"
+                            th:selected="${sectorProfile['sectorCode'] == t['sectorCode']}"
+                            th:text="${t['displayName'] + ' (Max Level ' + t['maxAutonomyLevel'] + ')'}"></option>
+                </select>
+            </div>
+            <div class="col-md-3">
+                <label for="autonomyCeilingSelect" class="form-label small fw-semibold mb-1">Autonomy Ceiling</label>
+                <select id="autonomyCeilingSelect" name="maxAutonomyLevel" class="form-select form-select-sm">
+                    <option value="0" th:selected="${sectorProfile['maxAutonomyLevel'] == 0}">0 - Observe Only</option>
+                    <option value="1" th:selected="${sectorProfile['maxAutonomyLevel'] == 1}">1 - Recommend</option>
+                    <option value="2" th:selected="${sectorProfile['maxAutonomyLevel'] == 2}">2 - Reversible Auto (Human Boundary)</option>
+                    <option value="3" th:selected="${sectorProfile['maxAutonomyLevel'] == 3 or sectorProfile['maxAutonomyLevel'] == null}">3 - Approval-Gated Auto</option>
+                    <option value="4" th:selected="${sectorProfile['maxAutonomyLevel'] == 4}">4 - Bounded Policy Envelope</option>
+                </select>
+            </div>
+            <div class="col-md-2">
+                <div class="form-check mb-1">
+                    <input class="form-check-input" type="checkbox" id="sectorDualApproval" name="requiresDualApproval" value="true"
+                           th:checked="${sectorProfile['requiresDualApproval'] == null or sectorProfile['requiresDualApproval']}">
+                    <label class="form-check-label small fw-semibold" for="sectorDualApproval">Dual Approval</label>
+                </div>
+            </div>
+            <div class="col-md-2 d-grid">
+                <button type="submit" class="btn btn-sm btn-primary">Save Sector Profile</button>
+            </div>
+        </form>
+
+        <div class="small text-secondary" th:if="${sectorProfile['recommendedFrameworks'] != null}">
+            <strong>Mapped Sector Baseline Crosswalks:</strong>
+            <span class="font-monospace" th:text="${#strings.listJoin(sectorProfile['recommendedFrameworks'], ', ')}"></span>
+        </div>
+    </div>
+
     <div class="row g-4 mb-4">
         <div class="col-lg-6">
             <div class="uacrf-card h-100">

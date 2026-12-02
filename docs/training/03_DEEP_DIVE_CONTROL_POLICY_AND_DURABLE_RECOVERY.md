@@ -7,6 +7,7 @@
 ## 1. End-to-End Safety Chain
 
 ```mermaid
+%%{init: {'theme': 'base', 'themeVariables': {'background': '#ffffff', 'primaryColor': '#ecfdf5', 'primaryTextColor': '#0f172a', 'primaryBorderColor': '#059669', 'lineColor': '#64748b', 'secondaryColor': '#eff6ff', 'secondaryBorderColor': '#2563eb', 'tertiaryColor': '#f8fafc', 'tertiaryBorderColor': '#cbd5e1', 'clusterBkg': '#f8fafc', 'clusterBorder': '#cbd5e1', 'edgeLabelBackground': '#ffffff', 'actorBkg': '#eff6ff', 'actorBorder': '#2563eb', 'actorTextColor': '#0f172a', 'signalColor': '#334155', 'signalTextColor': '#0f172a', 'noteBkgColor': '#fffbeb', 'noteBorderColor': '#d97706', 'noteTextColor': '#78350f'}}}%%
 flowchart LR
     S05["S05 Core Rules\nNORMAL..CRITICAL or UNKNOWN"] --> S07["S07 Assessments\nP5 9-Axis Path Check +\nP1 RS256 DecisionEnvelope"]
     S07 --> S10["S10 Policy & Authority\nOPA Rego + P2 Graph Delta +\n2-Person Approval -> P3 Token"]
@@ -61,11 +62,12 @@ Weeks or years later, calling `/v1/decision-replays` re-runs the exact determini
 
 Suppose someone proposes restarting a fleet or shifting 40% of traffic during an incident. `S10` acts like a strict airport security checkpoint:
 
-1. **OPA Rego Decision (`PolicyEvaluator`):** Evaluates `./policies` Rego policy rules and produces one of four verdicts:
-   - `DENY` (blocked completely)
+1. **OPA Rego Decision (`PolicyEvaluator`):** Evaluates `./policies/baseline.rego` (supporting `sectorMaxBlastRadius`, `graphReconciliationStatus`, `runbookCertified`, and `requireDistinctApproval`) and produces one of four verdicts:
+   - `DENY` (blocked completely — including `OPA_UNAVAILABLE_FAIL_CLOSED` when `uacrf.policy.opa.strict-fail-closed=true` in Helm prod)
    - `RECOMMEND` (advice only, no execution)
    - `APPROVAL_REQUIRED` (needs human sign-off)
    - `PREAUTHORIZED` (pre-approved narrow guardrail)
+   Every decision records `evaluation_engine`, `policy_version`, and SHA-256 `decision_input_digest` (`V4__opa_decision_audit.sql`), while runtime posture is queryable via `GET /v1/policy/status`.
 2. **Two-Person Sign-Off (`PolicyAuthorityService`):** The requester **cannot** approve their own recovery proposal (`SELF_APPROVAL_FORBIDDEN`). A distinct authorized human must approve.
 3. **Break-Glass Emergency Path (`BreakGlassService`):** During a true disaster when approvers are unreachable, break-glass grants require **MFA step-up**, strictly bound expiry (`TTL <= 120m`), and lock the record into mandatory post-incident audit review (`policy.break_glass_grant`).
 4. **Material Graph Delta Check (`MaterialGraphDeltaClassifier` — Patent 2):** Right before minting the execution token, `S10` checks whether Neo4j's `graphRevision` changed since approval:

@@ -3,6 +3,7 @@
 ## 1. Ingestion, Qualification & Graph Projection Architecture
 
 ```mermaid
+%%{init: {'theme': 'base', 'themeVariables': {'background': '#ffffff', 'primaryColor': '#ecfdf5', 'primaryTextColor': '#0f172a', 'primaryBorderColor': '#059669', 'lineColor': '#64748b', 'secondaryColor': '#eff6ff', 'secondaryBorderColor': '#2563eb', 'tertiaryColor': '#f8fafc', 'tertiaryBorderColor': '#cbd5e1', 'clusterBkg': '#f8fafc', 'clusterBorder': '#cbd5e1', 'edgeLabelBackground': '#ffffff', 'actorBkg': '#eff6ff', 'actorBorder': '#2563eb', 'actorTextColor': '#0f172a', 'signalColor': '#334155', 'signalTextColor': '#0f172a', 'noteBkgColor': '#fffbeb', 'noteBorderColor': '#d97706', 'noteTextColor': '#78350f'}}}%%
 flowchart LR
     Clouds["GCP / AWS / Azure / OCI / OTel / SAMPLE_LOCAL"] --> S03["S03 Discovery & Adapter SPI (:8084)"]
     S03 -->|"Normalized Observations + Edges"| S04["S04 Evidence Qualification (:8085)"]
@@ -19,6 +20,7 @@ flowchart LR
 ## 2. Evidence Qualification & No-Synthetic-Fallback Sequence Diagram
 
 ```mermaid
+%%{init: {'theme': 'base', 'themeVariables': {'background': '#ffffff', 'primaryColor': '#ecfdf5', 'primaryTextColor': '#0f172a', 'primaryBorderColor': '#059669', 'lineColor': '#64748b', 'secondaryColor': '#eff6ff', 'secondaryBorderColor': '#2563eb', 'tertiaryColor': '#f8fafc', 'tertiaryBorderColor': '#cbd5e1', 'clusterBkg': '#f8fafc', 'clusterBorder': '#cbd5e1', 'edgeLabelBackground': '#ffffff', 'actorBkg': '#eff6ff', 'actorBorder': '#2563eb', 'actorTextColor': '#0f172a', 'signalColor': '#334155', 'signalTextColor': '#0f172a', 'noteBkgColor': '#fffbeb', 'noteBorderColor': '#d97706', 'noteTextColor': '#78350f'}}}%%
 sequenceDiagram
     actor Owner as Service Owner
     participant UX as UX01 Evidence Hub
@@ -45,6 +47,7 @@ sequenceDiagram
 ## 3. Dependency & AI Lineage Inspection Activity Diagram
 
 ```mermaid
+%%{init: {'theme': 'base', 'themeVariables': {'background': '#ffffff', 'primaryColor': '#ecfdf5', 'primaryTextColor': '#0f172a', 'primaryBorderColor': '#059669', 'lineColor': '#64748b', 'secondaryColor': '#eff6ff', 'secondaryBorderColor': '#2563eb', 'tertiaryColor': '#f8fafc', 'tertiaryBorderColor': '#cbd5e1', 'clusterBkg': '#f8fafc', 'clusterBorder': '#cbd5e1', 'edgeLabelBackground': '#ffffff', 'actorBkg': '#eff6ff', 'actorBorder': '#2563eb', 'actorTextColor': '#0f172a', 'signalColor': '#334155', 'signalTextColor': '#0f172a', 'noteBkgColor': '#fffbeb', 'noteBorderColor': '#d97706', 'noteTextColor': '#78350f'}}}%%
 flowchart TD
     Start([Open Dependencies or AI Dependencies View]) --> Query["S06 Bounded Traversal (depth 1..3)"]
     Query --> CheckUncertain{"Show uncertain links?"}
@@ -62,6 +65,7 @@ flowchart TD
 ## 4. Local & Target Deployment View (Milestone 2 Addition)
 
 ```mermaid
+%%{init: {'theme': 'base', 'themeVariables': {'background': '#ffffff', 'primaryColor': '#ecfdf5', 'primaryTextColor': '#0f172a', 'primaryBorderColor': '#059669', 'lineColor': '#64748b', 'secondaryColor': '#eff6ff', 'secondaryBorderColor': '#2563eb', 'tertiaryColor': '#f8fafc', 'tertiaryBorderColor': '#cbd5e1', 'clusterBkg': '#f8fafc', 'clusterBorder': '#cbd5e1', 'edgeLabelBackground': '#ffffff', 'actorBkg': '#eff6ff', 'actorBorder': '#2563eb', 'actorTextColor': '#0f172a', 'signalColor': '#334155', 'signalTextColor': '#0f172a', 'noteBkgColor': '#fffbeb', 'noteBorderColor': '#d97706', 'noteTextColor': '#78350f'}}}%%
 flowchart TB
     subgraph DockerHost["Docker Compose / Kubernetes Namespace"]
         UX01["UX01 (:8081)"] --> EDGE01["EDGE01 (:8080)"]

@@ -29,7 +29,8 @@ public class PolicyRepository {
                        summary_title, target_version, reversible, blast_radius_count,
                        proposer_id, proposer_name, approver_id, approver_name, approval_status,
                        policy_outcome, policy_reasons_json::text AS policy_reasons_json,
-                       graph_revision, subgraph_digest, evidence_qualification, rationale, updated_at
+                       graph_revision, subgraph_digest, evidence_qualification, rationale, updated_at,
+                       evaluation_engine, policy_version, decision_input_digest
                 FROM policy.recovery_proposal
                 WHERE tenant_id = ? AND environment_id = ?
                 ORDER BY updated_at DESC
@@ -42,7 +43,8 @@ public class PolicyRepository {
                        summary_title, target_version, reversible, blast_radius_count,
                        proposer_id, proposer_name, approver_id, approver_name, approval_status,
                        policy_outcome, policy_reasons_json::text AS policy_reasons_json,
-                       graph_revision, subgraph_digest, evidence_qualification, rationale, updated_at
+                       graph_revision, subgraph_digest, evidence_qualification, rationale, updated_at,
+                       evaluation_engine, policy_version, decision_input_digest
                 FROM policy.recovery_proposal
                 WHERE tenant_id = ? AND environment_id = ? AND proposal_id = ?
                 """, this::mapProposal, tenantId, environmentId, proposalId).stream().findFirst();
@@ -54,14 +56,16 @@ public class PolicyRepository {
                     proposal_id, tenant_id, environment_id, service_canonical_id, action_type,
                     summary_title, target_version, reversible, blast_radius_count,
                     proposer_id, proposer_name, approval_status, policy_outcome, policy_reasons_json,
-                    graph_revision, subgraph_digest, evidence_qualification, rationale
-                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?::jsonb, ?, ?, ?, ?)
+                    graph_revision, subgraph_digest, evidence_qualification, rationale,
+                    evaluation_engine, policy_version, decision_input_digest
+                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?::jsonb, ?, ?, ?, ?, ?, ?, ?)
                 """,
                 dto.proposalId(), dto.tenantId(), dto.environmentId(), dto.serviceCanonicalId(),
                 dto.actionType(), dto.summaryTitle(), dto.targetVersion(), dto.reversible(),
                 dto.blastRadiusCount(), dto.proposerId(), dto.proposerName(), dto.approvalStatus(),
                 dto.policyOutcome(), CanonicalJson.toJson(dto.policyReasons()),
-                dto.graphRevision(), dto.subgraphDigest(), dto.evidenceQualification(), dto.rationale());
+                dto.graphRevision(), dto.subgraphDigest(), dto.evidenceQualification(), dto.rationale(),
+                dto.evaluationEngine(), dto.policyVersion(), dto.decisionInputDigest());
         return dto;
     }
 
@@ -149,7 +153,10 @@ public class PolicyRepository {
                 rs.getString("subgraph_digest"),
                 rs.getString("evidence_qualification"),
                 rs.getString("rationale"),
-                rs.getTimestamp("updated_at").toInstant()
+                rs.getTimestamp("updated_at").toInstant(),
+                rs.getString("evaluation_engine"),
+                rs.getString("policy_version"),
+                rs.getString("decision_input_digest")
         );
     }
 }

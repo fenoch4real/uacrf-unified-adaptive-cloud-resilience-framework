@@ -60,3 +60,18 @@ paths:
       summary: Register a shared resource
       responses:
         "201": { description: Shared resource registered }
+  /v1/sectors/templates:
+    get:
+      summary: List NJBEI 2026 critical sector templates, compliance baselines, and governed-autonomy ceilings
+      responses:
+        "200": { description: Sector templates }
+  /v1/sectors/profile:
+    get:
+      summary: Fetch bound tenant/environment sector profile and autonomy ceiling
+      responses:
+        "200": { description: Tenant sector profile }
+    put:
+      summary: Bind tenant/environment sector profile and governed-autonomy ceiling
+      responses:
+        "200": { description: Updated tenant sector profile }
+        "400": { description: Invalid sector code or dual-approval policy violation }

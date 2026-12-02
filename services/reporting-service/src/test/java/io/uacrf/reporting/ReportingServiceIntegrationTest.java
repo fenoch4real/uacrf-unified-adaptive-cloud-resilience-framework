@@ -129,5 +129,15 @@ class ReportingServiceIntegrationTest {
         var ssp = lifecycleService.generateOscalSsp(TENANT_ID, ENV_ID);
         assertTrue(ssp.containsKey("system-security-plan"));
         assertTrue(String.valueOf(ssp.get("manifestSha256")).startsWith("sha256:"));
+
+        // Expanded 13-framework technical compliance crosswalk verification
+        var allCrosswalk = service.getComplianceCrosswalk(null);
+        assertTrue(allCrosswalk.size() >= 15);
+        assertTrue(allCrosswalk.stream().anyMatch(c -> "PCI DSS v4.0".equals(c.framework())));
+        assertTrue(allCrosswalk.stream().anyMatch(c -> "NIST AI RMF / EU AI Act".equals(c.framework())));
+        assertTrue(allCrosswalk.stream().anyMatch(c -> "EU NIS2 / NERC CIP".equals(c.framework())));
+        assertTrue(allCrosswalk.stream().anyMatch(c -> "ISO 22301".equals(c.framework())));
+        assertTrue(allCrosswalk.stream().anyMatch(c -> "GDPR / CCPA".equals(c.framework())));
+        assertTrue(allCrosswalk.stream().anyMatch(c -> "NIST SSDF / SLSA".equals(c.framework())));
     }
 }

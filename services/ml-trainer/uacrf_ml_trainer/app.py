@@ -33,6 +33,7 @@ class TrainJobResponse(BaseModel):
     model_version: str
     framework: str
     training_dataset_ref: str
+    data_source_kind: str
     calibration_brier: float
     fairness_gap: float
     drift_score: float
@@ -81,6 +82,9 @@ def health() -> dict[str, object]:
     return {
         "status": "UP",
         "mlTrainingEnabled": settings.enabled,
+        "requireLiveDataset": settings.require_live_dataset,
+        "datasetBaseUriConfigured": settings.dataset_base_uri is not None,
+        "telemetryDbConfigured": settings.telemetry_db_url is not None,
         "kerasBackend": settings.keras_backend,
         "defaultRayWorkers": settings.default_num_workers,
         "rayModules": ["ray.data", "ray.tune", "ray.train", "ray.serve"],
@@ -100,27 +104,34 @@ def train_model(req: TrainJobRequest) -> TrainJobResponse:
 
     try:
         validate_dataset_ref(req.dataset_ref)
+        workers = min(req.ray_workers, settings.max_workers)
+        result = run_distributed_keras_ray_training(
+            model_name=req.model_name,
+            model_version=req.model_version,
+            dataset_ref=req.dataset_ref,
+            tenant_id=req.tenant_id,
+            environment_id=req.environment_id,
+            keras_backend=backend,
+            num_workers=workers,
+            epochs=req.epochs,
+            ray_address=settings.ray_address,
+            artifact_dir=settings.artifact_dir,
+            tune_samples=req.tune_samples,
+            deploy_to_serve=req.deploy_to_serve,
+            require_live_dataset=settings.require_live_dataset,
+            dataset_base_uri=settings.dataset_base_uri,
+            telemetry_db_url=settings.telemetry_db_url,
+            telemetry_sql_table=settings.telemetry_sql_table,
+        )
     except ValueError as ex:
         raise HTTPException(status_code=422, detail=str(ex)) from ex
 
-    workers = min(req.ray_workers, settings.max_workers)
-    result = run_distributed_keras_ray_training(
-        model_name=req.model_name,
-        model_version=req.model_version,
-        dataset_ref=req.dataset_ref,
-        keras_backend=backend,
-        num_workers=workers,
-        epochs=req.epochs,
-        ray_address=settings.ray_address,
-        artifact_dir=settings.artifact_dir,
-        tune_samples=req.tune_samples,
-        deploy_to_serve=req.deploy_to_serve,
-    )
     return TrainJobResponse(
         model_name=result.model_name,
         model_version=result.model_version,
         framework=result.framework,
         training_dataset_ref=result.training_dataset_ref,
+        data_source_kind=result.data_source_kind,
         calibration_brier=result.calibration_brier,
         fairness_gap=result.fairness_gap,
         drift_score=result.drift_score,

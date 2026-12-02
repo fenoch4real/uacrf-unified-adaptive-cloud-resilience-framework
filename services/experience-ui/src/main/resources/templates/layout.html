@@ -141,11 +141,21 @@
                         <span>OCI</span>
                     </span>
                 </div>
-                <form th:action="@{/context/actor}" method="post" class="d-flex align-items-center gap-2">
+                <div th:if="${oidcAuthenticated}" class="d-flex align-items-center gap-2">
                     <span class="uacrf-avatar" aria-hidden="true"
                           th:with="parts=${actorName != null ? #strings.arraySplit(#strings.trim(actorName), ' ') : null}"
                           th:text="${parts != null and #arrays.length(parts) >= 2 ? #strings.toUpperCase(#strings.substring(parts[0], 0, 1) + #strings.substring(parts[1], 0, 1)) : 'MC'}">MC</span>
-                    <label for="actorSelect" class="small text-secondary mb-0">Actor:</label>
+                    <span class="small fw-semibold text-dark" th:text="${actorName}">Maya Chen</span>
+                    <span class="uacrf-pill uacrf-pill-success"><i class="bi bi-patch-check"></i> OIDC</span>
+                    <form th:action="@{/logout}" method="post" class="mb-0">
+                        <button type="submit" class="btn btn-sm btn-outline-secondary py-0 px-2">Sign Out</button>
+                    </form>
+                </div>
+                <form th:if="${!oidcAuthenticated}" th:action="@{/context/actor}" method="post" class="d-flex align-items-center gap-2">
+                    <span class="uacrf-avatar" aria-hidden="true"
+                          th:with="parts=${actorName != null ? #strings.arraySplit(#strings.trim(actorName), ' ') : null}"
+                          th:text="${parts != null and #arrays.length(parts) >= 2 ? #strings.toUpperCase(#strings.substring(parts[0], 0, 1) + #strings.substring(parts[1], 0, 1)) : 'MC'}">MC</span>
+                    <label for="actorSelect" class="small text-secondary mb-0">Dev Actor:</label>
                     <select id="actorSelect" name="actorId" class="form-select form-select-sm" style="width: auto;"
                             onchange="document.getElementById('actorNameInput').value=this.options[this.selectedIndex].text; this.form.submit()">
                         <option th:each="p : ${principals}"

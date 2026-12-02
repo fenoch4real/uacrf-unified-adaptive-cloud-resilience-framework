@@ -38,6 +38,35 @@ spec:
               value: "{{ $.Values.oauth2.jwtEnabled }}"
             - name: UACRF_JWT_JWK_SET_URI
               value: "{{ $.Values.oauth2.jwkSetUri }}"
+            {{- if and (eq $name "experience-ui") $.Values.oauth2.uxOidcEnabled }}
+            - name: UACRF_UX_OIDC_ENABLED
+              value: "true"
+            - name: UACRF_OIDC_ISSUER_URI
+              value: "{{ $.Values.oauth2.oidcIssuerUri }}"
+            - name: UACRF_OIDC_CLIENT_ID
+              value: "{{ $.Values.oauth2.uxClientId }}"
+            - name: UACRF_OIDC_CLIENT_SECRET
+              valueFrom:
+                secretKeyRef:
+                  name: {{ $.Values.oauth2.uxSecretName }}
+                  key: {{ $.Values.oauth2.uxSecretKey }}
+            {{- end }}
+            {{- if and (eq $name "knowledge-service") $.Values.mlTrainer.enabled }}
+            - name: UACRF_ML_TRAINING_ENABLED
+              value: "true"
+            - name: UACRF_ML_TRAINER_URL
+              value: "http://uacrf-ml-trainer:{{ $.Values.mlTrainer.port }}"
+            {{- end }}
+            {{- if and (eq $name "policy-service") $.Values.opa.enabled }}
+            - name: UACRF_OPA_ENABLED
+              value: "true"
+            - name: UACRF_OPA_STRICT_FAIL_CLOSED
+              value: "{{ $.Values.opa.strictFailClosed }}"
+            - name: UACRF_OPA_URL
+              value: "http://127.0.0.1:{{ $.Values.opa.port }}{{ $.Values.opa.decisionPath }}"
+            - name: UACRF_POLICY_BUNDLE_VERSION
+              value: "{{ $.Values.opa.bundleVersion }}"
+            {{- end }}
           readinessProbe:
             httpGet:
               path: /actuator/health
@@ -60,9 +89,63 @@ spec:
           volumeMounts:
             - name: tmp-vol
               mountPath: /tmp
+        {{- if and (eq $name "policy-service") $.Values.opa.enabled }}
+        - name: opa
+          image: "{{ $.Values.opa.image }}"
+          imagePullPolicy: {{ $.Values.global.pullPolicy }}
+          args:
+            - "run"
+            - "--server"
+            - "--addr=127.0.0.1:{{ $.Values.opa.port }}"
+            - "--set=decision_logs.console={{ $.Values.opa.decisionLogsConsole }}"
+            {{- if $.Values.opa.bundleUrl }}
+            - "--set=services.uacrf_bundle.url={{ $.Values.opa.bundleUrl }}"
+            - "--set=bundles.uacrf.service=uacrf_bundle"
+            - "--set=bundles.uacrf.resource={{ $.Values.opa.bundleResource }}"
+            {{- else }}
+            - "/policies/baseline.rego"
+            {{- end }}
+          ports:
+            - containerPort: {{ $.Values.opa.port }}
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: ["ALL"]
+          readinessProbe:
+            httpGet:
+              path: /health?bundles=true
+              port: {{ $.Values.opa.port }}
+            initialDelaySeconds: 5
+            periodSeconds: 10
+          livenessProbe:
+            httpGet:
+              path: /health
+              port: {{ $.Values.opa.port }}
+            initialDelaySeconds: 10
+            periodSeconds: 20
+          resources:
+            requests:
+              cpu: "100m"
+              memory: "128Mi"
+            limits:
+              cpu: "500m"
+              memory: "256Mi"
+          {{- if not $.Values.opa.bundleUrl }}
+          volumeMounts:
+            - name: opa-policies-vol
+              mountPath: /policies
+              readOnly: true
+          {{- end }}
+        {{- end }}
       volumes:
         - name: tmp-vol
           emptyDir: {}
+        {{- if and (eq $name "policy-service") $.Values.opa.enabled (not $.Values.opa.bundleUrl) }}
+        - name: opa-policies-vol
+          configMap:
+            name: uacrf-opa-policies
+        {{- end }}
 ---
 apiVersion: policy/v1
 kind: PodDisruptionBudget

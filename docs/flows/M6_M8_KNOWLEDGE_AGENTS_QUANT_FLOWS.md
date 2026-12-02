@@ -5,6 +5,7 @@
 ## 1. AI Advisor Triage & Blocking Critic Dissent Preservation (`S09` / `P7`)
 
 ```mermaid
+%%{init: {'theme': 'base', 'themeVariables': {'background': '#ffffff', 'primaryColor': '#ecfdf5', 'primaryTextColor': '#0f172a', 'primaryBorderColor': '#059669', 'lineColor': '#64748b', 'secondaryColor': '#eff6ff', 'secondaryBorderColor': '#2563eb', 'tertiaryColor': '#f8fafc', 'tertiaryBorderColor': '#cbd5e1', 'clusterBkg': '#f8fafc', 'clusterBorder': '#cbd5e1', 'edgeLabelBackground': '#ffffff', 'actorBkg': '#eff6ff', 'actorBorder': '#2563eb', 'actorTextColor': '#0f172a', 'signalColor': '#334155', 'signalTextColor': '#0f172a', 'noteBkgColor': '#fffbeb', 'noteBorderColor': '#d97706', 'noteTextColor': '#78350f'}}}%%
 sequenceDiagram
     actor Human as Human Reviewer (Daniel)
     participant UX as UX01 Advisory View
@@ -27,6 +28,7 @@ sequenceDiagram
 ## 2. Optional Toggle-Gated Keras 3 + Ray (`Data / Tune / Train / Serve`) & Drift Demotion (`S08` + `ml-trainer`)
 
 ```mermaid
+%%{init: {'theme': 'base', 'themeVariables': {'background': '#ffffff', 'primaryColor': '#ecfdf5', 'primaryTextColor': '#0f172a', 'primaryBorderColor': '#059669', 'lineColor': '#64748b', 'secondaryColor': '#eff6ff', 'secondaryBorderColor': '#2563eb', 'tertiaryColor': '#f8fafc', 'tertiaryBorderColor': '#cbd5e1', 'clusterBkg': '#f8fafc', 'clusterBorder': '#cbd5e1', 'edgeLabelBackground': '#ffffff', 'actorBkg': '#eff6ff', 'actorBorder': '#2563eb', 'actorTextColor': '#0f172a', 'signalColor': '#334155', 'signalTextColor': '#0f172a', 'noteBkgColor': '#fffbeb', 'noteBorderColor': '#d97706', 'noteTextColor': '#78350f'}}}%%
 sequenceDiagram
     actor Operator as ML / SRE Operator
     participant UX as UX01 /models
@@ -43,4 +45,22 @@ sequenceDiagram
     MLT-->>S08: Return SHADOW candidate metrics
     S08->>S08: Register ModelCard (promotion_stage = SHADOW)
     Note over Operator,S08: Later, if POST /v1/models/{id}/drift-check sees drift > 0.15, stage reverts to SHADOW automatically
+```
+
+## 3. Critical Sector Profiles & Closed-Loop `Learn -> Adapt` Proposal Flow (`S02` + `S08`)
+
+```mermaid
+%%{init: {'theme': 'base', 'themeVariables': {'background': '#ffffff', 'primaryColor': '#ecfdf5', 'primaryTextColor': '#0f172a', 'primaryBorderColor': '#059669', 'lineColor': '#64748b', 'secondaryColor': '#eff6ff', 'secondaryBorderColor': '#2563eb', 'tertiaryColor': '#f8fafc', 'tertiaryBorderColor': '#cbd5e1', 'clusterBkg': '#f8fafc', 'clusterBorder': '#cbd5e1', 'edgeLabelBackground': '#ffffff', 'actorBkg': '#eff6ff', 'actorBorder': '#2563eb', 'actorTextColor': '#0f172a', 'signalColor': '#334155', 'signalTextColor': '#0f172a', 'noteBkgColor': '#fffbeb', 'noteBorderColor': '#d97706', 'noteTextColor': '#78350f'}}}%%
+sequenceDiagram
+    actor Proposer as SRE / Incident Lead
+    actor Owner as Accountable Reviewer
+    participant S02 as S02 Sector Profile (:8083)
+    participant S08 as S08 Adapt Lifecycle (:8091)
+    participant CORE as S05/S10 Deterministic Core
+
+    Proposer->>S02: PUT /v1/sectors/profile (e.g. HEALTHCARE, maxAutonomy=2, dualApproval=true)
+    S08->>CORE: Deterministic rules & OPA gates enforce sector ceiling unconditionally
+    Proposer->>S08: POST /v1/adaptations/propose (POLICY_THRESHOLD, RUNBOOK, or FAULT_DRILL)
+    Owner->>S08: POST /v1/adaptations/{id}/decision (reviewer != proposer)
+    S08-->>Owner: Status APPROVED + outbox learning.adaptation.decided
 ```

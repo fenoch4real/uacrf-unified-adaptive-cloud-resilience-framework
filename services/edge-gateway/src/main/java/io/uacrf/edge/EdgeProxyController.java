@@ -19,9 +19,11 @@ import org.springframework.web.client.ResourceAccessException;
 import org.springframework.web.client.RestClient;
 import org.springframework.web.client.RestClientResponseException;
 
+import java.nio.charset.StandardCharsets;
 import java.time.Instant;
 import java.util.List;
 import java.util.Map;
+import java.util.UUID;
 
 /**
  * EDGE01 API Gateway routing public /v1 paths to S01 and S02 while keeping internal
@@ -89,7 +91,8 @@ public class EdgeProxyController {
 
     @RequestMapping({"/v1/services", "/v1/services/**", "/v1/agent-workloads", "/v1/agent-workloads/**",
             "/v1/customer-journeys", "/v1/customer-journeys/**", "/v1/shared-resources", "/v1/shared-resources/**",
-            "/v1/compute-placements", "/v1/compute-placements/**", "/v1/provider-aliases", "/v1/provider-aliases/**"})
+            "/v1/compute-placements", "/v1/compute-placements/**", "/v1/provider-aliases", "/v1/provider-aliases/**",
+            "/v1/sectors", "/v1/sectors/**"})
     public ResponseEntity<byte[]> routeToCatalog(HttpServletRequest request,
                                                  @RequestBody(required = false) byte[] body) {
         return forward(catalogClient, request, body, "CATALOG_UNAVAILABLE");
@@ -137,7 +140,8 @@ public class EdgeProxyController {
         return forward(recoveryClient, request, body, "RECOVERY_UNAVAILABLE");
     }
 
-    @RequestMapping({"/v1/knowledge/**", "/v1/learning/**", "/v1/experiments", "/v1/experiments/**", "/v1/quantitative/**", "/v1/models", "/v1/models/**"})
+    @RequestMapping({"/v1/knowledge/**", "/v1/learning/**", "/v1/experiments", "/v1/experiments/**",
+            "/v1/quantitative/**", "/v1/models", "/v1/models/**", "/v1/adaptations", "/v1/adaptations/**"})
     public ResponseEntity<byte[]> routeToKnowledge(HttpServletRequest request,
                                                    @RequestBody(required = false) byte[] body) {
         return forward(knowledgeClient, request, body, "KNOWLEDGE_UNAVAILABLE");
@@ -158,7 +162,7 @@ public class EdgeProxyController {
     private ResponseEntity<byte[]> forward(RestClient client, HttpServletRequest request,
                                            byte[] body, String unavailableCode) {
         String jwtTenant = null;
-        String jwtSubject = null;
+        String jwtActorId = null;
         Authentication auth = SecurityContextHolder.getContext().getAuthentication();
         if (auth instanceof JwtAuthenticationToken jwtAuth) {
             var jwt = jwtAuth.getToken();
@@ -167,7 +171,7 @@ public class EdgeProxyController {
                 claimTenant = jwt.getClaimAsString("tenant");
             }
             jwtTenant = claimTenant != null && !claimTenant.isBlank() ? claimTenant.trim() : null;
-            jwtSubject = jwt.getSubject();
+            jwtActorId = resolveJwtActorId(jwt);
 
             if (jwtTenant != null) {
                 String paramTenant = request.getParameter("tenantId");
@@ -189,17 +193,22 @@ public class EdgeProxyController {
         try {
             RestClient.RequestBodySpec spec = client.method(HttpMethod.valueOf(request.getMethod())).uri(uri);
             for (String header : FORWARDED_HEADERS) {
+                if (jwtTenant != null && "X-UACRF-Tenant-Id".equalsIgnoreCase(header)) {
+                    continue;
+                }
+                if (jwtActorId != null && "X-UACRF-Actor-Id".equalsIgnoreCase(header)) {
+                    continue;
+                }
                 String value = request.getHeader(header);
                 if (value != null && !value.isBlank()) {
                     spec.header(header, value);
                 }
             }
-            if (jwtTenant != null && (request.getHeader("X-UACRF-Tenant-Id") == null || request.getHeader("X-UACRF-Tenant-Id").isBlank())) {
+            if (jwtTenant != null) {
                 spec.header("X-UACRF-Tenant-Id", jwtTenant);
             }
-            if (jwtSubject != null && !jwtSubject.isBlank()
-                    && (request.getHeader("X-UACRF-Actor-Id") == null || request.getHeader("X-UACRF-Actor-Id").isBlank())) {
-                spec.header("X-UACRF-Actor-Id", jwtSubject);
+            if (jwtActorId != null) {
+                spec.header("X-UACRF-Actor-Id", jwtActorId);
             }
             if (body != null && body.length > 0) {
                 spec.body(body);
@@ -231,6 +240,22 @@ public class EdgeProxyController {
                     .cacheControl(CacheControl.noStore())
                     .contentType(MediaType.APPLICATION_JSON)
                     .body(err.getBytes());
+        }
+    }
+
+    private static String resolveJwtActorId(org.springframework.security.oauth2.jwt.Jwt jwt) {
+        String claimActor = jwt.getClaimAsString("uacrf_actor_id");
+        if (claimActor != null && !claimActor.isBlank()) {
+            return claimActor.trim();
+        }
+        String subject = jwt.getSubject();
+        if (subject == null || subject.isBlank()) {
+            return null;
+        }
+        try {
+            return UUID.fromString(subject.trim()).toString();
+        } catch (IllegalArgumentException ex) {
+            return UUID.nameUUIDFromBytes(subject.trim().getBytes(StandardCharsets.UTF_8)).toString();
         }
     }
 }

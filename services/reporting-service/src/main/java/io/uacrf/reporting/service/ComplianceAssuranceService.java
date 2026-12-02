@@ -27,14 +27,28 @@ public class ComplianceAssuranceService {
                     "S10 OPA Rego policy + P3 BoundedRecoveryAuthorization + P6 8-layer probe gate", "IMPLEMENTED", "S10, S11"),
             new ComplianceControlMapping("A.5.33 / A.8.15", "ISO 27001", "Protection of Records & Immutable Logs",
                     "S04 S3 Object Lock WORM GOVERNANCE retention + SHA-256 canonical digest chaining", "IMPLEMENTED", "S04, S3 Object Lock"),
+            new ComplianceControlMapping("Clause 8.4", "ISO 22301", "Business Continuity & Path Independence",
+                    "P5 9-domain failover isolation proof + S11 Temporal durable recovery + pre-authorized rollback", "IMPLEMENTED", "S07, S11"),
+            new ComplianceControlMapping("Art. 25 / Art. 32", "GDPR / CCPA", "Privacy by Design & Pre-Storage Redaction",
+                    "S03/S09 PiiPhiScrubber pre-storage email/secret redaction + PostgreSQL tenant RLS + Assurance Watermarking", "IMPLEMENTED", "S03, S09, RLS"),
             new ComplianceControlMapping("A.6.1 / B.6", "ISO 42001", "AI Risk & Non-Authoritative Advisory",
                     "P7 Deterministic Arbiter + S09 Prompt-Injection & PII Firewall + Critique preservation", "IMPLEMENTED", "S09, P7"),
+            new ComplianceControlMapping("GOVERN / MANAGE", "NIST AI RMF / EU AI Act", "AI Model Cards, Drift Demotion & Human Oversight",
+                    "S08 dual-gated ML promotion & auto-demotion + P7 non-authoritative arbitration + shadow-only weights", "IMPLEMENTED", "S08, S09, P7"),
             new ComplianceControlMapping("Art. 17 / Art. 25", "EU DORA", "ICT Incident Recovery & Operational Resilience Testing",
                     "P5 Journey Path Certification + S11 auto-compensating recovery + S13 quantitative shadow benchmarks", "IMPLEMENTED", "S07, S11, S13"),
+            new ComplianceControlMapping("23 NYCRR 500.16", "UK PRA / FCA / NYDFS", "Impact Tolerance & Dual-Approved Recovery",
+                    "S02 Financial sector impact profiles + S10 dual-approval authority tokens + blast-radius caps", "IMPLEMENTED", "S02, S10, S11"),
+            new ComplianceControlMapping("Req. 3.3 / Req. 10.2", "PCI DSS v4.0", "PAN Redaction & Immutable Audit Trails",
+                    "S03/S09 pre-storage payment card masking + separate read vs recovery IAM roles + WORM digests", "IMPLEMENTED", "S03, S04, S09"),
             new ComplianceControlMapping("164.312(a)(b)(e)", "HIPAA", "PHI Redaction, Audit Controls & Integrity",
                     "S03/S09 PiiPhiScrubber pre-storage PHI/PII masking + WORM audit trail + TLS/JWT headers", "IMPLEMENTED", "S03, S09, EDGE01"),
             new ComplianceControlMapping("AC-3 / AU-9 / SI-7", "FedRAMP", "Access Enforcement, Audit Protection & Integrity",
-                    "S10 OPA fail-closed policy + Neo4j drift reconciler + SSDF CycloneDX SBOM & Trivy gates", "IMPLEMENTED", "S06, S10, CI")
+                    "S10 OPA fail-closed policy + Neo4j drift reconciler + OSCAL 1.1.2 SSP manifest generation", "IMPLEMENTED", "S06, S10, S14"),
+            new ComplianceControlMapping("Art. 21 / CIP-009", "EU NIS2 / NERC CIP", "Critical Sector Fail-Closed & Human Gating",
+                    "S05/S10 fail-closed UNKNOWN telemetry guard + Telecom/Energy sector profiles + human-gated recovery", "IMPLEMENTED", "S02, S05, S10"),
+            new ComplianceControlMapping("PW.4 / SLSA-L3", "NIST SSDF / SLSA", "Supply-Chain Provenance & Build Verification",
+                    "CI CodeQL SAST + Gitleaks + Trivy CVE scans + CycloneDX SBOM & Cosign digest pinning", "IMPLEMENTED", "CI, S04, S14")
     );
 
     private final ReportingRepository repository;

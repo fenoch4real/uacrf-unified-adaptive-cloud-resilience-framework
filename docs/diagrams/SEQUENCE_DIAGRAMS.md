@@ -20,6 +20,7 @@
 | [`SD-13`](#sd-13-four-cloud-federated-discovery-cross-cloud-dependency-projection--bounded-recovery-gcp-aws-azure-oci) | 4-Cloud Federated Discovery & Recovery (`GCP`/`AWS`/`Azure`/`OCI`) | `S03`, `S04`, `S06`, `S11` |
 | [`SD-14`](#sd-14-dual-gated-keras-3--ray-data--tune--train--serve--drift-demotion-s08--ml-trainer) | Toggle-Gated Keras 3 + Ray Pipeline & Drift Demotion | `S08`, `ml-trainer`, `UX01` |
 | [`SD-15`](#sd-15-commercial-lifecycle-signed-cloudevents-webhooks--oscal-112-ssp-s14) | 6-Role RACI Lifecycle, Signed Webhooks & OSCAL `1.1.2` | `S14`, `UX01` |
+| [`SD-16`](#sd-16-sector-profile-governance--dual-approved-learn---adapt-lifecycle-ux01-edge01-s02-s08) | Sector Profiles & Dual-Approved `Learn -> Adapt` Flow | `UX01`, `EDGE01`, `S02`, `S08` |
 
 ---
 
@@ -27,6 +28,7 @@
 *Walks through an entire incident from start to finish: telemetry enters `S03`, gets locked in `S04`, maps onto Neo4j in `S06`, trips a risk rule in `S05`, passes two-person approval in `S10`, recovers & verifies 8 layers in `S11`, and closes a verified lesson in `S12`.*
 
 ```mermaid
+%%{init: {'theme': 'base', 'themeVariables': {'background': '#ffffff', 'primaryColor': '#ecfdf5', 'primaryTextColor': '#0f172a', 'primaryBorderColor': '#059669', 'lineColor': '#64748b', 'secondaryColor': '#eff6ff', 'secondaryBorderColor': '#2563eb', 'tertiaryColor': '#f8fafc', 'tertiaryBorderColor': '#cbd5e1', 'clusterBkg': '#f8fafc', 'clusterBorder': '#cbd5e1', 'edgeLabelBackground': '#ffffff', 'actorBkg': '#eff6ff', 'actorBorder': '#2563eb', 'actorTextColor': '#0f172a', 'signalColor': '#334155', 'signalTextColor': '#0f172a', 'noteBkgColor': '#fffbeb', 'noteBorderColor': '#d97706', 'noteTextColor': '#78350f'}}}%%
 sequenceDiagram
     actor Operator as SRE / Service Owner
     participant UX as UX01 Portal (:8081)
@@ -65,6 +67,7 @@ sequenceDiagram
 *Shows strict separation of duties between principal creation, independent human approval, and atomic single-use membership application behind `EDGE01`.*
 
 ```mermaid
+%%{init: {'theme': 'base', 'themeVariables': {'background': '#ffffff', 'primaryColor': '#ecfdf5', 'primaryTextColor': '#0f172a', 'primaryBorderColor': '#059669', 'lineColor': '#64748b', 'secondaryColor': '#eff6ff', 'secondaryBorderColor': '#2563eb', 'tertiaryColor': '#f8fafc', 'tertiaryBorderColor': '#cbd5e1', 'clusterBkg': '#f8fafc', 'clusterBorder': '#cbd5e1', 'edgeLabelBackground': '#ffffff', 'actorBkg': '#eff6ff', 'actorBorder': '#2563eb', 'actorTextColor': '#0f172a', 'signalColor': '#334155', 'signalTextColor': '#0f172a', 'noteBkgColor': '#fffbeb', 'noteBorderColor': '#d97706', 'noteTextColor': '#78350f'}}}%%
 sequenceDiagram
     actor Admin as Tenant Admin
     actor Approver as Independent Approver
@@ -109,6 +112,7 @@ sequenceDiagram
 *Contrasts isolated lab fixtures (`SAMPLE_LOCAL`) with empirical evidence qualification (`QualificationEngine`), blocking non-empirical substitutes and locking proof into WORM storage.*
 
 ```mermaid
+%%{init: {'theme': 'base', 'themeVariables': {'background': '#ffffff', 'primaryColor': '#ecfdf5', 'primaryTextColor': '#0f172a', 'primaryBorderColor': '#059669', 'lineColor': '#64748b', 'secondaryColor': '#eff6ff', 'secondaryBorderColor': '#2563eb', 'tertiaryColor': '#f8fafc', 'tertiaryBorderColor': '#cbd5e1', 'clusterBkg': '#f8fafc', 'clusterBorder': '#cbd5e1', 'edgeLabelBackground': '#ffffff', 'actorBkg': '#eff6ff', 'actorBorder': '#2563eb', 'actorTextColor': '#0f172a', 'signalColor': '#334155', 'signalTextColor': '#0f172a', 'noteBkgColor': '#fffbeb', 'noteBorderColor': '#d97706', 'noteTextColor': '#78350f'}}}%%
 sequenceDiagram
     actor Owner as Service Owner
     participant UX as UX01 Connections / Evidence
@@ -149,6 +153,7 @@ sequenceDiagram
 *Demonstrates schema validation (`Neo4jOntology`), atomic PostgreSQL revision tracking, Neo4j `MERGE` projection, and bounded dependency subgraph retrieval.*
 
 ```mermaid
+%%{init: {'theme': 'base', 'themeVariables': {'background': '#ffffff', 'primaryColor': '#ecfdf5', 'primaryTextColor': '#0f172a', 'primaryBorderColor': '#059669', 'lineColor': '#64748b', 'secondaryColor': '#eff6ff', 'secondaryBorderColor': '#2563eb', 'tertiaryColor': '#f8fafc', 'tertiaryBorderColor': '#cbd5e1', 'clusterBkg': '#f8fafc', 'clusterBorder': '#cbd5e1', 'edgeLabelBackground': '#ffffff', 'actorBkg': '#eff6ff', 'actorBorder': '#2563eb', 'actorTextColor': '#0f172a', 'signalColor': '#334155', 'signalTextColor': '#0f172a', 'noteBkgColor': '#fffbeb', 'noteBorderColor': '#d97706', 'noteTextColor': '#78350f'}}}%%
 sequenceDiagram
     participant Caller as S03 Discovery / Graph Client
     participant S06 as S06 Graph Service (:8086)
@@ -179,6 +184,7 @@ sequenceDiagram
 *Captures cross-domain failover path checks (`P5`), independent reviewer separation, RS256 JWS envelope sealing (`P1`), and cryptographic tamper verification on replay.*
 
 ```mermaid
+%%{init: {'theme': 'base', 'themeVariables': {'background': '#ffffff', 'primaryColor': '#ecfdf5', 'primaryTextColor': '#0f172a', 'primaryBorderColor': '#059669', 'lineColor': '#64748b', 'secondaryColor': '#eff6ff', 'secondaryBorderColor': '#2563eb', 'tertiaryColor': '#f8fafc', 'tertiaryBorderColor': '#cbd5e1', 'clusterBkg': '#f8fafc', 'clusterBorder': '#cbd5e1', 'edgeLabelBackground': '#ffffff', 'actorBkg': '#eff6ff', 'actorBorder': '#2563eb', 'actorTextColor': '#0f172a', 'signalColor': '#334155', 'signalTextColor': '#0f172a', 'noteBkgColor': '#fffbeb', 'noteBorderColor': '#d97706', 'noteTextColor': '#78350f'}}}%%
 sequenceDiagram
     actor Owner as Technical Reviewer (Maya)
     actor Indep as Independent Reviewer (Aisha)
@@ -223,6 +229,7 @@ sequenceDiagram
 *Details rule triggering (`S05`), live OPA Rego policy gating, two-person approval, `P2` graph-delta invalidation, and short-lived single-use `P3` token issuance.*
 
 ```mermaid
+%%{init: {'theme': 'base', 'themeVariables': {'background': '#ffffff', 'primaryColor': '#ecfdf5', 'primaryTextColor': '#0f172a', 'primaryBorderColor': '#059669', 'lineColor': '#64748b', 'secondaryColor': '#eff6ff', 'secondaryBorderColor': '#2563eb', 'tertiaryColor': '#f8fafc', 'tertiaryBorderColor': '#cbd5e1', 'clusterBkg': '#f8fafc', 'clusterBorder': '#cbd5e1', 'edgeLabelBackground': '#ffffff', 'actorBkg': '#eff6ff', 'actorBorder': '#2563eb', 'actorTextColor': '#0f172a', 'signalColor': '#334155', 'signalTextColor': '#0f172a', 'noteBkgColor': '#fffbeb', 'noteBorderColor': '#d97706', 'noteTextColor': '#78350f'}}}%%
 sequenceDiagram
     actor Proposer as SRE Proposer (Luis)
     actor Owner as Service Owner (Maya)
@@ -263,6 +270,7 @@ sequenceDiagram
 *Shows pre-execution kill-switch and nonce checks before calling bounded cloud/Kubernetes adapters and running the 8-layer P6 validation DAG with automatic saga compensation.*
 
 ```mermaid
+%%{init: {'theme': 'base', 'themeVariables': {'background': '#ffffff', 'primaryColor': '#ecfdf5', 'primaryTextColor': '#0f172a', 'primaryBorderColor': '#059669', 'lineColor': '#64748b', 'secondaryColor': '#eff6ff', 'secondaryBorderColor': '#2563eb', 'tertiaryColor': '#f8fafc', 'tertiaryBorderColor': '#cbd5e1', 'clusterBkg': '#f8fafc', 'clusterBorder': '#cbd5e1', 'edgeLabelBackground': '#ffffff', 'actorBkg': '#eff6ff', 'actorBorder': '#2563eb', 'actorTextColor': '#0f172a', 'signalColor': '#334155', 'signalTextColor': '#0f172a', 'noteBkgColor': '#fffbeb', 'noteBorderColor': '#d97706', 'noteTextColor': '#78350f'}}}%%
 sequenceDiagram
     actor Operator as Operator
     participant EDGE as EDGE01 Gateway
@@ -300,6 +308,7 @@ sequenceDiagram
 *Illustrates prompt-injection filtering, token budget caps, PII scrubbing across OpenAI/Bedrock/Azure/Vertex/OCI LLMs, and permutation-invariant Critic dissent preservation.*
 
 ```mermaid
+%%{init: {'theme': 'base', 'themeVariables': {'background': '#ffffff', 'primaryColor': '#ecfdf5', 'primaryTextColor': '#0f172a', 'primaryBorderColor': '#059669', 'lineColor': '#64748b', 'secondaryColor': '#eff6ff', 'secondaryBorderColor': '#2563eb', 'tertiaryColor': '#f8fafc', 'tertiaryBorderColor': '#cbd5e1', 'clusterBkg': '#f8fafc', 'clusterBorder': '#cbd5e1', 'edgeLabelBackground': '#ffffff', 'actorBkg': '#eff6ff', 'actorBorder': '#2563eb', 'actorTextColor': '#0f172a', 'signalColor': '#334155', 'signalTextColor': '#0f172a', 'noteBkgColor': '#fffbeb', 'noteBorderColor': '#d97706', 'noteTextColor': '#78350f'}}}%%
 sequenceDiagram
     actor Reviewer as Human Reviewer (Daniel)
     participant UX as UX01 Advisory UI
@@ -334,6 +343,7 @@ sequenceDiagram
 *Traces PKCE/MFA federation at `EDGE01`, internal 30-second RS256 delegation tokens, and PostgreSQL kernel Row-Level Security enforcement via `app.tenant_id`.*
 
 ```mermaid
+%%{init: {'theme': 'base', 'themeVariables': {'background': '#ffffff', 'primaryColor': '#ecfdf5', 'primaryTextColor': '#0f172a', 'primaryBorderColor': '#059669', 'lineColor': '#64748b', 'secondaryColor': '#eff6ff', 'secondaryBorderColor': '#2563eb', 'tertiaryColor': '#f8fafc', 'tertiaryBorderColor': '#cbd5e1', 'clusterBkg': '#f8fafc', 'clusterBorder': '#cbd5e1', 'edgeLabelBackground': '#ffffff', 'actorBkg': '#eff6ff', 'actorBorder': '#2563eb', 'actorTextColor': '#0f172a', 'signalColor': '#334155', 'signalTextColor': '#0f172a', 'noteBkgColor': '#fffbeb', 'noteBorderColor': '#d97706', 'noteTextColor': '#78350f'}}}%%
 sequenceDiagram
     actor User as Enterprise Operator
     participant IDP as Keycloak OIDC / MFA
@@ -359,6 +369,7 @@ sequenceDiagram
 *Details atomic outbox publication to Kafka/Redpanda after pre-storage PII/PHI scrubbing, immutable S3 Object Lock persistence, and Neo4j reconciliation.*
 
 ```mermaid
+%%{init: {'theme': 'base', 'themeVariables': {'background': '#ffffff', 'primaryColor': '#ecfdf5', 'primaryTextColor': '#0f172a', 'primaryBorderColor': '#059669', 'lineColor': '#64748b', 'secondaryColor': '#eff6ff', 'secondaryBorderColor': '#2563eb', 'tertiaryColor': '#f8fafc', 'tertiaryBorderColor': '#cbd5e1', 'clusterBkg': '#f8fafc', 'clusterBorder': '#cbd5e1', 'edgeLabelBackground': '#ffffff', 'actorBkg': '#eff6ff', 'actorBorder': '#2563eb', 'actorTextColor': '#0f172a', 'signalColor': '#334155', 'signalTextColor': '#0f172a', 'noteBkgColor': '#fffbeb', 'noteBorderColor': '#d97706', 'noteTextColor': '#78350f'}}}%%
 sequenceDiagram
     participant Cloud as AWS / GCP / Azure / OCI / OTel Collector
     participant SCRUB as PII/PHI/PAN Scrubber
@@ -385,6 +396,7 @@ sequenceDiagram
 *Connects live OPA Rego policy evaluation, FIPS 140-3 / KMS envelope signing, Temporal durable activity workers, and bounded rollback/compensation.*
 
 ```mermaid
+%%{init: {'theme': 'base', 'themeVariables': {'background': '#ffffff', 'primaryColor': '#ecfdf5', 'primaryTextColor': '#0f172a', 'primaryBorderColor': '#059669', 'lineColor': '#64748b', 'secondaryColor': '#eff6ff', 'secondaryBorderColor': '#2563eb', 'tertiaryColor': '#f8fafc', 'tertiaryBorderColor': '#cbd5e1', 'clusterBkg': '#f8fafc', 'clusterBorder': '#cbd5e1', 'edgeLabelBackground': '#ffffff', 'actorBkg': '#eff6ff', 'actorBorder': '#2563eb', 'actorTextColor': '#0f172a', 'signalColor': '#334155', 'signalTextColor': '#0f172a', 'noteBkgColor': '#fffbeb', 'noteBorderColor': '#d97706', 'noteTextColor': '#78350f'}}}%%
 sequenceDiagram
     actor Approver as Independent Owner
     participant S10 as S10 Policy Authority
@@ -415,6 +427,7 @@ sequenceDiagram
 *Follows CI supply-chain provenance (`CycloneDX`, `Trivy`, `CodeQL`, `Cosign`) into `S14` time-bound watermarked auditor rooms and multi-framework compliance exports.*
 
 ```mermaid
+%%{init: {'theme': 'base', 'themeVariables': {'background': '#ffffff', 'primaryColor': '#ecfdf5', 'primaryTextColor': '#0f172a', 'primaryBorderColor': '#059669', 'lineColor': '#64748b', 'secondaryColor': '#eff6ff', 'secondaryBorderColor': '#2563eb', 'tertiaryColor': '#f8fafc', 'tertiaryBorderColor': '#cbd5e1', 'clusterBkg': '#f8fafc', 'clusterBorder': '#cbd5e1', 'edgeLabelBackground': '#ffffff', 'actorBkg': '#eff6ff', 'actorBorder': '#2563eb', 'actorTextColor': '#0f172a', 'signalColor': '#334155', 'signalTextColor': '#0f172a', 'noteBkgColor': '#fffbeb', 'noteBorderColor': '#d97706', 'noteTextColor': '#78350f'}}}%%
 sequenceDiagram
     actor Auditor as External CPA / Regulator
     participant CI as GitHub CI (SSDF / SLSA)
@@ -438,6 +451,7 @@ sequenceDiagram
 *Demonstrates parallel read-only collection across GCP, AWS, Azure, and OCI, WORM storage, Neo4j failover path validation, and bounded multi-cloud action dispatch.*
 
 ```mermaid
+%%{init: {'theme': 'base', 'themeVariables': {'background': '#ffffff', 'primaryColor': '#ecfdf5', 'primaryTextColor': '#0f172a', 'primaryBorderColor': '#059669', 'lineColor': '#64748b', 'secondaryColor': '#eff6ff', 'secondaryBorderColor': '#2563eb', 'tertiaryColor': '#f8fafc', 'tertiaryBorderColor': '#cbd5e1', 'clusterBkg': '#f8fafc', 'clusterBorder': '#cbd5e1', 'edgeLabelBackground': '#ffffff', 'actorBkg': '#eff6ff', 'actorBorder': '#2563eb', 'actorTextColor': '#0f172a', 'signalColor': '#334155', 'signalTextColor': '#0f172a', 'noteBkgColor': '#fffbeb', 'noteBorderColor': '#d97706', 'noteTextColor': '#78350f'}}}%%
 sequenceDiagram
     participant GCP as GCP (Asset Inv + GKE)
     participant AWS as AWS (Config + EKS/ECS)
@@ -471,6 +485,7 @@ sequenceDiagram
 *Shows how training is blocked by default until both server and tenant toggles are ON, how Ray Data -> Tune -> Train -> Serve produces a `SHADOW` Model Card, and how live drift automatically demotes risky models back to `SHADOW`.*
 
 ```mermaid
+%%{init: {'theme': 'base', 'themeVariables': {'background': '#ffffff', 'primaryColor': '#ecfdf5', 'primaryTextColor': '#0f172a', 'primaryBorderColor': '#059669', 'lineColor': '#64748b', 'secondaryColor': '#eff6ff', 'secondaryBorderColor': '#2563eb', 'tertiaryColor': '#f8fafc', 'tertiaryBorderColor': '#cbd5e1', 'clusterBkg': '#f8fafc', 'clusterBorder': '#cbd5e1', 'edgeLabelBackground': '#ffffff', 'actorBkg': '#eff6ff', 'actorBorder': '#2563eb', 'actorTextColor': '#0f172a', 'signalColor': '#334155', 'signalTextColor': '#0f172a', 'noteBkgColor': '#fffbeb', 'noteBorderColor': '#d97706', 'noteTextColor': '#78350f'}}}%%
 sequenceDiagram
     actor Operator as ML / SRE Operator
     participant UX as UX01 /models (:8081)
@@ -505,6 +520,7 @@ sequenceDiagram
 *Follows enterprise engagement tracking across the 6-role RACI workflow, ERP billing export, SSRF-checked CloudEvents webhooks signed with HMAC-SHA256, and OSCAL `1.1.2` SSP compliance output.*
 
 ```mermaid
+%%{init: {'theme': 'base', 'themeVariables': {'background': '#ffffff', 'primaryColor': '#ecfdf5', 'primaryTextColor': '#0f172a', 'primaryBorderColor': '#059669', 'lineColor': '#64748b', 'secondaryColor': '#eff6ff', 'secondaryBorderColor': '#2563eb', 'tertiaryColor': '#f8fafc', 'tertiaryBorderColor': '#cbd5e1', 'clusterBkg': '#f8fafc', 'clusterBorder': '#cbd5e1', 'edgeLabelBackground': '#ffffff', 'actorBkg': '#eff6ff', 'actorBorder': '#2563eb', 'actorTextColor': '#0f172a', 'signalColor': '#334155', 'signalTextColor': '#0f172a', 'noteBkgColor': '#fffbeb', 'noteBorderColor': '#d97706', 'noteTextColor': '#78350f'}}}%%
 sequenceDiagram
     actor Admin as Engagement Admin
     participant UX as UX01 Admin Suite / Webhooks
@@ -522,4 +538,33 @@ sequenceDiagram
     S14->>S14: Validate destination URL (block loopback/SSRF) & sign CloudEvent v1.0 (HMAC-SHA256)
     S14->>WH: POST CloudEvent + X-UACRF-Signature header
     S14->>S14: Persist immutable webhook_delivery_log entry
+```
+
+---
+
+## `SD-16`: Sector Profile Governance & Dual-Approved `Learn -> Adapt` Lifecycle (`UX01`, `EDGE01`, `S02`, `S08`)
+*Walks through configuring one of the 5 NJBEI 2026 critical-sector profiles in `/settings/admin-suite` and completing an independent dual-approved post-incident adaptation in `/knowledge` end-to-end.*
+
+```mermaid
+%%{init: {'theme': 'base', 'themeVariables': {'background': '#ffffff', 'primaryColor': '#ecfdf5', 'primaryTextColor': '#0f172a', 'primaryBorderColor': '#059669', 'lineColor': '#64748b', 'secondaryColor': '#eff6ff', 'secondaryBorderColor': '#2563eb', 'tertiaryColor': '#f8fafc', 'tertiaryBorderColor': '#cbd5e1', 'clusterBkg': '#f8fafc', 'clusterBorder': '#cbd5e1', 'edgeLabelBackground': '#ffffff', 'actorBkg': '#eff6ff', 'actorBorder': '#2563eb', 'actorTextColor': '#0f172a', 'signalColor': '#334155', 'signalTextColor': '#0f172a', 'noteBkgColor': '#fffbeb', 'noteBorderColor': '#d97706', 'noteTextColor': '#78350f'}}}%%
+sequenceDiagram
+    actor Admin as Tenant Admin
+    actor Lead as Second Approver
+    participant UX as UX01 Portal (:8081)
+    participant EDGE as EDGE01 Gateway (:8080)
+    participant S02 as S02 Catalog / Sectors (:8083)
+    participant S08 as S08 Knowledge / Adapt (:8091)
+
+    Admin->>UX: Select HEALTHCARE (Max Level 2, Dual Approval ON)
+    UX->>EDGE: PUT /v1/sectors/profile
+    EDGE->>S02: Forward with tenant + X-UACRF-Actor-Id
+    S02-->>UX: Persisted sector_template binding + HIPAA/ISO42001 baseline
+
+    Admin->>UX: Propose POLICY_THRESHOLD adaptation on /knowledge
+    UX->>EDGE: POST /v1/adaptations/propose
+    EDGE->>S08: Store adaptation_proposal (Status = PROPOSED)
+    Admin->>S08: Attempt self-approval -> 403 SELF_APPROVAL_FORBIDDEN
+    Lead->>UX: Approve adaptation on /knowledge
+    UX->>EDGE: POST /v1/adaptations/{id}/decision (APPROVE)
+    EDGE->>S08: Verify reviewer != proposer -> APPROVED + outbox event
 ```

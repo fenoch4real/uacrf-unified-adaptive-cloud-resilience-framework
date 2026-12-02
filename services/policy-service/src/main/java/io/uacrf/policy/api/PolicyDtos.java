@@ -34,7 +34,10 @@ public final class PolicyDtos {
             String subgraphDigest,
             String evidenceQualification,
             String rationale,
-            Instant updatedAt
+            Instant updatedAt,
+            String evaluationEngine,
+            String policyVersion,
+            String decisionInputDigest
     ) {
     }
 
@@ -52,8 +55,44 @@ public final class PolicyDtos {
             @NotBlank String graphRevision,
             @NotBlank String subgraphDigest,
             @NotBlank String evidenceQualification,
-            @NotBlank String rationale
+            @NotBlank String rationale,
+            String graphReconciliationStatus,
+            Boolean runbookCertified,
+            Integer sectorMaxBlastRadius,
+            Boolean requireDistinctApproval
     ) {
+        public CreateProposalRequest(
+                UUID tenantId,
+                UUID environmentId,
+                String serviceCanonicalId,
+                String actionType,
+                String summaryTitle,
+                String targetVersion,
+                boolean reversible,
+                int blastRadiusCount,
+                String environmentKind,
+                String proposerName,
+                String graphRevision,
+                String subgraphDigest,
+                String evidenceQualification,
+                String rationale) {
+            this(tenantId, environmentId, serviceCanonicalId, actionType, summaryTitle, targetVersion,
+                    reversible, blastRadiusCount, environmentKind, proposerName, graphRevision,
+                    subgraphDigest, evidenceQualification, rationale, "COMPLETE", Boolean.TRUE, null, Boolean.FALSE);
+        }
+
+        public String resolvedGraphReconciliationStatus() {
+            return graphReconciliationStatus == null || graphReconciliationStatus.isBlank()
+                    ? "COMPLETE" : graphReconciliationStatus;
+        }
+
+        public boolean resolvedRunbookCertified() {
+            return runbookCertified == null || runbookCertified;
+        }
+
+        public boolean resolvedRequireDistinctApproval() {
+            return Boolean.TRUE.equals(requireDistinctApproval);
+        }
     }
 
     public record ApproveProposalRequest(

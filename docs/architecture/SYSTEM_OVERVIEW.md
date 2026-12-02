@@ -5,6 +5,7 @@
 ## 1. Enterprise Logical Microservice & Polyglot Authority Architecture
 
 ```mermaid
+%%{init: {'theme': 'base', 'themeVariables': {'background': '#ffffff', 'primaryColor': '#ecfdf5', 'primaryTextColor': '#0f172a', 'primaryBorderColor': '#059669', 'lineColor': '#64748b', 'secondaryColor': '#eff6ff', 'secondaryBorderColor': '#2563eb', 'tertiaryColor': '#f8fafc', 'tertiaryBorderColor': '#cbd5e1', 'clusterBkg': '#f8fafc', 'clusterBorder': '#cbd5e1', 'edgeLabelBackground': '#ffffff', 'actorBkg': '#eff6ff', 'actorBorder': '#2563eb', 'actorTextColor': '#0f172a', 'signalColor': '#334155', 'signalTextColor': '#0f172a', 'noteBkgColor': '#fffbeb', 'noteBorderColor': '#d97706', 'noteTextColor': '#78350f'}}}%%
 flowchart TB
     Portal["UX01: Thymeleaf + Bootstrap 5.3 + Cytoscape.js (:8081)"] --> EDGE["EDGE01: API Gateway + OIDC/JWT (:8080)"]
     Auditor["External Auditor / Regulator"] -->|Watermarked Assurance Link| S14["S14: Commercial Metering & Assurance Rooms"]
@@ -46,6 +47,7 @@ flowchart TB
 UACRF integrates cleanly across all four hyperscalers without vendor lock-in through strict **Read-Only Discovery SPI (`TelemetryAdapter`)**, **Bounded Action SPI (`ProviderActionAdapter`)**, **Cloud WORM Object Lock**, **Federated Workload Identity**, and **Cross-Cloud Correlation Domains (`P5`)**:
 
 ```mermaid
+%%{init: {'theme': 'base', 'themeVariables': {'background': '#ffffff', 'primaryColor': '#ecfdf5', 'primaryTextColor': '#0f172a', 'primaryBorderColor': '#059669', 'lineColor': '#64748b', 'secondaryColor': '#eff6ff', 'secondaryBorderColor': '#2563eb', 'tertiaryColor': '#f8fafc', 'tertiaryBorderColor': '#cbd5e1', 'clusterBkg': '#f8fafc', 'clusterBorder': '#cbd5e1', 'edgeLabelBackground': '#ffffff', 'actorBkg': '#eff6ff', 'actorBorder': '#2563eb', 'actorTextColor': '#0f172a', 'signalColor': '#334155', 'signalTextColor': '#0f172a', 'noteBkgColor': '#fffbeb', 'noteBorderColor': '#d97706', 'noteTextColor': '#78350f'}}}%%
 flowchart LR
     subgraph GCP["Google Cloud Platform (GCP)"]
         GCP_INV["Cloud Asset Inventory & Cloud Monitoring / Trace"]
@@ -81,23 +83,46 @@ flowchart LR
 ## 3. Polyglot Data & Compliance Authority Boundaries
 
 ```mermaid
+%%{init: {'theme': 'base', 'themeVariables': {'background': '#ffffff', 'primaryColor': '#ecfdf5', 'primaryTextColor': '#0f172a', 'primaryBorderColor': '#059669', 'lineColor': '#64748b', 'secondaryColor': '#eff6ff', 'secondaryBorderColor': '#2563eb', 'tertiaryColor': '#f8fafc', 'tertiaryBorderColor': '#cbd5e1', 'clusterBkg': '#f8fafc', 'clusterBorder': '#cbd5e1', 'edgeLabelBackground': '#ffffff', 'actorBkg': '#eff6ff', 'actorBorder': '#2563eb', 'actorTextColor': '#0f172a', 'signalColor': '#334155', 'signalTextColor': '#0f172a', 'noteBkgColor': '#fffbeb', 'noteBorderColor': '#d97706', 'noteTextColor': '#78350f'}}}%%
 flowchart LR
     PG["PostgreSQL + RLS (Catalog, Rules, Approvals, Nonces, Outbox)"] -->|Atomic Outbox Event| Relay["Outbox Relay -> Kafka/Redpanda"]
     Relay -->|Idempotent MERGE + Revision Seal| NEO["Neo4j (58 Labels / 55 Rel Types, No PII/Secrets)"]
     NEO -->|GraphRevision + Subgraph Digest| Decisions["S07 Assess / S10 Policy / S06 Drift Scanner"]
     PG -->|WORM Object Lock Retention| S3["Multi-Cloud WORM Buckets (S3 / GCS / Azure / OCI)"]
-    S14["S14 Crosswalk Engine (SOC2 / ISO / DORA / HIPAA / AI Act)"] --> S3
+    S14["S14 Crosswalk Engine\n(13 Frameworks · 15 Controls)"] --> S3
     S14 --> PG
 ```
 
-## 4. Core Non-Overridable Invariants
+## 4. Ecosystem Boundary: Public Website (`uacrf-website`), 5 Sector Profiles & Closed-Loop Adapt (`S02`/`S08`)
+
+```mermaid
+%%{init: {'theme': 'base', 'themeVariables': {'background': '#ffffff', 'primaryColor': '#ecfdf5', 'primaryTextColor': '#0f172a', 'primaryBorderColor': '#059669', 'lineColor': '#64748b', 'secondaryColor': '#eff6ff', 'secondaryBorderColor': '#2563eb', 'tertiaryColor': '#f8fafc', 'tertiaryBorderColor': '#cbd5e1', 'clusterBkg': '#f8fafc', 'clusterBorder': '#cbd5e1', 'edgeLabelBackground': '#ffffff', 'actorBkg': '#eff6ff', 'actorBorder': '#2563eb', 'actorTextColor': '#0f172a', 'signalColor': '#334155', 'signalTextColor': '#0f172a', 'noteBkgColor': '#fffbeb', 'noteBorderColor': '#d97706', 'noteTextColor': '#78350f'}}}%%
+flowchart TB
+    Visitor["Prospective Buyer / Security Reviewer"] --> WEB["uacrf-website (Next.js Light Theme :3000)\nInteractive Operating Landscape · Diagnostic · 13 Crosswalks"]
+    WEB -->|"Intake Form"| SQLite[("SQLite Ticket & Message Thread DB\n/request · /track · /ops")]
+    SQLite -.->|"Optional Promotion Webhook"| S14_Promo["S14 Engagement Lifecycle (:8093)"]
+
+    Admin["Authenticated Tenant Admin"] -->|"OIDC Bearer JWT"| EDGE2["EDGE01 API Gateway (:8080)\n+ UX01 Product Portal (:8081)"]
+    EDGE2 -->|"PUT /v1/sectors/profile"| S02_Sec["S02 SectorProfileService (:8083)\nFinance · Healthcare · Gov · Telecom · Energy"]
+    EDGE2 -->|"POST /v1/adaptations/*"| S08_Adapt["S08 AdaptationLifecycleService (:8091)\nDual-Approved Thresholds · Runbooks · Drills"]
+    S02_Sec -->|"Autonomy Ceilings (0-4) & Dual Approval"| Rules["S05/S10 Deterministic Control & OPA Gate"]
+
+    classDef webStyle fill:#eff6ff,stroke:#2563eb,color:#1e3a8a,stroke-width:1.5px;
+    classDef coreStyle fill:#ecfdf5,stroke:#059669,color:#064e3b,stroke-width:1.5px;
+    classDef storeStyle fill:#f8fafc,stroke:#475569,color:#0f172a,stroke-width:1.5px;
+    class WEB,S08_Adapt webStyle;
+    class EDGE2,S02_Sec,Rules,S14_Promo coreStyle;
+    class SQLite storeStyle;
+```
+
+## 5. Core Non-Overridable Invariants
 1. **No Dual-Write**: Services commit business state and outbox records atomically in PostgreSQL; `S06` projects into Neo4j idempotently and verifies drift continuously.
 2. **Fail-Closed by Default**: Missing, expired, provisional, drifted, or contradicted evidence yields `UNKNOWN`, `TAMPER_DETECTED`, or `DENY`.
 3. **Separation of Duties**: No identity may propose and approve a high-risk action, approve own knowledge/impact profile, or conduct independent review on own assessment.
 4. **Canonical Ontology & Data Minimization**: Every Neo4j node/edge must pass `Neo4jOntology` (`58` labels, `55` relationships) and prohibited-key checks (`secret`, `password`, `ssn`, `credit_card`, `raw_log_body`).
 5. **Protected AI vs. Advisory Isolation**: Customer AI workloads require empirical quality/safety/fallback checks (`S04`); solution-specific advisors (`S09`) preserve blocking critic dissent and obey kill switches.
 
-## 5. Architecture Decisions, Diagrams & Compliance Traceability
+## 6. Architecture Decisions, Diagrams & Compliance Traceability
 - **Implemented Solution Class Diagrams (`CD-01`–`CD-06`):** [CLASS_DIAGRAMS.md](../diagrams/CLASS_DIAGRAMS.md)
 - **Sequence & Activity Diagrams:** [SEQUENCE_DIAGRAMS.md](../diagrams/SEQUENCE_DIAGRAMS.md) | [ACTIVITY_DIAGRAMS.md](../diagrams/ACTIVITY_DIAGRAMS.md)
 - **Architecture Decision Records:** [ADR-001](../adr/ADR-001-polyglot-authority.md) (Polyglot Authority), [ADR-002](../adr/ADR-002-advice-not-authority.md) (Advice != Authority), [ADR-003](../adr/ADR-003-multicloud-spi-isolation.md) (Multi-Cloud SPI), [ADR-004](../adr/ADR-004-zero-trust-edge-and-rls.md) (Zero-Trust Edge & RLS), [ADR-005](../adr/ADR-005-common-controls-fips-assurance.md) (Common Controls & FIPS)

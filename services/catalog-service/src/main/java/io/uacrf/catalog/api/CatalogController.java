@@ -3,6 +3,7 @@ package io.uacrf.catalog.api;
 import io.uacrf.catalog.api.CatalogDtos.*;
 import io.uacrf.catalog.service.CatalogService;
 import io.uacrf.catalog.service.ComputeAndAliasService;
+import io.uacrf.catalog.service.SectorProfileService;
 import jakarta.validation.Valid;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
@@ -16,10 +17,14 @@ public class CatalogController {
 
     private final CatalogService service;
     private final ComputeAndAliasService computeAliasService;
+    private final SectorProfileService sectorProfileService;
 
-    public CatalogController(CatalogService service, ComputeAndAliasService computeAliasService) {
+    public CatalogController(CatalogService service,
+                             ComputeAndAliasService computeAliasService,
+                             SectorProfileService sectorProfileService) {
         this.service = service;
         this.computeAliasService = computeAliasService;
+        this.sectorProfileService = sectorProfileService;
     }
 
     @GetMapping("/v1/services")
@@ -190,5 +195,23 @@ public class CatalogController {
     public ComputeAndAliasService.ProviderAliasDto registerProviderAlias(
             @Valid @RequestBody ComputeAndAliasService.RegisterProviderAliasRequest request) {
         return computeAliasService.registerAlias(request);
+    }
+
+    @GetMapping("/v1/sectors/templates")
+    public List<SectorProfileService.SectorTemplateDto> listSectorTemplates() {
+        return sectorProfileService.listTemplates();
+    }
+
+    @GetMapping("/v1/sectors/profile")
+    public SectorProfileService.TenantSectorProfileDto getTenantSectorProfile(
+            @RequestParam UUID tenantId, @RequestParam UUID environmentId) {
+        return sectorProfileService.getTenantProfile(tenantId, environmentId);
+    }
+
+    @PutMapping("/v1/sectors/profile")
+    public SectorProfileService.TenantSectorProfileDto upsertTenantSectorProfile(
+            @RequestHeader(value = "X-UACRF-Actor-Id", required = false) UUID actorId,
+            @Valid @RequestBody SectorProfileService.UpsertTenantSectorRequest request) {
+        return sectorProfileService.upsertTenantProfile(actorId, request);
     }
 }

@@ -16,7 +16,10 @@ uacrf:
   policy:
     opa:
       enabled: ${UACRF_OPA_ENABLED:false}
+      strict-fail-closed: ${UACRF_OPA_STRICT_FAIL_CLOSED:false}
       url: ${UACRF_OPA_URL:http://localhost:8181/v1/data/uacrf/authz/decision}
+      timeout-ms: ${UACRF_OPA_TIMEOUT_MS:2000}
+    bundle-version: ${UACRF_POLICY_BUNDLE_VERSION:baseline-1.0.0}
     max-blast-radius: 3
     signing-key-pem: ${UACRF_S10_SIGNING_KEY:}
     signing-key-path: ${UACRF_S10_SIGNING_KEY_PATH:}

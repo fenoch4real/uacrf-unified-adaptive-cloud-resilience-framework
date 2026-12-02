@@ -28,6 +28,51 @@ UACRF enforces one simple architectural golden rule: **Advice Is Never Authority
 - **Path Independence & Sealed Proof (`S07`, `P1`, `P5`):** Verifies failover separation across `9` shared-fate dimensions (`REGION`, `ZONE`, `CLUSTER`, `IDP`, `KMS_KEY`, `DNS`, `DATA_STORE`, `RELEASE`, `VENDOR`) and seals assessments as canonical **RFC 8785 SHA-256 + RS256 JWS `DecisionEnvelope`s** with replay tamper detection.
 - **Two-Person Control, Graph Delta & 8-Layer Recovery (`S05`, `S10`, `S11`, `P2`, `P3`, `P6`):** No single person approves their own high-risk action (`SELF_APPROVAL_FORBIDDEN`). Right before execution, `S10` checks that blast radius hasn't widened (`P2`), issues a single-use RS256 authorization token (`P3`), and `S11` validates **all 8 layers** (`Infra -> Platform -> App -> Data -> Security -> AI -> SLO -> Synthetic Customer Journey Probe`)—rolling back automatically (`compensate()`) if any layer fails.
 - **Safe AI Advisors + Optional Keras 3 & Ray Pipeline (`S08`, `S09`, `ml-trainer`, `P7`):** Customer-facing AI workloads undergo 6 empirical checks (`S04`). Internal Advisory AI agents (`S09`) run behind SSRF/PII firewalls and a permutation-invariant **Dissent Arbiter (`P7`)** that never suppresses blocking Critic warnings. An optional toggle-gated Python **`Keras 3.15+` + `Ray 2.60+` (`Data`, `Tune`, `Train`, `Serve`)** sidecar (`services/ml-trainer`, off by default) can train and serve `SHADOW` anomaly forecasters gated by `S08` Model Cards and automatic drift demotion (`FR-ADP-002`).
+- **Practical Sector Profiles, Dual-Approved `Learn → Adapt` & 13-Framework Crosswalks (`S02`, `S08`, `S14`):** Pre-configured baselines (`SectorProfileService`) map **5 critical sectors** (`Financial Services`, `Healthcare`, `Government`, `Telecommunications`, `Energy & Industrial`) to governed-autonomy ceilings (`Levels 0–4`) and **13 regulatory standards** (`ComplianceAssuranceService`), while `AdaptationLifecycleService` closes post-incident learning into dual-approved threshold, runbook, or drill updates.
+- **Editorial Web Portal & Product Console (`uacrf-website` & `UX01`):** Includes both the customer-facing Light-theme showcase & interactive readiness/intake site (`uacrf-website/` on `:3000`) and the protected operational portal (`services/experience-ui` on `:8081` behind `EDGE01`).
+
+### End-to-End Closed-Loop & Critical Sector Architecture
+
+```mermaid
+%%{init: {'theme': 'base', 'themeVariables': {'background': '#ffffff', 'primaryColor': '#ecfdf5', 'primaryTextColor': '#0f172a', 'primaryBorderColor': '#059669', 'lineColor': '#64748b', 'secondaryColor': '#eff6ff', 'secondaryBorderColor': '#2563eb', 'tertiaryColor': '#f8fafc', 'tertiaryBorderColor': '#cbd5e1', 'clusterBkg': '#f8fafc', 'clusterBorder': '#cbd5e1', 'edgeLabelBackground': '#ffffff', 'actorBkg': '#eff6ff', 'actorBorder': '#2563eb', 'actorTextColor': '#0f172a', 'signalColor': '#334155', 'signalTextColor': '#0f172a', 'noteBkgColor': '#fffbeb', 'noteBorderColor': '#d97706', 'noteTextColor': '#78350f'}}}%%
+flowchart TB
+    Trigger["External Threats & Operational Changes\n(outages · config drift · AI degradation · security alerts)"]
+    Trigger -->|"Continuous signals (PII/PHI scrubbed)"| Observe
+
+    subgraph Boundary["UACRF Framework Boundary (Out-of-Band Control Plane)"]
+        direction TB
+        Observe["1. Continuous Observability\nRead-only AWS/GCP/Azure/OCI/K8s + OTel (S03/S04)"]
+        Intelligence["2. Resilience Intelligence & Assessment\n9-Domain Path Proof & Readiness Graph (S06/S07)"]
+        Decision["3. Adaptive Decision-Making\nSLOs + Sandboxed AI Advisory Dissent (S05/S09/P7)"]
+        Gate["4. Policy & Human-Approval Gate\nOPA Rego Fail-Closed + Dual-Person Tokens (S10/P2/P3)"]
+        Orch["5. Resilience Orchestration\nDurable Temporal Sagas + 8-Layer Auto-Undo (S11/P6)"]
+        Layers["Operational System Layers\nApp & AI Lifecycle | Platform & K8s | Cloud Infrastructure"]
+        Outcomes["Resilience & Service Outcomes\nVerified Continuity + WORM Digests + OSCAL (S04/S14)"]
+
+        Observe --> Intelligence --> Decision --> Gate --> Orch --> Layers --> Outcomes
+
+        Learn["Learning & Adaptation\nClosed-loop runbook, threshold\n& drill proposals (S08/S12/ML)"]
+        Gov["Governance & Compliance\nLevels 0-4 Autonomy Ceilings\n& 13-Framework Crosswalk (S02/S14)"]
+
+        Outcomes -->|"Operational evidence"| Learn
+        Learn -.->|"Dual-approved changes"| Observe
+        Learn -.->|"Calibrated thresholds"| Decision
+        Outcomes -->|"Control & audit trail"| Gov
+        Gov -.->|"Policy & approval bounds"| Gate
+        Gov -.->|"Sector tolerances"| Decision
+    end
+
+    Outcomes -->|"Sustained critical service delivery"| Sectors["Protected Critical Digital Services\nFinancial Services · Healthcare · Government · Telecom · Energy & Industrial"]
+
+    classDef triggerStyle fill:#fffbeb,stroke:#d97706,color:#78350f,stroke-width:1.5px;
+    classDef coreStyle fill:#ecfdf5,stroke:#059669,color:#064e3b,stroke-width:1.5px;
+    classDef advisoryStyle fill:#eff6ff,stroke:#2563eb,color:#1e3a8a,stroke-width:1.5px;
+    classDef layerStyle fill:#f8fafc,stroke:#475569,color:#0f172a,stroke-width:1.5px;
+    class Trigger triggerStyle;
+    class Observe,Intelligence,Gate,Orch,Outcomes,Gov coreStyle;
+    class Decision,Learn advisoryStyle;
+    class Layers,Sectors layerStyle;
+```
 
 ---
 

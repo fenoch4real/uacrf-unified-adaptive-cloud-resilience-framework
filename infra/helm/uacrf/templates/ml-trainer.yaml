@@ -1,0 +1,90 @@
+{{- if .Values.mlTrainer.enabled }}
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: uacrf-ml-trainer
+  labels:
+    app.kubernetes.io/name: ml-trainer
+    app.kubernetes.io/part-of: uacrf
+spec:
+  replicas: {{ .Values.mlTrainer.replicas }}
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: ml-trainer
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: ml-trainer
+        app.kubernetes.io/part-of: uacrf
+    spec:
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 65532
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: ml-trainer
+          image: "{{ .Values.global.imageRegistry }}/ml-trainer:{{ .Values.global.imageTag }}"
+          imagePullPolicy: {{ .Values.global.pullPolicy }}
+          ports:
+            - containerPort: {{ .Values.mlTrainer.port }}
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: ["ALL"]
+          env:
+            - name: UACRF_ML_TRAINING_ENABLED
+              value: "true"
+            - name: KERAS_BACKEND
+              value: "{{ .Values.mlTrainer.kerasBackend }}"
+            - name: UACRF_RAY_WORKERS
+              value: "{{ .Values.mlTrainer.rayWorkers }}"
+            - name: UACRF_ML_REQUIRE_LIVE_DATASET
+              value: "{{ .Values.mlTrainer.requireLiveDataset }}"
+            - name: UACRF_ML_DATASET_BASE_URI
+              value: "{{ .Values.mlTrainer.datasetBaseUri }}"
+            - name: UACRF_TELEMETRY_SQL_TABLE
+              value: "{{ .Values.mlTrainer.telemetrySqlTable }}"
+          readinessProbe:
+            httpGet:
+              path: /health
+              port: {{ .Values.mlTrainer.port }}
+            initialDelaySeconds: 15
+            periodSeconds: 15
+          livenessProbe:
+            httpGet:
+              path: /health
+              port: {{ .Values.mlTrainer.port }}
+            initialDelaySeconds: 30
+            periodSeconds: 20
+          resources:
+            requests:
+              cpu: "500m"
+              memory: "1Gi"
+            limits:
+              cpu: "2000m"
+              memory: "4Gi"
+          volumeMounts:
+            - name: tmp-vol
+              mountPath: /tmp
+      volumes:
+        - name: tmp-vol
+          emptyDir: {}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: uacrf-ml-trainer
+  labels:
+    app.kubernetes.io/name: ml-trainer
+    app.kubernetes.io/part-of: uacrf
+spec:
+  type: ClusterIP
+  selector:
+    app.kubernetes.io/name: ml-trainer
+  ports:
+    - name: http
+      port: {{ .Values.mlTrainer.port }}
+      targetPort: {{ .Values.mlTrainer.port }}
+{{- end }}

@@ -13,6 +13,7 @@
 ## Visual Navigation Map
 
 ```mermaid
+%%{init: {'theme': 'base', 'themeVariables': {'background': '#ffffff', 'primaryColor': '#ecfdf5', 'primaryTextColor': '#0f172a', 'primaryBorderColor': '#059669', 'lineColor': '#64748b', 'secondaryColor': '#eff6ff', 'secondaryBorderColor': '#2563eb', 'tertiaryColor': '#f8fafc', 'tertiaryBorderColor': '#cbd5e1', 'clusterBkg': '#f8fafc', 'clusterBorder': '#cbd5e1', 'edgeLabelBackground': '#ffffff', 'actorBkg': '#eff6ff', 'actorBorder': '#2563eb', 'actorTextColor': '#0f172a', 'signalColor': '#334155', 'signalTextColor': '#0f172a', 'noteBkgColor': '#fffbeb', 'noteBorderColor': '#d97706', 'noteTextColor': '#78350f'}}}%%
 flowchart LR
     TOC["docs/README.md\nMaster Documentation Hub"] --> Learn["1. Training Curriculum\ndocs/training/"]
     TOC --> Code["2. Javadoc & Coding Concepts\ndocs/javadoc/"]
@@ -88,9 +89,9 @@ flowchart LR
 ### Enterprise Mermaid Suites (`diagrams/`)
 | Diagram Suite | Contents | Link |
 |---|---|---|
-| **Class Diagrams (`CD-01`–`CD-07`)** | Shared contracts/crypto, `S01`–`S14` services, Edge/UI, and `ml-trainer` Python sidecar | [diagrams/CLASS_DIAGRAMS.md](diagrams/CLASS_DIAGRAMS.md) |
-| **Sequence Diagrams (`SD-01`–`SD-15`)** | Time-ordered API/event interactions including 4-cloud polling, `P1`–`P7`, `S14` webhooks/OSCAL & Ray/Keras ML | [diagrams/SEQUENCE_DIAGRAMS.md](diagrams/SEQUENCE_DIAGRAMS.md) |
-| **Activity Diagrams (`AD-01`–`AD-14`)** | Decision trees, fail-closed `UNKNOWN` branches, drift freeze, auto-rollback & ML promotion/demotion gates | [diagrams/ACTIVITY_DIAGRAMS.md](diagrams/ACTIVITY_DIAGRAMS.md) |
+| **Class Diagrams (`CD-01`–`CD-08`)** | Shared contracts/crypto, `S01`–`S14` services, practical Sector Profiles & Adaptation (`CD-08`), Edge/UI, and `ml-trainer` Python sidecar | [diagrams/CLASS_DIAGRAMS.md](diagrams/CLASS_DIAGRAMS.md) |
+| **Sequence Diagrams (`SD-01`–`SD-16`)** | Time-ordered API/event interactions including 4-cloud polling, `P1`–`P7`, `S14` webhooks/OSCAL, Ray/Keras ML & `Learn->Adapt` (`SD-16`) | [diagrams/SEQUENCE_DIAGRAMS.md](diagrams/SEQUENCE_DIAGRAMS.md) |
+| **Activity Diagrams (`AD-01`–`AD-15`)** | Decision trees, fail-closed `UNKNOWN` branches, drift freeze, auto-rollback, ML gates & Sector/Adaptation branches (`AD-15`) | [diagrams/ACTIVITY_DIAGRAMS.md](diagrams/ACTIVITY_DIAGRAMS.md) |
 
 ### Milestone Walkthrough Flows (`flows/`)
 | Milestone Flow | Domain | Link |

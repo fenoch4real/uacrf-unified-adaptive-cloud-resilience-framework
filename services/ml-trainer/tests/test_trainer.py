@@ -141,3 +141,107 @@ def test_http_train_and_ray_serve_predict_when_enabled(monkeypatch, tmp_path) ->
     pred_body = pred_resp.json()
     assert pred_body["mode"] == "SHADOW_NON_AUTHORITATIVE"
     assert 0.0 <= pred_body["incident_probability"] <= 1.0
+
+
+def test_live_parquet_sql_and_fail_closed_dataset_enforcement(monkeypatch, tmp_path) -> None:
+    import sqlite3
+    import numpy as np
+    import pandas as pd
+    from uacrf_ml_trainer.features import FEATURE_COLUMNS, prepare_telemetry_windows
+
+    windows = prepare_telemetry_windows(seed=99, num_samples=80)
+    x_all = np.concatenate([windows["x_train"], windows["x_val"]], axis=0)
+    y_all = np.concatenate([windows["y_train"], windows["y_val"]], axis=0)
+
+    df = pd.DataFrame(x_all, columns=list(FEATURE_COLUMNS))
+    df["incident_label"] = y_all
+    df["subgroup"] = np.arange(len(df)) % 2
+    df["tenant_id"] = "11111111-1111-7111-8111-111111111111"
+    df["environment_id"] = "22222222-2222-7222-8222-222222222222"
+    df["qualification_status"] = "QUALIFIED"
+
+    parquet_dir = tmp_path / "datasets"
+    parquet_dir.mkdir(parents=True, exist_ok=True)
+    parquet_path = parquet_dir / "verified-prod.parquet"
+    df.to_parquet(parquet_path, index=False)
+
+    sqlite_path = tmp_path / "telemetry.db"
+    with sqlite3.connect(sqlite_path) as conn:
+        df.to_sql("verified_feature_window", conn, index=False, if_exists="replace")
+        # Insert an unverified row that must be filtered out automatically
+        conn.execute(
+            """
+            INSERT INTO verified_feature_window (
+                infra_cpu_sat, infra_net_loss, platform_dlq_norm, app_error_burn,
+                data_pool_sat, ai_subgroup_drift, graph_blast_radius_norm, upstream_anomaly_rate,
+                incident_label, subgroup, tenant_id, environment_id, qualification_status
+            ) VALUES (0.99, 0.99, 0.99, 0.99, 0.99, 0.99, 0.99, 0.99, 1.0, 1,
+                      '11111111-1111-7111-8111-111111111111', '22222222-2222-7222-8222-222222222222', 'PROVISIONAL')
+            """
+        )
+        conn.commit()
+
+    monkeypatch.setenv("UACRF_ML_TRAINING_ENABLED", "true")
+    monkeypatch.setenv("UACRF_ML_ARTIFACT_DIR", str(tmp_path / "artifacts"))
+    monkeypatch.setenv("UACRF_ML_REQUIRE_LIVE_DATASET", "true")
+
+    client = TestClient(app)
+
+    # 1. Fail closed when live dataset required and no Parquet/SQL backing exists
+    reject_resp = client.post(
+        "/v1/train",
+        json={
+            "tenant_id": "11111111-1111-7111-8111-111111111111",
+            "environment_id": "22222222-2222-7222-8222-222222222222",
+            "model_name": "strict-live-check",
+            "model_version": "v1.0",
+            "dataset_ref": "dataset://unbacked-name",
+            "keras_backend": "torch",
+            "ray_workers": 1,
+            "epochs": 2,
+        },
+    )
+    assert reject_resp.status_code == 422
+    assert "LIVE_DATASET_REQUIRED" in reject_resp.json()["detail"]
+
+    # 2. Train from live Parquet via UACRF_ML_DATASET_BASE_URI
+    monkeypatch.setenv("UACRF_ML_DATASET_BASE_URI", str(parquet_dir))
+    pq_resp = client.post(
+        "/v1/train",
+        json={
+            "tenant_id": "11111111-1111-7111-8111-111111111111",
+            "environment_id": "22222222-2222-7222-8222-222222222222",
+            "model_name": "parquet-forecaster",
+            "model_version": "v1.0",
+            "dataset_ref": "dataset://verified-prod",
+            "keras_backend": "torch",
+            "ray_workers": 1,
+            "epochs": 3,
+            "tune_samples": 1,
+            "deploy_to_serve": False,
+        },
+    )
+    assert pq_resp.status_code == 200
+    assert pq_resp.json()["data_source_kind"] == "PARQUET"
+    assert pq_resp.json()["ray_data_train_rows"] + pq_resp.json()["ray_data_val_rows"] == 80
+
+    # 3. Train from parameterized SQLite query via sql:// & UACRF_TELEMETRY_DB_URL
+    monkeypatch.setenv("UACRF_TELEMETRY_DB_URL", f"sqlite:///{sqlite_path}")
+    sql_resp = client.post(
+        "/v1/train",
+        json={
+            "tenant_id": "11111111-1111-7111-8111-111111111111",
+            "environment_id": "22222222-2222-7222-8222-222222222222",
+            "model_name": "sql-forecaster",
+            "model_version": "v1.0",
+            "dataset_ref": "sql://verified_feature_window",
+            "keras_backend": "torch",
+            "ray_workers": 1,
+            "epochs": 3,
+            "tune_samples": 1,
+            "deploy_to_serve": False,
+        },
+    )
+    assert sql_resp.status_code == 200
+    assert sql_resp.json()["data_source_kind"] == "SQL_SQLITE"
+    assert sql_resp.json()["ray_data_train_rows"] + sql_resp.json()["ray_data_val_rows"] == 80

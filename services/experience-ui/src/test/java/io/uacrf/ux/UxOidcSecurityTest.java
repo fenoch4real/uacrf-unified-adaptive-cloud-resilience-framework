@@ -1,0 +1,155 @@
+package io.uacrf.ux;
+
+import com.sun.net.httpserver.HttpServer;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
+import org.springframework.security.core.authority.SimpleGrantedAuthority;
+import org.springframework.security.oauth2.client.OAuth2AuthorizedClient;
+import org.springframework.security.oauth2.client.OAuth2AuthorizedClientService;
+import org.springframework.security.oauth2.client.authentication.OAuth2AuthenticationToken;
+import org.springframework.security.oauth2.client.registration.ClientRegistrationRepository;
+import org.springframework.security.oauth2.core.OAuth2AccessToken;
+import org.springframework.security.oauth2.core.oidc.OidcIdToken;
+import org.springframework.security.oauth2.core.oidc.user.DefaultOidcUser;
+import org.springframework.test.context.TestPropertySource;
+import org.springframework.test.web.servlet.MockMvc;
+
+import java.net.InetSocketAddress;
+import java.nio.charset.StandardCharsets;
+import java.time.Instant;
+import java.util.List;
+import java.util.Map;
+import java.util.UUID;
+import java.util.concurrent.atomic.AtomicReference;
+
+import static org.hamcrest.Matchers.containsString;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.authentication;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
+
+@SpringBootTest
+@AutoConfigureMockMvc
+@TestPropertySource(properties = {
+        "uacrf.ux.security.oidc-enabled=true",
+        "UACRF_OIDC_ISSUER_URI=http://127.0.0.1:8180/realms/uacrf"
+})
+class UxOidcSecurityTest {
+
+    @Autowired
+    private MockMvc mockMvc;
+
+    @Autowired
+    private ClientRegistrationRepository clientRegistrations;
+
+    @Autowired
+    private OAuth2AuthorizedClientService authorizedClientService;
+
+    @Test
+    void enforcesOidcLoginBlocksDevActorSwitchAndForwardsBearerJwt() throws Exception {
+        // 1. Unauthenticated access must redirect to Keycloak OIDC login
+        mockMvc.perform(get("/"))
+                .andExpect(status().is3xxRedirection())
+                .andExpect(redirectedUrl("/oauth2/authorization/keycloak"));
+
+        // 2. Start lightweight local stub Edge server to verify Authorization: Bearer forwarding
+        AtomicReference<String> capturedAuthHeader = new AtomicReference<>();
+        AtomicReference<String> capturedActorHeader = new AtomicReference<>();
+        HttpServer stubEdge = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
+        stubEdge.createContext("/", exchange -> {
+            capturedAuthHeader.set(exchange.getRequestHeaders().getFirst("Authorization"));
+            String actorHdr = exchange.getRequestHeaders().getFirst("X-UACRF-Actor-Id");
+            if (actorHdr != null) {
+                capturedActorHeader.set(actorHdr);
+            }
+            byte[] resp = "{}".getBytes(StandardCharsets.UTF_8);
+            if ("GET".equalsIgnoreCase(exchange.getRequestMethod()) && exchange.getRequestURI().getPath().startsWith("/v1/")) {
+                if (exchange.getRequestURI().getPath().contains("customer-journeys")
+                        || exchange.getRequestURI().getPath().contains("services")
+                        || exchange.getRequestURI().getPath().contains("agent-workloads")
+                        || exchange.getRequestURI().getPath().contains("shared-resources")
+                        || exchange.getRequestURI().getPath().contains("principals")) {
+                    resp = "[]".getBytes(StandardCharsets.UTF_8);
+                }
+            }
+            exchange.getResponseHeaders().add("Content-Type", "application/json");
+            exchange.sendResponseHeaders(200, resp.length);
+            try (var os = exchange.getResponseBody()) {
+                os.write(resp);
+            }
+        });
+        stubEdge.start();
+
+        try {
+            var oidcIdToken = new OidcIdToken(
+                    "id-token-val",
+                    Instant.now(),
+                    Instant.now().plusSeconds(300),
+                    Map.of(
+                            "sub", "maya.chen",
+                            "preferred_username", "maya.chen",
+                            "name", "Maya Chen",
+                            "tenant_id", "11111111-1111-7111-8111-111111111111",
+                            "environment_id", "22222222-2222-7222-8222-222222222222",
+                            "uacrf_actor_id", "33333333-3333-7333-8333-333333333303",
+                            "roles", List.of("uacrf_service_owner", "uacrf_tenant_admin")
+                    )
+            );
+            var oidcUser = new DefaultOidcUser(
+                    List.of(new SimpleGrantedAuthority("ROLE_USER")),
+                    oidcIdToken,
+                    "preferred_username"
+            );
+            var auth = new OAuth2AuthenticationToken(oidcUser, oidcUser.getAuthorities(), "keycloak");
+            var registration = clientRegistrations.findByRegistrationId("keycloak");
+            var accessToken = new OAuth2AccessToken(
+                    OAuth2AccessToken.TokenType.BEARER,
+                    "keycloak-access-jwt-sample",
+                    Instant.now(),
+                    Instant.now().plusSeconds(300)
+            );
+            authorizedClientService.saveAuthorizedClient(
+                    new OAuth2AuthorizedClient(registration, auth.getName(), accessToken),
+                    auth
+            );
+
+            // Render authenticated home page via OIDC session
+            mockMvc.perform(get("/").with(authentication(auth)))
+                    .andExpect(status().isOk())
+                    .andExpect(view().name("overview"))
+                    .andExpect(model().attribute("oidcAuthenticated", true))
+                    .andExpect(model().attribute("actorName", "Maya Chen"))
+                    .andExpect(model().attribute("actorId", UUID.fromString("33333333-3333-7333-8333-333333333303")))
+                    .andExpect(content().string(containsString("Sign Out")));
+
+            // Dev actor switcher is strictly blocked when OIDC is enabled
+            mockMvc.perform(post("/context/actor")
+                            .with(authentication(auth))
+                            .param("actorId", "33333333-3333-7333-8333-333333333301")
+                            .param("actorName", "Luis Romero"))
+                    .andExpect(status().isForbidden());
+
+            // Verify UacrfEdgeClient forwards Authorization: Bearer <accessToken> inside active OAuth2 context
+            var provider = new org.springframework.beans.factory.ObjectProvider<OAuth2AuthorizedClientService>() {
+                @Override public OAuth2AuthorizedClientService getObject(Object... args) { return authorizedClientService; }
+                @Override public OAuth2AuthorizedClientService getIfAvailable() { return authorizedClientService; }
+                @Override public OAuth2AuthorizedClientService getIfUnique() { return authorizedClientService; }
+                @Override public OAuth2AuthorizedClientService getObject() { return authorizedClientService; }
+            };
+            var edgeClientWithOidc = new UacrfEdgeClient("http://127.0.0.1:" + stubEdge.getAddress().getPort(), provider);
+            org.springframework.security.core.context.SecurityContextHolder.getContext().setAuthentication(auth);
+            try {
+                edgeClientWithOidc.postJson("/v1/services", UUID.fromString("33333333-3333-7333-8333-333333333303"), null, Map.of("ok", true));
+                assertEquals("Bearer keycloak-access-jwt-sample", capturedAuthHeader.get());
+                assertEquals("33333333-3333-7333-8333-333333333303", capturedActorHeader.get());
+            } finally {
+                org.springframework.security.core.context.SecurityContextHolder.clearContext();
+            }
+        } finally {
+            stubEdge.stop(0);
+        }
+    }
+}

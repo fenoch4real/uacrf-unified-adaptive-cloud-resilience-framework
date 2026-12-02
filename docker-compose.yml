@@ -124,11 +124,17 @@ services:
       - "run"
       - "--server"
       - "--addr=0.0.0.0:8181"
+      - "--set=decision_logs.console=true"
       - "/policies"
     ports:
       - "8181:8181"
     volumes:
       - ./policies:/policies:ro
+    healthcheck:
+      test: ["CMD", "/opa", "eval", "1"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
 
   temporal:
     image: temporalio/auto-setup:1.25

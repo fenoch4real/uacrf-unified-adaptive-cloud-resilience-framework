@@ -10,15 +10,15 @@
 **Core Concept:** *Deterministic policy gates, material delta checks, two-person approvals, and time-boxed emergency glass breaking.*
 
 Before any automated recovery runs, three hard gates protect production:
-1. **OPA Rego Policy Outcome (`PolicyEvaluator`)** classifies actions into `DENY`, `RECOMMEND`, `APPROVAL_REQUIRED`, or `PREAUTHORIZED`.
+1. **OPA Rego Policy Outcome (`PolicyEvaluator`)** classifies actions into `DENY`, `RECOMMEND`, `APPROVAL_REQUIRED`, or `PREAUTHORIZED` using `policies/baseline.rego` (`sectorMaxBlastRadius`, `graphReconciliationStatus`, `runbookCertified`, `requireDistinctApproval`), enforces `uacrf.policy.opa.strict-fail-closed=true` in production Helm (`openpolicyagent/opa:1.0.0` sidecar on `127.0.0.1:8181`), and records `evaluationEngine`, `policyVersion`, and SHA-256 `decisionInputDigest`.
 2. **Material Graph Delta Check (Patent 2 — `MaterialGraphDeltaClassifier`)** compares the current Neo4j `graphRevision` against the revision captured when policy evaluated the proposal. Tiny unrelated changes (`IMMATERIAL`) are fine; anything expanding blast radius (`WIDENING`) forces re-evaluation and invalidates stale approvals.
 3. **Human Two-Person Rule & Break-Glass (`PolicyAuthorityService`, `BreakGlassService`)**
    - `PolicyAuthorityService`: Rejects self-approval (`SELF_APPROVAL_FORBIDDEN`) and mints **Patent 3** RS256 single-use `BoundedRecoveryAuthorization` tokens containing a unique `nonce` and short expiry.
    - `BreakGlassService`: Emergency bypass requires MFA step-up authentication, strict expiry (`TTL <= 120m`), and triggers a mandatory post-incident review lock until reviewed.
 
 ### REST Routes & Flyway Schema (`policy.*`)
-- **Controller (`PolicyController`):** `/v1/policy/proposals*`, `/v1/policy/authorizations*`, `/v1/policy/break-glass`
-- **Tables:** `policy.recovery_proposal`, `policy.bounded_authorization`, `policy.break_glass_grant` (+ `V2__enable_rls.sql`, `V3__outbox.sql`)
+- **Controller (`PolicyController`):** `/v1/policy/status`, `/v1/policy/proposals*`, `/v1/policy/authorizations*`, `/v1/policy/break-glass`
+- **Tables:** `policy.recovery_proposal`, `policy.bounded_authorization`, `policy.break_glass_grant` (`V1__init_policy.sql`, `V2__enable_rls.sql`, `V3__break_glass_and_signed_reviews.sql`, `V4__opa_decision_audit.sql`)
 
 ---
 
@@ -28,6 +28,7 @@ Before any automated recovery runs, three hard gates protect production:
 **Core Concept:** *Durable crash-proof execution, single-use authorization nonces, and 8-layer post-action proof with automatic undo.*
 
 ```mermaid
+%%{init: {'theme': 'base', 'themeVariables': {'background': '#ffffff', 'primaryColor': '#ecfdf5', 'primaryTextColor': '#0f172a', 'primaryBorderColor': '#059669', 'lineColor': '#64748b', 'secondaryColor': '#eff6ff', 'secondaryBorderColor': '#2563eb', 'tertiaryColor': '#f8fafc', 'tertiaryBorderColor': '#cbd5e1', 'clusterBkg': '#f8fafc', 'clusterBorder': '#cbd5e1', 'edgeLabelBackground': '#ffffff', 'actorBkg': '#eff6ff', 'actorBorder': '#2563eb', 'actorTextColor': '#0f172a', 'signalColor': '#334155', 'signalTextColor': '#0f172a', 'noteBkgColor': '#fffbeb', 'noteBorderColor': '#d97706', 'noteTextColor': '#78350f'}}}%%
 sequenceDiagram
     participant S10 as "S10 policy-service"
     participant WF as "Temporal RecoveryWorkflowImpl"
@@ -131,10 +132,11 @@ Large Language Models help triage root causes quickly, **but** they can hallucin
 
 ### `edge-gateway` (`io.uacrf.edge`)
 - **`EdgeSecurityConfig`**: Configures OAuth2 Resource Server JWT verification, strict Content Security Policy (`CSP`), `Cache-Control: no-store`, and zero-trust route rules.
-- **`EdgeProxyController`**: Proxies authenticated user and API calls to internal `S01`–`S14` upstreams while **explicitly concealing internal-only endpoints** (such as `/v1/delegations/exchange`, so external callers cannot forge delegation token swaps).
+- **`EdgeProxyController`**: Proxies authenticated user and API calls to internal `S01`–`S14` upstreams while **authoritatively injecting `X-UACRF-Actor-Id` and `X-UACRF-Tenant-Id` from verified JWT claims** and **explicitly concealing internal-only endpoints** (such as `/v1/delegations/exchange`, so external callers cannot forge delegation token swaps).
 
-### `experience-ui` (`io.uacrf.ui`)
-- **`PortalController` + `UacrfEdgeClient`**: Serves **27 HTTP GET pages** plus a live **Server-Sent Events (`SSE`) stream at `/events/stream`** and POST action handlers, calling internal services strictly *through* `edge-gateway` (never bypassing zero-trust security).
+### `experience-ui` (`io.uacrf.ux`)
+- **`UxSecurityConfig`**: When `uacrf.ux.security.oidc-enabled=true` (production Helm default), enforces Keycloak/corporate **OAuth2 Authorization Code + PKCE** login, rejects dev actor switcher calls (`403 OIDC_MANAGED_IDENTITY`), and applies strict referrer/frame headers.
+- **`PortalController` + `UacrfEdgeClient`**: Serves **27 HTTP GET pages** plus a live **Server-Sent Events (`SSE`) stream at `/events/stream`** and POST action handlers, extracting `tenantId`/`environmentId`/`actorId`/`roles` from OIDC claims and forwarding `Authorization: Bearer <token>` through `edge-gateway`.
 - **27 Thymeleaf Templates (`services/experience-ui/src/main/resources/templates/`)**:
   - **Shared Layout & Fallbacks:** `layout.html`, `milestone-placeholder.html`
   - **Operations & Topology:** `overview.html`, `services.html`, `agents.html`, `ai-dependencies.html`, `journeys.html`, `journey-detail.html`, `compute.html`, `resources.html`, `dependencies.html`

@@ -50,6 +50,7 @@ No single person approves their own production recovery (`SELF_APPROVAL_FORBIDDE
 UACRF grows with an organization's maturity instead of forcing risky automation on Day 1:
 
 ```mermaid
+%%{init: {'theme': 'base', 'themeVariables': {'background': '#ffffff', 'primaryColor': '#ecfdf5', 'primaryTextColor': '#0f172a', 'primaryBorderColor': '#059669', 'lineColor': '#64748b', 'secondaryColor': '#eff6ff', 'secondaryBorderColor': '#2563eb', 'tertiaryColor': '#f8fafc', 'tertiaryBorderColor': '#cbd5e1', 'clusterBkg': '#f8fafc', 'clusterBorder': '#cbd5e1', 'edgeLabelBackground': '#ffffff', 'actorBkg': '#eff6ff', 'actorBorder': '#2563eb', 'actorTextColor': '#0f172a', 'signalColor': '#334155', 'signalTextColor': '#0f172a', 'noteBkgColor': '#fffbeb', 'noteBorderColor': '#d97706', 'noteTextColor': '#78350f'}}}%%
 flowchart LR
     Core["Stage 1: Core Deterministic\nRules + Graph + Sealed Audits"] --> Quant["Stage 2: Quantitative Shadow\nSurvival S(t) & RCI(t) Scoring"]
     Quant --> Adapt["Stage 3: Adaptive Bounded Recovery\nPolicy Gates + Temporal Sagas + Learning"]

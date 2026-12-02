@@ -32,6 +32,9 @@ class CatalogServiceIntegrationTest {
     @Autowired
     private io.uacrf.catalog.service.ComputeAndAliasService computeAliasService;
 
+    @Autowired
+    private io.uacrf.catalog.service.SectorProfileService sectorProfileService;
+
     private static final UUID TENANT_ID = UUID.fromString("11111111-1111-7111-8111-111111111111");
     private static final UUID ENV_ID = UUID.fromString("22222222-2222-7222-8222-222222222222");
     private static final UUID OWNER_ID = UUID.fromString("33333333-3333-7333-8333-333333333303");
@@ -127,5 +130,21 @@ class CatalogServiceIntegrationTest {
                         TENANT_ID, ENV_ID, "urn:uacrf:svc:other", "AWS", "arn:aws:eks:us-east-1:123:cluster/pay",
                         new BigDecimal("0.95"), "MANUAL")));
         assertEquals("ALIAS_CONFLICT", aliasConflict.getCode());
+
+        // 4. First-class 5-sector templates & governed-autonomy guardrail enforcement
+        var templates = sectorProfileService.listTemplates();
+        assertTrue(templates.size() >= 6);
+        assertTrue(templates.stream().anyMatch(t -> "ENERGY_INDUSTRIAL".equals(t.sectorCode())));
+
+        assertThrows(CatalogDomainException.class, () -> sectorProfileService.upsertTenantProfile(
+                OWNER_ID, new io.uacrf.catalog.service.SectorProfileService.UpsertTenantSectorRequest(
+                        TENANT_ID, ENV_ID, "FINANCIAL_SERVICES", 3, false)));
+
+        var boundSector = sectorProfileService.upsertTenantProfile(
+                OWNER_ID, new io.uacrf.catalog.service.SectorProfileService.UpsertTenantSectorRequest(
+                        TENANT_ID, ENV_ID, "HEALTHCARE", 2, true));
+        assertEquals("HEALTHCARE", boundSector.sectorCode());
+        assertEquals(2, boundSector.maxAutonomyLevel());
+        assertTrue(boundSector.requiresDualApproval());
     }
 }

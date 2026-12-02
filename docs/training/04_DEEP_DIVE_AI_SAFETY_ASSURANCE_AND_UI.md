@@ -27,6 +27,7 @@ Under naive majority voting (`2 vs 1`), the Critic loses and gets silenced.
 **Code:** `services/knowledge-service` (`:8091`) · **Schema:** `knowledge.*`
 
 ```mermaid
+%%{init: {'theme': 'base', 'themeVariables': {'background': '#ffffff', 'primaryColor': '#ecfdf5', 'primaryTextColor': '#0f172a', 'primaryBorderColor': '#059669', 'lineColor': '#64748b', 'secondaryColor': '#eff6ff', 'secondaryBorderColor': '#2563eb', 'tertiaryColor': '#f8fafc', 'tertiaryBorderColor': '#cbd5e1', 'clusterBkg': '#f8fafc', 'clusterBorder': '#cbd5e1', 'edgeLabelBackground': '#ffffff', 'actorBkg': '#eff6ff', 'actorBorder': '#2563eb', 'actorTextColor': '#0f172a', 'signalColor': '#334155', 'signalTextColor': '#0f172a', 'noteBkgColor': '#fffbeb', 'noteBorderColor': '#d97706', 'noteTextColor': '#78350f'}}}%%
 flowchart LR
     Incident["Verified Incident Receipt"] --> Learning["FR-LRN-002 Learning Item\nPending Review"]
     Learning -->|"Approved"| KB["knowledge.knowledge_article\nPlaybook & Article"]

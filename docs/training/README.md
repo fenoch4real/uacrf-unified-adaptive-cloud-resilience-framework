@@ -9,6 +9,7 @@
 Whether you operate production clouds, write Java backend services, or audit compliance controls, you can follow this four-part path in order:
 
 ```mermaid
+%%{init: {'theme': 'base', 'themeVariables': {'background': '#ffffff', 'primaryColor': '#ecfdf5', 'primaryTextColor': '#0f172a', 'primaryBorderColor': '#059669', 'lineColor': '#64748b', 'secondaryColor': '#eff6ff', 'secondaryBorderColor': '#2563eb', 'tertiaryColor': '#f8fafc', 'tertiaryBorderColor': '#cbd5e1', 'clusterBkg': '#f8fafc', 'clusterBorder': '#cbd5e1', 'edgeLabelBackground': '#ffffff', 'actorBkg': '#eff6ff', 'actorBorder': '#2563eb', 'actorTextColor': '#0f172a', 'signalColor': '#334155', 'signalTextColor': '#0f172a', 'noteBkgColor': '#fffbeb', 'noteBorderColor': '#d97706', 'noteTextColor': '#78350f'}}}%%
 flowchart LR
     M1["Module 1: Foundations\nWhy UACRF Exists & Big Ideas"] --> M2["Module 2: Eyes & Map\nIdentity, Discovery, WORM & Graph"]
     M2 --> M3["Module 3: Brain & Hands\nRules, Assessments, Policy & Recovery"]

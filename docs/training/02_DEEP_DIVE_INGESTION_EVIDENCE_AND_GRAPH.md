@@ -7,6 +7,7 @@
 ## 1. End-to-End Flow at a Glance
 
 ```mermaid
+%%{init: {'theme': 'base', 'themeVariables': {'background': '#ffffff', 'primaryColor': '#ecfdf5', 'primaryTextColor': '#0f172a', 'primaryBorderColor': '#059669', 'lineColor': '#64748b', 'secondaryColor': '#eff6ff', 'secondaryBorderColor': '#2563eb', 'tertiaryColor': '#f8fafc', 'tertiaryBorderColor': '#cbd5e1', 'clusterBkg': '#f8fafc', 'clusterBorder': '#cbd5e1', 'edgeLabelBackground': '#ffffff', 'actorBkg': '#eff6ff', 'actorBorder': '#2563eb', 'actorTextColor': '#0f172a', 'signalColor': '#334155', 'signalTextColor': '#0f172a', 'noteBkgColor': '#fffbeb', 'noteBorderColor': '#d97706', 'noteTextColor': '#78350f'}}}%%
 flowchart TB
     Auth["S01 Identity\nTwo-Person Grants & 30s Delegation JWT"] -.-> Cat
     Cat["S02 Catalog\nServices, Journeys, AI Workloads & Cloud Aliases"] --> Disc["S03 Discovery\nPoll 4 Clouds & Scrub PII/PHI"]

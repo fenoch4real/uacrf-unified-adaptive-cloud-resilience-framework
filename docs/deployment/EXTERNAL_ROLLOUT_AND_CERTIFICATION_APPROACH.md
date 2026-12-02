@@ -2,13 +2,14 @@
 
 > **Purpose:** Step-by-step execution runbook for everything outside the local repository build — provisioning target multi-cloud infrastructure, activating live customer cloud/AI/webhook credentials, validating cluster-scale SLAs and continuity drills, enabling controlled live cloud recovery, and executing Phase E4 organizational & regulatory certifications.
 >
-> **Prerequisite Baseline:** All `103/103` functional requirements (`FR-*`), UI screens (`UX01` `27` routes), `18/18` Maven modules, Playwright WCAG 2.2 AA automated suite, local concurrent performance smoke gate, clean-database restore drill, and SSDF CI security gates are implemented in code (`docs/traceability/REQUIREMENTS_TRACEABILITY_MATRIX.md`).
+> **Prerequisite Baseline:** All `103/103` functional requirements (`FR-*`), UI screens (`UX01` `27` routes), `17` Maven child modules (`18` reactor artifacts including parent POM), Playwright WCAG 2.2 AA automated suite, local concurrent performance smoke gate, clean-database restore drill, and SSDF CI security gates are implemented in code (`docs/traceability/REQUIREMENTS_TRACEABILITY_MATRIX.md`).
 
 ---
 
 ## End-to-End Execution Sequence
 
 ```mermaid
+%%{init: {'theme': 'base', 'themeVariables': {'background': '#ffffff', 'primaryColor': '#ecfdf5', 'primaryTextColor': '#0f172a', 'primaryBorderColor': '#059669', 'lineColor': '#64748b', 'secondaryColor': '#eff6ff', 'secondaryBorderColor': '#2563eb', 'tertiaryColor': '#f8fafc', 'tertiaryBorderColor': '#cbd5e1', 'clusterBkg': '#f8fafc', 'clusterBorder': '#cbd5e1', 'edgeLabelBackground': '#ffffff', 'actorBkg': '#eff6ff', 'actorBorder': '#2563eb', 'actorTextColor': '#0f172a', 'signalColor': '#334155', 'signalTextColor': '#0f172a', 'noteBkgColor': '#fffbeb', 'noteBorderColor': '#d97706', 'noteTextColor': '#78350f'}}}%%
 flowchart LR
     P1["Phase 1: Cloud Infra, KMS & Read-Only IAM (Terraform)"] --> P2["Phase 2: Live Service Credentials (S03, S04, S09, S14)"]
     P2 --> P3["Phase 3: Kubernetes Cluster, Scale k6 & PITR Continuity"]
@@ -122,9 +123,9 @@ By default, ML training is **disabled** in both `services/ml-trainer` and `knowl
    ```bash
    UACRF_ML_TRAINING_ENABLED=true docker compose --profile ml-training up -d ml-trainer
    ```
-2. Set `UACRF_ML_TRAINING_ENABLED=true` and `UACRF_ML_TRAINER_URL=http://ml-trainer:8094` (or cluster Service DNS) on `knowledge-service`.
+2. Set `UACRF_ML_TRAINING_ENABLED=true` and `UACRF_ML_TRAINER_URL=http://ml-trainer:8094` (or in Helm enable `--set mlTrainer.enabled=true --set mlTrainer.datasetBaseUri=<s3-or-gcs-parquet-uri>`, which provisions `uacrf-ml-trainer` via `infra/helm/uacrf/templates/ml-trainer.yaml` and sets `UACRF_ML_REQUIRE_LIVE_DATASET=true`).
 3. Switch the per-tenant training toggle **ON** inside `UX01` (`/models`) or via `POST /v1/models/training-policy`.
-4. **Live Production Remaining Step:** Swap the synthetic-window dataset generator in `services/ml-trainer/uacrf_ml_trainer/features.py` for live exported `VERIFIED` Parquet/SQL telemetry from `S03`/`S04`, and add a conditional Helm Deployment template under `infra/helm/uacrf/` if running in Kubernetes. Every trained model still enters `SHADOW` and auto-demotes if live `driftScore > 0.15`.
+4. **Live Cluster Target Config:** Point `UACRF_ML_DATASET_BASE_URI` (S3/GCS Parquet exports) or `UACRF_TELEMETRY_DB_URL` (verified `S03`/`S04` PostgreSQL read-only DSN) at your customer telemetry store; seeded fallback is rejected automatically (`422 LIVE_DATASET_REQUIRED`) when `UACRF_ML_REQUIRE_LIVE_DATASET=true`. Every trained model still enters `SHADOW` and auto-demotes if live `driftScore > 0.15`.
 
 ---
 
@@ -136,20 +137,28 @@ By default, ML training is **disabled** in both `services/ml-trainer` and `knowl
    - PostgreSQL 17 Multi-AZ (with WAL archiving + `FORCE ROW LEVEL SECURITY` migrations across all 12 service databases)
    - Neo4j 5.26 Enterprise Cluster
    - Kafka / Redpanda TLS cluster
-   - Open Policy Agent (`policies/baseline.rego`)
+   - Open Policy Agent (`policies/baseline.rego`, automatically deployed as a `127.0.0.1:8181` sidecar on `policy-service` when `opa.enabled=true` in `infra/helm/uacrf/values.yaml`, with `strictFailClosed=true` and optional remote signed bundle via `opa.bundleUrl`)
    - Temporal server + worker namespace
    - Keycloak / Corporate OIDC IdP (`https://<idp-host>/realms/uacrf/protocol/openid-connect/certs`)
    - Istio Service Mesh + Prometheus / OTel Collector (`infra/otel/otel-collector-config.yaml`)
 3. **Deploy Helm Chart (`infra/helm/uacrf/`):**
-   Inspect `infra/helm/uacrf/values.yaml` (`global.fipsEnabled: true`, `global.mtlsStrict: true`, `replicas: 2`, `minAvailable: 1`, `NetworkPolicy` default-deny ingress, Istio `PeerAuthentication STRICT`, `PodDisruptionBudget`):
+   Inspect `infra/helm/uacrf/values.yaml` (`global.fipsEnabled: true`, `global.mtlsStrict: true`, `opa.enabled: true`, `opa.strictFailClosed: true`, `opa.decisionLogsConsole: true`, `replicas: 2`, `minAvailable: 1`, `NetworkPolicy` default-deny ingress, Istio `PeerAuthentication STRICT`, `PodDisruptionBudget`):
    ```bash
    helm upgrade --install uacrf ./infra/helm/uacrf \
      --namespace uacrf-prod --create-namespace \
      --set global.imageRegistry=<your-signed-registry> \
      --set global.imageTag=<pinned-digest-or-release> \
      --set oauth2.jwtEnabled=true \
-     --set oauth2.jwkSetUri=https://<corporate-oidc-host>/realms/uacrf/protocol/openid-connect/certs
+     --set oauth2.jwkSetUri=https://<corporate-oidc-host>/realms/uacrf/protocol/openid-connect/certs \
+     --set opa.enabled=true \
+     --set opa.strictFailClosed=true
    ```
+   Optionally supply `--set opa.bundleUrl=https://<signed-bundle-origin>` and `--set opa.bundleResource=uacrf/authz-bundle.tar.gz` to pull signed enterprise Rego extension bundles instead of the packaged `uacrf-opa-policies` ConfigMap, then confirm `GET /v1/policy/status` reports `opaEnabled: true`, `strictFailClosed: true`, and `opaReachable: true`.
+
+### 3.1b Keycloak OIDC & Identity Federation Activation (`NFR-SEC-001`, `FR-UI-005`)
+1. **OIDC Login & Bearer Forwarding on `UX01` (`experience-ui`):** `UxSecurityConfig`, `UacrfEdgeClient`, and `PortalController` implement Keycloak OAuth2 Authorization Code + PKCE login (`uacrf.ux.security.oidc-enabled=true` by default in Helm, `oauth2.uxOidcEnabled: true`), forward the `Authorization: Bearer <token>` JWT to `EDGE01`, populate `tenantId`/`environmentId`/`actorId`/`roles` from OIDC claims, and reject `/context/actor` spoofing (`403 OIDC_MANAGED_IDENTITY`).
+2. **Realm Roles & Authoritative JWT Claims:** `infra/keycloak/uacrf-realm.json` defines 5 RBAC realm roles (`uacrf_viewer`, `uacrf_responder`, `uacrf_service_owner`, `uacrf_tenant_admin`, `uacrf_platform_auditor`), PKCE (`S256`), brute-force + TOTP policy, and `tenant_id`/`tenant`/`environment_id`/`uacrf_actor_id`/`roles` protocol mappers, while `EdgeProxyController` authoritatively derives `X-UACRF-Actor-Id` and `X-UACRF-Tenant-Id` from verified `JwtAuthenticationToken` claims.
+3. **Target Cluster Cutover Tasks:** Supply production Keycloak client credentials via Kubernetes Secret `uacrf-oidc-secrets` (`--set oauth2.oidcIssuerUri=https://<corporate-oidc-host>/realms/uacrf`), rotate dev client secrets (`uacrf-ux-dev-secret`, `uacrf-service-dev-secret`), federate corporate Okta/Entra/Google IdP brokers, and optionally gate `uacrf-website` `/ops` behind OIDC if co-hosted inside the enterprise portal boundary.
 
 ### 3.2 Execute Distributed Load & Latency Certification (`NFR-PRF-001`, `NFR-PRF-002`)
 1. **Cluster-Scale `k6` Run (`infra/perf/uacrf-load-smoke.js`):**

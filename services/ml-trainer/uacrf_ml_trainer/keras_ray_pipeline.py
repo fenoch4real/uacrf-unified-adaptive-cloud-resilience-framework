@@ -7,7 +7,7 @@ from typing import Any
 import numpy as np
 
 from .config import ALLOWED_BACKENDS
-from .features import FEATURE_COLUMNS, compute_empirical_metrics, dataset_sha256, prepare_telemetry_windows
+from .features import FEATURE_COLUMNS, compute_empirical_metrics, dataset_sha256, load_telemetry_windows
 from .serve_deployment import deploy_shadow_model
 
 
@@ -17,6 +17,7 @@ class TrainingResult:
     model_version: str
     framework: str
     training_dataset_ref: str
+    data_source_kind: str
     calibration_brier: float
     fairness_gap: float
     drift_score: float
@@ -139,6 +140,8 @@ def run_distributed_keras_ray_training(
     model_name: str,
     model_version: str,
     dataset_ref: str,
+    tenant_id: str | None = None,
+    environment_id: str | None = None,
     keras_backend: str = "torch",
     num_workers: int = 2,
     epochs: int = 12,
@@ -146,11 +149,15 @@ def run_distributed_keras_ray_training(
     artifact_dir: str = "/tmp/uacrf-ml-artifacts",
     tune_samples: int = 2,
     deploy_to_serve: bool = True,
+    require_live_dataset: bool = False,
+    dataset_base_uri: str | None = None,
+    telemetry_db_url: str | None = None,
+    telemetry_sql_table: str = "telemetry_feature_window",
     seed: int = 42,
 ) -> TrainingResult:
     """
     Execute end-to-end distributed ML workflow using:
-      1. Ray Data (`map_batches` normalization + `train_test_split` + worker dataset sharding)
+      1. Live Parquet / SQL / verified S03-S04 telemetry loader + Ray Data sharding
       2. Ray Tune (`tune.Tuner` hyperparameter optimization for Keras 3 width/learning rate)
       3. Ray Train (`TorchTrainer` + `get_dataset_shard` / distributed workers)
       4. Keras 3 (`keras>=3.15.1` multi-backend neural forecaster)
@@ -165,7 +172,17 @@ def run_distributed_keras_ray_training(
     os.environ.setdefault("RAY_AUTH_MODE", "disabled")
     pkg_parent = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
-    raw_windows = prepare_telemetry_windows(seed=seed, num_samples=512)
+    raw_windows = load_telemetry_windows(
+        dataset_ref=dataset_ref,
+        tenant_id=tenant_id,
+        environment_id=environment_id,
+        require_live_dataset=require_live_dataset,
+        dataset_base_uri=dataset_base_uri,
+        telemetry_db_url=telemetry_db_url,
+        telemetry_sql_table=telemetry_sql_table,
+        seed=seed,
+    )
+    data_source_kind = str(raw_windows["data_source_kind"])
     effective_dataset_ref = f"{dataset_ref}#{dataset_sha256(raw_windows['x_train'], raw_windows['y_train'])}"
 
     ray_init_kwargs: dict[str, Any] = {
@@ -346,6 +363,7 @@ def run_distributed_keras_ray_training(
         model_version=model_version,
         framework=f"Keras {keras_ver} ({keras_backend}) + Ray {ray.__version__} [Data/Tune/Train/Serve]",
         training_dataset_ref=effective_dataset_ref,
+        data_source_kind=data_source_kind,
         calibration_brier=brier,
         fairness_gap=fairness,
         drift_score=drift,

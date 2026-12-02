@@ -1,18 +1,26 @@
 package io.uacrf.ux;
 
 import jakarta.servlet.http.HttpSession;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.HttpHeaders;
+import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.core.Authentication;
+import org.springframework.security.core.context.SecurityContextHolder;
+import org.springframework.security.oauth2.client.authentication.OAuth2AuthenticationToken;
+import org.springframework.security.oauth2.core.user.OAuth2User;
 import org.springframework.stereotype.Controller;
 import org.springframework.ui.Model;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.client.RestClientResponseException;
+import org.springframework.web.server.ResponseStatusException;
 import org.springframework.web.servlet.mvc.method.annotation.SseEmitter;
 import org.springframework.web.servlet.mvc.support.RedirectAttributes;
 
 import java.math.BigDecimal;
+import java.nio.charset.StandardCharsets;
 import java.time.Instant;
 import java.time.temporal.ChronoUnit;
 import java.util.Arrays;
@@ -31,6 +39,7 @@ public class PortalController {
     private final UacrfEdgeClient edge;
     private final UUID defaultTenantId;
     private final UUID defaultEnvId;
+    private final boolean oidcEnabled;
     private final ScheduledExecutorService sseScheduler = Executors.newSingleThreadScheduledExecutor(r -> {
         Thread t = new Thread(r, "ux01-sse-heartbeat");
         t.setDaemon(true);
@@ -39,13 +48,20 @@ public class PortalController {
 
     private static final UUID DEFAULT_ACTOR_ID = UUID.fromString("33333333-3333-7333-8333-333333333303");
 
+    public PortalController(UacrfEdgeClient edge, UUID defaultTenantId, UUID defaultEnvId) {
+        this(edge, defaultTenantId, defaultEnvId, false);
+    }
+
+    @Autowired
     public PortalController(
             UacrfEdgeClient edge,
             @Value("${uacrf.ux.default-tenant-id}") UUID defaultTenantId,
-            @Value("${uacrf.ux.default-environment-id}") UUID defaultEnvId) {
+            @Value("${uacrf.ux.default-environment-id}") UUID defaultEnvId,
+            @Value("${uacrf.ux.security.oidc-enabled:false}") boolean oidcEnabled) {
         this.edge = edge;
         this.defaultTenantId = defaultTenantId;
         this.defaultEnvId = defaultEnvId;
+        this.oidcEnabled = oidcEnabled;
     }
 
     @ModelAttribute
@@ -54,6 +70,23 @@ public class PortalController {
         UUID envId = (UUID) session.getAttribute("environmentId");
         UUID actorId = (UUID) session.getAttribute("actorId");
         String actorName = (String) session.getAttribute("actorName");
+        boolean oidcAuthenticated = false;
+        List<String> oidcRoles = List.of();
+
+        Authentication auth = SecurityContextHolder.getContext().getAuthentication();
+        if (auth instanceof OAuth2AuthenticationToken oauthAuth && oauthAuth.getPrincipal() instanceof OAuth2User oauthUser) {
+            oidcAuthenticated = true;
+            Map<String, Object> attrs = oauthUser.getAttributes();
+            tenantId = firstUuidClaim(attrs, "tenant_id", "tenant", tenantId != null ? tenantId : defaultTenantId);
+            envId = firstUuidClaim(attrs, "environment_id", "environment", envId != null ? envId : defaultEnvId);
+            actorId = resolveOidcActorId(attrs, oauthAuth.getName());
+            actorName = firstTextClaim(attrs, List.of("name", "preferred_username", "email"), oauthAuth.getName());
+            Object rolesClaim = attrs.get("roles");
+            if (rolesClaim instanceof List<?> list) {
+                oidcRoles = list.stream().map(String::valueOf).toList();
+            }
+        }
+
         if (tenantId == null) tenantId = defaultTenantId;
         if (envId == null) envId = defaultEnvId;
         if (actorId == null) {
@@ -64,6 +97,9 @@ public class PortalController {
         model.addAttribute("environmentId", envId);
         model.addAttribute("actorId", actorId);
         model.addAttribute("actorName", actorName);
+        model.addAttribute("oidcEnabled", oidcEnabled);
+        model.addAttribute("oidcAuthenticated", oidcAuthenticated);
+        model.addAttribute("oidcRoles", oidcRoles);
         model.addAttribute("principals", edge.getList(
                 "/v1/principals?tenantId=" + tenantId + "&environmentId=" + envId, Map.class));
     }
@@ -72,9 +108,57 @@ public class PortalController {
     public String switchActor(@RequestParam UUID actorId, @RequestParam String actorName,
                               @RequestHeader(value = "Referer", required = false) String referer,
                               HttpSession session) {
+        if (oidcEnabled || SecurityContextHolder.getContext().getAuthentication() instanceof OAuth2AuthenticationToken) {
+            throw new ResponseStatusException(
+                    HttpStatus.FORBIDDEN,
+                    "OIDC_MANAGED_IDENTITY: Dev actor switcher is disabled when Keycloak/OIDC authentication is active."
+            );
+        }
         session.setAttribute("actorId", actorId);
         session.setAttribute("actorName", actorName);
         return "redirect:" + (referer != null ? referer : "/");
+    }
+
+    private static UUID firstUuidClaim(Map<String, Object> attrs, String primaryKey, String fallbackKey, UUID fallback) {
+        Object raw = attrs.get(primaryKey);
+        if (raw == null || String.valueOf(raw).isBlank()) {
+            raw = attrs.get(fallbackKey);
+        }
+        if (raw != null && !String.valueOf(raw).isBlank()) {
+            try {
+                return UUID.fromString(String.valueOf(raw).trim());
+            } catch (IllegalArgumentException ignored) {
+                return fallback;
+            }
+        }
+        return fallback;
+    }
+
+    private static UUID resolveOidcActorId(Map<String, Object> attrs, String principalName) {
+        Object rawActor = attrs.get("uacrf_actor_id");
+        if (rawActor != null && !String.valueOf(rawActor).isBlank()) {
+            try {
+                return UUID.fromString(String.valueOf(rawActor).trim());
+            } catch (IllegalArgumentException ignored) {
+                // Fall through to sub claim / nameUUID
+            }
+        }
+        String subject = firstTextClaim(attrs, List.of("sub", "preferred_username"), principalName);
+        try {
+            return UUID.fromString(subject);
+        } catch (IllegalArgumentException ex) {
+            return UUID.nameUUIDFromBytes(subject.getBytes(StandardCharsets.UTF_8));
+        }
+    }
+
+    private static String firstTextClaim(Map<String, Object> attrs, List<String> keys, String fallback) {
+        for (String key : keys) {
+            Object val = attrs.get(key);
+            if (val != null && !String.valueOf(val).isBlank()) {
+                return String.valueOf(val).trim();
+            }
+        }
+        return fallback;
     }
 
     @GetMapping("/")
@@ -1080,8 +1164,64 @@ public class PortalController {
         model.addAttribute("activeNav", "knowledge");
         model.addAttribute("articles", edge.getList("/v1/knowledge/articles?tenantId=" + tenantId + "&environmentId=" + envId, Map.class));
         model.addAttribute("learningItems", edge.getList("/v1/learning/items?tenantId=" + tenantId + "&environmentId=" + envId, Map.class));
+        model.addAttribute("adaptations", edge.getList("/v1/adaptations?tenantId=" + tenantId + "&environmentId=" + envId, Map.class));
         model.addAttribute("benchmarks", edge.getObjectOrEmpty("/v1/quantitative/benchmarks"));
         return "knowledge";
+    }
+
+    @PostMapping("/knowledge/adaptations")
+    public String proposeAdaptation(@ModelAttribute("tenantId") UUID tenantId,
+                                    @ModelAttribute("environmentId") UUID envId,
+                                    @ModelAttribute("actorId") UUID actorId,
+                                    @ModelAttribute("actorName") String actorName,
+                                    @RequestParam(required = false) UUID learningId,
+                                    @RequestParam String artifactType,
+                                    @RequestParam String targetRef,
+                                    @RequestParam String rationale,
+                                    @RequestParam UUID accountableOwnerId,
+                                    RedirectAttributes ra) {
+        try {
+            Map<String, Object> payload = new LinkedHashMap<>();
+            payload.put("tenantId", tenantId);
+            payload.put("environmentId", envId);
+            if (learningId != null) {
+                payload.put("learningId", learningId);
+            }
+            payload.put("artifactType", artifactType);
+            payload.put("targetRef", targetRef);
+            payload.put("rationale", rationale);
+            payload.put("proposerName", actorName);
+            payload.put("accountableOwnerId", accountableOwnerId);
+            edge.postJson("/v1/adaptations/propose", actorId, null, payload);
+            ra.addFlashAttribute("flashSuccess", "Adaptation proposal submitted for independent review.");
+        } catch (RestClientResponseException ex) {
+            ra.addFlashAttribute("flashError", ex.getResponseBodyAsString());
+        }
+        return "redirect:/knowledge";
+    }
+
+    @PostMapping("/knowledge/adaptations/{proposalId}/decision")
+    public String decideAdaptation(@PathVariable UUID proposalId,
+                                   @ModelAttribute("tenantId") UUID tenantId,
+                                   @ModelAttribute("environmentId") UUID envId,
+                                   @ModelAttribute("actorId") UUID actorId,
+                                   @ModelAttribute("actorName") String actorName,
+                                   @RequestParam String decision,
+                                   @RequestParam(defaultValue = "Reviewed in UX01 Knowledge Desk") String decisionNotes,
+                                   RedirectAttributes ra) {
+        try {
+            edge.postJson("/v1/adaptations/" + proposalId + "/decision", actorId, null, Map.of(
+                    "tenantId", tenantId,
+                    "environmentId", envId,
+                    "reviewerName", actorName,
+                    "decision", decision,
+                    "decisionNotes", decisionNotes
+            ));
+            ra.addFlashAttribute("flashSuccess", "Adaptation decision recorded (" + decision + ").");
+        } catch (RestClientResponseException ex) {
+            ra.addFlashAttribute("flashError", ex.getResponseBodyAsString());
+        }
+        return "redirect:/knowledge";
     }
 
     @PostMapping("/knowledge/learning/{learningId}/close")
@@ -1509,7 +1649,32 @@ public class PortalController {
         model.addAttribute("conflicts", edge.getList("/v1/objectives/import-conflicts?tenantId=" + tenantId + "&environmentId=" + envId, Map.class));
         model.addAttribute("webhooks", edge.getList("/v1/reporting/webhooks?tenantId=" + tenantId + "&environmentId=" + envId, Map.class));
         model.addAttribute("engagements", edge.getList("/v1/reporting/engagements?tenantId=" + tenantId + "&environmentId=" + envId, Map.class));
+        model.addAttribute("sectorTemplates", edge.getList("/v1/sectors/templates", Map.class));
+        model.addAttribute("sectorProfile", edge.getObjectOrEmpty("/v1/sectors/profile?tenantId=" + tenantId + "&environmentId=" + envId));
         return "admin-suite";
+    }
+
+    @PostMapping("/settings/admin-suite/sector-profile")
+    public String updateSectorProfile(@ModelAttribute("tenantId") UUID tenantId,
+                                      @ModelAttribute("environmentId") UUID envId,
+                                      @ModelAttribute("actorId") UUID actorId,
+                                      @RequestParam String sectorCode,
+                                      @RequestParam int maxAutonomyLevel,
+                                      @RequestParam(defaultValue = "false") boolean requiresDualApproval,
+                                      RedirectAttributes ra) {
+        try {
+            edge.putJson("/v1/sectors/profile", actorId, Map.of(
+                    "tenantId", tenantId,
+                    "environmentId", envId,
+                    "sectorCode", sectorCode,
+                    "maxAutonomyLevel", maxAutonomyLevel,
+                    "requiresDualApproval", requiresDualApproval
+            ));
+            ra.addFlashAttribute("flashSuccess", "Tenant sector profile & governed-autonomy ceiling updated (" + sectorCode + ").");
+        } catch (RestClientResponseException ex) {
+            ra.addFlashAttribute("flashError", ex.getResponseBodyAsString());
+        }
+        return "redirect:/settings/admin-suite";
     }
 
     @PostMapping("/settings/admin-suite/engagements")

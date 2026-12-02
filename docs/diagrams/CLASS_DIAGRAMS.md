@@ -1,4 +1,4 @@
-# UACRF Implemented Solution Class Diagrams (`CD-01`–`CD-07`)
+# UACRF Implemented Solution Class Diagrams (`CD-01`–`CD-08`)
 
 > **How to Read This Guide:** Each diagram shows the exact Java (`Java 25` / `Spring Boot 4.1.2`) and Python (`3.12` / `Keras 3` + `Ray 2.60`) building blocks implemented in the codebase—with a quick plain-English explanation before every chart so you always know **why** these classes work together before reading method names.
 
@@ -10,6 +10,7 @@
 5. [`CD-05`: Policy Gates, Break-Glass, Temporal Recovery & 8-Layer Rollback (`S10`, `S11`, `P2`, `P3`, `P6`)](#cd-05-policy-gates-break-glass-temporal-recovery--8-layer-rollback-s10-s11-p2-p3-p6)
 6. [`CD-06`: Knowledge, ML Governance, AI Advisory, Commercial Assurance & Edge/UI (`S08`–`UX01`)](#cd-06-knowledge-ml-governance-ai-advisory-commercial-assurance--edgeui-s08ux01)
 7. [`CD-07`: Optional Python Keras 3 + Ray (`Data / Tune / Train / Serve`) Sidecar (`services/ml-trainer`)](#cd-07-optional-python-keras-3--ray-data--tune--train--serve-sidecar-servicesml-trainer)
+8. [`CD-08`: Critical Sector Profiles, Closed-Loop Adaptation & 13-Framework Crosswalks (`S02`, `S08`, `S14`)](#cd-08-critical-sector-profiles-closed-loop-adaptation--13-framework-crosswalks-s02-s08-s14)
 
 ---
 
@@ -18,6 +19,7 @@
 **In plain English:** Before any microservice sends an alert or approves an emergency fix, every service agrees on the exact data shapes (`uacrf-contracts`), digital locks and cloud request signers (`uacrf-crypto`), and database tenant fences + safe event queues (`uacrf-outbox`).
 
 ```mermaid
+%%{init: {'theme': 'base', 'themeVariables': {'background': '#ffffff', 'primaryColor': '#ecfdf5', 'primaryTextColor': '#0f172a', 'primaryBorderColor': '#059669', 'lineColor': '#64748b', 'secondaryColor': '#eff6ff', 'secondaryBorderColor': '#2563eb', 'tertiaryColor': '#f8fafc', 'tertiaryBorderColor': '#cbd5e1', 'clusterBkg': '#f8fafc', 'clusterBorder': '#cbd5e1', 'edgeLabelBackground': '#ffffff', 'actorBkg': '#eff6ff', 'actorBorder': '#2563eb', 'actorTextColor': '#0f172a', 'signalColor': '#334155', 'signalTextColor': '#0f172a', 'noteBkgColor': '#fffbeb', 'noteBorderColor': '#d97706', 'noteTextColor': '#78350f'}}}%%
 classDiagram
     direction LR
     class Neo4jOntology {
@@ -110,6 +112,7 @@ classDiagram
 **In plain English:** `identity-service` ensures no single engineer can quietly give themselves keys or lock out all admins, while `catalog-service` maps raw cloud resources into business services, multi-step customer journeys, AI agent workloads, and cross-cloud aliases.
 
 ```mermaid
+%%{init: {'theme': 'base', 'themeVariables': {'background': '#ffffff', 'primaryColor': '#ecfdf5', 'primaryTextColor': '#0f172a', 'primaryBorderColor': '#059669', 'lineColor': '#64748b', 'secondaryColor': '#eff6ff', 'secondaryBorderColor': '#2563eb', 'tertiaryColor': '#f8fafc', 'tertiaryBorderColor': '#cbd5e1', 'clusterBkg': '#f8fafc', 'clusterBorder': '#cbd5e1', 'edgeLabelBackground': '#ffffff', 'actorBkg': '#eff6ff', 'actorBorder': '#2563eb', 'actorTextColor': '#0f172a', 'signalColor': '#334155', 'signalTextColor': '#0f172a', 'noteBkgColor': '#fffbeb', 'noteBorderColor': '#d97706', 'noteTextColor': '#78350f'}}}%%
 classDiagram
     class IdentityController {
         +createPrincipal(request) PrincipalDto
@@ -173,6 +176,7 @@ classDiagram
 **In plain English:** These three services gather cloud signals across `AWS`, `Azure`, `GCP`, `OCI`, and `OTel`, erase sensitive personal secrets (`PiiPhiScrubber`), reject fake/synthetic data and lock real proof in write-once storage (`QualificationEngine` + `ObjectLockWormClient`), and keep the Neo4j map honest against silent tampering (`GraphDriftReconciler`).
 
 ```mermaid
+%%{init: {'theme': 'base', 'themeVariables': {'background': '#ffffff', 'primaryColor': '#ecfdf5', 'primaryTextColor': '#0f172a', 'primaryBorderColor': '#059669', 'lineColor': '#64748b', 'secondaryColor': '#eff6ff', 'secondaryBorderColor': '#2563eb', 'tertiaryColor': '#f8fafc', 'tertiaryBorderColor': '#cbd5e1', 'clusterBkg': '#f8fafc', 'clusterBorder': '#cbd5e1', 'edgeLabelBackground': '#ffffff', 'actorBkg': '#eff6ff', 'actorBorder': '#2563eb', 'actorTextColor': '#0f172a', 'signalColor': '#334155', 'signalTextColor': '#0f172a', 'noteBkgColor': '#fffbeb', 'noteBorderColor': '#d97706', 'noteTextColor': '#78350f'}}}%%
 classDiagram
     class TelemetryAdapter {
         <<interface>>
@@ -259,6 +263,7 @@ classDiagram
 **In plain English:** `S05` turns live numbers into clear stoplights (`NORMAL`..`CRITICAL` or fail-closed `UNKNOWN`) while staging conflicting objective imports safely, and `S07` proves backup routes don't share hidden failure axes before sealing every report with an unforgeable RS256 signature.
 
 ```mermaid
+%%{init: {'theme': 'base', 'themeVariables': {'background': '#ffffff', 'primaryColor': '#ecfdf5', 'primaryTextColor': '#0f172a', 'primaryBorderColor': '#059669', 'lineColor': '#64748b', 'secondaryColor': '#eff6ff', 'secondaryBorderColor': '#2563eb', 'tertiaryColor': '#f8fafc', 'tertiaryBorderColor': '#cbd5e1', 'clusterBkg': '#f8fafc', 'clusterBorder': '#cbd5e1', 'edgeLabelBackground': '#ffffff', 'actorBkg': '#eff6ff', 'actorBorder': '#2563eb', 'actorTextColor': '#0f172a', 'signalColor': '#334155', 'signalTextColor': '#0f172a', 'noteBkgColor': '#fffbeb', 'noteBorderColor': '#d97706', 'noteTextColor': '#78350f'}}}%%
 classDiagram
     class ObjectivesControlService {
         -CoreRuleEvaluator ruleEvaluator
@@ -297,6 +302,7 @@ classDiagram
 **In plain English:** `S10` acts like a two-key launch panel checking OPA rules, topology deltas, and emergency break-glass limits before handing out a single-use key. `S11` executes recovery through crash-proof Temporal workflows and automatically undoes the action if *any* of the 8 validation layers fails.
 
 ```mermaid
+%%{init: {'theme': 'base', 'themeVariables': {'background': '#ffffff', 'primaryColor': '#ecfdf5', 'primaryTextColor': '#0f172a', 'primaryBorderColor': '#059669', 'lineColor': '#64748b', 'secondaryColor': '#eff6ff', 'secondaryBorderColor': '#2563eb', 'tertiaryColor': '#f8fafc', 'tertiaryBorderColor': '#cbd5e1', 'clusterBkg': '#f8fafc', 'clusterBorder': '#cbd5e1', 'edgeLabelBackground': '#ffffff', 'actorBkg': '#eff6ff', 'actorBorder': '#2563eb', 'actorTextColor': '#0f172a', 'signalColor': '#334155', 'signalTextColor': '#0f172a', 'noteBkgColor': '#fffbeb', 'noteBorderColor': '#d97706', 'noteTextColor': '#78350f'}}}%%
 classDiagram
     class PolicyAuthorityService {
         -PolicyEvaluator evaluator
@@ -388,6 +394,7 @@ classDiagram
 **In plain English:** Covers verified post-incident learning, ML Model Cards & dual-gated training orchestration, safe LLM advisory agents that never mute Critic dissent, commercial lifecycle/OSCAL/webhook reporting, and the locked-down Edge + Portal front door.
 
 ```mermaid
+%%{init: {'theme': 'base', 'themeVariables': {'background': '#ffffff', 'primaryColor': '#ecfdf5', 'primaryTextColor': '#0f172a', 'primaryBorderColor': '#059669', 'lineColor': '#64748b', 'secondaryColor': '#eff6ff', 'secondaryBorderColor': '#2563eb', 'tertiaryColor': '#f8fafc', 'tertiaryBorderColor': '#cbd5e1', 'clusterBkg': '#f8fafc', 'clusterBorder': '#cbd5e1', 'edgeLabelBackground': '#ffffff', 'actorBkg': '#eff6ff', 'actorBorder': '#2563eb', 'actorTextColor': '#0f172a', 'signalColor': '#334155', 'signalTextColor': '#0f172a', 'noteBkgColor': '#fffbeb', 'noteBorderColor': '#d97706', 'noteTextColor': '#78350f'}}}%%
 classDiagram
     class KnowledgeGovernanceService {
         +submitArticle(...)
@@ -473,6 +480,7 @@ classDiagram
 **In plain English:** When opted into (`UACRF_ML_TRAINING_ENABLED=true` + `--profile ml-training`), this separate Python container prepares telemetry batches with **Ray Data**, searches best model settings with **Ray Tune**, trains **Keras 3** models with **Ray Train**, and serves live non-authoritative shadow scores with **Ray Serve**.
 
 ```mermaid
+%%{init: {'theme': 'base', 'themeVariables': {'background': '#ffffff', 'primaryColor': '#ecfdf5', 'primaryTextColor': '#0f172a', 'primaryBorderColor': '#059669', 'lineColor': '#64748b', 'secondaryColor': '#eff6ff', 'secondaryBorderColor': '#2563eb', 'tertiaryColor': '#f8fafc', 'tertiaryBorderColor': '#cbd5e1', 'clusterBkg': '#f8fafc', 'clusterBorder': '#cbd5e1', 'edgeLabelBackground': '#ffffff', 'actorBkg': '#eff6ff', 'actorBorder': '#2563eb', 'actorTextColor': '#0f172a', 'signalColor': '#334155', 'signalTextColor': '#0f172a', 'noteBkgColor': '#fffbeb', 'noteBorderColor': '#d97706', 'noteTextColor': '#78350f'}}}%%
 classDiagram
     class FastApiSidecarApp {
         +health() Map
@@ -509,4 +517,43 @@ classDiagram
     FastApiSidecarApp --> ResilienceShadowPredictorDeployment
     KerasRayPipeline --> FeaturesAndMetrics
     KerasRayPipeline --> ResilienceShadowPredictorDeployment
+```
+
+---
+
+## `CD-08`: Critical Sector Profiles, Closed-Loop Adaptation & 13-Framework Crosswalks (`S02`, `S08`, `S14`)
+
+**In plain English:** `SectorProfileService` binds each customer tenant to one of the 5 critical-infrastructure sector profiles (`Levels 0–4` autonomy ceiling + dual approval), `AdaptationLifecycleService` requires two-person sign-off before policy/runbook/drill improvements close the loop, and `ComplianceAssuranceService` maps technical enforcement across all 13 standards.
+
+```mermaid
+%%{init: {'theme': 'base', 'themeVariables': {'background': '#ffffff', 'primaryColor': '#ecfdf5', 'primaryTextColor': '#0f172a', 'primaryBorderColor': '#059669', 'lineColor': '#64748b', 'secondaryColor': '#eff6ff', 'secondaryBorderColor': '#2563eb', 'tertiaryColor': '#f8fafc', 'tertiaryBorderColor': '#cbd5e1', 'clusterBkg': '#f8fafc', 'clusterBorder': '#cbd5e1', 'edgeLabelBackground': '#ffffff', 'actorBkg': '#eff6ff', 'actorBorder': '#2563eb', 'actorTextColor': '#0f172a', 'signalColor': '#334155', 'signalTextColor': '#0f172a', 'noteBkgColor': '#fffbeb', 'noteBorderColor': '#d97706', 'noteTextColor': '#78350f'}}}%%
+classDiagram
+    class SectorProfileService {
+        +listTemplates() List~SectorTemplateDto~
+        +getTenantProfile(tenantId, envId) TenantSectorProfileDto
+        +upsertTenantProfile(actorId, req) TenantSectorProfileDto
+    }
+    class AdaptationLifecycleService {
+        +listProposals(tenantId, envId) List~AdaptationProposalDto~
+        +proposeAdaptation(proposerId, req) AdaptationProposalDto
+        +decideAdaptation(proposalId, reviewerId, req) AdaptationProposalDto
+    }
+    class ComplianceAssuranceService {
+        -List~ComplianceControlMapping~ CROSSWALK
+        +getComplianceCrosswalk(framework) List~ComplianceControlMapping~
+        +createAssuranceRoom(req) CreatedAssuranceRoomResponse
+        +accessAssuranceBundle(roomId, token) AssuranceEvidenceBundleDto
+    }
+    class CatalogController {
+        +listSectorTemplates() List~SectorTemplateDto~
+        +getTenantSectorProfile(tenantId, envId) TenantSectorProfileDto
+        +upsertTenantSectorProfile(actorId, req) TenantSectorProfileDto
+    }
+    class KnowledgeController {
+        +listAdaptations(tenantId, envId) List~AdaptationProposalDto~
+        +proposeAdaptation(proposerId, req) AdaptationProposalDto
+        +decideAdaptation(proposalId, reviewerId, req) AdaptationProposalDto
+    }
+    CatalogController --> SectorProfileService
+    KnowledgeController --> AdaptationLifecycleService
 ```

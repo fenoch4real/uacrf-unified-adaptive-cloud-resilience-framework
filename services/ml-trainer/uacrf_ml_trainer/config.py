@@ -16,6 +16,10 @@ class TrainerSettings:
     default_num_workers: int
     max_workers: int
     artifact_dir: str
+    require_live_dataset: bool
+    dataset_base_uri: str | None
+    telemetry_db_url: str | None
+    telemetry_sql_table: str
 
     @classmethod
     def from_env(cls) -> "TrainerSettings":
@@ -32,6 +36,15 @@ class TrainerSettings:
         default_workers = max(1, int(os.getenv("UACRF_RAY_WORKERS", "2")))
         max_workers = max(default_workers, int(os.getenv("UACRF_RAY_MAX_WORKERS", "8")))
         artifact_dir = os.getenv("UACRF_ML_ARTIFACT_DIR", "/tmp/uacrf-ml-artifacts").strip()
+        require_live_dataset = os.getenv("UACRF_ML_REQUIRE_LIVE_DATASET", "false").strip().lower() in {
+            "1",
+            "true",
+            "yes",
+            "on",
+        }
+        dataset_base_uri = os.getenv("UACRF_ML_DATASET_BASE_URI", "").strip() or None
+        telemetry_db_url = os.getenv("UACRF_TELEMETRY_DB_URL", "").strip() or None
+        telemetry_sql_table = os.getenv("UACRF_TELEMETRY_SQL_TABLE", "telemetry_feature_window").strip()
         return cls(
             enabled=enabled,
             keras_backend=backend,
@@ -39,6 +52,10 @@ class TrainerSettings:
             default_num_workers=default_workers,
             max_workers=max_workers,
             artifact_dir=artifact_dir,
+            require_live_dataset=require_live_dataset,
+            dataset_base_uri=dataset_base_uri,
+            telemetry_db_url=telemetry_db_url,
+            telemetry_sql_table=telemetry_sql_table,
         )
 
 

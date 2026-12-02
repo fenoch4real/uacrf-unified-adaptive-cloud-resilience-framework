@@ -30,7 +30,7 @@ class GraphServiceIntegrationTest {
     static PostgreSQLContainer<?> postgres = new PostgreSQLContainer<>("postgres:17-alpine");
 
     @Container
-    static Neo4jContainer<?> neo4j = new Neo4jContainer<>("neo4j:5.26")
+    static Neo4jContainer<?> neo4j = new Neo4jContainer<>("neo4j:5.26-community")
             .withoutAuthentication();
 
     @DynamicPropertySource

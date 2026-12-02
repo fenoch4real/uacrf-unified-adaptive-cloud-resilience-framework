@@ -42,6 +42,9 @@ class KnowledgeServiceIntegrationTest {
     @Autowired
     private io.uacrf.knowledge.service.MlTrainingOrchestrationService mlTrainingService;
 
+    @Autowired
+    private io.uacrf.knowledge.service.AdaptationLifecycleService adaptationService;
+
     @Test
     void enforcesKnowledgeQuarantineLearningClosureExperimentAbortAndQuantitativeBenchmarks() {
         // S08 Knowledge quarantine + separation of duties
@@ -130,5 +133,24 @@ class KnowledgeServiceIntegrationTest {
                 "Maya Chen");
         assertTrue(updatedPolicy.tenantToggleEnabled());
         assertEquals("DISABLED", updatedPolicy.effectiveMode());
+
+        // Learn -> Adapt closed-loop proposal with separation of duties
+        var proposal = adaptationService.proposeAdaptation(AUTHOR_ID,
+                new io.uacrf.knowledge.service.AdaptationLifecycleService.ProposeAdaptationRequest(
+                        TENANT_ID, ENV_ID, LEARNING_ID, "POLICY_THRESHOLD", "policies/baseline.rego#canary-min",
+                        "Raise pre-rollout canary observation window after INC-v43",
+                        null, "Luis Romero", REVIEWER_ID));
+        assertEquals("PROPOSED", proposal.status());
+
+        KnowledgeDomainException selfAdaptEx = assertThrows(KnowledgeDomainException.class, () ->
+                adaptationService.decideAdaptation(proposal.proposalId(), AUTHOR_ID,
+                        new io.uacrf.knowledge.service.AdaptationLifecycleService.DecideAdaptationRequest(
+                                TENANT_ID, ENV_ID, "Luis Romero", "APPROVE", "Self approve")));
+        assertEquals("SELF_APPROVAL_FORBIDDEN", selfAdaptEx.getCode());
+
+        var approvedAdaptation = adaptationService.decideAdaptation(proposal.proposalId(), REVIEWER_ID,
+                new io.uacrf.knowledge.service.AdaptationLifecycleService.DecideAdaptationRequest(
+                        TENANT_ID, ENV_ID, "Maya Chen", "APPROVE", "Validated against INC-v43"));
+        assertEquals("APPROVED", approvedAdaptation.status());
     }
 }

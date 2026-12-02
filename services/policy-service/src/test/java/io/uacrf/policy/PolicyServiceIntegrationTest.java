@@ -97,7 +97,71 @@ class PolicyServiceIntegrationTest {
                 "rev-sample-local-0001", "sha256:sub-checkout-v43", "QUALIFIED", "Evaluated by live OPA"
         ));
         assertEquals("PREAUTHORIZED", opaProposal.policyOutcome());
+        assertEquals("OPA_HTTP", opaProposal.evaluationEngine());
+        assertEquals("baseline-1.0.0", opaProposal.policyVersion());
+        assertNotNull(opaProposal.decisionInputDigest());
+        assertTrue(opaProposal.decisionInputDigest().startsWith("sha256:"));
         assertTrue(opaProposal.policyReasons().contains("NONPROD_REVERSIBLE_CERTIFIED_PATTERN"));
+
+        // Live OPA status probe reports enabled + reachable
+        var status = service.getOpaStatus();
+        assertTrue(status.opaEnabled());
+        assertTrue(status.opaReachable());
+        assertEquals("baseline-1.0.0", status.bundleVersion());
+
+        // Live OPA denies irreversible action even when evidence is provisional
+        PolicyDomainException irreversibleEx = assertThrows(PolicyDomainException.class, () ->
+                service.createProposal(PROPOSER_ID, new io.uacrf.policy.api.PolicyDtos.CreateProposalRequest(
+                        TENANT_ID, ENV_ID, "urn:uacrf:svc:checkout", "DROP_STATE",
+                        "Irreversible change", "v43", false, 1, "nonproduction", "Luis Romero",
+                        "rev-sample-local-0001", "sha256:sub-checkout-v43", "PROVISIONAL", "Should deny",
+                        "COMPLETE", true, null, false
+                )));
+        assertEquals("POLICY_DENIED", irreversibleEx.getCode());
+
+        // Live OPA enforces tighter sectorMaxBlastRadius ceiling
+        PolicyDomainException sectorCapEx = assertThrows(PolicyDomainException.class, () ->
+                service.createProposal(PROPOSER_ID, new io.uacrf.policy.api.PolicyDtos.CreateProposalRequest(
+                        TENANT_ID, ENV_ID, "urn:uacrf:svc:checkout", "SCALE_OUT",
+                        "Sector cap test", "v42", true, 2, "nonproduction", "Luis Romero",
+                        "rev-sample-local-0001", "sha256:sub-checkout-v43", "QUALIFIED", "Exceeds sector cap",
+                        "COMPLETE", true, 1, false
+                )));
+        assertEquals("POLICY_DENIED", sectorCapEx.getCode());
+
+        // Live OPA requires distinct human approval when runbook is uncertified or graph is partial in nonprod
+        var partialGraphProposal = service.createProposal(PROPOSER_ID, new io.uacrf.policy.api.PolicyDtos.CreateProposalRequest(
+                TENANT_ID, ENV_ID, "urn:uacrf:svc:checkout", "K8S_ROLLBACK_DEPLOYMENT",
+                "Partial graph check", "v42", true, 1, "nonproduction", "Luis Romero",
+                "rev-sample-local-0001", "sha256:sub-checkout-v43", "QUALIFIED", "Partial reconciliation",
+                "PARTIAL", true, null, false
+        ));
+        assertEquals("APPROVAL_REQUIRED", partialGraphProposal.policyOutcome());
+        assertEquals("PENDING_APPROVAL", partialGraphProposal.approvalStatus());
+        assertEquals("OPA_HTTP", partialGraphProposal.evaluationEngine());
+
+        var uncertifiedProposal = service.createProposal(PROPOSER_ID, new io.uacrf.policy.api.PolicyDtos.CreateProposalRequest(
+                TENANT_ID, ENV_ID, "urn:uacrf:svc:checkout", "K8S_ROLLBACK_DEPLOYMENT",
+                "Uncertified runbook check", "v42", true, 1, "nonproduction", "Luis Romero",
+                "rev-sample-local-0001", "sha256:sub-checkout-v43", "QUALIFIED", "Uncertified runbook",
+                "COMPLETE", false, null, false
+        ));
+        assertEquals("APPROVAL_REQUIRED", uncertifiedProposal.policyOutcome());
+        assertEquals("PENDING_APPROVAL", uncertifiedProposal.approvalStatus());
+
+        // Strict fail-closed mode denies on OPA outage; non-strict dev mode falls back cleanly
+        var strictEvaluator = new io.uacrf.policy.service.PolicyEvaluator(
+                true, true, "http://127.0.0.1:1/v1/data/uacrf/authz/decision", 3, 250, "baseline-1.0.0");
+        var strictVerdict = strictEvaluator.evaluate("nonproduction", "QUALIFIED", true, 1, true);
+        assertEquals("DENY", strictVerdict.outcome());
+        assertEquals("OPA_FAIL_CLOSED", strictVerdict.evaluationEngine());
+        assertTrue(strictVerdict.reasons().contains("OPA_UNAVAILABLE_FAIL_CLOSED"));
+
+        var devEvaluator = new io.uacrf.policy.service.PolicyEvaluator(
+                true, false, "http://127.0.0.1:1/v1/data/uacrf/authz/decision", 3, 250, "baseline-1.0.0");
+        var devVerdict = devEvaluator.evaluate("nonproduction", "QUALIFIED", true, 1, true);
+        assertEquals("PREAUTHORIZED", devVerdict.outcome());
+        assertEquals("JAVA_BASELINE", devVerdict.evaluationEngine());
 
         // FR-APR-002 Break-Glass requires MFA step-up & locks post-incident review
         PolicyDomainException mfaEx = assertThrows(PolicyDomainException.class, () ->

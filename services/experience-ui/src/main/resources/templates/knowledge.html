@@ -65,6 +65,80 @@
         </div>
     </div>
 
+    <div class="uacrf-card mb-4">
+        <div class="d-flex justify-content-between align-items-start flex-wrap gap-2 mb-3">
+            <div>
+                <h2 class="h5 fw-bold mb-1">Closed-Loop Learn &rarr; Adapt Proposals (Appendix A)</h2>
+                <p class="small text-secondary mb-0">Propose owner-assigned policy threshold updates, runbook changes, or fault drills. Independent two-person approval is required before closing the adaptation loop.</p>
+            </div>
+            <span class="uacrf-pill uacrf-pill-unknown">Dual-Approved Control Change</span>
+        </div>
+
+        <form th:action="@{/knowledge/adaptations}" method="post" class="row g-2 align-items-end mb-3">
+            <div class="col-md-2">
+                <label class="form-label small fw-semibold mb-1" for="adaptType">Artifact Type</label>
+                <select id="adaptType" name="artifactType" class="form-select form-select-sm">
+                    <option value="POLICY_THRESHOLD">POLICY_THRESHOLD</option>
+                    <option value="RUNBOOK">RUNBOOK</option>
+                    <option value="FAULT_DRILL">FAULT_DRILL</option>
+                </select>
+            </div>
+            <div class="col-md-3">
+                <label class="form-label small fw-semibold mb-1" for="adaptTarget">Target Reference</label>
+                <input id="adaptTarget" name="targetRef" class="form-control form-control-sm" placeholder="policies/baseline.rego#canary" required>
+            </div>
+            <div class="col-md-3">
+                <label class="form-label small fw-semibold mb-1" for="adaptRationale">Rationale</label>
+                <input id="adaptRationale" name="rationale" class="form-control form-control-sm" placeholder="Tighten pre-rollout health check window" required>
+            </div>
+            <div class="col-md-2">
+                <label class="form-label small fw-semibold mb-1" for="adaptOwner">Accountable Owner</label>
+                <select id="adaptOwner" name="accountableOwnerId" class="form-select form-select-sm" required>
+                    <option th:each="p : ${principals}" th:value="${p['principalId']}" th:text="${p['displayName']}"></option>
+                    <option th:if="${#lists.isEmpty(principals)}" value="33333333-3333-7333-8333-333333333303">Maya Chen (Owner)</option>
+                </select>
+            </div>
+            <div class="col-md-2 d-grid">
+                <button type="submit" class="btn btn-sm btn-primary">Propose Adaptation</button>
+            </div>
+        </form>
+
+        <div class="table-responsive">
+            <table class="table table-sm align-middle mb-0">
+                <thead class="table-light"><tr><th>Type</th><th>Target</th><th>Rationale &amp; Proposer</th><th>Status</th><th class="text-end">Review Action</th></tr></thead>
+                <tbody>
+                <tr th:if="${#lists.isEmpty(adaptations)}"><td colspan="5" class="small text-secondary">No adaptation proposals recorded yet.</td></tr>
+                <tr th:each="ad : ${adaptations}">
+                    <td><span class="badge text-bg-light border font-monospace" th:text="${ad['artifactType']}"></span></td>
+                    <td class="small font-monospace" th:text="${ad['targetRef']}"></td>
+                    <td>
+                        <div class="small fw-semibold" th:text="${ad['rationale']}"></div>
+                        <div class="small text-secondary" th:text="'Proposed by ' + ${ad['proposerName']}"></div>
+                    </td>
+                    <td>
+                        <span class="uacrf-pill"
+                              th:classappend="${ad['status'] == 'APPROVED'} ? 'uacrf-pill-success' : (${ad['status'] == 'REJECTED'} ? 'uacrf-pill-danger' : 'uacrf-pill-warning')"
+                              th:text="${ad['status']}"></span>
+                    </td>
+                    <td class="text-end">
+                        <div th:if="${ad['status'] == 'PROPOSED'}" class="d-inline-flex gap-1">
+                            <form th:action="@{'/knowledge/adaptations/' + ${ad['proposalId']} + '/decision'}" method="post" class="d-inline">
+                                <input type="hidden" name="decision" value="APPROVE">
+                                <button type="submit" class="btn btn-sm btn-outline-success py-0 px-2">Approve</button>
+                            </form>
+                            <form th:action="@{'/knowledge/adaptations/' + ${ad['proposalId']} + '/decision'}" method="post" class="d-inline">
+                                <input type="hidden" name="decision" value="REJECT">
+                                <button type="submit" class="btn btn-sm btn-outline-danger py-0 px-2">Reject</button>
+                            </form>
+                        </div>
+                        <span th:if="${ad['status'] != 'PROPOSED'}" class="small text-secondary" th:text="${ad['reviewerName'] ?: 'Settled'}"></span>
+                    </td>
+                </tr>
+                </tbody>
+            </table>
+        </div>
+    </div>
+
     <div class="uacrf-card" th:if="${!#maps.isEmpty(benchmarks)}">
         <div class="d-flex justify-content-between align-items-center mb-3 flex-wrap gap-2">
             <div>

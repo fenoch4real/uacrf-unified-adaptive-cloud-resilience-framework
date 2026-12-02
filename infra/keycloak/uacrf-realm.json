@@ -1,7 +1,37 @@
 {
   "realm": "uacrf",
   "enabled": true,
-  "displayName": "UACRF Local Development Realm",
+  "displayName": "UACRF Enterprise Identity Realm",
+  "sslRequired": "external",
+  "bruteForceProtected": true,
+  "failureFactor": 5,
+  "otpPolicyType": "totp",
+  "otpPolicyAlgorithm": "HmacSHA1",
+  "otpPolicyDigits": 6,
+  "roles": {
+    "realm": [
+      {
+        "name": "uacrf_viewer",
+        "description": "Read-only access to UACRF dashboards, dependency maps, and compliance evidence"
+      },
+      {
+        "name": "uacrf_responder",
+        "description": "Incident responder permitted to evaluate rules and propose bounded recovery actions"
+      },
+      {
+        "name": "uacrf_service_owner",
+        "description": "Independent Service Owner authorized for two-person recovery, adaptation approvals, and break-glass sign-off"
+      },
+      {
+        "name": "uacrf_tenant_admin",
+        "description": "Delegated tenant administrator for connections, sector profiles, access roles, and ML training policy"
+      },
+      {
+        "name": "uacrf_platform_auditor",
+        "description": "Compliance auditor for SOC 2, ISO, DORA, HIPAA, FedRAMP assurance rooms and immutable evidence packs"
+      }
+    ]
+  },
   "clients": [
     {
       "clientId": "uacrf-ux",
@@ -10,9 +40,86 @@
       "publicClient": false,
       "secret": "uacrf-ux-dev-secret",
       "standardFlowEnabled": true,
-      "directAccessGrantsEnabled": true,
-      "redirectUris": ["http://localhost:8080/*", "http://localhost:8081/*"],
-      "webOrigins": ["http://localhost:8080", "http://localhost:8081"]
+      "directAccessGrantsEnabled": false,
+      "attributes": {
+        "pkce.code.challenge.method": "S256"
+      },
+      "redirectUris": [
+        "http://localhost:8080/*",
+        "http://localhost:8081/*",
+        "http://localhost:8081/login/oauth2/code/keycloak"
+      ],
+      "webOrigins": [
+        "http://localhost:8080",
+        "http://localhost:8081"
+      ],
+      "protocolMappers": [
+        {
+          "name": "uacrf-tenant-id-mapper",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-usermodel-attribute-mapper",
+          "config": {
+            "user.attribute": "tenant_id",
+            "claim.name": "tenant_id",
+            "jsonType.label": "String",
+            "id.token.claim": "true",
+            "access.token.claim": "true",
+            "userinfo.token.claim": "true"
+          }
+        },
+        {
+          "name": "uacrf-tenant-alias-mapper",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-usermodel-attribute-mapper",
+          "config": {
+            "user.attribute": "tenant_id",
+            "claim.name": "tenant",
+            "jsonType.label": "String",
+            "id.token.claim": "true",
+            "access.token.claim": "true",
+            "userinfo.token.claim": "true"
+          }
+        },
+        {
+          "name": "uacrf-environment-id-mapper",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-usermodel-attribute-mapper",
+          "config": {
+            "user.attribute": "environment_id",
+            "claim.name": "environment_id",
+            "jsonType.label": "String",
+            "id.token.claim": "true",
+            "access.token.claim": "true",
+            "userinfo.token.claim": "true"
+          }
+        },
+        {
+          "name": "uacrf-actor-id-mapper",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-usermodel-attribute-mapper",
+          "config": {
+            "user.attribute": "uacrf_actor_id",
+            "claim.name": "uacrf_actor_id",
+            "jsonType.label": "String",
+            "id.token.claim": "true",
+            "access.token.claim": "true",
+            "userinfo.token.claim": "true"
+          }
+        },
+        {
+          "name": "uacrf-realm-roles-mapper",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-usermodel-realm-role-mapper",
+          "config": {
+            "claim.name": "roles",
+            "jsonType.label": "String",
+            "multivalued": "true",
+            "id.token.claim": "true",
+            "access.token.claim": "true",
+            "userinfo.token.claim": "true"
+          }
+        }
+      ]
     },
     {
       "clientId": "uacrf-service-client",
@@ -21,7 +128,33 @@
       "publicClient": false,
       "secret": "uacrf-service-dev-secret",
       "serviceAccountsEnabled": true,
-      "standardFlowEnabled": false
+      "standardFlowEnabled": false,
+      "protocolMappers": [
+        {
+          "name": "uacrf-service-tenant-id-mapper",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-usermodel-attribute-mapper",
+          "config": {
+            "user.attribute": "tenant_id",
+            "claim.name": "tenant_id",
+            "jsonType.label": "String",
+            "id.token.claim": "false",
+            "access.token.claim": "true"
+          }
+        },
+        {
+          "name": "uacrf-service-actor-id-mapper",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-usermodel-attribute-mapper",
+          "config": {
+            "user.attribute": "uacrf_actor_id",
+            "claim.name": "uacrf_actor_id",
+            "jsonType.label": "String",
+            "id.token.claim": "false",
+            "access.token.claim": "true"
+          }
+        }
+      ]
     }
   ],
   "users": [
@@ -31,6 +164,12 @@
       "firstName": "Maya",
       "lastName": "Chen",
       "enabled": true,
+      "attributes": {
+        "tenant_id": ["11111111-1111-7111-8111-111111111111"],
+        "environment_id": ["22222222-2222-7222-8222-222222222222"],
+        "uacrf_actor_id": ["33333333-3333-7333-8333-333333333303"]
+      },
+      "realmRoles": ["uacrf_service_owner", "uacrf_tenant_admin"],
       "credentials": [{"type": "password", "value": "uacrf-dev-pass", "temporary": false}]
     },
     {
@@ -39,6 +178,12 @@
       "firstName": "Luis",
       "lastName": "Romero",
       "enabled": true,
+      "attributes": {
+        "tenant_id": ["11111111-1111-7111-8111-111111111111"],
+        "environment_id": ["22222222-2222-7222-8222-222222222222"],
+        "uacrf_actor_id": ["33333333-3333-7333-8333-333333333301"]
+      },
+      "realmRoles": ["uacrf_responder"],
       "credentials": [{"type": "password", "value": "uacrf-dev-pass", "temporary": false}]
     },
     {
@@ -47,6 +192,12 @@
       "firstName": "Daniel",
       "lastName": "Reed",
       "enabled": true,
+      "attributes": {
+        "tenant_id": ["11111111-1111-7111-8111-111111111111"],
+        "environment_id": ["22222222-2222-7222-8222-222222222222"],
+        "uacrf_actor_id": ["33333333-3333-7333-8333-333333333302"]
+      },
+      "realmRoles": ["uacrf_platform_auditor", "uacrf_tenant_admin"],
       "credentials": [{"type": "password", "value": "uacrf-dev-pass", "temporary": false}]
     }
   ]

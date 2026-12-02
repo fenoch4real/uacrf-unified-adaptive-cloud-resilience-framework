@@ -8,6 +8,32 @@ global:
 oauth2:
   jwtEnabled: true
   jwkSetUri: "https://keycloak.uacrf.internal/realms/uacrf/protocol/openid-connect/certs"
+  uxOidcEnabled: true
+  oidcIssuerUri: "https://keycloak.uacrf.internal/realms/uacrf"
+  uxClientId: "uacrf-ux"
+  uxSecretName: "uacrf-oidc-secrets"
+  uxSecretKey: "uacrf-ux-client-secret"
+
+opa:
+  enabled: true
+  strictFailClosed: true
+  image: "openpolicyagent/opa:1.0.0"
+  port: 8181
+  decisionPath: "/v1/data/uacrf/authz/decision"
+  bundleUrl: ""
+  bundleResource: "uacrf/authz-bundle.tar.gz"
+  bundleVersion: "baseline-1.0.0"
+  decisionLogsConsole: true
+
+mlTrainer:
+  enabled: false
+  port: 8094
+  replicas: 1
+  kerasBackend: "torch"
+  rayWorkers: 2
+  requireLiveDataset: true
+  datasetBaseUri: ""
+  telemetrySqlTable: "telemetry.verified_feature_window"
 
 services:
   edge-gateway: { port: 8080, replicas: 2, minAvailable: 1 }

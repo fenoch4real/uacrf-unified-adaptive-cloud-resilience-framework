@@ -1,0 +1,11 @@
+{{- if and .Values.opa.enabled (not .Values.opa.bundleUrl) }}
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: uacrf-opa-policies
+  labels:
+    app.kubernetes.io/part-of: uacrf
+data:
+  baseline.rego: |-
+{{ .Files.Get "policies/baseline.rego" | indent 4 }}
+{{- end }}

@@ -37,15 +37,15 @@
       "skuId": "SKU-CONTROL",
       "name": "UACRF Control (Foundation Subscription)",
       "status": "IMPLEMENTED",
-      "implemented": "S05, S10, /control, Section 8 multi-layer rules, ObjectiveImportService conflict preview, live OPA container test",
-      "whatIsLeft": "Live OTel collector streaming soak run against customer production traffic"
+      "implemented": "S05, S10 (strict fail-closed OPA HTTP gate, Helm 1.0.0 sidecar, V4 audit provenance, /v1/policy/status), /control, Section 8 multi-layer rules, ObjectiveImportService conflict preview, live OPA container test",
+      "whatIsLeft": "Live OTel collector streaming soak run & optional remote signed OPA bundle URL against customer production traffic"
     },
     {
       "skuId": "SKU-RECOVER",
       "name": "UACRF Recover (Add-On)",
       "status": "IMPLEMENTED",
       "implemented": "S10, S11, BreakGlassService, MaterialGraphDeltaClassifier, KubernetesLocalRollbackAdapter, CloudTrafficFailoverAdapter, CloudComputeScalingAdapter, toggle-gated GcpLiveRecoveryGateway, AwsLiveRecoveryGateway, AzureLiveRecoveryGateway & OciLiveRecoveryGateway (/recover)",
-      "whatIsLeft": "Live cloud IAM execution roles, end-to-end live recovery drills against real cloud targets (GCP/AWS/Azure/OCI — deferred for later; currently verified via DRY_RUN_SIMULATED & HTTP mocks), and live AWS FIS / Azure Chaos / GCP Fault Injection mutations"
+      "whatIsLeft": "Live cloud IAM execution roles, end-to-end live recovery drills against real cloud targets (GCP/AWS/Azure/OCI \u2014 deferred for later; currently verified via DRY_RUN_SIMULATED & HTTP mocks), and live AWS FIS / Azure Chaos / GCP Fault Injection mutations"
     },
     {
       "skuId": "SKU-EVIDENCE",
@@ -58,15 +58,15 @@
       "skuId": "SKU-ADAPTIVE",
       "name": "UACRF Adaptive Intelligence (Add-On)",
       "status": "IMPLEMENTED",
-      "implemented": "S08/S13 QuantitativeShadowEngine, MlPromotionService, S09 EnterpriseLlmGateway (OpenAI/Bedrock/Azure/Vertex/OCI) + GcpVertexCredentialResolver, OrchestrationRunService, /models, /advisory, /orchestration",
-      "whatIsLeft": "Customer LLM API keys / Vertex AI API enablement (enabled=true) and offline/shadow calibration datasets per customer workload"
+      "implemented": "S02 SectorProfileService, S08/S13 QuantitativeShadowEngine, AdaptationLifecycleService, MlPromotionService, MlTrainingOrchestrationService + toggle-gated services/ml-trainer (Parquet/SQL loader, UACRF_ML_REQUIRE_LIVE_DATASET, conditional Helm templates/ml-trainer.yaml), S09 EnterpriseLlmGateway, OrchestrationRunService, /models, /advisory, /orchestration",
+      "whatIsLeft": "Customer LLM API keys / Vertex AI enablement (enabled=true) and customer telemetry UACRF_ML_DATASET_BASE_URI / UACRF_TELEMETRY_DB_URL target URI wiring"
     },
     {
       "skuId": "SKU-ENTERPRISE",
       "name": "UACRF Enterprise Platform Suite",
       "status": "IMPLEMENTED",
-      "implemented": "EDGE01 JWT/CSP, V2__enable_rls.sql across all 12 DBs, FipsCryptoProfile, Dockerfile.service, Helm (NetworkPolicy + Istio STRICT mTLS), Terraform, .github/workflows/ci.yml",
-      "whatIsLeft": "Customer Kubernetes cluster deployment, hardware HSM/KMS key binding & enterprise GitHub branch protection"
+      "implemented": "EDGE01 JWT/CSP + authoritative JWT actor/tenant claims, UX01 UxSecurityConfig PKCE OIDC + Bearer forwarding, uacrf-realm.json RBAC roles/mappers/TOTP, V2__enable_rls.sql across all 12 DBs, FipsCryptoProfile, Dockerfile.service, Helm (NetworkPolicy + Istio STRICT mTLS + OPA sidecar), Terraform, .github/workflows/ci.yml",
+      "whatIsLeft": "Customer Kubernetes cluster deployment, corporate IdP brokering & secret rotation (uacrf-oidc-secrets), hardware HSM/KMS key binding & enterprise GitHub branch protection"
     },
     {
       "skuId": "SKU-SERVICES",
@@ -164,8 +164,8 @@
       "domain": "Adaptive",
       "status": "IMPLEMENTED",
       "module": "knowledge-service,advisory-service",
-      "implemented": "S08 Model Card registry + S09 AdvisoryAgentService operating strictly in advisory/shadow mode",
-      "whatIsLeft": "Live anomaly/prediction training pipelines on customer data"
+      "implemented": "S08 Model Card registry + toggle-gated Keras 3 (3.15+) + Ray (2.60+ Data/Tune/Train/Serve) services/ml-trainer with Parquet/SQL loader, UACRF_ML_REQUIRE_LIVE_DATASET=true guard, conditional Helm templates/ml-trainer.yaml (mlTrainer.enabled=false default) + S09 AdvisoryAgentService strictly shadow",
+      "whatIsLeft": "Target customer UACRF_ML_DATASET_BASE_URI / UACRF_TELEMETRY_DB_URL configuration & --set mlTrainer.enabled=true opt-in"
     },
     {
       "id": "FR-ADP-002",
@@ -741,7 +741,8 @@
       "status": "IMPLEMENTED",
       "module": "knowledge-service",
       "implemented": "409 VERIFICATION_REQUIRED blocking closure until verified rule/runbook/test SHA-256 digest is linked",
-      "whatIsLeft": "None (verified in KnowledgeServiceIntegrationTest)"
+      "whatIsLeft": "None (verified in KnowledgeServiceIntegrationTest)",
+      "whatIsImplemented": "knowledge-service \u00b7 S12 closeLearningItem blocks unverified closure + AdaptationLifecycleService requires dual review before approving POLICY_THRESHOLD/RUNBOOK/FAULT_DRILL changes"
     },
     {
       "id": "FR-ONB-001",
@@ -821,8 +822,8 @@
       "domain": "Policy",
       "status": "IMPLEMENTED",
       "module": "policy-service",
-      "implemented": "S10 PolicyAuthorityService + policies/baseline.rego verified against live OPA container",
-      "whatIsLeft": "Customer-authored enterprise Rego extension packs"
+      "implemented": "S10 PolicyAuthorityService + policies/baseline.rego (with sectorMaxBlastRadius, graphReconciliationStatus, runbookCertified, requireDistinctApproval), Helm OPA sidecar (opa.enabled=true, strictFailClosed=true), V4__opa_decision_audit.sql, /v1/policy/status verified against live OPA container",
+      "whatIsLeft": "Customer-authored remote signed Rego extension bundles (opa.bundleUrl)"
     },
     {
       "id": "FR-POL-002",
@@ -830,8 +831,8 @@
       "domain": "Policy",
       "status": "IMPLEMENTED",
       "module": "policy-service",
-      "implemented": "Deterministic 4-branch outcome (DENY, RECOMMEND, APPROVAL_REQUIRED, PREAUTHORIZED) unbypassable by ML/rules",
-      "whatIsLeft": "None (enforced in PolicyAuthorityService)"
+      "implemented": "Mutually exclusive Rego v1 4-branch outcome (DENY, RECOMMEND, APPROVAL_REQUIRED, PREAUTHORIZED) + strict fail-closed OPA_UNAVAILABLE_FAIL_CLOSED / OPA_MALFORMED_RESPONSE_FAIL_CLOSED unbypassable by ML/rules",
+      "whatIsLeft": "None (enforced in PolicyAuthorityService & baseline.rego)"
     },
     {
       "id": "FR-PRD-001",
@@ -1046,8 +1047,8 @@
       "domain": "Portal and API",
       "status": "IMPLEMENTED",
       "module": "experience-ui,identity-service",
-      "implemented": "/settings/admin-suite exposing org, access, connections, governance, integrations & usage while keeping platform ops separate",
-      "whatIsLeft": "Fine-grained delegated admin role presets in Keycloak"
+      "implemented": "/settings/admin-suite + UxSecurityConfig PKCE OIDC + Bearer forwarding + uacrf-realm.json 5 delegated realm roles (uacrf_viewer..uacrf_platform_auditor) & tenant_id/uacrf_actor_id mappers while keeping platform ops separate",
+      "whatIsLeft": "Corporate IdP federation & customer secret rotation in target Keycloak realm"
     },
     {
       "id": "FR-VAL-001",
@@ -1284,8 +1285,8 @@
       "category": "Security",
       "status": "IMPLEMENTED",
       "module": "edge-gateway,identity-service,uacrf-outbox",
-      "implemented": "Keycloak OIDC + EDGE01 OAuth2/JWT + PostgreSQL FORCE ROW LEVEL SECURITY + deny-by-default rules",
-      "whatIsLeft": "Enterprise IdP federation & live penetration test (Phase E4)"
+      "implemented": "uacrf-realm.json PKCE/TOTP/RBAC/mappers + UX01 OAuth2/OIDC + Bearer forwarding + EDGE01 OAuth2/JWT + authoritative X-UACRF-Actor-Id/tenant_id headers + PostgreSQL FORCE ROW LEVEL SECURITY + deny-by-default rules",
+      "whatIsLeft": "Enterprise Okta/Entra/Google IdP federation, K8s Secret rotation & live penetration test (Phase E4)"
     },
     {
       "id": "NFR-SEC-002",
@@ -1479,7 +1480,8 @@
       "status": "IMPLEMENTED_TECHNICAL_E4_AUDIT_PENDING",
       "implementedControls": "S07 P5 DR path certification, S11 Temporal DR workflows, S13 exercises, PITR script",
       "whatIsLeft": "Phase E4 enterprise BCMS governance & external registrar audit",
-      "targetPhase": "E4"
+      "targetPhase": "E4",
+      "whatIsImplemented": "S14 ComplianceAssuranceService technical crosswalk"
     },
     {
       "id": "REG-GDPR",
@@ -1487,7 +1489,8 @@
       "status": "IMPLEMENTED_TECHNICAL_E4_AUDIT_PENDING",
       "implementedControls": "Neo4jOntology PII block, PiiPhiScrubber, Terraform regional buckets",
       "whatIsLeft": "Phase E4 signed DPA/ROPA & legal counsel review",
-      "targetPhase": "E4"
+      "targetPhase": "E4",
+      "whatIsImplemented": "S14 ComplianceAssuranceService technical crosswalk"
     },
     {
       "id": "REG-DORA",
@@ -1503,7 +1506,8 @@
       "status": "IMPLEMENTED_TECHNICAL_E4_AUDIT_PENDING",
       "implementedControls": "Important business service impact tolerances (S02 FR-JNY), P5 failover testing, S14 crosswalk",
       "whatIsLeft": "Phase E4 board attestation & regulatory mapping dossier",
-      "targetPhase": "E4"
+      "targetPhase": "E4",
+      "whatIsImplemented": "S14 ComplianceAssuranceService technical crosswalk"
     },
     {
       "id": "REG-PCI",
@@ -1511,7 +1515,8 @@
       "status": "IMPLEMENTED_TECHNICAL_E4_AUDIT_PENDING",
       "implementedControls": "PAN redaction (PiiPhiScrubber), NetworkPolicy & Istio STRICT mTLS, least-privilege tokens, audit logs",
       "whatIsLeft": "Phase E4 QSA cardholder scope boundary & AOC",
-      "targetPhase": "E4"
+      "targetPhase": "E4",
+      "whatIsImplemented": "S14 ComplianceAssuranceService technical crosswalk"
     },
     {
       "id": "REG-ISO42001",
@@ -1527,7 +1532,8 @@
       "status": "IMPLEMENTED_TECHNICAL_E4_AUDIT_PENDING",
       "implementedControls": "P7 Critic dissent preservation, human oversight gates, bias/drift/safety checks & traceability",
       "whatIsLeft": "Phase E4 conformity assessment documentation",
-      "targetPhase": "E4"
+      "targetPhase": "E4",
+      "whatIsImplemented": "P7 Critic dissent preservation, human oversight gates, bias/drift/safety checks, S14 ComplianceAssuranceService technical crosswalk"
     },
     {
       "id": "REG-HIPAA",
@@ -1551,7 +1557,8 @@
       "status": "IMPLEMENTED_TECHNICAL_E4_AUDIT_PENDING",
       "implementedControls": "Supply-chain dependency graph, incident learning closure gate (FR-LRN-002), immutable evidence",
       "whatIsLeft": "Phase E4 sector authority notification workflows",
-      "targetPhase": "E4"
+      "targetPhase": "E4",
+      "whatIsImplemented": "S14 ComplianceAssuranceService technical crosswalk"
     },
     {
       "id": "REG-SSDF",
@@ -1559,7 +1566,8 @@
       "status": "IMPLEMENTED",
       "implementedControls": ".github/workflows/ci.yml with Maven verify, OWASP/CycloneDX SBOM, Trivy, Gitleaks & CodeQL",
       "whatIsLeft": "Org-level branch protection rules & hardware signing key",
-      "targetPhase": "COMPLETE"
+      "targetPhase": "COMPLETE",
+      "whatIsImplemented": "S14 ComplianceAssuranceService technical crosswalk"
     }
   ],
   "cloudResourceFamilies": [
@@ -1859,7 +1867,7 @@
       "labels": "Runbook, RecoveryPath, CandidateAction, Authorization, Execution, ValidationPlan, ValidationResult",
       "status": "IMPLEMENTED",
       "implemented": "Neo4jOntology + S10 P2/P3 + S11 Temporal + P6 8-layer validator",
-      "whatIsLeft": "Live cloud remediation IAM execution roles & end-to-end live recovery drills (GCP/AWS/Azure/OCI — deferred for later)"
+      "whatIsLeft": "Live cloud remediation IAM execution roles & end-to-end live recovery drills (GCP/AWS/Azure/OCI \u2014 deferred for later)"
     },
     {
       "domainGroup": "Decision Provenance (2)",

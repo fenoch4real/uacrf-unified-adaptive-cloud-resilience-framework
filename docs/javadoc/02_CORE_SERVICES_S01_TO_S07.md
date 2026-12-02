@@ -3,6 +3,7 @@
 > **Plain-English Summary:** These seven services form UACRF's **eyes, memory, map, and scoreboard**. First we verify *who* can act (`S01`) and *what* you run (`S02`). Then we watch your clouds (`S03`), lock authentic evidence (`S04`), keep an honest topology map (`S06`), compute current risk (`S05`), and seal tamper-proof fault assessments (`S07`).
 
 ```mermaid
+%%{init: {'theme': 'base', 'themeVariables': {'background': '#ffffff', 'primaryColor': '#ecfdf5', 'primaryTextColor': '#0f172a', 'primaryBorderColor': '#059669', 'lineColor': '#64748b', 'secondaryColor': '#eff6ff', 'secondaryBorderColor': '#2563eb', 'tertiaryColor': '#f8fafc', 'tertiaryBorderColor': '#cbd5e1', 'clusterBkg': '#f8fafc', 'clusterBorder': '#cbd5e1', 'edgeLabelBackground': '#ffffff', 'actorBkg': '#eff6ff', 'actorBorder': '#2563eb', 'actorTextColor': '#0f172a', 'signalColor': '#334155', 'signalTextColor': '#0f172a', 'noteBkgColor': '#fffbeb', 'noteBorderColor': '#d97706', 'noteTextColor': '#78350f'}}}%%
 flowchart LR
     S01["S01 identity-service\n(:8082) Grants & JWTs"] -.->|"delegates / scopes"| S02
     S02["S02 catalog-service\n(:8083) Services, Journeys & AI"] --> S03["S03 discovery-service\n(:8084) 4-Cloud Polling & PII Scrub"]

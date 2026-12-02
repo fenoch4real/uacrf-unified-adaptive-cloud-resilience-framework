@@ -23,6 +23,11 @@ public class PolicyController {
         this.breakGlassService = breakGlassService;
     }
 
+    @GetMapping("/status")
+    public io.uacrf.policy.service.PolicyEvaluator.OpaStatus policyStatus() {
+        return service.getOpaStatus();
+    }
+
     @GetMapping("/proposals")
     public List<ProposalDto> listProposals(@RequestParam UUID tenantId, @RequestParam UUID environmentId) {
         return service.listProposals(tenantId, environmentId);

@@ -1,6 +1,7 @@
 package io.uacrf.knowledge.api;
 
 import io.uacrf.knowledge.api.KnowledgeDtos.*;
+import io.uacrf.knowledge.service.AdaptationLifecycleService;
 import io.uacrf.knowledge.service.KnowledgeGovernanceService;
 import io.uacrf.knowledge.service.MlPromotionService;
 import io.uacrf.knowledge.service.MlTrainingOrchestrationService;
@@ -22,15 +23,18 @@ public class KnowledgeController {
     private final QuantitativeShadowEngine quantitative;
     private final MlPromotionService mlPromotionService;
     private final MlTrainingOrchestrationService mlTrainingService;
+    private final AdaptationLifecycleService adaptationService;
 
     public KnowledgeController(KnowledgeGovernanceService service,
                                QuantitativeShadowEngine quantitative,
                                MlPromotionService mlPromotionService,
-                               MlTrainingOrchestrationService mlTrainingService) {
+                               MlTrainingOrchestrationService mlTrainingService,
+                               AdaptationLifecycleService adaptationService) {
         this.service = service;
         this.quantitative = quantitative;
         this.mlPromotionService = mlPromotionService;
         this.mlTrainingService = mlTrainingService;
+        this.adaptationService = adaptationService;
     }
 
     @GetMapping("/knowledge/articles")
@@ -150,5 +154,27 @@ public class KnowledgeController {
     public Map<String, Object> predictShadowViaRayServe(
             @Valid @RequestBody MlTrainingOrchestrationService.ShadowPredictRequest request) {
         return mlTrainingService.predictShadowViaRayServe(request);
+    }
+
+    @GetMapping("/adaptations")
+    public List<AdaptationLifecycleService.AdaptationProposalDto> listAdaptations(
+            @RequestParam UUID tenantId, @RequestParam UUID environmentId) {
+        return adaptationService.listProposals(tenantId, environmentId);
+    }
+
+    @PostMapping("/adaptations/propose")
+    @ResponseStatus(HttpStatus.CREATED)
+    public AdaptationLifecycleService.AdaptationProposalDto proposeAdaptation(
+            @RequestHeader("X-UACRF-Actor-Id") UUID proposerId,
+            @Valid @RequestBody AdaptationLifecycleService.ProposeAdaptationRequest request) {
+        return adaptationService.proposeAdaptation(proposerId, request);
+    }
+
+    @PostMapping("/adaptations/{proposalId}/decision")
+    public AdaptationLifecycleService.AdaptationProposalDto decideAdaptation(
+            @PathVariable UUID proposalId,
+            @RequestHeader("X-UACRF-Actor-Id") UUID reviewerId,
+            @Valid @RequestBody AdaptationLifecycleService.DecideAdaptationRequest request) {
+        return adaptationService.decideAdaptation(proposalId, reviewerId, request);
     }
 }
