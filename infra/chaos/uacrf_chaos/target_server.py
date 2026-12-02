@@ -25,8 +25,8 @@ class SandboxState:
     environment_kind: str = "production"
     tenant_id: str = os.environ.get("UACRF_LIVE_TENANT_ID", "11111111-1111-7111-8111-111111111111")
     environment_id: str = os.environ.get("UACRF_LIVE_ENVIRONMENT_ID", "22222222-2222-7222-8222-222222222222")
-    actor_id: str = "33333333-3333-7333-8333-333333333333"
-    approver_id: str = "44444444-4444-7444-8444-444444444444"
+    actor_id: str = "33333333-3333-7333-8333-333333333303"
+    approver_id: str = "33333333-3333-7333-8333-333333333304"
     bearer_token: str = os.environ.get("UACRF_LIVE_BEARER_TOKEN", "").strip()
     faults: dict[str, Any] = field(
         default_factory=lambda: {
@@ -864,34 +864,65 @@ def _evaluate_live_gates() -> tuple[dict[str, Any], list[dict[str, str]]]:
         except Exception as exc:
             gates.append({"name": "8-Layer Recovery & Auto-Undo", "status": "ERROR", "tone": "rose", "detail": str(exc), "source": "Live recovery-service"})
 
-        # 0. Ensure simulated cloud workload exists in catalog-service (/v1/services)
+        # 0. Ensure simulated cloud workload services & customer journey exist in catalog-service
         try:
+            owners_resp = client.get(
+                f"{STATE.live_edge_url}/v1/owner-candidates",
+                params={"tenantId": STATE.tenant_id, "environmentId": STATE.environment_id},
+                headers=headers,
+            )
+            owners = owners_resp.json() if owners_resp.is_success else []
+            owner_id = owners[0].get("principalId") or owners[0].get("id") if owners else STATE.actor_id
+
             existing_svcs = client.get(
                 f"{STATE.live_edge_url}/v1/services",
                 params={"tenantId": STATE.tenant_id, "environmentId": STATE.environment_id},
                 headers=headers,
             )
             if existing_svcs.is_success:
-                svc_names = {str(s.get("name", "")).lower() for s in (existing_svcs.json() or [])}
-                if cs.title.lower() not in svc_names:
-                    owners_resp = client.get(
-                        f"{STATE.live_edge_url}/v1/owner-candidates",
-                        params={"tenantId": STATE.tenant_id, "environmentId": STATE.environment_id},
-                        headers=headers,
-                    )
-                    owners = owners_resp.json() if owners_resp.is_success else []
-                    owner_id = owners[0].get("principalId") or owners[0].get("id") if owners else STATE.actor_id
+                existing_keys = {
+                    (str(s.get("domain", "")).lower(), str(s.get("name", "")).lower())
+                    for s in (existing_svcs.json() or [])
+                }
+                to_register = [(cs.title, f"Simulated cloud case study ({', '.join(cs.data_stores[:3])})")] + [
+                    (svc, f"{cs.title} microservice simulated by Chaos Workbench")
+                    for svc in cs.services
+                ]
+                for idx, (svc_name, svc_desc) in enumerate(to_register):
+                    if (cs.cloud_provider.lower(), svc_name.lower()) not in existing_keys:
+                        client.post(
+                            f"{STATE.live_edge_url}/v1/services",
+                            headers={**headers, "Idempotency-Key": f"chaos-sim-{cs.key}-{idx}"},
+                            json={
+                                "tenantId": STATE.tenant_id,
+                                "environmentId": STATE.environment_id,
+                                "name": svc_name,
+                                "domain": cs.cloud_provider,
+                                "criticality": "P1",
+                                "ownerId": owner_id,
+                                "description": svc_desc,
+                            },
+                        )
+
+            existing_journeys = client.get(
+                f"{STATE.live_edge_url}/v1/customer-journeys",
+                params={"tenantId": STATE.tenant_id, "environmentId": STATE.environment_id},
+                headers=headers,
+            )
+            journey_name = f"Checkout ({cs.title})"
+            if existing_journeys.is_success:
+                j_names = {str(j.get("name", "")).lower() for j in (existing_journeys.json() or [])}
+                if journey_name.lower() not in j_names:
                     client.post(
-                        f"{STATE.live_edge_url}/v1/services",
-                        headers={**headers, "Idempotency-Key": f"chaos-sim-{cs.key}"},
+                        f"{STATE.live_edge_url}/v1/customer-journeys",
+                        headers={**headers, "Idempotency-Key": f"chaos-jrn-{cs.key}"},
                         json={
                             "tenantId": STATE.tenant_id,
                             "environmentId": STATE.environment_id,
-                            "name": cs.title,
-                            "domain": cs.cloud_provider,
-                            "criticality": "HIGH",
+                            "name": journey_name,
+                            "purpose": f"End-to-end storefront, payment, and order flow for {cs.title}",
                             "ownerId": owner_id,
-                            "description": f"Simulated cloud case study ({', '.join(cs.data_stores[:3])})",
+                            "operatingWindow": "24x7",
                         },
                     )
         except Exception:
