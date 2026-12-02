@@ -1,0 +1,171 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1120 620" role="img" aria-label="UACRF Polyglot Control Plane Blueprint">
+
+  <defs>
+    <pattern id="lightGrid" width="32" height="32" patternUnits="userSpaceOnUse">
+      <path d="M 32 0 L 0 0 0 32" fill="none" stroke="#0f172a" stroke-opacity="0.035" stroke-width="1"/>
+    </pattern>
+    <filter id="cardShadow" x="-4%" y="-6%" width="108%" height="116%">
+      <feDropShadow dx="0" dy="2" stdDeviation="4" flood-color="#0f172a" flood-opacity="0.05"/>
+    </filter>
+    <marker id="arrowSlate" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M 0 1.5 L 8.5 5 L 0 8.5 z" fill="#64748b"/>
+    </marker>
+    <marker id="arrowEmerald" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M 0 1.5 L 8.5 5 L 0 8.5 z" fill="#059669"/>
+    </marker>
+    <marker id="arrowBlue" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M 0 1.5 L 8.5 5 L 0 8.5 z" fill="#2563eb"/>
+    </marker>
+  </defs>
+
+  <rect x="0" y="0" width="1120" height="620" rx="20" fill="#ffffff" stroke="#cbd5e1" stroke-width="1.5"/>
+  <rect x="0" y="0" width="1120" height="620" rx="20" fill="url(#lightGrid)"/>
+  <path d="M 0 20 Q 0 0 20 0 H 1100 Q 1120 0 1120 20 V 74 H 0 Z" fill="#f8fafc"/>
+  <line x1="0" y1="74" x2="1120" y2="74" stroke="#e2e8f0" stroke-width="1.2"/>
+  <text x="28" y="29" font-family="-apple-system, BlinkMacSystemFont, 'SF Pro Text', Inter, 'Segoe UI', Roboto, sans-serif" font-size="10.5" font-weight="700" letter-spacing="1.4" fill="#047857">UACRF PLATFORM ARCHITECTURE · 17 MAVEN MODULES &amp; SIDECARS</text>
+  <text x="28" y="54" font-family="'SF Pro Display', -apple-system, BlinkMacSystemFont, Inter, sans-serif" font-size="19" font-weight="700" fill="#0f172a">Polyglot Authority Control Plane Blueprint</text>
+  <g transform="translate(938.0, 26)"><rect width="154.0" height="24" rx="12" fill="#ffffff" stroke="#e2e8f0" stroke-width="1"/><circle cx="13" cy="12" r="3.5" fill="#64748b"/><text x="23" y="16" font-family="-apple-system, BlinkMacSystemFont, 'SF Pro Text', Inter, 'Segoe UI', Roboto, sans-serif" font-size="11" font-weight="600" fill="#475569">Authoritative Stores</text></g><g transform="translate(795.2, 26)"><rect width="134.8" height="24" rx="12" fill="#ffffff" stroke="#e2e8f0" stroke-width="1"/><circle cx="13" cy="12" r="3.5" fill="#2563eb"/><text x="23" y="16" font-family="-apple-system, BlinkMacSystemFont, 'SF Pro Text', Inter, 'Segoe UI', Roboto, sans-serif" font-size="11" font-weight="600" fill="#475569">Advisory &amp; ML</text></g><g transform="translate(646.0, 26)"><rect width="141.2" height="24" rx="12" fill="#ffffff" stroke="#e2e8f0" stroke-width="1"/><circle cx="13" cy="12" r="3.5" fill="#059669"/><text x="23" y="16" font-family="-apple-system, BlinkMacSystemFont, 'SF Pro Text', Inter, 'Segoe UI', Roboto, sans-serif" font-size="11" font-weight="600" fill="#475569">Deterministic Core</text></g>
+
+
+  <!-- Top Entry Tier -->
+  <g transform="translate(52, 96)" filter="url(#cardShadow)">
+    <rect width="318" height="68" rx="12" fill="#ffffff" stroke="#cbd5e1" stroke-width="1.4"/>
+    <text x="16" y="24" font-family="-apple-system, BlinkMacSystemFont, 'SF Pro Text', Inter, 'Segoe UI', Roboto, sans-serif" font-size="10" font-weight="700" fill="#047857">PORTAL &amp; WEB INGRESS</text>
+    <text x="16" y="44" font-family="'SF Pro Display', -apple-system, BlinkMacSystemFont, Inter, sans-serif" font-size="13.5" font-weight="700" fill="#0f172a">UX01 Portal (:8081) + Web (:3000)</text>
+    <text x="16" y="59" font-family="-apple-system, BlinkMacSystemFont, 'SF Pro Text', Inter, 'Segoe UI', Roboto, sans-serif" font-size="11" fill="#475569">PKCE OAuth2/OIDC + Bearer Token Forwarding</text>
+  </g>
+  <line x1="370" y1="130" x2="396" y2="130" stroke="#059669" stroke-width="1.6" marker-end="url(#arrowEmerald)"/>
+
+  <g transform="translate(400, 96)" filter="url(#cardShadow)">
+    <rect width="320" height="68" rx="12" fill="#ecfdf5" stroke="#059669" stroke-width="1.5"/>
+    <text x="16" y="24" font-family="-apple-system, BlinkMacSystemFont, 'SF Pro Text', Inter, 'Segoe UI', Roboto, sans-serif" font-size="10" font-weight="700" fill="#047857">ZERO-TRUST API GATEWAY</text>
+    <text x="16" y="44" font-family="'SF Pro Display', -apple-system, BlinkMacSystemFont, Inter, sans-serif" font-size="13.5" font-weight="700" fill="#0f172a">EDGE01 Gateway (:8080)</text>
+    <text x="16" y="59" font-family="-apple-system, BlinkMacSystemFont, 'SF Pro Text', Inter, 'Segoe UI', Roboto, sans-serif" font-size="11" fill="#065f46">JWT Claim Verification · Authoritative Actor &amp; Tenant</text>
+  </g>
+
+  <g transform="translate(746, 96)" filter="url(#cardShadow)">
+    <rect width="322" height="68" rx="12" fill="#eff6ff" stroke="#2563eb" stroke-width="1.4"/>
+    <text x="16" y="24" font-family="-apple-system, BlinkMacSystemFont, 'SF Pro Text', Inter, 'Segoe UI', Roboto, sans-serif" font-size="10" font-weight="700" fill="#1d4ed8">FEDERATED IDENTITY &amp; ML SIDECAR</text>
+    <text x="16" y="44" font-family="'SF Pro Display', -apple-system, BlinkMacSystemFont, Inter, sans-serif" font-size="13.5" font-weight="700" fill="#0f172a">Keycloak OIDC (:8180) · ml-trainer (:8094)</text>
+    <text x="16" y="59" font-family="-apple-system, BlinkMacSystemFont, 'SF Pro Text', Inter, 'Segoe UI', Roboto, sans-serif" font-size="11" fill="#1e40af">RBAC + TOTP Mappers · Keras 3 + Ray Parquet/SQL</text>
+  </g>
+
+  <line x1="560" y1="164" x2="560" y2="196" stroke="#64748b" stroke-width="1.6" marker-end="url(#arrowSlate)"/>
+  
+    <g transform="translate(52, 200)" filter="url(#cardShadow)">
+      <rect width="242" height="58" rx="11" fill="#ffffff" stroke="#059669" stroke-width="1.3"/>
+      <rect x="10" y="13" width="66" height="20" rx="10" fill="#ecfdf5"/>
+      <text x="43" y="27" text-anchor="middle" font-family="-apple-system, BlinkMacSystemFont, 'SF Pro Text', Inter, 'Segoe UI', Roboto, sans-serif" font-size="10" font-weight="700" fill="#047857">S01</text>
+      <text x="10" y="47" font-family="'SF Pro Display', -apple-system, BlinkMacSystemFont, Inter, sans-serif" font-size="12.5" font-weight="700" fill="#0f172a">Identity &amp; Delegation</text>
+      <text x="230" y="27" text-anchor="end" font-family="ui-monospace, monospace" font-size="10.5" font-weight="600" fill="#64748b">:8082</text>
+    </g>
+    <g transform="translate(310, 200)" filter="url(#cardShadow)">
+      <rect width="242" height="58" rx="11" fill="#ffffff" stroke="#059669" stroke-width="1.3"/>
+      <rect x="10" y="13" width="66" height="20" rx="10" fill="#ecfdf5"/>
+      <text x="43" y="27" text-anchor="middle" font-family="-apple-system, BlinkMacSystemFont, 'SF Pro Text', Inter, 'Segoe UI', Roboto, sans-serif" font-size="10" font-weight="700" fill="#047857">S02</text>
+      <text x="10" y="47" font-family="'SF Pro Display', -apple-system, BlinkMacSystemFont, Inter, sans-serif" font-size="12.5" font-weight="700" fill="#0f172a">Catalog &amp; 5 Sectors</text>
+      <text x="230" y="27" text-anchor="end" font-family="ui-monospace, monospace" font-size="10.5" font-weight="600" fill="#64748b">:8083</text>
+    </g>
+    <g transform="translate(568, 200)" filter="url(#cardShadow)">
+      <rect width="242" height="58" rx="11" fill="#ffffff" stroke="#059669" stroke-width="1.3"/>
+      <rect x="10" y="13" width="66" height="20" rx="10" fill="#ecfdf5"/>
+      <text x="43" y="27" text-anchor="middle" font-family="-apple-system, BlinkMacSystemFont, 'SF Pro Text', Inter, 'Segoe UI', Roboto, sans-serif" font-size="10" font-weight="700" fill="#047857">S03</text>
+      <text x="10" y="47" font-family="'SF Pro Display', -apple-system, BlinkMacSystemFont, Inter, sans-serif" font-size="12.5" font-weight="700" fill="#0f172a">Cloud Discovery &amp; OTel</text>
+      <text x="230" y="27" text-anchor="end" font-family="ui-monospace, monospace" font-size="10.5" font-weight="600" fill="#64748b">:8084</text>
+    </g>
+    <g transform="translate(826, 200)" filter="url(#cardShadow)">
+      <rect width="242" height="58" rx="11" fill="#ffffff" stroke="#059669" stroke-width="1.3"/>
+      <rect x="10" y="13" width="66" height="20" rx="10" fill="#ecfdf5"/>
+      <text x="43" y="27" text-anchor="middle" font-family="-apple-system, BlinkMacSystemFont, 'SF Pro Text', Inter, 'Segoe UI', Roboto, sans-serif" font-size="10" font-weight="700" fill="#047857">S04</text>
+      <text x="10" y="47" font-family="'SF Pro Display', -apple-system, BlinkMacSystemFont, Inter, sans-serif" font-size="12.5" font-weight="700" fill="#0f172a">Evidence &amp; WORM Lock</text>
+      <text x="230" y="27" text-anchor="end" font-family="ui-monospace, monospace" font-size="10.5" font-weight="600" fill="#64748b">:8085</text>
+    </g>
+    <g transform="translate(52, 272)" filter="url(#cardShadow)">
+      <rect width="242" height="58" rx="11" fill="#ffffff" stroke="#059669" stroke-width="1.3"/>
+      <rect x="10" y="13" width="66" height="20" rx="10" fill="#ecfdf5"/>
+      <text x="43" y="27" text-anchor="middle" font-family="-apple-system, BlinkMacSystemFont, 'SF Pro Text', Inter, 'Segoe UI', Roboto, sans-serif" font-size="10" font-weight="700" fill="#047857">S05</text>
+      <text x="10" y="47" font-family="'SF Pro Display', -apple-system, BlinkMacSystemFont, Inter, sans-serif" font-size="12.5" font-weight="700" fill="#0f172a">Objectives &amp; Core Rules</text>
+      <text x="230" y="27" text-anchor="end" font-family="ui-monospace, monospace" font-size="10.5" font-weight="600" fill="#64748b">:8088</text>
+    </g>
+    <g transform="translate(310, 272)" filter="url(#cardShadow)">
+      <rect width="242" height="58" rx="11" fill="#ffffff" stroke="#059669" stroke-width="1.3"/>
+      <rect x="10" y="13" width="66" height="20" rx="10" fill="#ecfdf5"/>
+      <text x="43" y="27" text-anchor="middle" font-family="-apple-system, BlinkMacSystemFont, 'SF Pro Text', Inter, 'Segoe UI', Roboto, sans-serif" font-size="10" font-weight="700" fill="#047857">S06</text>
+      <text x="10" y="47" font-family="'SF Pro Display', -apple-system, BlinkMacSystemFont, Inter, sans-serif" font-size="12.5" font-weight="700" fill="#0f172a">Neo4j Graph Writer</text>
+      <text x="230" y="27" text-anchor="end" font-family="ui-monospace, monospace" font-size="10.5" font-weight="600" fill="#64748b">:8086</text>
+    </g>
+    <g transform="translate(568, 272)" filter="url(#cardShadow)">
+      <rect width="242" height="58" rx="11" fill="#ffffff" stroke="#059669" stroke-width="1.3"/>
+      <rect x="10" y="13" width="66" height="20" rx="10" fill="#ecfdf5"/>
+      <text x="43" y="27" text-anchor="middle" font-family="-apple-system, BlinkMacSystemFont, 'SF Pro Text', Inter, 'Segoe UI', Roboto, sans-serif" font-size="10" font-weight="700" fill="#047857">S07</text>
+      <text x="10" y="47" font-family="'SF Pro Display', -apple-system, BlinkMacSystemFont, Inter, sans-serif" font-size="12.5" font-weight="700" fill="#0f172a">Assessment P1 / P5</text>
+      <text x="230" y="27" text-anchor="end" font-family="ui-monospace, monospace" font-size="10.5" font-weight="600" fill="#64748b">:8087</text>
+    </g>
+    <g transform="translate(826, 272)" filter="url(#cardShadow)">
+      <rect width="242" height="58" rx="11" fill="#ffffff" stroke="#2563eb" stroke-width="1.3"/>
+      <rect x="10" y="13" width="66" height="20" rx="10" fill="#eff6ff"/>
+      <text x="43" y="27" text-anchor="middle" font-family="-apple-system, BlinkMacSystemFont, 'SF Pro Text', Inter, 'Segoe UI', Roboto, sans-serif" font-size="10" font-weight="700" fill="#1d4ed8">S08/12/13</text>
+      <text x="10" y="47" font-family="'SF Pro Display', -apple-system, BlinkMacSystemFont, Inter, sans-serif" font-size="12.5" font-weight="700" fill="#0f172a">Knowledge, Adapt &amp; ML</text>
+      <text x="230" y="27" text-anchor="end" font-family="ui-monospace, monospace" font-size="10.5" font-weight="600" fill="#64748b">:8091</text>
+    </g>
+    <g transform="translate(52, 344)" filter="url(#cardShadow)">
+      <rect width="242" height="58" rx="11" fill="#ffffff" stroke="#2563eb" stroke-width="1.3"/>
+      <rect x="10" y="13" width="66" height="20" rx="10" fill="#eff6ff"/>
+      <text x="43" y="27" text-anchor="middle" font-family="-apple-system, BlinkMacSystemFont, 'SF Pro Text', Inter, 'Segoe UI', Roboto, sans-serif" font-size="10" font-weight="700" fill="#1d4ed8">S09</text>
+      <text x="10" y="47" font-family="'SF Pro Display', -apple-system, BlinkMacSystemFont, Inter, sans-serif" font-size="12.5" font-weight="700" fill="#0f172a">AI Advisors P7</text>
+      <text x="230" y="27" text-anchor="end" font-family="ui-monospace, monospace" font-size="10.5" font-weight="600" fill="#64748b">:8092</text>
+    </g>
+    <g transform="translate(310, 344)" filter="url(#cardShadow)">
+      <rect width="242" height="58" rx="11" fill="#ffffff" stroke="#059669" stroke-width="1.3"/>
+      <rect x="10" y="13" width="66" height="20" rx="10" fill="#ecfdf5"/>
+      <text x="43" y="27" text-anchor="middle" font-family="-apple-system, BlinkMacSystemFont, 'SF Pro Text', Inter, 'Segoe UI', Roboto, sans-serif" font-size="10" font-weight="700" fill="#047857">S10</text>
+      <text x="10" y="47" font-family="'SF Pro Display', -apple-system, BlinkMacSystemFont, Inter, sans-serif" font-size="12.5" font-weight="700" fill="#0f172a">OPA Policy P2 / P3</text>
+      <text x="230" y="27" text-anchor="end" font-family="ui-monospace, monospace" font-size="10.5" font-weight="600" fill="#64748b">:8089</text>
+    </g>
+    <g transform="translate(568, 344)" filter="url(#cardShadow)">
+      <rect width="242" height="58" rx="11" fill="#ffffff" stroke="#059669" stroke-width="1.3"/>
+      <rect x="10" y="13" width="66" height="20" rx="10" fill="#ecfdf5"/>
+      <text x="43" y="27" text-anchor="middle" font-family="-apple-system, BlinkMacSystemFont, 'SF Pro Text', Inter, 'Segoe UI', Roboto, sans-serif" font-size="10" font-weight="700" fill="#047857">S11</text>
+      <text x="10" y="47" font-family="'SF Pro Display', -apple-system, BlinkMacSystemFont, Inter, sans-serif" font-size="12.5" font-weight="700" fill="#0f172a">Temporal Recovery P6</text>
+      <text x="230" y="27" text-anchor="end" font-family="ui-monospace, monospace" font-size="10.5" font-weight="600" fill="#64748b">:8090</text>
+    </g>
+    <g transform="translate(826, 344)" filter="url(#cardShadow)">
+      <rect width="242" height="58" rx="11" fill="#ffffff" stroke="#059669" stroke-width="1.3"/>
+      <rect x="10" y="13" width="66" height="20" rx="10" fill="#ecfdf5"/>
+      <text x="43" y="27" text-anchor="middle" font-family="-apple-system, BlinkMacSystemFont, 'SF Pro Text', Inter, 'Segoe UI', Roboto, sans-serif" font-size="10" font-weight="700" fill="#047857">S14</text>
+      <text x="10" y="47" font-family="'SF Pro Display', -apple-system, BlinkMacSystemFont, Inter, sans-serif" font-size="12.5" font-weight="700" fill="#0f172a">Crosswalk &amp; OSCAL</text>
+      <text x="230" y="27" text-anchor="end" font-family="ui-monospace, monospace" font-size="10.5" font-weight="600" fill="#64748b">:8093</text>
+    </g>
+  <line x1="560" y1="406" x2="560" y2="438" stroke="#64748b" stroke-width="1.6" marker-end="url(#arrowSlate)"/>
+  
+    <g transform="translate(52, 442)">
+      <rect width="328" height="58" rx="11" fill="#f8fafc" stroke="#cbd5e1" stroke-width="1.2"/>
+      <text x="14" y="24" font-family="'SF Pro Display', -apple-system, BlinkMacSystemFont, Inter, sans-serif" font-size="13" font-weight="700" fill="#0f172a">PostgreSQL 17</text>
+      <text x="14" y="44" font-family="-apple-system, BlinkMacSystemFont, 'SF Pro Text', Inter, 'Segoe UI', Roboto, sans-serif" font-size="11" fill="#475569">Schema-per-service + FORCE RLS + Transactional Outbox</text>
+    </g>
+    <g transform="translate(396, 442)">
+      <rect width="328" height="58" rx="11" fill="#f8fafc" stroke="#cbd5e1" stroke-width="1.2"/>
+      <text x="14" y="24" font-family="'SF Pro Display', -apple-system, BlinkMacSystemFont, Inter, sans-serif" font-size="13" font-weight="700" fill="#0f172a">Neo4j 5.26</text>
+      <text x="14" y="44" font-family="-apple-system, BlinkMacSystemFont, 'SF Pro Text', Inter, 'Segoe UI', Roboto, sans-serif" font-size="11" fill="#475569">58-label / 55-rel dependency graph (S06 sole writer)</text>
+    </g>
+    <g transform="translate(740, 442)">
+      <rect width="328" height="58" rx="11" fill="#f8fafc" stroke="#cbd5e1" stroke-width="1.2"/>
+      <text x="14" y="24" font-family="'SF Pro Display', -apple-system, BlinkMacSystemFont, Inter, sans-serif" font-size="13" font-weight="700" fill="#0f172a">Kafka / Redpanda</text>
+      <text x="14" y="44" font-family="-apple-system, BlinkMacSystemFont, 'SF Pro Text', Inter, 'Segoe UI', Roboto, sans-serif" font-size="11" fill="#475569">Leased atomic Outbox event mesh</text>
+    </g>
+    <g transform="translate(52, 514)">
+      <rect width="328" height="58" rx="11" fill="#f8fafc" stroke="#cbd5e1" stroke-width="1.2"/>
+      <text x="14" y="24" font-family="'SF Pro Display', -apple-system, BlinkMacSystemFont, Inter, sans-serif" font-size="13" font-weight="700" fill="#0f172a">WORM Object Store</text>
+      <text x="14" y="44" font-family="-apple-system, BlinkMacSystemFont, 'SF Pro Text', Inter, 'Segoe UI', Roboto, sans-serif" font-size="11" fill="#475569">S3 / GCS / Azure / OCI immutable retention</text>
+    </g>
+    <g transform="translate(396, 514)">
+      <rect width="328" height="58" rx="11" fill="#f8fafc" stroke="#cbd5e1" stroke-width="1.2"/>
+      <text x="14" y="24" font-family="'SF Pro Display', -apple-system, BlinkMacSystemFont, Inter, sans-serif" font-size="13" font-weight="700" fill="#0f172a">OPA 1.0.0 Sidecar</text>
+      <text x="14" y="44" font-family="-apple-system, BlinkMacSystemFont, 'SF Pro Text', Inter, 'Segoe UI', Roboto, sans-serif" font-size="11" fill="#475569">127.0.0.1:8181 strict fail-closed Rego gate</text>
+    </g>
+    <g transform="translate(740, 514)">
+      <rect width="328" height="58" rx="11" fill="#f8fafc" stroke="#cbd5e1" stroke-width="1.2"/>
+      <text x="14" y="24" font-family="'SF Pro Display', -apple-system, BlinkMacSystemFont, Inter, sans-serif" font-size="13" font-weight="700" fill="#0f172a">Temporal 1.25</text>
+      <text x="14" y="44" font-family="-apple-system, BlinkMacSystemFont, 'SF Pro Text', Inter, 'Segoe UI', Roboto, sans-serif" font-size="11" fill="#475569">Crash-proof recovery sagas &amp; auto-undo</text>
+    </g>
+</svg>

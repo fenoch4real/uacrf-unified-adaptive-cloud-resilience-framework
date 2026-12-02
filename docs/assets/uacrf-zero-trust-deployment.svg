@@ -1,0 +1,117 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1120 560" role="img" aria-label="UACRF Zero-Trust Deployment Topology">
+
+  <defs>
+    <pattern id="lightGrid" width="32" height="32" patternUnits="userSpaceOnUse">
+      <path d="M 32 0 L 0 0 0 32" fill="none" stroke="#0f172a" stroke-opacity="0.035" stroke-width="1"/>
+    </pattern>
+    <filter id="cardShadow" x="-4%" y="-6%" width="108%" height="116%">
+      <feDropShadow dx="0" dy="2" stdDeviation="4" flood-color="#0f172a" flood-opacity="0.05"/>
+    </filter>
+    <marker id="arrowSlate" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M 0 1.5 L 8.5 5 L 0 8.5 z" fill="#64748b"/>
+    </marker>
+    <marker id="arrowEmerald" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M 0 1.5 L 8.5 5 L 0 8.5 z" fill="#059669"/>
+    </marker>
+    <marker id="arrowBlue" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M 0 1.5 L 8.5 5 L 0 8.5 z" fill="#2563eb"/>
+    </marker>
+  </defs>
+
+  <rect x="0" y="0" width="1120" height="560" rx="20" fill="#ffffff" stroke="#cbd5e1" stroke-width="1.5"/>
+  <rect x="0" y="0" width="1120" height="560" rx="20" fill="url(#lightGrid)"/>
+  <path d="M 0 20 Q 0 0 20 0 H 1100 Q 1120 0 1120 20 V 74 H 0 Z" fill="#f8fafc"/>
+  <line x1="0" y1="74" x2="1120" y2="74" stroke="#e2e8f0" stroke-width="1.2"/>
+  <text x="28" y="29" font-family="-apple-system, BlinkMacSystemFont, 'SF Pro Text', Inter, 'Segoe UI', Roboto, sans-serif" font-size="10.5" font-weight="700" letter-spacing="1.4" fill="#047857">ENTERPRISE KUBERNETES &amp; MULTI-CLOUD BOUNDARIES</text>
+  <text x="28" y="54" font-family="'SF Pro Display', -apple-system, BlinkMacSystemFont, Inter, sans-serif" font-size="19" font-weight="700" fill="#0f172a">Zero-Trust Network, Identity, OPA &amp; Four-Cloud Isolation</text>
+  <g transform="translate(944.4, 26)"><rect width="147.60000000000002" height="24" rx="12" fill="#ffffff" stroke="#e2e8f0" stroke-width="1"/><circle cx="13" cy="12" r="3.5" fill="#d97706"/><text x="23" y="16" font-family="-apple-system, BlinkMacSystemFont, 'SF Pro Text', Inter, 'Segoe UI', Roboto, sans-serif" font-size="11" font-weight="600" fill="#475569">Separated Cloud IAM</text></g><g transform="translate(814.4, 26)"><rect width="122.0" height="24" rx="12" fill="#ffffff" stroke="#e2e8f0" stroke-width="1"/><circle cx="13" cy="12" r="3.5" fill="#2563eb"/><text x="23" y="16" font-family="-apple-system, BlinkMacSystemFont, 'SF Pro Text', Inter, 'Segoe UI', Roboto, sans-serif" font-size="11" font-weight="600" fill="#475569">PKCE OIDC + HSM</text></g><g transform="translate(607.5999999999999, 26)"><rect width="198.8" height="24" rx="12" fill="#ffffff" stroke="#e2e8f0" stroke-width="1"/><circle cx="13" cy="12" r="3.5" fill="#059669"/><text x="23" y="16" font-family="-apple-system, BlinkMacSystemFont, 'SF Pro Text', Inter, 'Segoe UI', Roboto, sans-serif" font-size="11" font-weight="600" fill="#475569">Strict mTLS + NetworkPolicy</text></g>
+
+
+  <!-- Identity & Crypto Row -->
+  <g transform="translate(52, 94)" filter="url(#cardShadow)">
+    <rect width="1016" height="72" rx="12" fill="#eff6ff" stroke="#bfdbfe" stroke-width="1.3"/>
+    <text x="18" y="24" font-family="-apple-system, BlinkMacSystemFont, 'SF Pro Text', Inter, 'Segoe UI', Roboto, sans-serif" font-size="10" font-weight="700" letter-spacing="1.0" fill="#1d4ed8">IDENTITY &amp; CRYPTOGRAPHIC TRUST PLANE</text>
+    <text x="18" y="46" font-family="'SF Pro Display', -apple-system, BlinkMacSystemFont, Inter, sans-serif" font-size="13.5" font-weight="700" fill="#0f172a">Keycloak PKCE OIDC + Corporate IdP Federation   ·   Cloud HSM / Vault (FIPS 140-3)   ·   Signed OPA Bundles &amp; Cosign SBOM</text>
+    <text x="18" y="62" font-family="-apple-system, BlinkMacSystemFont, 'SF Pro Text', Inter, 'Segoe UI', Roboto, sans-serif" font-size="11" fill="#475569">Short-lived tokens · Zero static cloud JSON keys in Git · Strict tenant_id claim matching across EDGE01 and PostgreSQL RLS</text>
+  </g>
+
+  <!-- Control Plane Cluster Row -->
+  <g transform="translate(52, 186)" filter="url(#cardShadow)">
+    <rect width="1016" height="148" rx="14" fill="#f8fafc" stroke="#059669" stroke-width="1.5"/>
+    <text x="18" y="24" font-family="-apple-system, BlinkMacSystemFont, 'SF Pro Text', Inter, 'Segoe UI', Roboto, sans-serif" font-size="10" font-weight="700" letter-spacing="1.0" fill="#047857">PRIVATE KUBERNETES CLUSTER (ISTIO STRICT mTLS + DEFAULT-DENY NETWORKPOLICY)</text>
+    <rect x="18" y="38" width="234" height="92" rx="10" fill="#ffffff" stroke="#cbd5e1" stroke-width="1.2"/>
+    <text x="30" y="60" font-family="'SF Pro Display', -apple-system, BlinkMacSystemFont, Inter, sans-serif" font-size="13" font-weight="700" fill="#0f172a">UX01 + EDGE01</text>
+    <text x="30" y="79" font-family="-apple-system, BlinkMacSystemFont, 'SF Pro Text', Inter, 'Segoe UI', Roboto, sans-serif" font-size="11" fill="#475569">OIDC Authorization Code + PKCE</text>
+    <text x="30" y="96" font-family="-apple-system, BlinkMacSystemFont, 'SF Pro Text', Inter, 'Segoe UI', Roboto, sans-serif" font-size="11" fill="#475569">Bearer JWT &amp; CSP enforcement</text>
+    <text x="30" y="114" font-family="-apple-system, BlinkMacSystemFont, 'SF Pro Text', Inter, 'Segoe UI', Roboto, sans-serif" font-size="10.5" font-weight="600" fill="#059669">uacrf-oidc-secrets</text>
+
+    <rect x="266" y="38" width="234" height="92" rx="10" fill="#ffffff" stroke="#cbd5e1" stroke-width="1.2"/>
+    <text x="278" y="60" font-family="'SF Pro Display', -apple-system, BlinkMacSystemFont, Inter, sans-serif" font-size="13" font-weight="700" fill="#0f172a">S10 + OPA Sidecar</text>
+    <text x="278" y="79" font-family="-apple-system, BlinkMacSystemFont, 'SF Pro Text', Inter, 'Segoe UI', Roboto, sans-serif" font-size="11" fill="#475569">openpolicyagent/opa:1.0.0</text>
+    <text x="278" y="96" font-family="-apple-system, BlinkMacSystemFont, 'SF Pro Text', Inter, 'Segoe UI', Roboto, sans-serif" font-size="11" fill="#475569">127.0.0.1:8181 strict fail-closed</text>
+    <text x="278" y="114" font-family="-apple-system, BlinkMacSystemFont, 'SF Pro Text', Inter, 'Segoe UI', Roboto, sans-serif" font-size="10.5" font-weight="600" fill="#059669">V4 SHA-256 Decision Digest</text>
+
+    <rect x="514" y="38" width="234" height="92" rx="10" fill="#ffffff" stroke="#cbd5e1" stroke-width="1.2"/>
+    <text x="526" y="60" font-family="'SF Pro Display', -apple-system, BlinkMacSystemFont, Inter, sans-serif" font-size="13" font-weight="700" fill="#0f172a">Core Plane &amp; S11</text>
+    <text x="526" y="79" font-family="-apple-system, BlinkMacSystemFont, 'SF Pro Text', Inter, 'Segoe UI', Roboto, sans-serif" font-size="11" fill="#475569">S01..S09, S14 (non-root RO pods)</text>
+    <text x="526" y="96" font-family="-apple-system, BlinkMacSystemFont, 'SF Pro Text', Inter, 'Segoe UI', Roboto, sans-serif" font-size="11" fill="#475569">Temporal sagas + 8-layer validator</text>
+    <text x="526" y="114" font-family="-apple-system, BlinkMacSystemFont, 'SF Pro Text', Inter, 'Segoe UI', Roboto, sans-serif" font-size="10.5" font-weight="600" fill="#059669">Optional mlTrainer sidecar (:8094)</text>
+
+    <rect x="762" y="38" width="236" height="92" rx="10" fill="#ffffff" stroke="#cbd5e1" stroke-width="1.2"/>
+    <text x="774" y="60" font-family="'SF Pro Display', -apple-system, BlinkMacSystemFont, Inter, sans-serif" font-size="13" font-weight="700" fill="#0f172a">Stateful Multi-AZ Data</text>
+    <text x="774" y="79" font-family="-apple-system, BlinkMacSystemFont, 'SF Pro Text', Inter, 'Segoe UI', Roboto, sans-serif" font-size="11" fill="#475569">PostgreSQL 17 RLS + PITR WAL</text>
+    <text x="774" y="96" font-family="-apple-system, BlinkMacSystemFont, 'SF Pro Text', Inter, 'Segoe UI', Roboto, sans-serif" font-size="11" fill="#475569">Neo4j 5.26 + Kafka TLS Mesh</text>
+    <text x="774" y="114" font-family="-apple-system, BlinkMacSystemFont, 'SF Pro Text', Inter, 'Segoe UI', Roboto, sans-serif" font-size="10.5" font-weight="600" fill="#059669">Sovereign WORM Object Lock</text>
+  </g>
+
+  <line x1="173" y1="334" x2="173" y2="382" stroke="#059669" stroke-width="1.6" marker-end="url(#arrowEmerald)"/>
+  <line x1="431" y1="334" x2="431" y2="382" stroke="#d97706" stroke-width="1.6" marker-end="url(#arrowSlate)"/>
+  <line x1="689" y1="334" x2="689" y2="382" stroke="#2563eb" stroke-width="1.6" marker-end="url(#arrowBlue)"/>
+  <line x1="947" y1="334" x2="947" y2="382" stroke="#64748b" stroke-width="1.6" marker-end="url(#arrowSlate)"/>
+
+  
+    <g transform="translate(52, 386)" filter="url(#cardShadow)">
+      <rect width="242" height="140" rx="13" fill="#ffffff" stroke="#cbd5e1" stroke-width="1.3"/>
+      <rect x="0" y="0" width="242" height="6" rx="3" fill="#059669"/>
+      <text x="14" y="28" font-family="'SF Pro Display', -apple-system, BlinkMacSystemFont, Inter, sans-serif" font-size="13" font-weight="700" fill="#0f172a">GCP Production Boundary</text>
+      <rect x="12" y="42" width="218" height="38" rx="8" fill="#ecfdf5" stroke="#a7f3d0" stroke-width="1"/>
+      <text x="20" y="57" font-family="-apple-system, BlinkMacSystemFont, 'SF Pro Text', Inter, 'Segoe UI', Roboto, sans-serif" font-size="9.5" font-weight="700" fill="#047857">READ-ONLY DISCOVERY (S03)</text>
+      <text x="20" y="72" font-family="-apple-system, BlinkMacSystemFont, 'SF Pro Text', Inter, 'Segoe UI', Roboto, sans-serif" font-size="10.5" fill="#0f172a">Cloud Interconnect · Service Account (RO)</text>
+      <rect x="12" y="88" width="218" height="38" rx="8" fill="#eff6ff" stroke="#bfdbfe" stroke-width="1"/>
+      <text x="20" y="103" font-family="-apple-system, BlinkMacSystemFont, 'SF Pro Text', Inter, 'Segoe UI', Roboto, sans-serif" font-size="9.5" font-weight="700" fill="#1d4ed8">P3 ACTION IDENTITY (S11 ONLY)</text>
+      <text x="20" y="118" font-family="-apple-system, BlinkMacSystemFont, 'SF Pro Text', Inter, 'Segoe UI', Roboto, sans-serif" font-size="10.5" fill="#0f172a">GKE / Cloud Run P3 Scoped Action · GCS Lock</text>
+    </g>
+    <g transform="translate(310, 386)" filter="url(#cardShadow)">
+      <rect width="242" height="140" rx="13" fill="#ffffff" stroke="#cbd5e1" stroke-width="1.3"/>
+      <rect x="0" y="0" width="242" height="6" rx="3" fill="#d97706"/>
+      <text x="14" y="28" font-family="'SF Pro Display', -apple-system, BlinkMacSystemFont, Inter, sans-serif" font-size="13" font-weight="700" fill="#0f172a">AWS Production Boundary</text>
+      <rect x="12" y="42" width="218" height="38" rx="8" fill="#ecfdf5" stroke="#a7f3d0" stroke-width="1"/>
+      <text x="20" y="57" font-family="-apple-system, BlinkMacSystemFont, 'SF Pro Text', Inter, 'Segoe UI', Roboto, sans-serif" font-size="9.5" font-weight="700" fill="#047857">READ-ONLY DISCOVERY (S03)</text>
+      <text x="20" y="72" font-family="-apple-system, BlinkMacSystemFont, 'SF Pro Text', Inter, 'Segoe UI', Roboto, sans-serif" font-size="10.5" fill="#0f172a">PrivateLink · AssumeRole (RO)</text>
+      <rect x="12" y="88" width="218" height="38" rx="8" fill="#eff6ff" stroke="#bfdbfe" stroke-width="1"/>
+      <text x="20" y="103" font-family="-apple-system, BlinkMacSystemFont, 'SF Pro Text', Inter, 'Segoe UI', Roboto, sans-serif" font-size="9.5" font-weight="700" fill="#1d4ed8">P3 ACTION IDENTITY (S11 ONLY)</text>
+      <text x="20" y="118" font-family="-apple-system, BlinkMacSystemFont, 'SF Pro Text', Inter, 'Segoe UI', Roboto, sans-serif" font-size="10.5" fill="#0f172a">EKS / ECS P3 Scoped Action · S3 Object Lock</text>
+    </g>
+    <g transform="translate(568, 386)" filter="url(#cardShadow)">
+      <rect width="242" height="140" rx="13" fill="#ffffff" stroke="#cbd5e1" stroke-width="1.3"/>
+      <rect x="0" y="0" width="242" height="6" rx="3" fill="#2563eb"/>
+      <text x="14" y="28" font-family="'SF Pro Display', -apple-system, BlinkMacSystemFont, Inter, sans-serif" font-size="13" font-weight="700" fill="#0f172a">Azure Production Boundary</text>
+      <rect x="12" y="42" width="218" height="38" rx="8" fill="#ecfdf5" stroke="#a7f3d0" stroke-width="1"/>
+      <text x="20" y="57" font-family="-apple-system, BlinkMacSystemFont, 'SF Pro Text', Inter, 'Segoe UI', Roboto, sans-serif" font-size="9.5" font-weight="700" fill="#047857">READ-ONLY DISCOVERY (S03)</text>
+      <text x="20" y="72" font-family="-apple-system, BlinkMacSystemFont, 'SF Pro Text', Inter, 'Segoe UI', Roboto, sans-serif" font-size="10.5" fill="#0f172a">ExpressRoute · Entra Identity (RO)</text>
+      <rect x="12" y="88" width="218" height="38" rx="8" fill="#eff6ff" stroke="#bfdbfe" stroke-width="1"/>
+      <text x="20" y="103" font-family="-apple-system, BlinkMacSystemFont, 'SF Pro Text', Inter, 'Segoe UI', Roboto, sans-serif" font-size="9.5" font-weight="700" fill="#1d4ed8">P3 ACTION IDENTITY (S11 ONLY)</text>
+      <text x="20" y="118" font-family="-apple-system, BlinkMacSystemFont, 'SF Pro Text', Inter, 'Segoe UI', Roboto, sans-serif" font-size="10.5" fill="#0f172a">AKS / Container Apps P3 Action · Immutable Blob</text>
+    </g>
+    <g transform="translate(826, 386)" filter="url(#cardShadow)">
+      <rect width="242" height="140" rx="13" fill="#ffffff" stroke="#cbd5e1" stroke-width="1.3"/>
+      <rect x="0" y="0" width="242" height="6" rx="3" fill="#e11d48"/>
+      <text x="14" y="28" font-family="'SF Pro Display', -apple-system, BlinkMacSystemFont, Inter, sans-serif" font-size="13" font-weight="700" fill="#0f172a">OCI Production Boundary</text>
+      <rect x="12" y="42" width="218" height="38" rx="8" fill="#ecfdf5" stroke="#a7f3d0" stroke-width="1"/>
+      <text x="20" y="57" font-family="-apple-system, BlinkMacSystemFont, 'SF Pro Text', Inter, 'Segoe UI', Roboto, sans-serif" font-size="9.5" font-weight="700" fill="#047857">READ-ONLY DISCOVERY (S03)</text>
+      <text x="20" y="72" font-family="-apple-system, BlinkMacSystemFont, 'SF Pro Text', Inter, 'Segoe UI', Roboto, sans-serif" font-size="10.5" fill="#0f172a">FastConnect · Dynamic Group (RO)</text>
+      <rect x="12" y="88" width="218" height="38" rx="8" fill="#eff6ff" stroke="#bfdbfe" stroke-width="1"/>
+      <text x="20" y="103" font-family="-apple-system, BlinkMacSystemFont, 'SF Pro Text', Inter, 'Segoe UI', Roboto, sans-serif" font-size="9.5" font-weight="700" fill="#1d4ed8">P3 ACTION IDENTITY (S11 ONLY)</text>
+      <text x="20" y="118" font-family="-apple-system, BlinkMacSystemFont, 'SF Pro Text', Inter, 'Segoe UI', Roboto, sans-serif" font-size="10.5" fill="#0f172a">OKE / Functions P3 Action · Retention Vault</text>
+    </g>
+</svg>

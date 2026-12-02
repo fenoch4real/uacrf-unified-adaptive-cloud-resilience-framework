@@ -1,0 +1,161 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1120 740" role="img" aria-label="UACRF Operating Landscape">
+
+  <defs>
+    <pattern id="lightGrid" width="32" height="32" patternUnits="userSpaceOnUse">
+      <path d="M 32 0 L 0 0 0 32" fill="none" stroke="#0f172a" stroke-opacity="0.035" stroke-width="1"/>
+    </pattern>
+    <filter id="cardShadow" x="-4%" y="-6%" width="108%" height="116%">
+      <feDropShadow dx="0" dy="2" stdDeviation="4" flood-color="#0f172a" flood-opacity="0.05"/>
+    </filter>
+    <marker id="arrowSlate" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M 0 1.5 L 8.5 5 L 0 8.5 z" fill="#64748b"/>
+    </marker>
+    <marker id="arrowEmerald" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M 0 1.5 L 8.5 5 L 0 8.5 z" fill="#059669"/>
+    </marker>
+    <marker id="arrowBlue" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M 0 1.5 L 8.5 5 L 0 8.5 z" fill="#2563eb"/>
+    </marker>
+  </defs>
+
+  <rect x="0" y="0" width="1120" height="740" rx="20" fill="#ffffff" stroke="#cbd5e1" stroke-width="1.5"/>
+  <rect x="0" y="0" width="1120" height="740" rx="20" fill="url(#lightGrid)"/>
+  <path d="M 0 20 Q 0 0 20 0 H 1100 Q 1120 0 1120 20 V 74 H 0 Z" fill="#f8fafc"/>
+  <line x1="0" y1="74" x2="1120" y2="74" stroke="#e2e8f0" stroke-width="1.2"/>
+  <text x="28" y="29" font-family="-apple-system, BlinkMacSystemFont, 'SF Pro Text', Inter, 'Segoe UI', Roboto, sans-serif" font-size="10.5" font-weight="700" letter-spacing="1.4" fill="#047857">UACRF OPERATING MODEL · UNIFIED CLOSED-LOOP ARCHITECTURE</text>
+  <text x="28" y="54" font-family="'SF Pro Display', -apple-system, BlinkMacSystemFont, Inter, sans-serif" font-size="19" font-weight="700" fill="#0f172a">Closed-Loop Cloud Resilience &amp; Critical Sector Map</text>
+  <g transform="translate(963.6, 26)"><rect width="128.4" height="24" rx="12" fill="#ffffff" stroke="#e2e8f0" stroke-width="1"/><circle cx="13" cy="12" r="3.5" fill="#d97706"/><text x="23" y="16" font-family="-apple-system, BlinkMacSystemFont, 'SF Pro Text', Inter, 'Segoe UI', Roboto, sans-serif" font-size="11" font-weight="600" fill="#475569">External Trigger</text></g><g transform="translate(782.4, 26)"><rect width="173.20000000000002" height="24" rx="12" fill="#ffffff" stroke="#e2e8f0" stroke-width="1"/><circle cx="13" cy="12" r="3.5" fill="#2563eb"/><text x="23" y="16" font-family="-apple-system, BlinkMacSystemFont, 'SF Pro Text', Inter, 'Segoe UI', Roboto, sans-serif" font-size="11" font-weight="600" fill="#475569">Advisory &amp; Learning</text></g><g transform="translate(633.2, 26)"><rect width="141.2" height="24" rx="12" fill="#ffffff" stroke="#e2e8f0" stroke-width="1"/><circle cx="13" cy="12" r="3.5" fill="#059669"/><text x="23" y="16" font-family="-apple-system, BlinkMacSystemFont, 'SF Pro Text', Inter, 'Segoe UI', Roboto, sans-serif" font-size="11" font-weight="600" fill="#475569">Core Control Plane</text></g>
+
+
+  <!-- Top External Trigger Card -->
+  <g transform="translate(52, 92)" filter="url(#cardShadow)">
+    <rect width="1016" height="58" rx="12" fill="#fffbeb" stroke="#d97706" stroke-width="1.5"/>
+    <rect x="16" y="16" width="134" height="26" rx="13" fill="#ffffff" stroke="#f59e0b" stroke-width="1"/>
+    <circle cx="30" cy="29" r="3.5" fill="#d97706"/>
+    <text x="41" y="33" font-family="-apple-system, BlinkMacSystemFont, 'SF Pro Text', Inter, 'Segoe UI', Roboto, sans-serif" font-size="10.5" font-weight="700" fill="#92400e">EXTERNAL TRIGGER</text>
+    <text x="168" y="27" font-family="'SF Pro Display', -apple-system, BlinkMacSystemFont, Inter, sans-serif" font-size="14" font-weight="700" fill="#0f172a">External Threats &amp; Operational Changes</text>
+    <text x="168" y="45" font-family="-apple-system, BlinkMacSystemFont, 'SF Pro Text', Inter, 'Segoe UI', Roboto, sans-serif" font-size="11.5" fill="#78350f">Regional cloud outages · Kubernetes faults · Configuration drift · Security alerts · AI drift</text>
+  </g>
+  <line x1="362" y1="150" x2="362" y2="192" stroke="#d97706" stroke-width="1.8" marker-end="url(#arrowSlate)"/>
+
+  <!-- Control Boundary Container -->
+  <rect x="34" y="172" width="1052" height="446" rx="16" fill="#f8fafc" fill-opacity="0.82" stroke="#cbd5e1" stroke-width="1.3" stroke-dasharray="6 4"/>
+  <text x="52" y="190" font-family="-apple-system, BlinkMacSystemFont, 'SF Pro Text', Inter, 'Segoe UI', Roboto, sans-serif" font-size="10.5" font-weight="700" letter-spacing="1.1" fill="#475569">UACRF OUT-OF-BAND CONTROL PLANE BOUNDARY</text>
+
+  
+    <g transform="translate(52, 196)" filter="url(#cardShadow)">
+      <rect width="620" height="62" rx="12" fill="#ffffff" stroke="#059669" stroke-width="1.5"/>
+      <rect x="14" y="15" width="32" height="32" rx="9" fill="#ecfdf5" stroke="#059669" stroke-width="1"/>
+      <text x="30" y="36" text-anchor="middle" font-family="'SF Pro Display', -apple-system, BlinkMacSystemFont, Inter, sans-serif" font-size="12" font-weight="700" fill="#065f46">01</text>
+      <text x="60" y="29" font-family="'SF Pro Display', -apple-system, BlinkMacSystemFont, Inter, sans-serif" font-size="14" font-weight="700" fill="#0f172a">Continuous Observability</text>
+      <text x="60" y="48" font-family="-apple-system, BlinkMacSystemFont, 'SF Pro Text', Inter, 'Segoe UI', Roboto, sans-serif" font-size="11.5" fill="#475569">Read-only AWS / GCP / Azure / OCI / K8s + OTel (S03/S04)</text>
+    </g>
+    <line x1="362.0" y1="258" x2="362.0" y2="272" stroke="#94a3b8" stroke-width="1.6" marker-end="url(#arrowSlate)"/>
+    <g transform="translate(52, 274)" filter="url(#cardShadow)">
+      <rect width="620" height="62" rx="12" fill="#ffffff" stroke="#059669" stroke-width="1.5"/>
+      <rect x="14" y="15" width="32" height="32" rx="9" fill="#ecfdf5" stroke="#059669" stroke-width="1"/>
+      <text x="30" y="36" text-anchor="middle" font-family="'SF Pro Display', -apple-system, BlinkMacSystemFont, Inter, sans-serif" font-size="12" font-weight="700" fill="#065f46">02</text>
+      <text x="60" y="29" font-family="'SF Pro Display', -apple-system, BlinkMacSystemFont, Inter, sans-serif" font-size="14" font-weight="700" fill="#0f172a">Resilience Intelligence &amp; Risk Assessment</text>
+      <text x="60" y="48" font-family="-apple-system, BlinkMacSystemFont, 'SF Pro Text', Inter, 'Segoe UI', Roboto, sans-serif" font-size="11.5" fill="#475569">9-domain path proof · Neo4j 58/55 graph · Shadow ML (S06/S07)</text>
+    </g>
+    <line x1="362.0" y1="336" x2="362.0" y2="350" stroke="#94a3b8" stroke-width="1.6" marker-end="url(#arrowSlate)"/>
+    <g transform="translate(52, 352)" filter="url(#cardShadow)">
+      <rect width="620" height="62" rx="12" fill="#ffffff" stroke="#2563eb" stroke-width="1.5"/>
+      <rect x="14" y="15" width="32" height="32" rx="9" fill="#eff6ff" stroke="#2563eb" stroke-width="1"/>
+      <text x="30" y="36" text-anchor="middle" font-family="'SF Pro Display', -apple-system, BlinkMacSystemFont, Inter, sans-serif" font-size="12" font-weight="700" fill="#1e40af">03</text>
+      <text x="60" y="29" font-family="'SF Pro Display', -apple-system, BlinkMacSystemFont, Inter, sans-serif" font-size="14" font-weight="700" fill="#0f172a">Adaptive Decision-Making</text>
+      <text x="60" y="48" font-family="-apple-system, BlinkMacSystemFont, 'SF Pro Text', Inter, 'Segoe UI', Roboto, sans-serif" font-size="11.5" fill="#475569">Appendix I SLO rules + P7 AI Advisory dissent checks (S05/S09)</text>
+    </g>
+    <line x1="362.0" y1="414" x2="362.0" y2="428" stroke="#94a3b8" stroke-width="1.6" marker-end="url(#arrowSlate)"/>
+    <g transform="translate(52, 430)" filter="url(#cardShadow)">
+      <rect width="620" height="62" rx="12" fill="#ffffff" stroke="#059669" stroke-width="1.5"/>
+      <rect x="14" y="15" width="32" height="32" rx="9" fill="#ecfdf5" stroke="#059669" stroke-width="1"/>
+      <text x="30" y="36" text-anchor="middle" font-family="'SF Pro Display', -apple-system, BlinkMacSystemFont, Inter, sans-serif" font-size="12" font-weight="700" fill="#065f46">04</text>
+      <text x="60" y="29" font-family="'SF Pro Display', -apple-system, BlinkMacSystemFont, Inter, sans-serif" font-size="14" font-weight="700" fill="#0f172a">Policy &amp; Human-Approval Gate</text>
+      <text x="60" y="48" font-family="-apple-system, BlinkMacSystemFont, 'SF Pro Text', Inter, 'Segoe UI', Roboto, sans-serif" font-size="11.5" fill="#475569">OPA 1.0.0 strict fail-closed · Two-person + P2/P3 tokens (S10)</text>
+    </g>
+    <line x1="362.0" y1="492" x2="362.0" y2="506" stroke="#94a3b8" stroke-width="1.6" marker-end="url(#arrowSlate)"/>
+    <g transform="translate(52, 508)" filter="url(#cardShadow)">
+      <rect width="620" height="62" rx="12" fill="#ffffff" stroke="#059669" stroke-width="1.5"/>
+      <rect x="14" y="15" width="32" height="32" rx="9" fill="#ecfdf5" stroke="#059669" stroke-width="1"/>
+      <text x="30" y="36" text-anchor="middle" font-family="'SF Pro Display', -apple-system, BlinkMacSystemFont, Inter, sans-serif" font-size="12" font-weight="700" fill="#065f46">05</text>
+      <text x="60" y="29" font-family="'SF Pro Display', -apple-system, BlinkMacSystemFont, Inter, sans-serif" font-size="14" font-weight="700" fill="#0f172a">Resilience Orchestration &amp; Validation</text>
+      <text x="60" y="48" font-family="-apple-system, BlinkMacSystemFont, 'SF Pro Text', Inter, 'Segoe UI', Roboto, sans-serif" font-size="11.5" fill="#475569">Temporal durable sagas · 8-layer probe gate &amp; auto-undo (S11/P6)</text>
+    </g>
+    
+
+  <!-- Right Side Loops: Outcomes, Learn -> Adapt, Governance -->
+  <g transform="translate(716, 196)" filter="url(#cardShadow)">
+    <rect width="350" height="96" rx="14" fill="#ffffff" stroke="#059669" stroke-width="1.5"/>
+    <rect x="16" y="14" width="150" height="22" rx="11" fill="#ecfdf5" stroke="#a7f3d0" stroke-width="1"/>
+    <text x="91" y="29" text-anchor="middle" font-family="-apple-system, BlinkMacSystemFont, 'SF Pro Text', Inter, 'Segoe UI', Roboto, sans-serif" font-size="10" font-weight="700" fill="#047857">OUTCOMES &amp; PROOF (S04/S14)</text>
+    <text x="16" y="54" font-family="'SF Pro Display', -apple-system, BlinkMacSystemFont, Inter, sans-serif" font-size="14" font-weight="700" fill="#0f172a">Verified Continuity &amp; Sealed Proof</text>
+    <text x="16" y="73" font-family="-apple-system, BlinkMacSystemFont, 'SF Pro Text', Inter, 'Segoe UI', Roboto, sans-serif" font-size="11.5" fill="#475569">WORM Object Lock digests · P1 JWS envelopes · OSCAL 1.1.2</text>
+  </g>
+
+  <g transform="translate(716, 314)" filter="url(#cardShadow)">
+    <rect width="350" height="114" rx="14" fill="#ffffff" stroke="#2563eb" stroke-width="1.5"/>
+    <rect x="16" y="14" width="166" height="22" rx="11" fill="#eff6ff" stroke="#bfdbfe" stroke-width="1"/>
+    <text x="99" y="29" text-anchor="middle" font-family="-apple-system, BlinkMacSystemFont, 'SF Pro Text', Inter, 'Segoe UI', Roboto, sans-serif" font-size="10" font-weight="700" fill="#1d4ed8">LEARN -&gt; ADAPT (S08/S12/ML)</text>
+    <text x="16" y="54" font-family="'SF Pro Display', -apple-system, BlinkMacSystemFont, Inter, sans-serif" font-size="14" font-weight="700" fill="#0f172a">Closed-Loop Learning &amp; Adaptation</text>
+    <text x="16" y="73" font-family="-apple-system, BlinkMacSystemFont, 'SF Pro Text', Inter, 'Segoe UI', Roboto, sans-serif" font-size="11.5" fill="#475569">Dual-approved runbook, threshold &amp; drill proposals</text>
+    <text x="16" y="92" font-family="-apple-system, BlinkMacSystemFont, 'SF Pro Text', Inter, 'Segoe UI', Roboto, sans-serif" font-size="11.5" fill="#475569">Toggle-gated Keras 3 + Ray (Parquet/SQL) shadow forecasts</text>
+  </g>
+
+  <g transform="translate(716, 450)" filter="url(#cardShadow)">
+    <rect width="350" height="114" rx="14" fill="#ffffff" stroke="#059669" stroke-width="1.5"/>
+    <rect x="16" y="14" width="186" height="22" rx="11" fill="#ecfdf5" stroke="#a7f3d0" stroke-width="1"/>
+    <text x="109" y="29" text-anchor="middle" font-family="-apple-system, BlinkMacSystemFont, 'SF Pro Text', Inter, 'Segoe UI', Roboto, sans-serif" font-size="10" font-weight="700" fill="#047857">GOVERNANCE &amp; COMPLIANCE (S02/S14)</text>
+    <text x="16" y="54" font-family="'SF Pro Display', -apple-system, BlinkMacSystemFont, Inter, sans-serif" font-size="14" font-weight="700" fill="#0f172a">Sector Profiles &amp; 13 Crosswalks</text>
+    <text x="16" y="73" font-family="-apple-system, BlinkMacSystemFont, 'SF Pro Text', Inter, 'Segoe UI', Roboto, sans-serif" font-size="11.5" fill="#475569">Levels 0-4 governed autonomy ceilings &amp; blast-radius caps</text>
+    <text x="16" y="92" font-family="-apple-system, BlinkMacSystemFont, 'SF Pro Text', Inter, 'Segoe UI', Roboto, sans-serif" font-size="11.5" fill="#475569">Keycloak OIDC PKCE + EDGE01 JWT + strict fail-closed OPA</text>
+  </g>
+
+  <!-- Connectors between Stages and Right Cards -->
+  <path d="M 672 539 C 696 539, 692 244, 714 244" fill="none" stroke="#059669" stroke-width="1.6" marker-end="url(#arrowEmerald)"/>
+  <line x1="891" y1="292" x2="891" y2="312" stroke="#2563eb" stroke-width="1.5" marker-end="url(#arrowBlue)"/>
+  <line x1="891" y1="428" x2="891" y2="448" stroke="#059669" stroke-width="1.5" marker-end="url(#arrowEmerald)"/>
+  <line x1="716" y1="364" x2="674" y2="383" stroke="#2563eb" stroke-width="1.5" stroke-dasharray="5 3" marker-end="url(#arrowBlue)"/>
+  <line x1="716" y1="490" x2="674" y2="461" stroke="#059669" stroke-width="1.5" stroke-dasharray="5 3" marker-end="url(#arrowEmerald)"/>
+
+  <!-- Operational System Layers Ribbon inside Control Plane -->
+  <g transform="translate(52, 578)">
+    <rect width="1014" height="30" rx="8" fill="#ffffff" stroke="#e2e8f0" stroke-width="1"/>
+    <text x="20" y="19" font-family="-apple-system, BlinkMacSystemFont, 'SF Pro Text', Inter, 'Segoe UI', Roboto, sans-serif" font-size="11" font-weight="700" fill="#334155">PROTECTED SYSTEM LAYERS:</text>
+    <text x="205" y="19" font-family="-apple-system, BlinkMacSystemFont, 'SF Pro Text', Inter, 'Segoe UI', Roboto, sans-serif" font-size="11.5" font-weight="600" fill="#0f172a">Application &amp; AI Services   ·   Kubernetes &amp; Event Mesh   ·   Cloud Infrastructure (AWS · GCP · Azure · OCI)</text>
+  </g>
+
+  <!-- Bottom Critical Sectors Strip -->
+  <text x="52" y="636" font-family="-apple-system, BlinkMacSystemFont, 'SF Pro Text', Inter, 'Segoe UI', Roboto, sans-serif" font-size="10.5" font-weight="700" letter-spacing="1.2" fill="#475569">PROTECTED CRITICAL DIGITAL SECTORS (PRE-CONFIGURED BENCHMARKS &amp; AUTONOMY CEILINGS)</text>
+  
+    <g transform="translate(52, 646)">
+      <rect width="193" height="62" rx="11" fill="#ffffff" stroke="#cbd5e1" stroke-width="1.2"/>
+      <circle cx="18" cy="23" r="4" fill="#059669"/>
+      <text x="29" y="27" font-family="'SF Pro Display', -apple-system, BlinkMacSystemFont, Inter, sans-serif" font-size="12.5" font-weight="700" fill="#0f172a">Financial Services</text>
+      <text x="18" y="47" font-family="-apple-system, BlinkMacSystemFont, 'SF Pro Text', Inter, 'Segoe UI', Roboto, sans-serif" font-size="11" font-weight="600" fill="#64748b">DORA · PCI · SOC 2</text>
+    </g>
+    <g transform="translate(258, 646)">
+      <rect width="193" height="62" rx="11" fill="#ffffff" stroke="#cbd5e1" stroke-width="1.2"/>
+      <circle cx="18" cy="23" r="4" fill="#059669"/>
+      <text x="29" y="27" font-family="'SF Pro Display', -apple-system, BlinkMacSystemFont, Inter, sans-serif" font-size="12.5" font-weight="700" fill="#0f172a">Healthcare</text>
+      <text x="18" y="47" font-family="-apple-system, BlinkMacSystemFont, 'SF Pro Text', Inter, 'Segoe UI', Roboto, sans-serif" font-size="11" font-weight="600" fill="#64748b">HIPAA · ISO 42001</text>
+    </g>
+    <g transform="translate(464, 646)">
+      <rect width="193" height="62" rx="11" fill="#ffffff" stroke="#cbd5e1" stroke-width="1.2"/>
+      <circle cx="18" cy="23" r="4" fill="#059669"/>
+      <text x="29" y="27" font-family="'SF Pro Display', -apple-system, BlinkMacSystemFont, Inter, sans-serif" font-size="12.5" font-weight="700" fill="#0f172a">Government</text>
+      <text x="18" y="47" font-family="-apple-system, BlinkMacSystemFont, 'SF Pro Text', Inter, 'Segoe UI', Roboto, sans-serif" font-size="11" font-weight="600" fill="#64748b">FedRAMP · OSCAL</text>
+    </g>
+    <g transform="translate(670, 646)">
+      <rect width="193" height="62" rx="11" fill="#ffffff" stroke="#cbd5e1" stroke-width="1.2"/>
+      <circle cx="18" cy="23" r="4" fill="#059669"/>
+      <text x="29" y="27" font-family="'SF Pro Display', -apple-system, BlinkMacSystemFont, Inter, sans-serif" font-size="12.5" font-weight="700" fill="#0f172a">Telecom</text>
+      <text x="18" y="47" font-family="-apple-system, BlinkMacSystemFont, 'SF Pro Text', Inter, 'Segoe UI', Roboto, sans-serif" font-size="11" font-weight="600" fill="#64748b">NIS2 · K8s Edge</text>
+    </g>
+    <g transform="translate(876, 646)">
+      <rect width="193" height="62" rx="11" fill="#ffffff" stroke="#cbd5e1" stroke-width="1.2"/>
+      <circle cx="18" cy="23" r="4" fill="#059669"/>
+      <text x="29" y="27" font-family="'SF Pro Display', -apple-system, BlinkMacSystemFont, Inter, sans-serif" font-size="12.5" font-weight="700" fill="#0f172a">Energy &amp; Industrial</text>
+      <text x="18" y="47" font-family="-apple-system, BlinkMacSystemFont, 'SF Pro Text', Inter, 'Segoe UI', Roboto, sans-serif" font-size="11" font-weight="600" fill="#64748b">NERC CIP · NIS2</text>
+    </g>
+</svg>
