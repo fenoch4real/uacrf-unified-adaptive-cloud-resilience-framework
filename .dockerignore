@@ -1,0 +1,8 @@
+.git/
+target/
+**/target/
+**/node_modules/
+**/.venv/
+private-docs/
+artifacts/
+uacrf-website/

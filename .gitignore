@@ -43,3 +43,6 @@ __pycache__/
 *.pyc
 .pytest_cache/
 *.egg-info/
+
+# Independent standalone public commercial website (tracked in its own repo)
+uacrf-website/
