@@ -3,9 +3,49 @@ from __future__ import annotations
 import json
 import pytest
 
+from fastapi.testclient import TestClient
+
 from run_sandbox import run_suite
 from uacrf_chaos.probes import ensure_safe_target
 from uacrf_chaos.profiles import CASE_STUDIES, get_case_study
+from uacrf_chaos.target_server import app
+
+
+def test_interactive_workbench_ui_and_scorecard_routes() -> None:
+    client = TestClient(app)
+    home = client.get("/")
+    assert home.status_code == 200
+    assert "UACRF Chaos Sandbox Workbench" in home.text
+
+    score = client.get("/admin/scorecard")
+    assert score.status_code == 200
+    assert "results" in score.json()
+
+    wb = client.get("/admin/workbench-state")
+    assert wb.status_code == 200
+    wb_json = wb.json()
+    assert wb_json["mode"] == "standalone"
+    assert len(wb_json["gates"]) == 6
+
+    bad_mode = client.post("/admin/target-mode", json={"mode": "invalid"})
+    assert bad_mode.status_code == 400
+
+    live_mode = client.post("/admin/target-mode", json={"mode": "live", "liveEdgeUrl": "http://127.0.0.1:8080"})
+    assert live_mode.status_code == 200
+    assert live_mode.json()["mode"] == "live"
+
+    # Reset back to standalone for subsequent suite checks
+    standalone = client.post("/admin/target-mode", json={"mode": "standalone"})
+    assert standalone.status_code == 200
+    assert standalone.json()["mode"] == "standalone"
+
+    spoof = client.post("/admin/security-probe", json={"kind": "spoof"})
+    assert spoof.status_code == 200
+    assert spoof.json()["httpCode"] == 401
+
+    prompt = client.post("/admin/security-probe", json={"kind": "prompt"})
+    assert prompt.status_code == 200
+    assert prompt.json()["httpCode"] == 422
 
 
 def test_case_study_profiles_and_unsafe_host_guard() -> None:

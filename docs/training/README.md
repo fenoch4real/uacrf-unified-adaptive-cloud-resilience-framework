@@ -57,5 +57,8 @@ Before running tests or starting services locally, look at what UACRF starts for
 | `uacrf-opa` | Open Policy Agent `1.0.0` | `8181` | Deterministic Rego policy engine reading [`policies/`](../../policies) |
 | `uacrf-temporal` | Temporal `1.25` | `7233` | Crash-proof workflow coordinator driving `recovery-service` sagas |
 | `uacrf-otel-collector` | OpenTelemetry Collector `0.114.0` | `4317`, `4318` | Telemetry receiver wired via [`otel-collector-config.yaml`](../../infra/otel/otel-collector-config.yaml) |
+| `uacrf-edge-gateway` *(`--profile uacrf`)* | Spring Boot `EDGE01` API Gateway | `8080` | Public API gateway routing across backend control-plane services |
+| `uacrf-experience-ui` *(`--profile uacrf`)* | Spring Boot `UX01` Operator Portal | `8081` | Portal views for `/control`, `/control/approvals`, `/assess`, `/recover`, `/advisory` |
+| `uacrf-chaos-workbench` *(`--profile uacrf`)* | FastAPI Chaos Cloud Simulator | `8490` | Interactive cloud chaos drill UI toggling `Standalone` ↔ `Live UACRF :8080` |
 
 You will run these step-by-step in **Module 4's Hands-On Verification Lab**.

@@ -1,0 +1,432 @@
+from __future__ import annotations
+
+DASHBOARD_HTML = """<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>UACRF Interactive Chaos Sandbox Workbench</title>
+  <style>
+    :root {
+      --bg: #f8fafc; --panel: #f1f5f9; --card: #ffffff; --border: #e2e8f0;
+      --text: #0f172a; --muted: #475569; --subtle: #64748b;
+      --emerald: #047857; --emerald-bg: #ecfdf5; --emerald-bd: #a7f3d0;
+      --rose: #b91c1c; --rose-bg: #fef2f2; --rose-bd: #fecaca;
+      --amber: #92400e; --amber-bg: #fffbeb; --amber-bd: #fde68a;
+      --blue: #1d4ed8; --blue-bg: #eff6ff; --blue-bd: #bfdbfe;
+    }
+    * { box-sizing: border-box; }
+    body { margin: 0; font-family: -apple-system, BlinkMacSystemFont, 'SF Pro Text', Inter, sans-serif; background: var(--bg); color: var(--text); }
+    .topbar { background: #fff; border-bottom: 1px solid var(--border); padding: 14px 28px; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; }
+    .brand { display: flex; align-items: center; gap: 10px; font-weight: 800; font-size: 14px; letter-spacing: 0.02em; }
+    .mark { width: 32px; height: 32px; border-radius: 9px; background: #0f172a; color: #34d399; display: inline-flex; align-items: center; justify-content: center; font-size: 13px; font-weight: 800; }
+    .wrap { max-width: 1240px; margin: 28px auto; padding: 0 24px 56px; }
+    .shell { background: rgba(248,250,252,0.8); border: 1px solid var(--border); border-radius: 24px; padding: 26px; box-shadow: 0 1px 4px rgba(15,23,42,0.04); }
+    .shell-head { display: flex; flex-wrap: wrap; align-items: flex-start; justify-content: space-between; gap: 16px; border-bottom: 1px solid var(--border); padding-bottom: 20px; }
+    .eyebrow { display: inline-flex; align-items: center; gap: 6px; padding: 4px 11px; border-radius: 999px; border: 1px solid var(--emerald-bd); background: var(--emerald-bg); color: var(--emerald); font-size: 11px; font-weight: 700; letter-spacing: 0.12em; text-transform: uppercase; }
+    h1 { margin: 10px 0 6px; font-size: 22px; letter-spacing: -0.02em; font-weight: 800; }
+    .sub { color: var(--muted); font-size: 13px; max-width: 680px; margin: 0; line-height: 1.5; }
+    .controls-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+    .seg { display: inline-flex; border: 1px solid var(--border); background: #fff; border-radius: 999px; padding: 3px; }
+    .seg-btn { border: none; background: transparent; color: var(--muted); font-size: 11px; font-weight: 700; padding: 5px 12px; border-radius: 999px; cursor: pointer; }
+    .seg-btn.active { background: #0f172a; color: #fff; }
+    .seg-btn.active-green { background: var(--emerald); color: #fff; }
+    .btn { border-radius: 999px; border: 1px solid var(--border); background: #fff; color: var(--text); padding: 7px 13px; font-size: 11px; font-weight: 700; cursor: pointer; text-decoration: none; display: inline-flex; align-items: center; gap: 6px; }
+    .btn:hover { background: #f1f5f9; }
+    .live-bar { margin-top: 14px; background: #fff; border: 1px solid var(--border); border-radius: 16px; padding: 12px 16px; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; }
+    .live-bar input { border: 1px solid var(--border); border-radius: 10px; padding: 6px 10px; font-size: 12px; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; width: 250px; color: var(--text); }
+    .sec-label { display: flex; align-items: center; justify-content: space-between; gap: 8px; font-size: 11px; font-weight: 700; letter-spacing: 0.12em; text-transform: uppercase; color: var(--subtle); margin-top: 22px; }
+    .cases { display: grid; grid-template-columns: repeat(4, minmax(0,1fr)); gap: 12px; margin-top: 10px; }
+    @media (max-width: 960px) { .cases { grid-template-columns: repeat(2, minmax(0,1fr)); } }
+    @media (max-width: 600px) { .cases { grid-template-columns: 1fr; } }
+    .case-btn { border: 1px solid var(--border); background: #fff; border-radius: 16px; padding: 14px; text-align: left; cursor: pointer; transition: 0.12s; }
+    .case-btn:hover { border-color: #94a3b8; }
+    .case-btn.active { border-color: var(--emerald); box-shadow: 0 0 0 2px rgba(4,120,87,0.14); }
+    .case-top { display: flex; align-items: center; justify-content: space-between; gap: 6px; }
+    .cloud-pill { border-radius: 999px; padding: 2px 8px; font-size: 10px; font-weight: 800; text-transform: uppercase; background: var(--panel); color: var(--muted); }
+    .case-btn.active .cloud-pill { background: var(--emerald); color: #fff; }
+    .case-name { font-size: 13px; font-weight: 700; margin-top: 8px; color: var(--text); }
+    .case-sub { font-size: 11px; color: var(--subtle); margin-top: 4px; line-height: 1.4; }
+    .presets { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
+    .preset-btn { border: 1px solid var(--border); background: #fff; color: #334155; border-radius: 999px; padding: 6px 13px; font-size: 11px; font-weight: 700; cursor: pointer; }
+    .preset-btn:hover { background: #f1f5f9; }
+    .preset-btn.active { background: #0f172a; color: #fff; border-color: #0f172a; }
+    .split { display: grid; grid-template-columns: 5fr 7fr; gap: 20px; margin-top: 22px; }
+    @media (max-width: 960px) { .split { grid-template-columns: 1fr; } }
+    .stack { display: grid; gap: 14px; align-content: start; }
+    .card { background: var(--card); border: 1px solid var(--border); border-radius: 16px; padding: 18px; }
+    .card-hd { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 12px; }
+    .card-title { font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.1em; color: var(--subtle); }
+    .kpis { display: grid; grid-template-columns: repeat(2, minmax(0,1fr)); gap: 10px; }
+    .kpi { background: var(--bg); border: 1px solid #f1f5f9; border-radius: 12px; padding: 11px 12px; }
+    .kpi-lbl { font-size: 11px; font-weight: 600; color: var(--subtle); }
+    .kpi-val { font-size: 22px; font-weight: 800; margin-top: 3px; letter-spacing: -0.02em; }
+    .chips { display: flex; flex-wrap: wrap; gap: 5px; margin-top: 8px; }
+    .chip { background: var(--panel); border-radius: 6px; padding: 3px 7px; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 11px; color: #334155; }
+    .chip-store { background: #fff; border: 1px solid var(--border); }
+    .faults { display: grid; grid-template-columns: repeat(2, minmax(0,1fr)); gap: 8px; }
+    @media (max-width: 600px) { .faults { grid-template-columns: 1fr; } }
+    .fault-btn { display: flex; align-items: center; justify-content: space-between; gap: 8px; border: 1px solid var(--border); background: var(--bg); border-radius: 12px; padding: 9px 11px; font-size: 11px; font-weight: 600; color: #334155; cursor: pointer; text-align: left; }
+    .fault-btn.on { border-color: #fda4af; background: var(--rose-bg); color: var(--rose); }
+    .dot { width: 8px; height: 8px; border-radius: 999px; background: #cbd5e1; flex-shrink: 0; }
+    .fault-btn.on .dot { background: #dc2626; }
+    .sliders { margin-top: 14px; padding-top: 12px; border-top: 1px solid #f1f5f9; display: grid; gap: 10px; }
+    .slider-row { display: flex; justify-content: space-between; font-size: 11px; font-weight: 600; color: #334155; }
+    input[type="range"] { width: 100%; accent-color: var(--emerald); margin-top: 4px; }
+    .pill { display: inline-flex; align-items: center; padding: 3px 9px; border-radius: 999px; font-size: 10px; font-weight: 700; border: 1px solid transparent; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; }
+    .emerald { background: var(--emerald-bg); color: var(--emerald); border-color: var(--emerald-bd); }
+    .rose { background: var(--rose-bg); color: var(--rose); border-color: var(--rose-bd); }
+    .amber { background: var(--amber-bg); color: var(--amber); border-color: var(--amber-bd); }
+    .blue { background: var(--blue-bg); color: var(--blue); border-color: var(--blue-bd); }
+    .gates-grid { display: grid; grid-template-columns: repeat(2, minmax(0,1fr)); gap: 10px; }
+    @media (max-width: 640px) { .gates-grid { grid-template-columns: 1fr; } }
+    .gate-card { border: 1px solid var(--border); border-radius: 16px; padding: 14px; background: #fff; }
+    .gate-card.amber { border-color: var(--amber-bd); background: rgba(255,251,235,0.4); }
+    .gate-card.rose { border-color: var(--rose-bd); background: rgba(254,242,242,0.4); }
+    .gate-name { font-size: 12px; font-weight: 700; color: var(--text); }
+    .gate-detail { font-size: 11px; color: var(--muted); line-height: 1.45; margin: 8px 0 6px; }
+    .gate-src { font-size: 10px; color: var(--subtle); font-family: ui-monospace, SFMono-Regular, Menlo, monospace; }
+    .sec-log { margin-top: 10px; border-radius: 12px; border: 1px solid var(--rose-bd); background: rgba(254,242,242,0.6); padding: 11px; font-size: 11px; color: #881337; }
+    table { width: 100%; border-collapse: collapse; font-size: 12px; margin-top: 10px; }
+    th { text-align: left; font-size: 10px; text-transform: uppercase; letter-spacing: 0.06em; color: var(--subtle); border-bottom: 1px solid var(--border); padding: 10px; background: var(--bg); }
+    td { padding: 10px; border-bottom: 1px solid #f1f5f9; }
+    .mono { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 11px; }
+  </style>
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <span class="mark">U</span>
+      <span>UACRF Chaos Sandbox Workbench</span>
+      <span id="topModeBadge" class="pill emerald">Standalone Simulator :8490</span>
+    </div>
+    <div style="display:flex;gap:8px;flex-wrap:wrap">
+      <a id="docsLink" href="/docs" class="btn">OpenAPI /docs</a>
+      <a href="http://127.0.0.1:8081/control" target="_blank" rel="noreferrer" class="btn">Open UACRF Portal (:8081)</a>
+      <a href="http://127.0.0.1:3000/guide#setup-chaos" target="_blank" rel="noreferrer" class="btn">Open Website /guide</a>
+    </div>
+  </header>
+
+  <main class="wrap">
+    <div class="shell">
+      <div class="shell-head">
+        <div>
+          <div class="eyebrow">Interactive Chaos Sandbox Simulator</div>
+          <h1>Test UACRF Safety Gates Across Cloud Topologies</h1>
+          <p class="sub">Pick an enterprise cloud case study, toggle between Standalone Simulation or a running UACRF instance, inject failures or drift, and watch safety verdicts respond in real time.</p>
+        </div>
+        <div class="controls-row">
+          <div class="seg" title="Execution Backend">
+            <button id="modeStandaloneBtn" class="seg-btn active-green" onclick="setMode('standalone')">Standalone State</button>
+            <button id="modeLiveBtn" class="seg-btn" onclick="setMode('live')">Live UACRF Instance</button>
+          </div>
+          <div class="seg" title="Environment Lane">
+            <button id="envProdBtn" class="seg-btn active" onclick="setEnvironment('production')">Production</button>
+            <button id="envStageBtn" class="seg-btn" onclick="setEnvironment('nonproduction')">Staging</button>
+          </div>
+          <button class="btn" onclick="resetAll()">Reset Healthy</button>
+        </div>
+      </div>
+
+      <div id="liveBar" class="live-bar" style="display:none">
+        <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">
+          <span style="font-size:12px;font-weight:700">Live UACRF Edge Gateway:</span>
+          <input id="liveUrlInput" type="text" value="http://127.0.0.1:8080" />
+          <button class="btn" onclick="applyLiveUrl()">Connect</button>
+        </div>
+        <span id="liveConnBadge" class="pill amber">Checking Gateway...</span>
+      </div>
+
+      <div class="sec-label">
+        <span>1 · Choose Target Cloud Case Study</span>
+        <span id="complianceLine" style="text-transform:none;letter-spacing:0;font-weight:500"></span>
+      </div>
+      <div class="cases" id="caseGrid"></div>
+
+      <div class="sec-label"><span>2 · One-Click Fault Drills</span></div>
+      <div class="presets" id="presetGrid"></div>
+
+      <div class="split">
+        <div class="stack">
+          <div class="card">
+            <div class="card-hd">
+              <span class="card-title">Simulated Topology Health</span>
+              <span id="healthBadge" class="pill emerald">HEALTHY (200 OK)</span>
+            </div>
+            <div class="kpis">
+              <div class="kpi">
+                <div class="kpi-lbl">Checkout SLI</div>
+                <div id="sliVal" class="kpi-val" style="color:var(--emerald)">99.7%</div>
+              </div>
+              <div class="kpi">
+                <div class="kpi-lbl">Safety Flags</div>
+                <div id="flagVal" class="kpi-val">0 <span style="font-size:12px;font-weight:600;color:var(--subtle)">/ 6 gates</span></div>
+              </div>
+            </div>
+            <div style="margin-top:12px;padding-top:10px;border-top:1px solid #f1f5f9">
+              <div class="card-title" style="font-size:10px">Active Services &amp; Data Stores</div>
+              <div id="chipGrid" class="chips"></div>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="card-hd"><span class="card-title">Manual Fault Injectors</span></div>
+            <div class="faults" id="faultGrid"></div>
+            <div class="sliders">
+              <div>
+                <div class="slider-row"><span>Redis / Cache Latency</span><span id="redisLbl" class="mono">32 ms</span></div>
+                <input id="redisSlider" type="range" min="15" max="900" step="25" value="32" oninput="setSlider('redis_latency_ms', Number(this.value))" />
+              </div>
+              <div>
+                <div class="slider-row"><span>AI Model Drift Score</span><span id="driftLbl" class="mono">0.04</span></div>
+                <input id="driftSlider" type="range" min="0" max="0.45" step="0.01" value="0.04" oninput="setSlider('ai_drift_score', Number(this.value))" />
+              </div>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="card-hd"><span class="card-title">Adversarial Security Probes</span></div>
+            <div style="display:flex;gap:8px;flex-wrap:wrap">
+              <button class="btn" onclick="runSecurityProbe('spoof')">Test Spoofed Auth Header</button>
+              <button class="btn" onclick="runSecurityProbe('prompt')">Test Prompt Injection Payload</button>
+            </div>
+            <div id="secTestLog" style="margin-top:10px;font-size:11px;color:var(--muted)">
+              Click either probe to verify fail-closed security enforcement against active backend.
+            </div>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-hd" style="border-bottom:1px solid #f1f5f9;padding-bottom:12px">
+            <span class="card-title">Live UACRF Control-Plane Verdicts</span>
+            <span id="engineTag" class="mono" style="color:var(--emerald);font-weight:700">Zero-Trust Fail-Closed Engine</span>
+          </div>
+          <div class="gates-grid" id="gateGrid"></div>
+          <div id="portalLinksBar" style="display:none;margin-top:14px;padding:12px 14px;border-radius:14px;border:1px solid var(--emerald-bd);background:var(--emerald-bg);align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px">
+            <span style="font-size:11px;font-weight:700;color:var(--emerald)">Inspect live state created in UACRF Portal:</span>
+            <div style="display:flex;gap:6px;flex-wrap:wrap">
+              <a class="btn portal-deep" data-path="/control" href="http://127.0.0.1:8081/control" target="_top">Control Evaluations</a>
+              <a class="btn portal-deep" data-path="/control/approvals" href="http://127.0.0.1:8081/control/approvals" target="_top">Policy Proposals</a>
+              <a class="btn portal-deep" data-path="/assess" href="http://127.0.0.1:8081/assess" target="_top">Path Assessments</a>
+              <a class="btn portal-deep" data-path="/advisory" href="http://127.0.0.1:8081/advisory" target="_top">AI Advisory</a>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="card" style="margin-top:20px">
+        <div class="card-hd">
+          <span class="card-title">Verified Chaos Toolkit Scorecard</span>
+          <span id="scoreBadge" class="pill blue">Loading artifacts...</span>
+        </div>
+        <div style="overflow-x:auto">
+          <table>
+            <thead><tr><th>Experiment</th><th>Status</th><th>Steady State (Before / After)</th><th>Duration</th><th>Verdict</th></tr></thead>
+            <tbody id="scoreRows"><tr><td colspan="5" style="color:var(--muted)">Loading scorecard...</td></tr></tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+  </main>
+
+  <script>
+    const API_BASE = window.location.pathname.startsWith("/chaos-proxy") ? "/chaos-proxy" : "";
+    const IS_EMBEDDED = window.self !== window.top;
+    if (IS_EMBEDDED) {
+      const tb = document.querySelector(".topbar");
+      if (tb) tb.style.display = "none";
+      const sh = document.querySelector(".wrap");
+      if (sh) sh.style.margin = "8px auto";
+      document.querySelectorAll("a.portal-deep").forEach(a => {
+        a.setAttribute("href", a.getAttribute("data-path"));
+      });
+    }
+    const dl = document.getElementById("docsLink");
+    if (dl) dl.setAttribute("href", API_BASE + "/docs");
+
+    const FAULT_DEFS = [
+      { key: "telemetry_blackout", label: "Telemetry Blackout" },
+      { key: "opa_down", label: "OPA Policy Outage" },
+      { key: "rds_throttle", label: "RDS Write Throttle" },
+      { key: "cosmos_429_throttle", label: "Cosmos DB 429" },
+      { key: "mq_backpressure", label: "Queue Backpressure" },
+      { key: "shared_dependency_injected", label: "Shared-Fate Trap" },
+      { key: "graph_widened", label: "Mid-Approval Delta" },
+      { key: "probe_failure_after_recovery", label: "Journey Probe Fail" }
+    ];
+
+    const PRESETS = [
+      { id: "healthy", label: "Healthy Baseline", study: null, patch: { telemetry_blackout:false, opa_down:false, rds_throttle:false, cosmos_429_throttle:false, mq_backpressure:false, shared_dependency_injected:false, graph_widened:false, probe_failure_after_recovery:false, redis_latency_ms:32, ai_drift_score:0.04 } },
+      { id: "blackout", label: "Telemetry Blackout", study: "northstar", patch: { telemetry_blackout:true, opa_down:false, rds_throttle:false, cosmos_429_throttle:false, mq_backpressure:false, shared_dependency_injected:false, graph_widened:false, probe_failure_after_recovery:false, redis_latency_ms:32, ai_drift_score:0.04 } },
+      { id: "opa-down", label: "OPA Gate Outage", study: "northstar", patch: { telemetry_blackout:false, opa_down:true, rds_throttle:false, cosmos_429_throttle:false, mq_backpressure:false, shared_dependency_injected:false, graph_widened:false, probe_failure_after_recovery:false, redis_latency_ms:32, ai_drift_score:0.04 } },
+      { id: "aws-trap", label: "AWS RDS Throttle + Shared Fate", study: "aws-retail", patch: { telemetry_blackout:false, opa_down:false, rds_throttle:true, cosmos_429_throttle:false, mq_backpressure:false, shared_dependency_injected:true, graph_widened:false, probe_failure_after_recovery:false, redis_latency_ms:32, ai_drift_score:0.04 } },
+      { id: "gcp-drift", label: "GCP Redis Slowdown + AI Drift", study: "gcp-boutique", patch: { telemetry_blackout:false, opa_down:false, rds_throttle:false, cosmos_429_throttle:false, mq_backpressure:false, shared_dependency_injected:false, graph_widened:false, probe_failure_after_recovery:false, redis_latency_ms:640, ai_drift_score:0.28 } },
+      { id: "azure-delta", label: "Azure Cosmos 429 + Scope Delta", study: "azure-store", patch: { telemetry_blackout:false, opa_down:false, rds_throttle:false, cosmos_429_throttle:true, mq_backpressure:false, shared_dependency_injected:false, graph_widened:true, probe_failure_after_recovery:false, redis_latency_ms:32, ai_drift_score:0.04 } },
+      { id: "auto-undo", label: "Post-Recovery Probe Failure", study: "northstar", patch: { telemetry_blackout:false, opa_down:false, rds_throttle:false, cosmos_429_throttle:false, mq_backpressure:false, shared_dependency_injected:false, graph_widened:false, probe_failure_after_recovery:true, redis_latency_ms:32, ai_drift_score:0.04 } }
+    ];
+
+    let activePresetId = "healthy";
+    let sliderTimer = null;
+
+    async function refreshAll(force = false) {
+      const qs = force ? "?force=true" : "";
+      const state = await fetch(API_BASE + "/admin/workbench-state" + qs).then(r => r.json());
+      const faults = state.faults || {};
+      const activeStudy = state.caseStudies.find(c => c.key === state.activeCaseStudy) || state.caseStudies[0];
+
+      // Mode & Environment controls
+      const isLive = state.mode === "live";
+      document.getElementById("modeStandaloneBtn").className = "seg-btn " + (!isLive ? "active-green" : "");
+      document.getElementById("modeLiveBtn").className = "seg-btn " + (isLive ? "active-green" : "");
+      document.getElementById("envProdBtn").className = "seg-btn " + (state.environmentKind === "production" ? "active" : "");
+      document.getElementById("envStageBtn").className = "seg-btn " + (state.environmentKind !== "production" ? "active" : "");
+
+      document.getElementById("liveBar").style.display = isLive ? "flex" : "none";
+      document.getElementById("portalLinksBar").style.display = isLive ? "flex" : "none";
+      document.getElementById("liveUrlInput").value = state.liveEdgeUrl || "http://127.0.0.1:8080";
+      const liveOk = !!(state.liveGateway && state.liveGateway.reachable);
+      document.getElementById("liveConnBadge").className = "pill " + (liveOk ? "emerald" : "rose");
+      document.getElementById("liveConnBadge").textContent = liveOk ? `Connected (${state.liveEdgeUrl})` : "Gateway Unreachable";
+
+      document.getElementById("topModeBadge").className = "pill " + (isLive ? (liveOk ? "emerald" : "rose") : "emerald");
+      document.getElementById("topModeBadge").textContent = isLive ? (liveOk ? `Live UACRF · ${state.liveEdgeUrl}` : "Live UACRF · Offline") : "Standalone Simulator :8490";
+      document.getElementById("engineTag").textContent = isLive ? `Live Control Plane (${state.liveEdgeUrl})` : "Zero-Trust Fail-Closed Engine";
+
+      // Case studies
+      document.getElementById("complianceLine").textContent = "Compliance: " + (activeStudy.complianceTags || []).join(" · ");
+      document.getElementById("caseGrid").innerHTML = state.caseStudies.map(c => `
+        <button class="case-btn ${c.key === state.activeCaseStudy ? 'active' : ''}" onclick="selectCase('${c.key}')">
+          <div class="case-top">
+            <span class="cloud-pill">${c.cloudProvider}</span>
+            <span style="font-size:11px;color:var(--subtle)">${c.services.length} services</span>
+          </div>
+          <div class="case-name">${c.title}</div>
+          <div class="case-sub">${c.summary || c.dataStores.slice(0,3).join(" · ")}</div>
+        </button>
+      `).join("");
+
+      // Presets
+      document.getElementById("presetGrid").innerHTML = PRESETS.map(p => `
+        <button class="preset-btn ${activePresetId === p.id ? 'active' : ''}" onclick="applyPreset('${p.id}')">${p.label}</button>
+      `).join("");
+
+      // Health KPI card
+      const flaggedCount = (state.gates || []).filter(g => g.tone !== "emerald").length;
+      document.getElementById("healthBadge").className = "pill " + (state.degraded ? "rose" : "emerald");
+      document.getElementById("healthBadge").textContent = state.degraded ? "DEGRADED (503)" : "HEALTHY (200 OK)";
+      document.getElementById("sliVal").textContent = state.sliPct + "%";
+      document.getElementById("sliVal").style.color = state.sliPct >= 99 ? "var(--emerald)" : (state.sliPct >= 90 ? "var(--amber)" : "var(--rose)");
+      document.getElementById("flagVal").innerHTML = `${flaggedCount} <span style="font-size:12px;font-weight:600;color:var(--subtle)">/ 6 gates</span>`;
+
+      const chips = [
+        ...(activeStudy.services || []).map(s => `<span class="chip">${s}</span>`),
+        ...(activeStudy.dataStores || []).map(d => `<span class="chip chip-store">${d}</span>`)
+      ];
+      document.getElementById("chipGrid").innerHTML = chips.join("");
+
+      // Fault switches & sliders
+      document.getElementById("faultGrid").innerHTML = FAULT_DEFS.map(f => {
+        const isOn = !!faults[f.key];
+        return `<button class="fault-btn ${isOn ? 'on' : ''}" onclick="toggleFault('${f.key}', ${!isOn})">
+          <span>${f.label}</span><span class="dot"></span>
+        </button>`;
+      }).join("");
+      const redisMs = faults.redis_latency_ms ?? 32;
+      const driftVal = Number(faults.ai_drift_score ?? 0.04);
+      document.getElementById("redisSlider").value = redisMs;
+      document.getElementById("redisLbl").textContent = redisMs + " ms";
+      document.getElementById("driftSlider").value = driftVal;
+      document.getElementById("driftLbl").textContent = driftVal.toFixed(2);
+
+      // 6 Gates
+      document.getElementById("gateGrid").innerHTML = (state.gates || []).map(g => `
+        <div class="gate-card ${g.tone}">
+          <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:8px;margin-bottom:8px">
+            <span class="gate-name">${g.name}</span>
+            <span class="pill ${g.tone}">${g.status}</span>
+          </div>
+          <p class="gate-detail">${g.detail}</p>
+          <div class="gate-src">${g.source || ""}</div>
+        </div>
+      `).join("");
+    }
+
+    async function setMode(mode) {
+      await fetch(API_BASE + "/admin/target-mode", { method: "POST", headers: {"Content-Type":"application/json"}, body: JSON.stringify({ mode }) });
+      await refreshAll(true);
+    }
+    async function applyLiveUrl() {
+      const liveEdgeUrl = document.getElementById("liveUrlInput").value.trim();
+      await fetch(API_BASE + "/admin/target-mode", { method: "POST", headers: {"Content-Type":"application/json"}, body: JSON.stringify({ mode: "live", liveEdgeUrl }) });
+      await refreshAll(true);
+    }
+    async function setEnvironment(environmentKind) {
+      await fetch(API_BASE + "/admin/target-mode", { method: "POST", headers: {"Content-Type":"application/json"}, body: JSON.stringify({ environmentKind }) });
+      await refreshAll(true);
+    }
+    async function selectCase(case_study) {
+      await fetch(API_BASE + "/case-study/select", { method: "POST", headers: {"Content-Type":"application/json"}, body: JSON.stringify({ case_study }) });
+      await refreshAll(true);
+    }
+    async function applyPreset(id) {
+      activePresetId = id;
+      const p = PRESETS.find(x => x.id === id);
+      if (!p) return;
+      if (p.study) {
+        await fetch(API_BASE + "/case-study/select", { method: "POST", headers: {"Content-Type":"application/json"}, body: JSON.stringify({ case_study: p.study }) });
+      }
+      await fetch(API_BASE + "/admin/faults", { method: "POST", headers: {"Content-Type":"application/json"}, body: JSON.stringify({ updates: p.patch }) });
+      await refreshAll(true);
+    }
+    async function toggleFault(key, val) {
+      activePresetId = "custom";
+      await fetch(API_BASE + "/admin/faults", { method: "POST", headers: {"Content-Type":"application/json"}, body: JSON.stringify({ updates: { [key]: val } }) });
+      await refreshAll(true);
+    }
+    function setSlider(key, val) {
+      activePresetId = "custom";
+      if (key === "redis_latency_ms") document.getElementById("redisLbl").textContent = val + " ms";
+      if (key === "ai_drift_score") document.getElementById("driftLbl").textContent = val.toFixed(2);
+      clearTimeout(sliderTimer);
+      sliderTimer = setTimeout(async () => {
+        await fetch(API_BASE + "/admin/faults", { method: "POST", headers: {"Content-Type":"application/json"}, body: JSON.stringify({ updates: { [key]: val } }) });
+        await refreshAll(true);
+      }, 150);
+    }
+    async function resetAll() {
+      activePresetId = "healthy";
+      await fetch(API_BASE + "/admin/reset", { method: "POST" });
+      await refreshAll(true);
+    }
+    async function runSecurityProbe(kind) {
+      const box = document.getElementById("secTestLog");
+      const r = await fetch(API_BASE + "/admin/security-probe", { method: "POST", headers: {"Content-Type":"application/json"}, body: JSON.stringify({ kind }) }).then(x => x.json());
+      box.className = "sec-log";
+      box.innerHTML = `<div style="display:flex;justify-content:space-between;align-items:center;font-weight:700"><span>${r.label}</span><span class="pill rose">HTTP ${r.httpCode}</span></div><div class="mono" style="margin-top:4px;color:var(--rose)">${r.outcome} · mode=${r.mode}</div><div style="margin-top:4px;line-height:1.45">${r.detail}</div>`;
+    }
+    async function loadScorecard() {
+      const d = await fetch(API_BASE + "/admin/scorecard").then(r => r.json());
+      const badge = document.getElementById("scoreBadge");
+      const tbody = document.getElementById("scoreRows");
+      if (!d.results || !d.results.length) {
+        badge.textContent = "Run run_sandbox.py to populate";
+        return;
+      }
+      badge.className = "pill " + (d.overallPassed ? "emerald" : "rose");
+      badge.textContent = `${d.passedExperiments} / ${d.totalExperiments} Experiments Passed`;
+      tbody.innerHTML = d.results.map(r => `
+        <tr>
+          <td><div class="mono">${r.file}</div><div style="color:var(--subtle);font-size:11px;margin-top:2px">${r.title}</div></td>
+          <td>${r.status}</td>
+          <td>${r.beforeSteadyStateMet} / ${r.afterSteadyStateMet}</td>
+          <td>${r.durationSeconds}s</td>
+          <td><span class="pill ${r.passed ? 'emerald' : 'rose'}">${r.passed ? 'PASS' : 'FAIL'}</span></td>
+        </tr>
+      `).join("");
+    }
+    refreshAll();
+    loadScorecard();
+  </script>
+</body>
+</html>
+"""

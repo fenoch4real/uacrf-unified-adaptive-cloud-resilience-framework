@@ -10,15 +10,19 @@
 
 ---
 
-## 2. Two Execution Modes (Local Embedded / Docker Simulator + Live Control Plane / Upstream Overlay)
+## 2. Three Execution Modes (Standalone Simulator, Interactive Workbench, Live UACRF Target)
 
 To make every case study runnable immediately on a single laptop **and** usable against live UACRF containers or upstream cloud clusters:
 
-1. **Mode 1 — Local Multi-Topology Simulator + Toxiproxy (default):**
-   - A compact Python/FastAPI target cluster in `infra/chaos/uacrf_chaos/target_server.py` (with profiles in `profiles.py`) boots the selected case study's exact service graph (`northstar`, `aws-retail`, `gcp-boutique`, `azure-store`), routes inter-service/DB/queue calls through **Toxiproxy**, exposes synthetic `/checkout` and `/health` probes, and enforces UACRF's exact `P1`–`P7` safety checks.
-   - Runs automatically via an embedded FastAPI server in `run_sandbox.py --case-study all`, or against the containerized target + Toxiproxy stack via `docker compose -f infra/chaos/docker-compose.chaos.yml up -d` and `--sandbox-url http://127.0.0.1:8490`.
+1. **Mode 1 — Standalone Multi-Topology Simulator + Toxiproxy (`run_sandbox.py` & `standalone` state):**
+   - A compact Python/FastAPI target cluster in `infra/chaos/uacrf_chaos/target_server.py` (with profiles in `profiles.py` and light-theme UI in `dashboard.py`) boots the selected case study's exact service graph (`northstar`, `aws-retail`, `gcp-boutique`, `azure-store`), routes inter-service/DB/queue calls through **Toxiproxy**, exposes synthetic `/checkout` and `/health` probes, and enforces UACRF's exact `P1`–`P7` safety checks.
+   - Runs automatically via an embedded FastAPI server in `run_sandbox.py --case-study all`, or via `docker compose -f infra/chaos/docker-compose.chaos.yml up -d` and `--sandbox-url http://127.0.0.1:8490`.
 
-2. **Mode 2 — Live Control Plane & Upstream Reference Cluster Overlay (`--sandbox-url` / `UACRF_CHAOS_SANDBOX_URL`):**
+2. **Mode 2 — Interactive Chaos Workbench UI (`GET /` on `:8490` & Live UACRF Toggle):**
+   - Served directly at `http://127.0.0.1:8490/` (and mirrored inside `uacrf-website`'s `/guide` interactive `ChaosSandboxSimulator`), allowing operators to switch cleanly between **Standalone State**, **`auto`**, and **Live UACRF Instance** (`--profile uacrf` via `UACRF_LIVE_EDGE_URL`, e.g., `http://edge-gateway:8080` or `http://127.0.0.1:8080`).
+   - In **Live UACRF Instance** mode, `/admin/workbench-state` and `/admin/security-probe` evaluate simulated faults against live UACRF APIs (`POST /v1/control/evaluate`, `POST /v1/policy/proposals`, `POST /v1/path-certifications`, `GET /v1/recovery/kill-switch`, `GET/POST /v1/advisory/*`) so resulting evaluations, proposals, and advisory findings appear natively inside the UACRF Operator Portal (`:8081/control`, `/control/approvals`, `/advisory`).
+
+3. **Mode 3 — Upstream Reference Cluster Overlay (`--sandbox-url` / `UACRF_CHAOS_SANDBOX_URL`):**
    - Optional overlays under `infra/chaos/case-studies/<cloud>/` for targeting deployed upstream instances of:
      - **AWS Retail Store Sample App** (`aws-containers/retail-store-sample-app`)
      - **Google Cloud Online Boutique** (`GoogleCloudPlatform/microservices-demo`)
@@ -42,13 +46,15 @@ To make every case study runnable immediately on a single laptop **and** usable 
 
 ```text
 infra/chaos/
-├── README.md                              # Quickstart for local simulator, Docker/Toxiproxy & upstream apps
+├── README.md                              # Quickstart for interactive workbench, Chaos Toolkit CLI & Docker
+├── Dockerfile                             # Containerized workbench (:8490) wired into root --profile uacrf
 ├── requirements.txt                       # chaostoolkit, httpx, fastapi, uvicorn, pydantic, pytest
 ├── docker-compose.chaos.yml               # Toxiproxy + UACRF Target Simulator + optional upstream profiles
 ├── uacrf_chaos/
 │   ├── __init__.py
+│   ├── dashboard.py                       # Standalone Light-theme interactive Chaos Workbench UI (GET /)
 │   ├── profiles.py                        # Canonical topologies & SLO specs for Northstar + AWS/GCP/Azure apps
-│   ├── target_server.py                   # Multi-case-study HTTP service graph + telemetry emitter + probes
+│   ├── target_server.py                   # Multi-case-study simulator + Live UACRF mode (/admin/target-mode, /admin/workbench-state)
 │   ├── probes.py                          # Chaos Toolkit Python probes (EDGE01, S05 Unknown, S10 OPA, S11, S08, S14)
 │   └── actions.py                         # Chaos Toolkit Python actions (Toxiproxy toxics, Keycloak/OPA faults, graph drift)
 ├── case-studies/

@@ -61,17 +61,30 @@ Authored by **Oluwafemi O. Fabiyi** and **Michael M. Yeboah**, the peer-reviewed
 
 ## Quick Start
 
-### 1. Start Core Backing Infrastructure
+### 1. Option A · Boot Backing Infrastructure Only (Postgres, Neo4j, OPA, Kafka, Keycloak, Temporal, OTel)
 ```bash
 docker compose up -d postgres neo4j neo4j-init redpanda minio minio-init keycloak opa temporal otel-collector
 ```
+
+### 2. Option B · Boot Live UACRF Control Plane + Interactive Chaos Workbench
+Starts the core infrastructure, compiles the Java `25` services via [`Dockerfile.service`](Dockerfile.service) (`eclipse-temurin:25-jre`), and boots UACRF end-to-end:
+```bash
+# Core live loop (Gateway :8080, Operator Portal :8081, Interactive Chaos Workbench :8490):
+docker compose --profile uacrf up -d --build edge-gateway experience-ui chaos-workbench catalog-service
+
+# Or boot every microservice in the control plane alongside backing infrastructure:
+docker compose --profile uacrf up -d --build
+```
+- **UACRF Edge Gateway:** `http://127.0.0.1:8080/actuator/health`
+- **UACRF Operator Portal (`Control`, `Approvals`, `Assess`, `Advisory`, `Recover`):** `http://127.0.0.1:8081`
+- **Interactive Chaos Sandbox Workbench (`Standalone` ↔ `Live UACRF :8080`):** `http://127.0.0.1:8490`
 
 *(Optional — enable the separate Python Keras 3 + Ray ML Trainer container as well:)*
 ```bash
 UACRF_ML_TRAINING_ENABLED=true docker compose --profile ml-training up -d ml-trainer
 ```
 
-### 2. Build & Verify Java Modules (Java `25` via Dockerized Maven)
+### 3. Build & Verify Java Modules (Java `25` via Dockerized Maven)
 ```bash
 docker run --rm \
   --add-host=host.docker.internal:host-gateway \
@@ -83,12 +96,29 @@ docker run --rm \
   maven:3.9-eclipse-temurin-25 mvn -B verify
 ```
 
-### 3. Verify Python ML Sidecar (`services/ml-trainer`, Optional)
+### 4. Run Automated Chaos Toolkit Suite (`infra/chaos/`)
+```bash
+python3 -m venv infra/chaos/.venv
+infra/chaos/.venv/bin/pip install -r infra/chaos/requirements.txt
+(cd infra/chaos && .venv/bin/pytest -v)
+infra/chaos/.venv/bin/python infra/chaos/run_sandbox.py --case-study all
+```
+See [`infra/chaos/README.md`](infra/chaos/README.md) for the standalone FastAPI workbench CLI and HTML/MD/JSON scorecard outputs.
+
+### 5. Verify Python ML Sidecar (`services/ml-trainer`, Optional)
 ```bash
 cd services/ml-trainer
 python3.12 -m venv .venv
 .venv/bin/pip install -r requirements.txt && .venv/bin/pip install --no-build-isolation --no-deps -e .
 .venv/bin/pytest -v tests
+```
+
+### 6. Run Public Website & Training Guide (`uacrf-website/`, `:3000`)
+```bash
+cd uacrf-website
+npm install
+npm run dev
+# Visit http://127.0.0.1:3000 and http://127.0.0.1:3000/guide
 ```
 
 ---

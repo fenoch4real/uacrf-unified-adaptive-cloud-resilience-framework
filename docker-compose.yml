@@ -175,6 +175,332 @@ services:
     ports:
       - "8094:8094"
 
+  identity-service:
+    build:
+      context: .
+      dockerfile: Dockerfile.service
+      args:
+        SERVICE_PATH: services/identity-service
+        SERVER_PORT: "8082"
+    container_name: uacrf-identity
+    profiles: ["uacrf"]
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      JAVA_TOOL_OPTIONS: "-Xms64m -Xmx192m -Djava.security.egd=file:/dev/./urandom"
+      UACRF_IDENTITY_DB_URL: jdbc:postgresql://postgres:5432/uacrf_identity
+      UACRF_IDENTITY_DB_USER: uacrf_admin
+      UACRF_IDENTITY_DB_PASSWORD: uacrf_dev_password
+    ports:
+      - "8082:8082"
+
+  catalog-service:
+    build:
+      context: .
+      dockerfile: Dockerfile.service
+      args:
+        SERVICE_PATH: services/catalog-service
+        SERVER_PORT: "8083"
+    container_name: uacrf-catalog
+    profiles: ["uacrf"]
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      JAVA_TOOL_OPTIONS: "-Xms64m -Xmx192m -Djava.security.egd=file:/dev/./urandom"
+      UACRF_CATALOG_DB_URL: jdbc:postgresql://postgres:5432/uacrf_catalog
+      UACRF_CATALOG_DB_USER: uacrf_admin
+      UACRF_CATALOG_DB_PASSWORD: uacrf_dev_password
+    ports:
+      - "8083:8083"
+
+  discovery-service:
+    build:
+      context: .
+      dockerfile: Dockerfile.service
+      args:
+        SERVICE_PATH: services/discovery-service
+        SERVER_PORT: "8084"
+    container_name: uacrf-discovery
+    profiles: ["uacrf"]
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      JAVA_TOOL_OPTIONS: "-Xms64m -Xmx192m -Djava.security.egd=file:/dev/./urandom"
+      UACRF_DISCOVERY_DB_URL: jdbc:postgresql://postgres:5432/uacrf_discovery
+      UACRF_DB_USER: uacrf_admin
+      UACRF_DB_PASSWORD: uacrf_dev_password
+      UACRF_EVIDENCE_URL: http://evidence-service:8085
+      UACRF_GRAPH_URL: http://graph-service:8086
+      UACRF_CATALOG_URL: http://catalog-service:8083
+    ports:
+      - "8084:8084"
+
+  evidence-service:
+    build:
+      context: .
+      dockerfile: Dockerfile.service
+      args:
+        SERVICE_PATH: services/evidence-service
+        SERVER_PORT: "8085"
+    container_name: uacrf-evidence
+    profiles: ["uacrf"]
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      JAVA_TOOL_OPTIONS: "-Xms64m -Xmx192m -Djava.security.egd=file:/dev/./urandom"
+      UACRF_EVIDENCE_DB_URL: jdbc:postgresql://postgres:5432/uacrf_evidence
+      UACRF_DB_USER: uacrf_admin
+      UACRF_DB_PASSWORD: uacrf_dev_password
+      UACRF_MINIO_ENDPOINT: http://minio:4566
+      UACRF_OBJECTIVES_URL: http://objectives-service:8088
+    ports:
+      - "8085:8085"
+
+  graph-service:
+    build:
+      context: .
+      dockerfile: Dockerfile.service
+      args:
+        SERVICE_PATH: services/graph-service
+        SERVER_PORT: "8086"
+    container_name: uacrf-graph
+    profiles: ["uacrf"]
+    depends_on:
+      postgres:
+        condition: service_healthy
+      neo4j:
+        condition: service_healthy
+    environment:
+      JAVA_TOOL_OPTIONS: "-Xms64m -Xmx192m -Djava.security.egd=file:/dev/./urandom"
+      UACRF_GRAPH_DB_URL: jdbc:postgresql://postgres:5432/uacrf_graph
+      UACRF_DB_USER: uacrf_admin
+      UACRF_DB_PASSWORD: uacrf_dev_password
+      UACRF_NEO4J_URI: bolt://neo4j:7687
+      UACRF_NEO4J_USER: neo4j
+      UACRF_NEO4J_PASSWORD: uacrf_neo4j_dev
+    ports:
+      - "8086:8086"
+
+  assessment-service:
+    build:
+      context: .
+      dockerfile: Dockerfile.service
+      args:
+        SERVICE_PATH: services/assessment-service
+        SERVER_PORT: "8087"
+    container_name: uacrf-assessment
+    profiles: ["uacrf"]
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      JAVA_TOOL_OPTIONS: "-Xms64m -Xmx192m -Djava.security.egd=file:/dev/./urandom"
+      UACRF_ASSESSMENT_DB_URL: jdbc:postgresql://postgres:5432/uacrf_assessment
+      UACRF_DB_USER: uacrf_admin
+      UACRF_DB_PASSWORD: uacrf_dev_password
+    ports:
+      - "8087:8087"
+
+  objectives-service:
+    build:
+      context: .
+      dockerfile: Dockerfile.service
+      args:
+        SERVICE_PATH: services/objectives-service
+        SERVER_PORT: "8088"
+    container_name: uacrf-objectives
+    profiles: ["uacrf"]
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      JAVA_TOOL_OPTIONS: "-Xms64m -Xmx192m -Djava.security.egd=file:/dev/./urandom"
+      UACRF_OBJECTIVES_DB_URL: jdbc:postgresql://postgres:5432/uacrf_objectives
+      UACRF_DB_USER: uacrf_admin
+      UACRF_DB_PASSWORD: uacrf_dev_password
+    ports:
+      - "8088:8088"
+
+  policy-service:
+    build:
+      context: .
+      dockerfile: Dockerfile.service
+      args:
+        SERVICE_PATH: services/policy-service
+        SERVER_PORT: "8089"
+    container_name: uacrf-policy
+    profiles: ["uacrf"]
+    depends_on:
+      postgres:
+        condition: service_healthy
+      opa:
+        condition: service_healthy
+    environment:
+      JAVA_TOOL_OPTIONS: "-Xms64m -Xmx192m -Djava.security.egd=file:/dev/./urandom"
+      UACRF_POLICY_DB_URL: jdbc:postgresql://postgres:5432/uacrf_policy
+      UACRF_DB_USER: uacrf_admin
+      UACRF_DB_PASSWORD: uacrf_dev_password
+      UACRF_OPA_ENABLED: ${UACRF_OPA_ENABLED:-true}
+      UACRF_OPA_STRICT_FAIL_CLOSED: ${UACRF_OPA_STRICT_FAIL_CLOSED:-true}
+      UACRF_OPA_URL: http://opa:8181/v1/data/uacrf/authz/decision
+    ports:
+      - "8089:8089"
+
+  recovery-service:
+    build:
+      context: .
+      dockerfile: Dockerfile.service
+      args:
+        SERVICE_PATH: services/recovery-service
+        SERVER_PORT: "8090"
+    container_name: uacrf-recovery
+    profiles: ["uacrf"]
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      JAVA_TOOL_OPTIONS: "-Xms64m -Xmx192m -Djava.security.egd=file:/dev/./urandom"
+      UACRF_RECOVERY_DB_URL: jdbc:postgresql://postgres:5432/uacrf_recovery
+      UACRF_DB_USER: uacrf_admin
+      UACRF_DB_PASSWORD: uacrf_dev_password
+    ports:
+      - "8090:8090"
+
+  knowledge-service:
+    build:
+      context: .
+      dockerfile: Dockerfile.service
+      args:
+        SERVICE_PATH: services/knowledge-service
+        SERVER_PORT: "8091"
+    container_name: uacrf-knowledge
+    profiles: ["uacrf"]
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      JAVA_TOOL_OPTIONS: "-Xms64m -Xmx192m -Djava.security.egd=file:/dev/./urandom"
+      UACRF_KNOWLEDGE_DB_URL: jdbc:postgresql://postgres:5432/uacrf_knowledge
+      UACRF_DB_USER: uacrf_admin
+      UACRF_DB_PASSWORD: uacrf_dev_password
+    ports:
+      - "8091:8091"
+
+  advisory-service:
+    build:
+      context: .
+      dockerfile: Dockerfile.service
+      args:
+        SERVICE_PATH: services/advisory-service
+        SERVER_PORT: "8092"
+    container_name: uacrf-advisory
+    profiles: ["uacrf"]
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      JAVA_TOOL_OPTIONS: "-Xms64m -Xmx192m -Djava.security.egd=file:/dev/./urandom"
+      UACRF_ADVISORY_DB_URL: jdbc:postgresql://postgres:5432/uacrf_advisory
+      UACRF_DB_USER: uacrf_admin
+      UACRF_DB_PASSWORD: uacrf_dev_password
+    ports:
+      - "8092:8092"
+
+  reporting-service:
+    build:
+      context: .
+      dockerfile: Dockerfile.service
+      args:
+        SERVICE_PATH: services/reporting-service
+        SERVER_PORT: "8093"
+    container_name: uacrf-reporting
+    profiles: ["uacrf"]
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      JAVA_TOOL_OPTIONS: "-Xms64m -Xmx192m -Djava.security.egd=file:/dev/./urandom"
+      UACRF_REPORTING_DB_URL: jdbc:postgresql://postgres:5432/uacrf_reporting
+      UACRF_DB_USER: uacrf_admin
+      UACRF_DB_PASSWORD: uacrf_dev_password
+    ports:
+      - "8093:8093"
+
+  edge-gateway:
+    build:
+      context: .
+      dockerfile: Dockerfile.service
+      args:
+        SERVICE_PATH: services/edge-gateway
+        SERVER_PORT: "8080"
+    container_name: uacrf-edge-gateway
+    profiles: ["uacrf"]
+    depends_on:
+      identity-service:
+        condition: service_started
+      objectives-service:
+        condition: service_started
+      policy-service:
+        condition: service_started
+      assessment-service:
+        condition: service_started
+      recovery-service:
+        condition: service_started
+      advisory-service:
+        condition: service_started
+    environment:
+      JAVA_TOOL_OPTIONS: "-Xms64m -Xmx192m -Djava.security.egd=file:/dev/./urandom"
+      UACRF_EDGE_SECURITY_JWT_ENABLED: ${UACRF_EDGE_SECURITY_JWT_ENABLED:-false}
+      UACRF_IDENTITY_URL: http://identity-service:8082
+      UACRF_CATALOG_URL: http://catalog-service:8083
+      UACRF_DISCOVERY_URL: http://discovery-service:8084
+      UACRF_EVIDENCE_URL: http://evidence-service:8085
+      UACRF_GRAPH_URL: http://graph-service:8086
+      UACRF_ASSESSMENT_URL: http://assessment-service:8087
+      UACRF_OBJECTIVES_URL: http://objectives-service:8088
+      UACRF_POLICY_URL: http://policy-service:8089
+      UACRF_RECOVERY_URL: http://recovery-service:8090
+      UACRF_KNOWLEDGE_URL: http://knowledge-service:8091
+      UACRF_ADVISORY_URL: http://advisory-service:8092
+      UACRF_REPORTING_URL: http://reporting-service:8093
+    ports:
+      - "8080:8080"
+
+  experience-ui:
+    build:
+      context: .
+      dockerfile: Dockerfile.service
+      args:
+        SERVICE_PATH: services/experience-ui
+        SERVER_PORT: "8081"
+    container_name: uacrf-experience-ui
+    profiles: ["uacrf"]
+    depends_on:
+      edge-gateway:
+        condition: service_started
+    environment:
+      JAVA_TOOL_OPTIONS: "-Xms64m -Xmx192m -Djava.security.egd=file:/dev/./urandom"
+      UACRF_EDGE_URL: http://edge-gateway:8080
+      UACRF_UX_OIDC_ENABLED: ${UACRF_UX_OIDC_ENABLED:-false}
+    ports:
+      - "8081:8081"
+
+  chaos-workbench:
+    build:
+      context: ./infra/chaos
+      dockerfile: Dockerfile
+    container_name: uacrf-chaos-workbench
+    profiles: ["uacrf"]
+    environment:
+      UACRF_CHAOS_MODE: ${UACRF_CHAOS_MODE:-live}
+      UACRF_LIVE_EDGE_URL: http://edge-gateway:8080
+    ports:
+      - "8490:8490"
+
 volumes:
   uacrf_pg_data:
   uacrf_neo4j_data:
