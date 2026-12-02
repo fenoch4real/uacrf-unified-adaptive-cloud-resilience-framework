@@ -46,3 +46,6 @@ __pycache__/
 
 # Independent standalone public commercial website (tracked in its own repo)
 uacrf-website/
+
+# Private commercial Go-To-Market, sales, pricing, SOW templates & interactive HTML kit
+gtm-playbook/
