@@ -10,7 +10,7 @@
     <div class="row g-4 mb-4">
         <div class="col-lg-7">
             <div class="uacrf-card h-100">
-                <h2 class="h5 fw-bold mb-3">Governed knowledge corpus (S08)</h2>
+                <h2 class="h5 fw-bold mb-3">Governed Knowledge Corpus</h2>
                 <table class="table table-sm align-middle mb-0">
                     <thead class="table-light"><tr><th>Code</th><th>Kind</th><th>Title</th><th>Status</th><th></th></tr></thead>
                     <tbody>
@@ -34,7 +34,7 @@
                         <strong class="small"><i class="bi bi-file-earmark-code me-1"></i>Retrieval Manifest Byte-Offset Excerpt Viewer (<span id="locDocCode">OPS-2210</span>)</strong>
                         <span class="badge text-bg-light border font-monospace" id="locByteRange">bytes 128..384</span>
                     </div>
-                    <div class="small text-secondary mb-2 font-monospace text-truncate" id="locDigest">Digest: sha256:verified · Source: Approved S08 Corpus</div>
+                    <div class="small text-secondary mb-2 font-monospace text-truncate" id="locDigest">Digest: sha256:verified · Source: Approved Knowledge Corpus</div>
                     <div class="small p-2 bg-white border rounded font-monospace">
                         <span>Procedure preamble verified for tenant isolation. </span>
                         <mark class="uacrf-excerpt-mark" id="locExcerptHighlight">Require live compatibility &amp; end-to-end transaction probe confirmation before marking recovery outcome Ready.</mark>
@@ -46,7 +46,7 @@
 
         <div class="col-lg-5">
             <div class="uacrf-card h-100">
-                <h2 class="h5 fw-bold mb-3">Closed-loop learning items (S12)</h2>
+                <h2 class="h5 fw-bold mb-3">Closed-Loop Learning Items</h2>
                 <div th:if="${#lists.isEmpty(learningItems)}" class="small text-secondary">No learning items open.</div>
                 <div th:each="l : ${learningItems}" class="border rounded p-2 mb-2">
                     <div class="fw-semibold small" th:text="${l['incidentRef'] + ' · ' + l['title']}"></div>
@@ -68,7 +68,7 @@
     <div class="uacrf-card mb-4">
         <div class="d-flex justify-content-between align-items-start flex-wrap gap-2 mb-3">
             <div>
-                <h2 class="h5 fw-bold mb-1">Closed-Loop Learn &rarr; Adapt Proposals (Appendix A)</h2>
+                <h2 class="h5 fw-bold mb-1">Closed-Loop Learn &rarr; Adapt Proposals</h2>
                 <p class="small text-secondary mb-0">Propose owner-assigned policy threshold updates, runbook changes, or fault drills. Independent two-person approval is required before closing the adaptation loop.</p>
             </div>
             <span class="uacrf-pill uacrf-pill-unknown">Dual-Approved Control Change</span>
@@ -174,7 +174,7 @@
             document.getElementById('locByteRange').textContent = 'bytes 128..384 (' + kind + ')';
             document.getElementById('locDigest').textContent = 'Digest: ' + digest + ' · ' + title;
             document.getElementById('locExcerptHighlight').textContent =
-                '[' + code + '] Cited excerpt (' + title + '): verified control guidance anchored to immutable S08 RetrievalManifest digest.';
+                '[' + code + '] Cited excerpt (' + title + '): verified control guidance anchored to immutable RetrievalManifest SHA-256 digest.';
             document.getElementById('locatorViewerCard').scrollIntoView({ behavior: 'smooth', block: 'nearest' });
         }
     </script>

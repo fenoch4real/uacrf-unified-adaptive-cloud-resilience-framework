@@ -23,7 +23,7 @@
     </div>
 
     <div th:if="${#maps.isEmpty(activePackage)}" class="uacrf-card d-flex justify-content-between align-items-center flex-wrap gap-3">
-        <p class="mb-0 text-secondary">No evidence packages available yet. Start S04 Evidence Service or load telemetry.</p>
+        <p class="mb-0 text-secondary">No evidence packages available yet. Start the Evidence Service or load telemetry.</p>
         <a th:href="@{/settings/connections}" class="btn btn-sm btn-outline-primary">Open Connections</a>
     </div>
 
@@ -104,7 +104,7 @@
                 <h2 class="h6 fw-bold mb-2">Package completeness &amp; export</h2>
                 <p class="small text-secondary">Draft exports explicitly disclose missing records and limitations.</p>
                 <a class="btn btn-outline-dark btn-sm w-100"
-                   th:href="@{'/evidence'}" onclick="alert('Use GET /v1/evidence/packages/' + '[[${activePackage[\"packageId\"]}]]' + '/export via EDGE01 for SHA-256 WORM bundle JSON.')">
+                   th:href="@{'/evidence'}" onclick="alert('Use GET /v1/evidence/packages/' + '[[${activePackage[\"packageId\"]}]]' + '/export via the Edge API Gateway for SHA-256 WORM bundle JSON.')">
                     Inspect SHA-256 export contract
                 </a>
             </div>

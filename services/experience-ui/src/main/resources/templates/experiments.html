@@ -8,7 +8,7 @@
                 <h1 class="h3 fw-bold mb-0">Plan a controlled resilience test</h1>
                 <span class="uacrf-pill uacrf-pill-warning">Safety Gate · Cap Enforced</span>
             </div>
-            <p class="text-secondary mb-0">Agree the expected outcome and stop conditions before introducing any bounded fault (<code>S13</code>).</p>
+            <p class="text-secondary mb-0">Agree the expected outcome and stop conditions before introducing any bounded chaos fault.</p>
         </div>
         <a th:href="@{/advisory/setup}" class="btn btn-sm btn-outline-primary">
             <i class="bi bi-stars me-1"></i> Draft Test Plan with Advisory
@@ -31,7 +31,7 @@
             </div>
             <div class="uacrf-step-item">
                 <span class="uacrf-step-circle" aria-hidden="true">4</span>
-                <div><div class="small fw-semibold">Run &amp; validate</div><div class="text-secondary" style="font-size: 0.72rem;">P6 8-layer check</div></div>
+                <div><div class="small fw-semibold">Run &amp; validate</div><div class="text-secondary" style="font-size: 0.72rem;">8-layer probe check</div></div>
             </div>
         </div>
     </div>
@@ -50,7 +50,7 @@
                         <span class="uacrf-pill uacrf-pill-warning"><span class="uacrf-dot uacrf-dot-warning"></span> Enforced (&le; 25%)</span>
                     </div>
                     <div class="d-flex justify-content-between align-items-center p-2 border rounded bg-light">
-                        <span><strong>Auto-abort condition</strong> · Abort immediately on missing probe or telemetry loss (<code>FR-TST-002</code>)</span>
+                        <span><strong>Auto-abort condition</strong> · Abort immediately on missing probe or telemetry loss</span>
                         <span class="uacrf-pill uacrf-pill-success"><span class="uacrf-dot uacrf-dot-success"></span> Active</span>
                     </div>
                 </div>

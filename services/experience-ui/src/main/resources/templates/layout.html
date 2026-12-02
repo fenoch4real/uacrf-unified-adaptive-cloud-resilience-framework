@@ -12,10 +12,12 @@
 <a href="#main-content" class="uacrf-skip-link">Skip to main content</a>
 <div class="uacrf-shell">
     <aside class="uacrf-sidebar" aria-label="Primary navigation">
-        <div class="uacrf-brand">UACRF</div>
+        <div class="uacrf-brand">
+            <span class="uacrf-brand-mark" aria-hidden="true"><i class="bi bi-shield-check"></i></span>
+            <span>UACRF</span>
+        </div>
         <div class="uacrf-tenant-badge" title="Tenant Isolation Active · Northstar Payments">
-            <span><i class="bi bi-shield-check me-1 text-info"></i> Tenant Isolation Active</span>
-            <i class="bi bi-lock-fill small text-info"></i>
+            <span><i class="bi bi-lock-fill me-1"></i> Tenant Isolation Active</span>
         </div>
 
         <div class="uacrf-nav-group">Work</div>
@@ -86,7 +88,7 @@
             </div>
         </details>
 
-        <div class="mt-auto pt-3 border-top border-secondary-subtle">
+        <div class="mt-auto pt-3 border-top">
             <a th:href="@{/settings/connections}" class="uacrf-nav-link" th:classappend="${activeNav == 'connections'} ? ' active'">
                 <i class="bi bi-plug"></i> Connections
             </a>
@@ -97,7 +99,7 @@
                 <i class="bi bi-gear"></i> Customer Admin
             </a>
             <a th:href="@{/settings/admin-suite}" class="uacrf-nav-link" th:classappend="${activeNav == 'admin-suite'} ? ' active'">
-                <i class="bi bi-sliders"></i> Admin Lifecycle (UI-50..58)
+                <i class="bi bi-sliders"></i> Admin Lifecycle Suite
             </a>
         </div>
     </aside>

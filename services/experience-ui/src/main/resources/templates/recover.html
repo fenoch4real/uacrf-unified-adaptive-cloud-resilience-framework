@@ -4,8 +4,8 @@
 <section>
     <div class="d-flex justify-content-between align-items-start flex-wrap gap-2 mb-4">
         <div>
-            <h1 class="h3 fw-bold mb-1">Bounded recovery &amp; cross-layer validation (S11)</h1>
-            <p class="text-secondary mb-0">Executes signed P3 BoundedRecoveryAuthorization tokens across allowlisted adapters and validates 8 layers (P6 DAG).</p>
+            <h1 class="h3 fw-bold mb-1">Bounded Recovery &amp; 8-Layer Validation</h1>
+            <p class="text-secondary mb-0">Executes signed single-use recovery tokens across allowlisted adapters and validates all 8 stack layers before finalizing.</p>
         </div>
         <form th:action="@{/recover/kill-switch}" method="post" class="d-flex align-items-center gap-2">
             <span class="uacrf-pill"
@@ -25,8 +25,8 @@
             <div>
                 <h2 class="h5 fw-bold mb-1">Live Cloud Execution Gate (Disabled by Default)</h2>
                 <p class="text-secondary small mb-0">
-                    When disabled (default), S11 runs all P2/P3/P6 gates in <code>DRY_RUN_SIMULATED</code> mode without mutating cloud servers.
-                    Live cloud calls require both this toggle ON <strong>and</strong> server-side <code>UACRF_RECOVERY_LIVE_ENABLED=true</code> with separate write credentials (<code>NFR-SEC-003</code>).
+                    When disabled (default), the Recovery Orchestrator runs all policy, single-use token, and 8-layer probe gates in <code>DRY_RUN_SIMULATED</code> mode without mutating cloud servers.
+                    Live cloud calls require both this toggle ON <strong>and</strong> server-side <code>UACRF_RECOVERY_LIVE_ENABLED=true</code> with isolated write credentials (strictly separate from read-only discovery).
                 </p>
             </div>
             <form th:action="@{/recover/live-mode}" method="post" class="d-flex align-items-center gap-2">
@@ -43,7 +43,7 @@
     <div class="uacrf-card mb-4">
         <h2 class="h5 fw-bold mb-3">Execution history &amp; compensation status</h2>
         <table class="table table-hover align-middle mb-0">
-            <thead class="table-light"><tr><th>Execution ID</th><th>Service</th><th>Action</th><th>Adapter</th><th>Workflow State</th><th>Compensated</th><th>P6 Layers Verified</th></tr></thead>
+            <thead class="table-light"><tr><th>Execution ID</th><th>Service</th><th>Action</th><th>Adapter</th><th>Workflow State</th><th>Compensated</th><th>8 Layers Verified</th></tr></thead>
             <tbody>
             <tr th:if="${#lists.isEmpty(executions)}"><td colspan="7" class="small text-secondary">No recovery executions yet. Approve and authorize a proposal in Control first.</td></tr>
             <tr th:each="e : ${executions}">

@@ -190,9 +190,9 @@
             </div>
 
             <div class="uacrf-card">
-                <h2 class="h5 fw-bold mb-3">Bounded Recovery Authorizations (P3)</h2>
+                <h2 class="h5 fw-bold mb-3">Single-Use Recovery Authorizations</h2>
                 <table class="table table-sm align-middle mb-0">
-                    <thead class="table-light"><tr><th>Auth ID</th><th>Delta (P2)</th><th>Audience</th><th>Status</th></tr></thead>
+                    <thead class="table-light"><tr><th>Auth ID</th><th>Topology Delta</th><th>Audience</th><th>Status</th></tr></thead>
                     <tbody>
                     <tr th:if="${#lists.isEmpty(authorizations)}"><td colspan="4" class="small text-secondary">No bounded RS256 authorizations issued yet.</td></tr>
                     <tr th:each="a : ${authorizations}">
@@ -209,13 +209,13 @@
         <div class="col-lg-4 d-grid gap-3 align-content-start">
             <a th:href="@{/advisory}" class="uacrf-advisory-card text-decoration-none text-reset d-flex align-items-center justify-content-between">
                 <div>
-                    <div class="fw-bold small"><i class="bi bi-stars text-success me-1"></i> Assistance · A2 Advisory</div>
+                    <div class="fw-bold small"><i class="bi bi-stars text-success me-1"></i> Advisory Insights</div>
                     <div class="small text-secondary">Review hypotheses and critic dissent.</div>
                 </div>
                 <i class="bi bi-chevron-right text-secondary"></i>
             </a>
             <div class="uacrf-card">
-                <div class="small text-uppercase text-secondary fw-bold mb-2">Human-selected proposal (S10)</div>
+                <div class="small text-uppercase text-secondary fw-bold mb-2">Recovery Policy Proposal</div>
                 <div th:if="${#lists.isEmpty(proposals)}" class="small text-secondary">No active proposals.</div>
                 <div th:each="p : ${proposals}" class="border rounded p-3 mb-3 bg-light">
                     <div class="fw-bold mb-1" th:text="${p['summaryTitle']}"></div>
@@ -238,7 +238,7 @@
                         <input type="hidden" name="graphRevision" th:value="${p['graphRevision']}">
                         <input type="hidden" name="subgraphDigest" th:value="${p['subgraphDigest']}">
                         <button type="submit" class="btn btn-dark btn-sm">
-                            <i class="bi bi-key me-1"></i> Run P2 Delta Check &amp; Issue P3 Token
+                            <i class="bi bi-key me-1"></i> Check Topology Delta &amp; Issue Single-Use Token
                         </button>
                     </form>
                 </div>

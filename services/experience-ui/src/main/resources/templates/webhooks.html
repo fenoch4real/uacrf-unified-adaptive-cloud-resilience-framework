@@ -5,7 +5,7 @@
     <div class="d-flex justify-content-between align-items-start flex-wrap gap-2 mb-3">
         <div>
             <h1 class="h3 fw-bold mb-1">External customer webhook subscriptions</h1>
-            <p class="text-secondary mb-0">Self-service CloudEvents v1.0 delivery targets signed with tenant HMAC digests and strict SSRF egress validation (<code>FR-UI-002</code>).</p>
+            <p class="text-secondary mb-0">Self-service CloudEvents v1.0 delivery targets signed with tenant HMAC digests and strict SSRF egress validation.</p>
         </div>
         <a th:href="@{/settings/admin-suite}" class="btn btn-sm btn-outline-primary">Back to Admin Lifecycle</a>
     </div>
@@ -28,7 +28,7 @@
                         </thead>
                         <tbody>
                         <tr th:if="${#lists.isEmpty(webhooks)}">
-                            <td colspan="4" class="small text-secondary">No webhook subscriptions loaded yet. Start S14 Reporting Service or register one on the right.</td>
+                            <td colspan="4" class="small text-secondary">No webhook subscriptions loaded yet. Start the Reporting Service or register one on the right.</td>
                         </tr>
                         <tr th:each="w : ${webhooks}">
                             <td style="max-width: 15rem;">

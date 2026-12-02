@@ -84,13 +84,13 @@
 
                     <form th:action="@{'/assess/' + ${assessment['assessmentId']} + '/envelopes'}" method="post" class="d-grid gap-2">
                         <button type="submit" class="btn btn-outline-dark btn-sm">
-                            <i class="bi bi-shield-lock me-1"></i> Seal RS256 DecisionEnvelope (P1)
+                            <i class="bi bi-shield-lock me-1"></i> Seal Signed Decision Envelope (RS256)
                         </button>
                     </form>
                 </div>
 
                 <div th:if="${assessment['latestEnvelope'] != null}" class="uacrf-card">
-                    <h3 class="h6 fw-bold mb-2">Latest Sealed Envelope (P1)</h3>
+                    <h3 class="h6 fw-bold mb-2">Latest Sealed Decision Envelope</h3>
                     <div class="small font-monospace text-truncate mb-2" th:text="${assessment['latestEnvelope']['payloadSha256']}"></div>
                     <form th:action="@{/assess/verify-replay}" method="post">
                         <input type="hidden" name="assessmentId" th:value="${assessment['assessmentId']}">

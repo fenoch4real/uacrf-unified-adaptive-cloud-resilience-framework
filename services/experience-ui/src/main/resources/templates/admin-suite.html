@@ -1,10 +1,10 @@
 <!DOCTYPE html>
 <html lang="en" xmlns:th="http://www.thymeleaf.org"
-      th:replace="~{layout :: shell('Customer Admin Lifecycle Suite (UI-50..UI-58)', 'Settings / Admin Lifecycle', ~{::section})}">
+      th:replace="~{layout :: shell('Customer Admin Lifecycle Suite', 'Settings / Admin Lifecycle', ~{::section})}">
 <section>
     <div class="d-flex justify-content-between align-items-start flex-wrap gap-2 mb-4">
         <div>
-            <h1 class="h3 fw-bold mb-1">Customer Administration, FinOps, RACI, QVR &amp; ERP Suite (UI-50..UI-58)</h1>
+            <h1 class="h3 fw-bold mb-1">Customer Administration, FinOps, RACI, QVR &amp; ERP Suite</h1>
             <p class="text-secondary mb-0">Unified customer admin lifecycle surface covering FinOps quota attribution, CRM qualification &amp; onboarding RACI, QVR renewals, ERP P&amp;L export, and OSCAL 1.1.2 SSP generation.</p>
         </div>
         <div class="d-flex gap-2 flex-wrap">
@@ -20,7 +20,7 @@
     <div class="uacrf-card mb-4">
         <div class="d-flex justify-content-between align-items-start flex-wrap gap-2 mb-3">
             <div>
-                <h2 class="h5 fw-bold mb-1">Critical Sector Profile &amp; Governed Autonomy Ceiling (NJBEI Table 7 &amp; 8)</h2>
+                <h2 class="h5 fw-bold mb-1">Critical Sector Profile &amp; Governed Autonomy Ceiling</h2>
                 <p class="small text-secondary mb-0">Bind your tenant environment to a sector compliance baseline, governed-autonomy ceiling (Levels 0–4), and mandatory dual-approval guardrail.</p>
             </div>
             <span class="uacrf-pill uacrf-pill-info"
@@ -69,7 +69,7 @@
     <div class="row g-4 mb-4">
         <div class="col-lg-6">
             <div class="uacrf-card h-100">
-                <h2 class="h5 fw-bold mb-3">FinOps Attribution &amp; Quotas (NFR-CST-001)</h2>
+                <h2 class="h5 fw-bold mb-3">FinOps Attribution &amp; Quotas</h2>
                 <table class="table table-sm align-middle mb-0">
                     <thead class="table-light"><tr><th>Cloud</th><th>Category</th><th>Est. USD</th><th>Quota USD</th><th>Alert</th></tr></thead>
                     <tbody>
@@ -91,7 +91,7 @@
 
         <div class="col-lg-6">
             <div class="uacrf-card h-100">
-                <h2 class="h5 fw-bold mb-3">Locked Commercial Pilots &amp; Onboarding Metrics (FR-PRD / NFR-IMP-001)</h2>
+                <h2 class="h5 fw-bold mb-3">Locked Commercial Pilots &amp; Onboarding Metrics</h2>
                 <table class="table table-sm align-middle mb-0">
                     <thead class="table-light"><tr><th>Pilot</th><th>Scope</th><th>Lead (h)</th><th>First Outcome (h)</th></tr></thead>
                     <tbody>
@@ -110,7 +110,7 @@
 
     <div class="uacrf-card mb-4">
         <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-3">
-            <h2 class="h5 fw-bold mb-0">S05 Upstream SLO Import Conflict Queue (AB.3)</h2>
+            <h2 class="h5 fw-bold mb-0">Upstream SLO Import Conflict Queue</h2>
         </div>
         <table class="table table-sm align-middle mb-0">
             <thead class="table-light"><tr><th>Service</th><th>SLI</th><th>Local Target</th><th>Incoming Target</th><th>Resolution</th></tr></thead>
@@ -130,7 +130,7 @@
     <div class="uacrf-card mb-4">
         <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-3">
             <div>
-                <h2 class="h5 fw-bold mb-1">Commercial Qualification, Onboarding RACI, QVR &amp; Margin P&amp;L (FR-PRD-002/006/008/010)</h2>
+                <h2 class="h5 fw-bold mb-1">Commercial Qualification, Onboarding RACI, QVR &amp; Margin P&amp;L</h2>
                 <p class="small text-secondary mb-0">Track buyer, champion, 6-role RACI accountability, QVR schedule, renewal date, and net margin.</p>
             </div>
         </div>
@@ -179,7 +179,7 @@
     <div class="uacrf-card">
         <div class="d-flex justify-content-between align-items-center flex-wrap gap-2">
             <div>
-                <h2 class="h5 fw-bold mb-1">External Customer Webhook Subscriptions (FR-UI-002)</h2>
+                <h2 class="h5 fw-bold mb-1">External Customer Webhook Subscriptions</h2>
                 <p class="small text-secondary mb-0" th:text="${#lists.size(webhooks)} + ' CloudEvents webhook subscription(s) registered for this tenant.'">0 registered.</p>
             </div>
             <a th:href="@{/settings/webhooks}" class="btn btn-sm btn-primary">Manage Webhooks</a>
