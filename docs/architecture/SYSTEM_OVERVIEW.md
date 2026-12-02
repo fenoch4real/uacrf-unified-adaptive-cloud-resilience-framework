@@ -78,7 +78,7 @@ flowchart LR
 ```mermaid
 %%{init: {'theme': 'base', 'themeVariables': {'background': '#ffffff', 'fontFamily': '"SF Pro Text", -apple-system, BlinkMacSystemFont, "Inter", "Segoe UI", Roboto, sans-serif', 'fontSize': '13px', 'primaryColor': '#ffffff', 'primaryTextColor': '#0f172a', 'primaryBorderColor': '#cbd5e1', 'lineColor': '#64748b', 'secondaryColor': '#eff6ff', 'secondaryBorderColor': '#2563eb', 'tertiaryColor': '#f8fafc', 'tertiaryBorderColor': '#cbd5e1', 'clusterBkg': '#f8fafc', 'clusterBorder': '#cbd5e1', 'edgeLabelBackground': '#ffffff', 'actorBkg': '#ffffff', 'actorBorder': '#059669', 'actorTextColor': '#0f172a', 'activationBkgColor': '#ecfdf5', 'activationBorderColor': '#059669', 'signalColor': '#334155', 'signalTextColor': '#0f172a', 'noteBkgColor': '#fffbeb', 'noteBorderColor': '#d97706', 'noteTextColor': '#78350f', 'labelBoxBkgColor': '#eff6ff', 'labelBoxBorderColor': '#bfdbfe', 'labelTextColor': '#1e3a8a', 'loopTextColor': '#065f46', 'classText': '#0f172a'}, 'flowchart': {'curve': 'basis', 'nodeSpacing': 40, 'rankSpacing': 48, 'padding': 16, 'htmlLabels': true}, 'sequence': {'mirrorActors': false, 'actorMargin': 44, 'messageMargin': 32, 'boxMargin': 10, 'noteMargin': 12}}}%%
 flowchart TB
-    Visitor["Prospective Buyer / Security Reviewer"] --> WEB["uacrf-website (Next.js Light Theme :3000)\nInteractive Operating Landscape · Diagnostic · 13 Crosswalks"]
+    Visitor["Prospective Buyer / Security Reviewer"] --> WEB["uacrf-website (Next.js Light Theme :3000)\n/guide · Landscape · 2-Axis Readiness Check · 13 Crosswalks"]
     WEB -->|"Intake Form"| SQLite[("SQLite Ticket & Message Thread DB\n/request · /track · /ops")]
     SQLite -.->|"Optional Promotion Webhook"| S14_Promo["S14 Engagement Lifecycle (:8093)"]
 
@@ -94,6 +94,14 @@ flowchart TB
     class EDGE2,S02_Sec,Rules,S14_Promo coreStyle;
     class SQLite storeStyle;
 ```
+
+### Public Website Design Principles (`uacrf-website` on `:3000`)
+
+- **Plain-English Public Vocabulary:** Customer-facing routes (`/`, `/platform`, `/guide`, `/trust`, `/request`, `/track`) avoid exposing internal repository identifiers (`S01`–`S14`, `P1`–`P7`, `Appendix A`) as opaque jargon, speaking directly in verifiable engineering outcomes (`9-Domain Path Proof`, `Two-Person Policy Gate`, `8-Layer Probe & Auto-Undo`, `WORM Vault & OSCAL 1.1.2`).
+- **2-Axis Structural Readiness Check (`/#readiness-check`):** Instead of arbitrary percentage weights, the interactive homepage diagnostic separates **Axis 1 · Failover Safety** (`CRITICAL EXPOSURE` / `ELEVATED EXPOSURE` / `SELF-REPORTED READY` across `Path Isolation`, `Dual Custody`, and `8-Layer Probe`) from **Axis 2 · Audit Evidence** (`MANUAL AUDIT OVERHEAD` vs. `AUTOMATED PROOF READY`). Unchecked controls explicitly remain marked **`Self-Reported`** until empirically verified in a read-only pilot, matching `ADR-002` and `S05` fail-closed design.
+- **Interactive Guide & Chaos Playbook (`/guide`):** Provides a 6-pillar plain-English overview, synced architecture landscape plates (`Ecosystem Loop`, `Control Plane`, `Zero-Trust & 4-Cloud`, `Chaos Sandbox`), Docker/Helm setup instructions, and single-command runners across Northstar Checkout, AWS Retail Store, GCP Online Boutique, and Azure AKS Store Demo.
+
+---
 
 ## 5. Core Non-Overridable Invariants
 
