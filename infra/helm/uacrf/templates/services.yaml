@@ -38,7 +38,42 @@ spec:
               value: "{{ $.Values.oauth2.jwtEnabled }}"
             - name: UACRF_JWT_JWK_SET_URI
               value: "{{ $.Values.oauth2.jwkSetUri }}"
-            {{- if and (eq $name "experience-ui") $.Values.oauth2.uxOidcEnabled }}
+            {{- if eq $name "edge-gateway" }}
+            - name: UACRF_EDGE_SECURITY_JWT_ENABLED
+              value: "{{ $.Values.oauth2.jwtEnabled }}"
+            {{- if $.Values.oauth2.jwtEnabled }}
+            - name: SPRING_SECURITY_OAUTH2_RESOURCESERVER_JWT_JWK_SET_URI
+              value: "{{ $.Values.oauth2.jwkSetUri }}"
+            {{- end }}
+            - name: UACRF_IDENTITY_URL
+              value: "http://uacrf-identity-service:{{ (index $.Values.services "identity-service").port }}"
+            - name: UACRF_CATALOG_URL
+              value: "http://uacrf-catalog-service:{{ (index $.Values.services "catalog-service").port }}"
+            - name: UACRF_DISCOVERY_URL
+              value: "http://uacrf-discovery-service:{{ (index $.Values.services "discovery-service").port }}"
+            - name: UACRF_EVIDENCE_URL
+              value: "http://uacrf-evidence-service:{{ (index $.Values.services "evidence-service").port }}"
+            - name: UACRF_GRAPH_URL
+              value: "http://uacrf-graph-service:{{ (index $.Values.services "graph-service").port }}"
+            - name: UACRF_ASSESSMENT_URL
+              value: "http://uacrf-assessment-service:{{ (index $.Values.services "assessment-service").port }}"
+            - name: UACRF_OBJECTIVES_URL
+              value: "http://uacrf-objectives-service:{{ (index $.Values.services "objectives-service").port }}"
+            - name: UACRF_POLICY_URL
+              value: "http://uacrf-policy-service:{{ (index $.Values.services "policy-service").port }}"
+            - name: UACRF_RECOVERY_URL
+              value: "http://uacrf-recovery-service:{{ (index $.Values.services "recovery-service").port }}"
+            - name: UACRF_KNOWLEDGE_URL
+              value: "http://uacrf-knowledge-service:{{ (index $.Values.services "knowledge-service").port }}"
+            - name: UACRF_ADVISORY_URL
+              value: "http://uacrf-advisory-service:{{ (index $.Values.services "advisory-service").port }}"
+            - name: UACRF_REPORTING_URL
+              value: "http://uacrf-reporting-service:{{ (index $.Values.services "reporting-service").port }}"
+            {{- end }}
+            {{- if eq $name "experience-ui" }}
+            - name: UACRF_EDGE_URL
+              value: "http://uacrf-edge-gateway:{{ (index $.Values.services "edge-gateway").port }}"
+            {{- if $.Values.oauth2.uxOidcEnabled }}
             - name: UACRF_UX_OIDC_ENABLED
               value: "true"
             - name: UACRF_OIDC_ISSUER_URI
@@ -50,6 +85,7 @@ spec:
                 secretKeyRef:
                   name: {{ $.Values.oauth2.uxSecretName }}
                   key: {{ $.Values.oauth2.uxSecretKey }}
+            {{- end }}
             {{- end }}
             {{- if and (eq $name "knowledge-service") $.Values.mlTrainer.enabled }}
             - name: UACRF_ML_TRAINING_ENABLED
@@ -146,6 +182,22 @@ spec:
           configMap:
             name: uacrf-opa-policies
         {{- end }}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: uacrf-{{ $name }}
+  labels:
+    app.kubernetes.io/name: {{ $name }}
+    app.kubernetes.io/part-of: uacrf
+spec:
+  type: ClusterIP
+  selector:
+    app.kubernetes.io/name: {{ $name }}
+  ports:
+    - name: http
+      port: {{ $cfg.port }}
+      targetPort: {{ $cfg.port }}
 ---
 apiVersion: policy/v1
 kind: PodDisruptionBudget
