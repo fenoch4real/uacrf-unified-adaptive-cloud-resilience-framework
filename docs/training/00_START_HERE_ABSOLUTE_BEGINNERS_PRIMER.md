@@ -1,0 +1,210 @@
+# Module 0: Start Here — Cloud, Microservices & Resilience From Scratch
+
+> **Navigation:** [Syllabus & Learning Tracks](README.md) · **Module 0: Absolute Beginner Primer** *(You are here)* · [Next -> Module 1: Foundations & Why UACRF Exists](01_FOUNDATIONS_AND_WHY_UACRF_EXISTS.md)
+>
+> **Level:** `Level 0 — Absolute Novice` · **Estimated Time:** `25–35 minutes` · **Prerequisites:** `None` (no coding, cloud, or security experience required)
+
+---
+
+## Welcome: If You Have Never Worked With Cloud Software Before
+
+You do **not** need to know Java, Python, Docker, Kubernetes, or cybersecurity acronyms before reading this guide. By the end of Module 0, you will understand:
+1. How modern websites and apps actually work behind the scenes.
+2. What breaks in real-world cloud systems—and why standard monitoring dashboards often fail when it matters most.
+3. What UACRF actually does using an everyday **Air-Traffic Control** picture.
+4. How to click through a live running UACRF portal (`:8081`) and interactive Chaos Workbench (`:8490`) in 10 minutes without writing code.
+5. Every acronym and internal UACRF code (`S01`–`S14`, `P1`–`P7`, `OPA`, `RLS`, `WORM`, `SLI`/`SLO`, `PITR`) translated into plain English.
+
+---
+
+## 1. How Modern Apps Actually Work (Without Jargon)
+
+Imagine ordering groceries online on your phone. Even though it looks like one simple website, behind the curtain an enterprise system behaves like a busy restaurant kitchen with specialized stations.
+
+```mermaid
+%%{init: {'theme': 'base', 'themeVariables': {'background': '#ffffff', 'fontFamily': '"SF Pro Text", -apple-system, BlinkMacSystemFont, "Inter", "Segoe UI", Roboto, sans-serif', 'fontSize': '13px', 'primaryColor': '#ffffff', 'primaryTextColor': '#0f172a', 'primaryBorderColor': '#cbd5e1', 'lineColor': '#64748b', 'secondaryColor': '#eff6ff', 'secondaryBorderColor': '#2563eb', 'tertiaryColor': '#f8fafc', 'tertiaryBorderColor': '#cbd5e1', 'clusterBkg': '#f8fafc', 'clusterBorder': '#cbd5e1', 'edgeLabelBackground': '#ffffff', 'actorBkg': '#ffffff', 'actorBorder': '#059669', 'actorTextColor': '#0f172a', 'activationBkgColor': '#ecfdf5', 'activationBorderColor': '#059669', 'signalColor': '#334155', 'signalTextColor': '#0f172a', 'noteBkgColor': '#fffbeb', 'noteBorderColor': '#d97706', 'noteTextColor': '#78350f', 'labelBoxBkgColor': '#eff6ff', 'labelBoxBorderColor': '#bfdbfe', 'labelTextColor': '#1e3a8a', 'loopTextColor': '#065f46', 'classText': '#0f172a'}, 'flowchart': {'curve': 'basis', 'nodeSpacing': 40, 'rankSpacing': 48, 'padding': 16, 'htmlLabels': true}}}%%
+flowchart LR
+    Phone["Customer Phone\n(Browser / App)"] -->|"1. Waiter carries order\n(API Request)"| Door["Front Reception\n(Edge Gateway)"]
+    Door -->|"2. Check identity badge\n(JWT Token)"| Store["Checkout Microservice\n(One Small Kitchen Station)"]
+    Store -->|"3a. Write order receipt\n(Relational Database: Postgres)"| Ledger["Order Ledger\n(Tables & Rows)"]
+    Store -->|"3b. Mail receipt event\n(Message Queue: Kafka / Redpanda)"| Queue["Internal Post Office\n(Async Events)"]
+    Store -->|"3c. Ask dependency map\n(Graph Database: Neo4j)"| Map["City Utility Map\n(Who Depends on Whom)"]
+
+    classDef triggerStyle fill:#fffbeb,stroke:#d97706,color:#78350f,stroke-width:1.5px;
+    classDef safeStyle fill:#ecfdf5,stroke:#059669,color:#065f46,stroke-width:1.5px;
+    classDef storageStyle fill:#f8fafc,stroke:#475569,color:#0f172a,stroke-width:1.5px;
+    class Phone triggerStyle;
+    class Door,Store safeStyle;
+    class Ledger,Queue,Map storageStyle;
+```
+
+Here are the **seven building blocks** shown above, explained from zero:
+
+| Term You Will Hear | Everyday Analogy | What It Actually Does |
+|---|---|---|
+| **Server & Cloud (`AWS`, `GCP`, `Azure`, `OCI`)** | Renting kitchen space in different cities instead of owning a building | **The Cloud** means renting computers (`servers`), storage drives, and databases over the internet from providers like Amazon (`AWS`), Google (`GCP`), Microsoft (`Azure`), or Oracle (`OCI`). |
+| **Microservice** | Specialized kitchen stations (one person only makes salads, one only handles payments) | Older apps put every feature into one giant program. Modern apps split each job into small, independent programs called **microservices**. UACRF itself consists of `14` cooperating Java microservices (`S01`–`S14`, `EDGE01`, `UX01`) plus `1` Python ML sidecar (`ml-trainer`). |
+| **API & JSON** | The restaurant waiter + standardized paper order ticket | An **API** (Application Programming Interface) is how two computer programs talk to each other over HTTP (`GET` to read, `POST` to submit). They pass structured text notes called **JSON** (key-value labels like `{"service": "checkout", "latencyMs": 142}`). |
+| **Container & Docker** | Standardized shipping containers that snap onto any ship or truck | On different laptops, software often fails ("worked on my machine!"). **Docker** packages a microservice + its exact runtime inside a sealed box called a **container**. **Docker Compose** launches many containers together locally; **Kubernetes (`Helm`)** runs and heals containers across fleets of production servers. |
+| **Database (`PostgreSQL`) vs. Graph Database (`Neo4j`)** | Filing cabinet / spreadsheet **vs.** Spiderweb subway map | **PostgreSQL** stores orderly tables of rows (invoices, user permissions, tenant policies). **Neo4j** stores *connections* (`Frontend -> calls -> Checkout -> reads -> Database`), which is vastly better for answering *"If this database breaks, which customer journeys collapse?"* |
+| **Message Queue (`Kafka` / `Redpanda`)** | Certified internal mailroom | Instead of making Service A freeze while waiting for Service B to answer, Service A drops an event letter into a **Message Queue** (`Redpanda` in local Dev/Eval, `Kafka` in Prod). Service B picks it up reliably without dropping messages. |
+| **Identity Badge (`OIDC`, `JWT`, `Keycloak`)** | Keycard printed at building security desk | Rather than sharing passwords with 14 internal services, you sign in once at a central **Identity Provider (`IdP`)** like **Keycloak**. It prints a digitally signed short-lived wristband called a **JWT token** proving *who you are*, *which tenant organization you belong to*, and *what roles you hold*. |
+
+### Quick Decoder: Common HTTP Numbers You Will See in Logs & Tests
+Whenever UACRF receives or blocks a request, it replies with a standard 3-digit web code:
+- **`200 OK` / `201 Created` / `202 Accepted`:** Request succeeded (`202` means accepted into a queue/workflow to finish asynchronously).
+- **`401 Unauthorized`:** Missing or fake login badge (no valid `JWT`).
+- **`403 Forbidden`:** You *are* signed in, **but** your role is not allowed to perform this action (for example, trying to approve your own change or crossing into another tenant's data).
+- **`409 Conflict`:** Safe refusal because the state changed underneath you (for example, a cloud dependency map changed while an approval was waiting, so UACRF voids the stale approval!).
+- **`422 Unprocessable Entity`:** UACRF understood your request format, **but** a mandatory safety rule rejected it (such as prompt injection blocked by AI firewall, fake/synthetic fallback telemetry forbidden, or policy engine OPA unreachable).
+- **`503 Service Unavailable`:** A backend server is down or still booting up.
+
+---
+
+## 2. What Goes Wrong in the Cloud (Reliability Terms in Plain English)
+
+Imagine running an online store where **Checkout** depends on **Cart Cache (Redis)**, **Orders Database (Postgres)**, **Payment Gateway**, and **Cloud KMS** (the digital lockbox holding encryption keys). Now imagine one of four things happens at 2:00 AM:
+
+1. **Silent Telemetry Blackout:** The monitoring cable unplugs. A bad dashboard keeps displaying its *last known green score* from an hour ago—tricking operators into thinking Checkout is healthy while customers fail to pay.
+2. **Shared Invisible Bottleneck:** Team A hosts Checkout on **AWS** and Team B hosts Backups on **GCP**—"multi-cloud redundant!" Except both rely on the **exact same single Identity Provider (`IdP`)** or encryption **KMS**. When that single hidden lockbox hiccups, *both* clouds collapse together.
+3. **Blind Auto-Healing Runs Amok:** An automated bot sees slow Checkout, restarts the database repeatedly (making queues worse), or deletes data permanently instead of pausing to ask a human.
+4. **Over-Trusting AI Chatbots:** An operator asks an LLM chatbot *"Fix checkout!"*. The AI hallucinates a non-existent root cause—or worse, executes an unapproved command without checking safety blast radius.
+
+Before we show how UACRF solves all four, learn these **four reliability metrics**:
+
+- **SLI (*Service Level Indicator*):** A live thermometer measurement. Example: *"What percentage of Checkout requests succeeded in under 500 milliseconds over the last 5 minutes?"*
+- **SLO (*Service Level Objective*):** Your promise/target bar for that thermometer. Example: *"99.9% of Checkouts must succeed in under 500ms."* When the SLI drops below the SLO, UACRF flags an objective breach!
+- **RTO (*Recovery Time Objective*):** Maximum acceptable downtime clock. Example: UACRF's target disaster restore time for its own database is **`RTO <= 4 hours` (`14,400 seconds`)**.
+- **RPO (*Recovery Point Objective*):** Maximum acceptable data loss window measured backward in time (e.g., *"No more than 5 minutes of transactions lost during a sudden hardware fire"* — achieved using backups + write-ahead transaction logs called **PITR**).
+
+---
+
+## 3. Meet UACRF in 5 Minutes: The "Air-Traffic Control" Loop
+
+**UACRF** stands for **Unified Adaptive Cloud Resilience Framework**. It does **not** replace your apps—it sits alongside them across `AWS`, `GCP`, `Azure`, `OCI`, and `Kubernetes` like **Air-Traffic Control** above multiple airlines.
+
+Think of UACRF as enforcing one unbreakable golden law:
+
+> [!IMPORTANT]
+> **Advice is never authority.**
+> No monitoring dashboard guess, no static architecture diagram, and no AI chatbot is allowed to directly touch live production infrastructure. Every proposed change must pass **fresh verified proof -> live dependency blast-radius math -> deterministic policy check -> human sign-off (two-person custody in production) -> tamper-proof audit trail**.
+
+```mermaid
+%%{init: {'theme': 'base', 'themeVariables': {'background': '#ffffff', 'fontFamily': '"SF Pro Text", -apple-system, BlinkMacSystemFont, "Inter", "Segoe UI", Roboto, sans-serif', 'fontSize': '13px', 'primaryColor': '#ffffff', 'primaryTextColor': '#0f172a', 'primaryBorderColor': '#cbd5e1', 'lineColor': '#64748b', 'secondaryColor': '#eff6ff', 'secondaryBorderColor': '#2563eb', 'tertiaryColor': '#f8fafc', 'tertiaryBorderColor': '#cbd5e1', 'clusterBkg': '#f8fafc', 'clusterBorder': '#cbd5e1', 'edgeLabelBackground': '#ffffff', 'actorBkg': '#ffffff', 'actorBorder': '#059669', 'actorTextColor': '#0f172a', 'activationBkgColor': '#ecfdf5', 'activationBorderColor': '#059669', 'signalColor': '#334155', 'signalTextColor': '#0f172a', 'noteBkgColor': '#fffbeb', 'noteBorderColor': '#d97706', 'noteTextColor': '#78350f', 'labelBoxBkgColor': '#eff6ff', 'labelBoxBorderColor': '#bfdbfe', 'labelTextColor': '#1e3a8a', 'loopTextColor': '#065f46', 'classText': '#0f172a'}, 'flowchart': {'curve': 'basis', 'nodeSpacing': 40, 'rankSpacing': 48, 'padding': 16, 'htmlLabels': true}}}%%
+flowchart LR
+    Step1["1. Observe & Verify\n(Discover clouds + scrub PII\n+ freeze stale signals as UNKNOWN)"] --> Step2["2. Map Blast Radius\n(Neo4j dependency graph\n+ hidden KMS/IdP/DNS links)"]
+    Step2 --> Step3["3. Gate by Policy & Humans\n(OPA Rules + Two-Person Approval\n+ Single-Use Signed Token)"]
+    Step3 --> Step4["4. Execute & Prove 8 Layers\n(Bounded Temporal Recovery\n+ Auto-Rollback if ANY layer fails)"]
+    Step4 --> Step5["5. Learn, Adapt & Prove Audit\n(Dual-approved improvements\n+ SOC 2 / DORA / HIPAA / OSCAL)"]
+
+    classDef safeStyle fill:#ecfdf5,stroke:#059669,color:#065f46,stroke-width:1.5px;
+    classDef triggerStyle fill:#fffbeb,stroke:#d97706,color:#78350f,stroke-width:1.5px;
+    classDef infoStyle fill:#eff6ff,stroke:#2563eb,color:#1e3a8a,stroke-width:1.5px;
+    class Step1,Step2 infoStyle;
+    class Step3,Step4 triggerStyle;
+    class Step5 safeStyle;
+```
+
+---
+
+## 4. Your First 10 Minutes Clicking Through Live UACRF (No Code Needed)
+
+If your local stack is running (`docker compose --profile uacrf up -d --build` from the repository root), open **two browser tabs** side by side:
+
+1. **Tab A — UACRF Operator Portal (`UX01`):** [http://127.0.0.1:8081/](http://127.0.0.1:8081/)
+2. **Tab B — Chaos Simulation Workbench (`chaos-workbench`):** [http://127.0.0.1:8490/](http://127.0.0.1:8490/)
+
+Try this 5-click guided tour to watch UACRF react in real time:
+
+| Step | Where to Click | What You Will See (Plain English) |
+|---|---|---|
+| **1. Inspect the Fleet** | Tab A -> `/` (**Overview**) & `/journeys` (**Customer Journeys**) & `/services` (**Service Catalog**) | Notice how apps are broken down into **Customer Journeys** (like *"Checkout & Payment"*) and **Microservices** (plus compute clusters & dependencies), showing which step breaks first if a backing service degrades. |
+| **2. Pick a Cloud Store Case Study** | Tab B (`:8490`) -> Confirm mode banner says **Live UACRF** (or **Standalone** if services are off) -> Click **`GCP Online Boutique`** (`gcp-boutique`) or **`AWS Retail Store`** (`aws-retail`) | Tab B models a realistic e-commerce microservice app *on the right side* of UACRF and feeds live topology + metrics into UACRF. |
+| **3. Inject a Fault** | Tab B (`:8490`) -> Click **`2. Latency / Saturation Fault`** (or slide **Cart Cache Latency** past threshold) | Within seconds, refresh Tab A **`/control`** and **`/journeys`**: telemetry arrives through the Edge Gateway (`:8080`), evaluates SLO/fault rules, and flags affected services/journeys. |
+| **4. Inspect Evidence, Policy & Approvals** | Tab A -> **`/evidence`** (WORM Audit Records), **`/control`** (Proposed Controls), **`/control/approvals`** (Two-Person Custody Queue) | Notice how UACRF **does not silently act in production**. Even when an outage occurs, proposals wait with clear rationale, blast radius, and separation between the requester and the second approver. |
+| **5. Test Safety Blocks** | Tab B (`:8490`) -> Click **`5. Prompt Injection Block`** and **`7. Telemetry Blackout (UNKNOWN)`** -> Check Tab A **`/advisory`** and **`/control`** | Watch how an injected instruction gets stopped (`422` firewall), missing telemetry shifts status to amber **`UNKNOWN`** rather than faking green, and **`/assurance`** shows how compliance frameworks (`SOC 2`, `DORA`, `HIPAA`, etc.) map onto every verified action. |
+
+> [!TIP]
+> You will explore every single screen of `UX01` (all `27` portal templates) in detail across Modules `02`–`04`, including `/assess`, `/dependencies`, `/resources`, `/compute`, `/recover`, `/knowledge`, `/models`, `/webhooks`, `/assurance`, `/settings/connections`, and `/admin-suite`.
+
+---
+
+## 5. Complete UACRF Dictionary & Decoder Ring (Zero-Jargon Cheat Sheet)
+
+Bookmark this section. Whenever another module mentions a short code, look it up right here:
+
+### A. Platform Safety & Infrastructure Acronyms
+| Acronym / Term | Full Name | Plain-English Meaning |
+|---|---|---|
+| **`API` / `REST`** | Application Programming Interface | Web address (`URL`) rules allowing programs to read/write structured `JSON` messages. |
+| **`OPA` & `Rego`** | Open Policy Agent | External rulebook engine running alongside UACRF (`baseline.rego`). Think of `Rego` as strict written legal contracts (`DENY` unless rules explicitly permit). **Fail-closed** means if OPA is offline, nothing risky is allowed. |
+| **`IdP` / `Keycloak`** | Identity Provider | Central digital passport office issuing login sessions (`OIDC`) and cryptographically signed badges (`JWT`). |
+| **`RBAC`** | Role-Based Access Control | Job-title permissions (`RESILIENCE_OPERATOR`, `SECURITY_APPROVER`, `TENANT_ADMIN`, `AUDITOR`, etc.). |
+| **`RLS` (`FORCE RLS`)** | Row-Level Security | A PostgreSQL database padlock on every table row: Company A's database queries can **never** see Company B's rows—not even by accidental software bug. |
+| **`Transactional Outbox`** | Atomic DB + Event Pattern | Saves database data and an outgoing Kafka/Redpanda event *in the exact same database transaction* so half-saved ghost events can never happen. |
+| **`WORM`** | Write-Once-Read-Many | Tamper-proof digital vault (`S3 Object Lock` / `GCS Bucket Lock`). Once an audit record or metric snapshot is locked in WORM with a `SHA-256` fingerprint, nobody can silently rewrite history. |
+| **`JWS` (`RS256`)** | JSON Web Signature | A digitally sealed envelope or execution pass signed using FIPS-grade RSA keys (`KMS`) + canonical JSON (`RFC 8785`) so altering 1 character invalidates the seal. |
+| **`Temporal`** | Durable Workflow Engine | Crash-proof step coordinator for multi-step recovery actions (`S11`): if the recovery server crashes halfway through step 3 of 5, Temporal remembers exactly where it stopped or automatically runs **Undo (`compensate`)** steps in reverse. |
+| **`OSCAL`** | Open Security Controls Assessment Language (`v1.1.2`) | Machine-readable government/enterprise compliance report format exported by `S14` for external auditors (`FedRAMP`, `SOC 2`, `DORA`, `HIPAA`, etc.). |
+| **`OTel`** | OpenTelemetry | Industry-standard pipeline collecting app traces, metrics, and logs (`:4317`/`4318`) without vendor lock-in. |
+| **`PITR`** | Point-In-Time Recovery | Continuous PostgreSQL backup + transaction log archiving (`infra/scripts/backup-and-pitr.sh`, `verify-pitr-restore.sh`) proving clean database restoration inside the 4-hour `RTO`. |
+| **`Ray` + `Keras 3`** | Distributed ML Runtime | Python sidecar (`services/ml-trainer`, port `8094`) that trains **shadow-only** outage risk forecasts. |
+
+### B. UACRF Internal Service Codes (`S01`–`S14`, `EDGE01`, `UX01`)
+Think of UACRF's `15` runtime services (plus `3` shared libraries = `18` Maven modules in total) as an air-traffic tower team:
+
+| Code | Service Name & Port | Everyday Tower Job |
+|---|---|---|
+| **`EDGE01`** | `edge-gateway` (`:8080`) | **Front Security Gate** — Checks login badges (`JWT`), enforces rate limits, blocks cross-tenant impersonation (`403`). |
+| **`UX01`** | `experience-ui` (`:8081`) | **Operator Glass Dashboard** — The web screens (`27` templates) humans use to inspect journeys, approve fixes, and download audit proof. |
+| **`S01`** | `identity-service` (`:8082`) | **Security Desk & Delegation** — Roles, two-person delegation requests, break-glass user directory. |
+| **`S02`** | `catalog-service` (`:8083`) | **Master Directory** — Services, Customer Journeys, AI workloads, compute cluster mappings, and **5 Critical Sector Profiles**. |
+| **`S03`** | `discovery-service` (`:8084`) | **Cloud Scanners** — Read-only connectors pulling assets & live metrics from `AWS`, `GCP`, `Azure`, `OCI`, and `OTel`, while scrubbing personal info (`PII`/`PHI`). |
+| **`S04`** | `evidence-service` (`:8085`) | **Truth Vault** — Stamps telemetry freshness (`FRESH` / `STALE` / `UNKNOWN`), stores signed WORM evidence, blocks synthetic/guessed data (`422`). |
+| **`S05`** | `objectives-service` (`:8088`) | **SLO Scoreboard** — Imports reliability targets (`SLIs`/`SLOs`) and runs core health rules (`GOV-TEL-001`, etc.). |
+| **`S06`** | `graph-service` (`:8086`) | **Live Mapmaker** — Sole authorized writer to `Neo4j` (`58` resource labels, `55` relationship types); tracks `graphRevision` and detects map drift (`PROJECTED` vs `DRIFTED`). |
+| **`S07`** | `assessment-service` (`:8087`) | **Blast-Radius Analyst** — Runs `P5` hidden shared-fate checks (do two clouds share one KMS or IdP?) and seals signed assessment envelopes (`P1`). |
+| **`S08`** | `knowledge-service` (`:8091`) | **Institutional Memory** — Stores post-incident lessons, runs `Learn -> Adapt` proposals (with dual approval), and triggers `ml-trainer` training runs. |
+| **`S09`** | `advisory-service` (`:8092`) | **AI Briefing Room** — Orchestrates multi-agent AI diagnosis (`P7` preserves blocking Critic warnings!), prompt-injection firewall (`422`), and tool budgets. |
+| **`S10`** | `policy-service` (`:8089`) | **Compliance Gatekeeper** — Queries `OPA`, enforces two-person approvals (`P2`), rejects stale approvals if topology widened (`409 WIDENING`), mints single-use recovery tokens (`P3`), and logs Break-Glass overrides. |
+| **`S11`** | `recovery-service` (`:8090`) | **Emergency Crew** — Runs Temporal workflows (`P6`), validates **8 layers** (`Infra -> K8s -> App -> Data -> Security -> AI -> SLO -> Synthetic Journey Probe`), and auto-undoes on any failure. |
+| **`S12`/`S13`** | `quantitative-service` *(inside `knowledge`/`ml-trainer`)* | **Math & Forecast Lab** — Computes shadow risk math (`S12`), runs quantitative fault experiments (`S13`), and auto-demotes drifting ML models (`driftScore > 0.15`). |
+| **`S14`** | `reporting-service` (`:8093`) | **Auditor & Commercial Office** — Exports compliance bundles (`OSCAL 1.1.2` across `13` regulations), webhook deliveries, tenant usage metering, and time-limited auditor Assurance Rooms. |
+| **`ml-trainer`** | Python Sidecar (`:8094`) | **Optional ML Engine** — PyTorch/Keras 3 + Ray forecasting worker (disabled by default in prod until live feature dataset is explicitly enabled). |
+
+### C. Quick Glance at UACRF's 7 Technical Guarantees (`P1`–`P7`)
+You will learn how each one works in Modules `02`–`04`; keep this one-line map handy:
+- **`P1` (`Sealed Envelopes`):** Digital tamper-proof seals around assessments so numbers cannot be secretly edited later.
+- **`P2` (`Delta Invalidation`):** If the cloud map widens while humans are reviewing an approval, UACRF cancels the old approval (`409`) so nobody approves against outdated facts.
+- **`P3` (`Single-Use Bounded Token`):** An execution pass valid only for **one specific target, one action, one expiry window, and one use** (anti-replay).
+- **`P4` (`Semantic Trace Envelope`):** End-to-end cryptographic thread linking *which telemetry -> which map revision -> which policy -> which action*.
+- **`P5` (`Cross-Domain Path Independence`):** Detects fake redundancy where two cloud paths share a hidden single point of failure (`IdP`, `KMS`, `DNS`, or upstream AI API).
+- **`P6` (`8-Layer Post-Action Validation`):** Proves every layer from cloud hardware up to a real Checkout probe works after recovery—or rolls back automatically.
+- **`P7` (`Non-Majority Critic Dissent`):** Even if 5 optimistic AI agents vote "restart now", 1 Critic objection warning stays blocking and visible.
+
+---
+
+## 6. Level 0 Self-Check Quiz (Zero Prerequisites Needed!)
+
+Test your baseline understanding before moving to Module 1:
+
+1. **Q1:** Why does UACRF use **both** `PostgreSQL` and `Neo4j` instead of just one database?
+2. **Q2:** A monitoring agent disconnects at 2:10 AM. Should a resilient platform show the last green measurement from 2:05 AM or mark the state `UNKNOWN`? Why?
+3. **Q3:** What is the difference between **Advice** (for example, an AI diagnostic bot or cached diagram) and **Authority** in UACRF?
+4. **Q4:** If an error log shows `HTTP 409 WIDENING` during a recovery approval, what actually happened in plain English?
+5. **Q5:** What is the difference between **`RTO`** and **`RPO`**?
+
+<details>
+<summary><strong>Click to reveal Module 0 Answer Key</strong></summary>
+
+1. **A1:** `PostgreSQL` excels at tabular records with strict row locks (`FORCE RLS`) like approvals, audits, and policies. `Neo4j` excels at tracing multi-hop dependency webs (`Phone -> Checkout -> Database -> KMS`) to compute outage blast radius fast.
+2. **A2:** It must immediately mark the state **`UNKNOWN` (fail-closed)**. Showing an old green number hides an active outage from operators and could trick automation into acting safely when reality is broken.
+3. **A3:** **Advice** can suggest a cause or improvement, but holds zero permission to touch infrastructure. **Authority** belongs only to deterministic policy rules (`OPA`), verified evidence (`WORM`), and authorized human approvals (`Two-Person Custody`) producing a single-use signed token.
+4. **A4:** Between the time the fix was proposed and the time someone clicked Approve, the underlying cloud topology grew wider (`graphRevision` increased with new shared dependencies). Rather than apply an outdated plan to a bigger blast radius, UACRF safely rejected (`409 Conflict`) the stale approval and requested a fresh review.
+5. **A5:** **`RTO`** (Recovery Time Objective) is **how fast** you must recover after an outage (a forward clock, e.g., within 4 hours). **`RPO`** (Recovery Point Objective) is **how much recent data** you can afford to lose looking backward from the crash (e.g., last 5 minutes).
+
+</details>
+
+---
+
+**Ready to continue?** Proceed to **[Module 1: Foundations & Why UACRF Exists](01_FOUNDATIONS_AND_WHY_UACRF_EXISTS.md)**.

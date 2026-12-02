@@ -1,12 +1,16 @@
-# Module 4 — Deep Dive: AI Safety, Shadow Math, Assurance, UI & Lab (`S08`–`UX01`)
+# Module 4 — Deep Dive: AI Safety, Shadow Math, Adaptation, Assurance & Lab (`S08`–`UX01`)
 
-> **What Happens Here:** In the final module, you will see how UACRF uses **multi-agent AI without losing safety** (`S09`), turns outages into verified institutional memory (`S08/S12/S13`), delivers **audit-ready compliance & commercial isolation** (`S14`), locks down the web UI (`EDGE01` + `UX01`), and runs real verification checks locally.
+> **Navigation:** [Syllabus](README.md) · [<- Module 3: Control, Policy & Recovery](03_DEEP_DIVE_CONTROL_POLICY_AND_DURABLE_RECOVERY.md) · **Module 4: AI Safety, Assurance & Lab** · [Next -> Module 5: Expert Mastery & Operations](05_EXPERT_PRODUCTION_ARCHITECTURE_OPERATIONS_AND_MASTERY.md)
+>
+> **Level:** `Level 3 — AI Governance, Learning & Compliance Proof` · **Time:** `60 minutes` · **Prerequisites:** [Module 3](03_DEEP_DIVE_CONTROL_POLICY_AND_DURABLE_RECOVERY.md)
+
+> **What Happens Here:** You will see how UACRF uses **multi-agent AI without losing safety** (`S09`), turns outages into dual-approved operational improvements (`S08/S12/S13`), delivers **audit-ready compliance & commercial isolation** (`S14`), locks down the web UI (`EDGE01` + `UX01`), and lets you run a full **Visual + CLI Hands-On Lab**.
 
 ---
 
 ## 1. Safe Multi-Agent AI Triage (`S09`)
 
-**Code:** `services/advisory-service` (`:8092`) · **Schema:** `advisory.*`
+**Code:** `services/advisory-service` (`:8092`) · **Schema:** `advisory.*` · **UI:** `/advisory`, `/orchestration`
 
 ### The Groupthink & Security Traps
 Suppose you launch three AI agents during an outage: two eager scaling agents say *"Scale up database replicas now!"* while one security Critic warns *"Wait—this looks like a credential-stuffing attack; scaling just feeds the attacker!"*  
@@ -14,17 +18,17 @@ Under naive majority voting (`2 vs 1`), the Critic loses and gets silenced.
 
 `S09` prevents both security leaks and AI groupthink:
 
-1. **Five-Mode Sandboxed Gateway (`EnterpriseLlmGateway`):** Supports `DETERMINISTIC` (offline CI/test mode), `OPENAI`, `AMAZON_BEDROCK`, `AZURE_OPENAI`, `GOOGLE_VERTEX` (via `GcpVertexCredentialResolver`), and `OCI_GENAI`. Every outbound call runs **PII prompt scrubbing** and **SSRF endpoint checks** first.
+1. **Six-Mode Sandboxed Gateway (`EnterpriseLlmGateway`):** Supports `DETERMINISTIC` (offline CI/test mode), `OPENAI`, `AMAZON_BEDROCK`, `AZURE_OPENAI`, `GOOGLE_VERTEX` (via `GcpVertexCredentialResolver`), and `OCI_GENAI`. Every outbound call runs **PII prompt scrubbing** and **SSRF endpoint checks** first, while adversarial prompt injection attempts trigger an immediate `422` firewall block.
 2. **Permutation-Invariant Dissent Arbiter (`DeterministicArbiter` — Patent 7):**
    - Ranks recommendations deterministically so shuffling agent reply order never changes outcomes.
-   - **Never uses blind majority vote to delete a Critic block**—blocking Critic dissent stays surfaced prominently in `advisory.advisory_finding` and the UI!
-3. **Full Orchestration Ledger (`OrchestrationRunService`):** Records prompts, tool steps, and decisions into `advisory.orchestration_run` and `advisory.orchestration_event` so engineering teams can replay and audit AI reasoning later.
+   - **Never uses blind majority vote to delete a Critic block**—blocking Critic dissent stays surfaced prominently in `advisory.advisory_finding` and the UI (`/advisory`)!
+3. **Full Orchestration Ledger (`OrchestrationRunService`):** Records prompts, tool steps, and decisions into `advisory.orchestration_run` and `advisory.orchestration_event` (`/orchestration`) so engineering teams can replay and audit AI reasoning later.
 
 ---
 
-## 2. Learning, Experiments, Model Cards & Shadow Math (`S08 / S12 / S13`)
+## 2. Learning, `Learn -> Adapt`, Model Cards & Shadow Math (`S08 / S12 / S13`)
 
-**Code:** `services/knowledge-service` (`:8091`) · **Schema:** `knowledge.*`
+**Code:** `services/knowledge-service` (`:8091`) · **Schema:** `knowledge.*` · **UI:** `/knowledge`, `/experiments`, `/models`
 
 ```mermaid
 %%{init: {'theme': 'base', 'themeVariables': {'background': '#ffffff', 'fontFamily': '"SF Pro Text", -apple-system, BlinkMacSystemFont, "Inter", "Segoe UI", Roboto, sans-serif', 'fontSize': '13px', 'primaryColor': '#ffffff', 'primaryTextColor': '#0f172a', 'primaryBorderColor': '#cbd5e1', 'lineColor': '#64748b', 'secondaryColor': '#eff6ff', 'secondaryBorderColor': '#2563eb', 'tertiaryColor': '#f8fafc', 'tertiaryBorderColor': '#cbd5e1', 'clusterBkg': '#f8fafc', 'clusterBorder': '#cbd5e1', 'edgeLabelBackground': '#ffffff', 'actorBkg': '#ffffff', 'actorBorder': '#059669', 'actorTextColor': '#0f172a', 'activationBkgColor': '#ecfdf5', 'activationBorderColor': '#059669', 'signalColor': '#334155', 'signalTextColor': '#0f172a', 'noteBkgColor': '#fffbeb', 'noteBorderColor': '#d97706', 'noteTextColor': '#78350f', 'labelBoxBkgColor': '#eff6ff', 'labelBoxBorderColor': '#bfdbfe', 'labelTextColor': '#1e3a8a', 'loopTextColor': '#065f46', 'classText': '#0f172a'}, 'flowchart': {'curve': 'basis', 'nodeSpacing': 40, 'rankSpacing': 48, 'padding': 16, 'htmlLabels': true}, 'sequence': {'mirrorActors': false, 'actorMargin': 44, 'messageMargin': 32, 'boxMargin': 10, 'noteMargin': 12}}}%%
@@ -32,24 +36,26 @@ flowchart LR
     Incident["Verified Incident Receipt"] --> Learning["FR-LRN-002 Learning Item\nPending Review"]
     Learning -->|"Approved"| KB["knowledge.knowledge_article\nPlaybook & Article"]
     Learning -->|"Needs Proof"| Exp["Guarded Experiment\nBounded Blast Radius"]
+    KB -->|"Learn -> Adapt"| Adapt["AdaptationLifecycleService\nPOLICY_THRESHOLD / RUNBOOK / FAULT_DRILL\n(2-Person Approved -> /knowledge)"]
     Shadow["QuantitativeShadowEngine\nr(t+1), S(t), RCI(t)"] -.->|"Shadow Insight Only"| Advisory["Operators & Trend Charts"]
 
     classDef coreStyle fill:#ecfdf5,stroke:#059669,color:#064e3b,stroke-width:1.5px;
     classDef advisoryStyle fill:#eff6ff,stroke:#2563eb,color:#1e3a8a,stroke-width:1.5px;
-    class Incident,KB coreStyle;
-    class Learning,Shadow advisoryStyle;
+    class Incident,KB,Adapt coreStyle;
+    class Learning,Shadow,Exp advisoryStyle;
 ```
 
 - **Closed-Loop Learning (`KnowledgeGovernanceService`, `FR-LRN-002`):** Post-incident lessons enter `knowledge.learning_item` and must clear structured governance checks before promoting into `knowledge.knowledge_article`.
-- **Guarded Experiments & Model Cards (`MlPromotionService`):** Tracks chaos/resilience hypotheses (`knowledge.resilience_experiment`), governs ML/AI lifecycle transparency in `knowledge.ai_model_card`, and runs automatic drift-triggered demotion (`evaluateDriftAndAutoDemote`) back to `SHADOW` when `driftScore > 0.15`.
-- **Optional Toggle-Gated Keras 3 + Ray Anomaly Pipeline (`services/ml-trainer` + `MlTrainingOrchestrationService`):** A separate Python `3.12` build (`keras>=3.15.1` + `ray[data,train,tune,serve]>=2.60.0`) disabled by default (`UACRF_ML_TRAINING_ENABLED=false` + per-tenant toggle). When enabled via `/models` (and `docker compose --profile ml-training up -d`), **Ray Data** preprocesses and shards telemetry, **Ray Tune** optimizes learning rate and width, **Ray Train** trains calibrated Keras 3 outage forecasters (registering into `SHADOW`), and **Ray Serve** serves live non-authoritative `SHADOW` inference behind `/v1/models/shadow-predict`.
+- **`Learn -> Adapt` Completion (`AdaptationLifecycleService`):** Real incidents shouldn't stop at a passive PDF post-mortem. Operators propose concrete system improvements—either a **`POLICY_THRESHOLD`**, **`RUNBOOK`**, or **`FAULT_DRILL`**—into `knowledge.adaptation_proposal` (`PROPOSED`). Strict separation of duties enforces **`SELF_APPROVAL_FORBIDDEN` (HTTP `403`)** if the proposer tries to approve their own adaptation!
+- **Guarded Experiments & Model Cards (`MlPromotionService`):** Tracks chaos/resilience hypotheses (`knowledge.resilience_experiment` at `/experiments`), governs ML/AI lifecycle transparency in `knowledge.ai_model_card` (`/models`), and runs automatic drift-triggered demotion (`evaluateDriftAndAutoDemote`) back to `SHADOW` whenever **`driftScore > 0.15`**.
+- **Optional Toggle-Gated Keras 3 + Ray Anomaly Pipeline (`services/ml-trainer` + `MlTrainingOrchestrationService`):** A separate Python `3.12` build (`keras>=3.15.1` + `ray[data,train,tune,serve]>=2.60.0`) disabled by default (`UACRF_ML_TRAINING_ENABLED=false` + per-tenant toggle). When enabled via `/models` (and `docker compose --profile ml up -d`), **Ray Data** preprocesses and shards verified telemetry (`telemetry.verified_feature_window`), **Ray Tune** optimizes learning rate and width, **Ray Train** trains calibrated Keras 3 outage forecasters (registering into `SHADOW`), and **Ray Serve** serves live non-authoritative `SHADOW` inference behind `/v1/models/shadow-predict`.
 - **Quantitative Resilience Shadow Engine (`QuantitativeShadowEngine`):** Computes step transition predictions `r(t+1)`, survival metric `S(t)`, and Resilience Capability Index `RCI(t)` alongside CSV benchmark exports (`/v1/quantitative/benchmarks*`). Because it runs strictly in **shadow mode (`ADR-002`)**, predictive math informs trends without ever overriding deterministic `S05` core stoplights.
 
 ---
 
 ## 3. Metering, Commercial Lifecycle, Webhooks & OSCAL (`S14`)
 
-**Code:** `services/reporting-service` (`:8093`) · **Schema:** `reporting.*`
+**Code:** `services/reporting-service` (`:8093`) · **Schema:** `reporting.*` · **UI:** `/assurance`, `/webhooks`, `/admin-suite`
 
 | Feature | Implementation Class & Route | Plain-English Benefit |
 |---|---|---|
@@ -57,57 +63,67 @@ flowchart LR
 | **6-Role RACI Lifecycle & ERP Export** | `CommercialLifecycleService` (`/v1/reporting/engagements*`, `/v1/reporting/erp-export`) | Guides enterprise pilots (`reporting.commercial_pilot`) through scoped commercial stages and exports clean CSV/JSON ERP feeds |
 | **Signed CloudEvents Webhooks** | `WebhookSubscriptionService` & `WebhookDeliveryDispatcher` (`/v1/reporting/webhooks*`) | Sends **CloudEvents v1.0** signed with **HMAC-SHA256** and verified against SSRF before leaving the cluster |
 | **OSCAL `1.1.2` SSP** | `CommercialLifecycleService` (`/v1/reporting/oscal-ssp`) | Exports machine-readable NIST OSCAL `1.1.2` System Security Plan artifacts straight from live control metadata |
-| **Watermarked Assurance Rooms** | `ComplianceAssuranceService` (`/v1/reporting/crosswalk`, `/v1/assurance-rooms*`) | Lets external auditors inspect scoped compliance crosswalks and cryptographic receipts under watermarked, time-bound access |
+| **Watermarked Assurance Rooms** | `ComplianceAssuranceService` (`/v1/reporting/crosswalk`, `/v1/assurance-rooms*`) | Lets external auditors inspect scoped compliance crosswalks (`13` regulations) and cryptographic receipts under watermarked, time-bound access |
 
 ---
 
 ## 4. Zero-Trust Edge Gateway & Web Portal (`EDGE01` & `UX01`)
 
 - **`edge-gateway` (`:8080`, `EdgeSecurityConfig` + `EdgeProxyController`):** Validates OAuth2 Bearer JWTs (issued by Keycloak `:8180` locally or enterprise IdPs), attaches hardened `CSP` + `Cache-Control: no-store` headers, and explicitly blocks public access to internal routes like `/v1/delegations/exchange`.
-- **`experience-ui` (`:8081`, `PortalController` + `UacrfEdgeClient`):** Renders **27 Thymeleaf pages** (`overview.html`, `services.html`, `agents.html`, `ai-dependencies.html`, `journeys.html`, `assess.html`, `control.html`, `recover.html`, `advisory.html`, `orchestration.html`, `knowledge.html`, `experiments.html`, `models.html`, `assurance.html`, `access.html`, `connections.html`, `webhooks.html`, `admin-suite.html`, and more) plus live updates over **`/events/stream` (SSE)**. Verified end-to-end (including WCAG 2.2 AA accessibility) by [`infra/e2e/tests/uacrf-portal.spec.ts`](../../infra/e2e/tests/uacrf-portal.spec.ts).
+- **`experience-ui` (`:8081`, `PortalController` + `UacrfEdgeClient`):** Renders **27 Thymeleaf templates** (`overview.html`, `services.html`, `agents.html`, `ai-dependencies.html`, `journeys.html`, `journey-detail.html`, `assess.html`, `assess-report.html`, `control.html`, `recover.html`, `advisory.html`, `advisory-setup.html`, `orchestration.html`, `knowledge.html`, `experiments.html`, `models.html`, `assurance.html`, `access.html`, `connections.html`, `webhooks.html`, `admin-suite.html`, and more) plus live updates over **`/events/stream` (SSE)**. Verified end-to-end (including WCAG 2.2 AA accessibility) by [`infra/e2e/tests/uacrf-portal.spec.ts`](../../infra/e2e/tests/uacrf-portal.spec.ts).
 
 ---
 
-## 5. Hands-On Verification Lab
+## 5. Dual-Path Hands-On End-to-End Lab (Visual UI + Terminal CLI)
 
-Run these safe local commands from the repository root to verify the codebase yourself:
+Run either Path A (visual browser click-through, ideal for Novices/Operators) or Path B (CLI verification, ideal for Engineers/Auditors)—or both!
 
-### Lab Step 1 — Compile All 18 Maven Modules (`Java 25`)
-```bash
-docker run --rm -v "$(pwd)":/workspace -w /workspace \
-  maven:3.9-eclipse-temurin-25 mvn -B -T 1C test-compile
-```
-Expected result: `BUILD SUCCESS` across parent POM + `3` shared libs + `14` services.
-
-### Lab Step 2 — Run Pure Crypto & Contract Unit Tests (No Containers Needed)
-```bash
-docker run --rm -v "$(pwd)":/workspace -w /workspace \
-  maven:3.9-eclipse-temurin-25 mvn -B -pl libs/uacrf-contracts,libs/uacrf-crypto test
-```
-Inspect [`libs/uacrf-crypto/src/test`](../../libs/uacrf-crypto/src/test) and [`libs/uacrf-contracts/src/test`](../../libs/uacrf-contracts/src/test) to see RFC 8785 sealing, FIPS 3072-bit validation, Neo4j PII blocking, and cloud signer tests pass.
-
-### Lab Step 3 — Boot Backing Infrastructure Locally
-```bash
-docker compose up -d postgres neo4j neo4j-init redpanda minio minio-init keycloak opa temporal otel-collector
-docker compose ps
-```
-Then you can inspect:
-- Neo4j Browser (`http://localhost:7474`) with constraints applied
-- Keycloak Admin (`http://localhost:8180`) with `uacrf-realm.json` imported
-- OPA Policies (`http://localhost:8181`) serving `./policies`
-
-### Lab Step 4 — Boot Full Live UACRF Control Plane & Chaos Workbench (`--profile uacrf`)
+### Step 0 — Boot Full Stack & Chaos Workbench (`--profile uacrf`)
 *(For local/non-prod practice; production Helm deployments in `infra/helm/uacrf` do not include `chaos-workbench`.)*
 ```bash
 docker compose --profile uacrf up -d --build
+docker compose --profile uacrf ps
 ```
-Then open:
-- **Interactive Chaos Workbench (`Live UACRF` mode):** `http://127.0.0.1:8490/`
-- **UACRF Operator Portal:** `http://127.0.0.1:8081/control` (inspect live risk evaluations, OPA proposals, and advisory findings submitted by the simulator)
+
+### Path A — Visual Browser Lab (No Coding Required)
+1. **Open Both Consoles Side by Side:**
+   - **Chaos Workbench (`:8490`):** [http://127.0.0.1:8490/](http://127.0.0.1:8490/) *(verify indicator shows Live UACRF mode targeting `:8080`)*
+   - **Operator Portal (`:8081`):** [http://127.0.0.1:8081/](http://127.0.0.1:8081/)
+2. **Load a Multi-Cloud Store:** Click **`GCP Online Boutique`** (`gcp-boutique`) or **`AWS Retail Store`** (`aws-retail`) in Chaos Workbench, then refresh **`/journeys`** and **`/services`** in `UX01` to inspect populated checkout steps, business impact, and backing services.
+3. **Trigger Fault + AI Firewall + ML Drift:**
+   - Click **`Latency / Saturation Fault`** -> Inspect **`/control`** (rule trigger) and **`/control/approvals`** (two-person approval gate).
+   - Click **`Prompt Injection Block`** -> Inspect **`/advisory`** (blocked attack + Critic dissent preserved).
+   - Slide **`Model Drift Score`** above **`0.15`** -> Inspect **`/models`** (automatic `SHADOW` demotion).
+4. **Close the Governance Loop:** Inspect **`/knowledge`** (`Learn -> Adapt` proposal log) and **`/assurance`** (download/preview compliance crosswalk & OSCAL SSP).
+
+### Path B — CLI & Test Verification Lab
+
+1. **Compile All 18 Maven Modules (`Java 25`)** *(parent POM + `3` shared libs + `14` services)*:
+   ```bash
+   docker run --rm -v "$(pwd)":/workspace -w /workspace \
+     maven:3.9-eclipse-temurin-25 mvn -B -T 1C test-compile
+   ```
+2. **Run Pure Crypto & Contract Unit Tests (No Containers Needed):**
+   ```bash
+   docker run --rm -v "$(pwd)":/workspace -w /workspace \
+     maven:3.9-eclipse-temurin-25 mvn -B -pl libs/uacrf-contracts,libs/uacrf-crypto test
+   ```
+3. **Run All 10 Chaos Toolkit Multi-Cloud Experiments & Generate Executive Scorecard:**
+   ```bash
+   python3 -m venv infra/chaos/.venv
+   infra/chaos/.venv/bin/pip install -r infra/chaos/requirements.txt
+   infra/chaos/.venv/bin/python infra/chaos/run_sandbox.py --case-study all
+   # Open: infra/chaos/artifacts/scorecard.html
+   ```
+4. **Inspect Backing Infrastructure Directly:**
+   - Neo4j Browser (`http://localhost:7474`) with `58`-label ontology constraints applied
+   - Keycloak Admin (`http://localhost:8180`) with `uacrf-realm.json`
+   - OPA Policies (`http://localhost:8181`) serving [`policies/baseline.rego`](../../policies/baseline.rego)
+   - Temporal UI (`http://localhost:8233`) showing durable recovery workflow history
 
 ---
 
-## 6. Self-Check Mastery Quiz
+## 6. Module 4 Self-Check Quiz
 
 Test your understanding before checking the answer key below:
 
@@ -115,15 +131,19 @@ Test your understanding before checking the answer key below:
 2. **Q2:** A recovery proposal was approved at `graphRevision = 12`. Before execution, a new external AI agent connects to the target database (`graphRevision = 13`). What does `S10`'s `MaterialGraphDeltaClassifier` do?
 3. **Q3:** How many layers does `CrossLayerValidator` (`S11`) verify after executing a recovery step, and what happens if Layer 7 (`SLO`) passes while Layer 8 (`Synthetic Customer Journey Probe`) fails?
 4. **Q4:** In `S09`, two LLM agents recommend restarting a database immediately, while one Critic agent issues a blocking security warning. Can majority voting hide the warning?
-5. **Q5:** What two independent gates must *both* be true before `S11` executes a live cloud mutation instead of `DRY_RUN_SIMULATED`?
+5. **Q5:** What two independent gates must *both* be true before `S11` executes a live cloud mutation instead of `DRY_RUN_SIMULATED`, and what happens in `S08` if an ML forecaster drifts above `0.15`?
 
 <details>
-<summary><strong>Click to reveal Answer Key</strong></summary>
+<summary><strong>Click to reveal Module 4 Answer Key</strong></summary>
 
 1. **A1:** `Neo4jGraphGateway` is the sole authorized Neo4j writer so every label/edge is checked against `Neo4jOntology` (`58` nodes / `55` relationships + zero PII properties), stamped with an ascending `graphRevision`, and protected against silent tampering by `GraphDriftReconciler` (`PROJECTED` vs `DRIFTED`).
-2. **A2:** It classifies the change as `WIDENING` (material blast-radius growth), **invalidates the stale approval**, and forces fresh policy + human re-evaluation before minting any execution token.
+2. **A2:** It classifies the change as `WIDENING` (material blast-radius growth), **invalidates the stale approval** (HTTP `409`), and forces fresh policy + human re-evaluation before minting any execution token.
 3. **A3:** It validates **all 8 layers** (`Infra -> Platform -> App -> Data -> Security -> AI -> SLO -> Synthetic Customer Journey Probe`). If *any* layer fails—including Layer 8—Temporal automatically triggers `compensate()` to roll back the change.
 4. **A4:** **No.** `DeterministicArbiter` (Patent 7) is permutation-invariant and **non-majority**: it guarantees blocking Critic dissent remains intact regardless of how many optimistic agents vote otherwise.
-5. **A5:** The tenant's `liveModeEnabled` policy (`recovery.live_execution_policy`) must be active **and** dedicated `NFR-SEC-003` recovery credentials (separate from read-only discovery keys) must be configured—while the kill switch stays off and the single-use `BoundedRecoveryAuthorization` JWS nonce hasn't been consumed.
+5. **A5:** Both the tenant's `liveModeEnabled` policy (`recovery.live_execution_policy`) **and** dedicated `NFR-SEC-003` recovery credentials (separate from read-only discovery keys) must be configured—while the kill switch stays off and the single-use `BoundedRecoveryAuthorization` JWS nonce hasn't been consumed. In `S08`, `MlPromotionService` automatically demotes any forecaster whose `driftScore > 0.15` back to `SHADOW`.
 
 </details>
+
+---
+
+**Ready for Production Mastery?** Advance to **[Module 5: Expert Mastery — Production Helm, Rego, Multi-Cloud & Incident Playbooks](05_EXPERT_PRODUCTION_ARCHITECTURE_OPERATIONS_AND_MASTERY.md)**.

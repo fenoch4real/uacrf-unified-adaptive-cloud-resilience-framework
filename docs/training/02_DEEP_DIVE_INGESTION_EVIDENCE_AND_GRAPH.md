@@ -1,6 +1,10 @@
-# Module 2 — Deep Dive: Identity, Discovery, Evidence & Graph (`S01`–`S06`)
+# Module 2 — Deep Dive: Identity, Discovery, Sectors, Evidence & Graph (`S01`–`S06`)
 
-> **What Happens Here:** Before UACRF decides whether a customer journey is healthy, it must answer four questions with mathematical certainty: **Who is asking?** (`S01`), **What do we care about?** (`S02`), **What is actually running right now?** (`S03`), **Is that telemetry genuine?** (`S04`), and **How is everything connected?** (`S06`).
+> **Navigation:** [Syllabus](README.md) · [<- Module 1: Foundations](01_FOUNDATIONS_AND_WHY_UACRF_EXISTS.md) · **Module 2: Ingestion, Evidence & Graph** · [Next -> Module 3: Rules, Policy & Recovery](03_DEEP_DIVE_CONTROL_POLICY_AND_DURABLE_RECOVERY.md)
+>
+> **Level:** `Level 2A — Operator & Platform Ingestion` · **Time:** `45 minutes` · **Prerequisites:** [Module 1](01_FOUNDATIONS_AND_WHY_UACRF_EXISTS.md)
+
+> **What Happens Here:** Before UACRF decides whether a customer journey is healthy, it must answer five questions with mathematical certainty: **Who is asking?** (`S01`), **What business journeys & industry rules matter?** (`S02`), **What is actually running across all clouds right now?** (`S03`), **Is that telemetry genuine?** (`S04`), and **How is everything connected?** (`S06`).
 
 ---
 
@@ -10,7 +14,7 @@
 %%{init: {'theme': 'base', 'themeVariables': {'background': '#ffffff', 'fontFamily': '"SF Pro Text", -apple-system, BlinkMacSystemFont, "Inter", "Segoe UI", Roboto, sans-serif', 'fontSize': '13px', 'primaryColor': '#ffffff', 'primaryTextColor': '#0f172a', 'primaryBorderColor': '#cbd5e1', 'lineColor': '#64748b', 'secondaryColor': '#eff6ff', 'secondaryBorderColor': '#2563eb', 'tertiaryColor': '#f8fafc', 'tertiaryBorderColor': '#cbd5e1', 'clusterBkg': '#f8fafc', 'clusterBorder': '#cbd5e1', 'edgeLabelBackground': '#ffffff', 'actorBkg': '#ffffff', 'actorBorder': '#059669', 'actorTextColor': '#0f172a', 'activationBkgColor': '#ecfdf5', 'activationBorderColor': '#059669', 'signalColor': '#334155', 'signalTextColor': '#0f172a', 'noteBkgColor': '#fffbeb', 'noteBorderColor': '#d97706', 'noteTextColor': '#78350f', 'labelBoxBkgColor': '#eff6ff', 'labelBoxBorderColor': '#bfdbfe', 'labelTextColor': '#1e3a8a', 'loopTextColor': '#065f46', 'classText': '#0f172a'}, 'flowchart': {'curve': 'basis', 'nodeSpacing': 40, 'rankSpacing': 48, 'padding': 16, 'htmlLabels': true}, 'sequence': {'mirrorActors': false, 'actorMargin': 44, 'messageMargin': 32, 'boxMargin': 10, 'noteMargin': 12}}}%%
 flowchart TB
     Auth["S01 Identity\nTwo-Person Grants & 30s Delegation JWT"] -.-> Cat
-    Cat["S02 Catalog\nServices, Journeys, AI Workloads & Cloud Aliases"] --> Disc["S03 Discovery\nPoll 4 Clouds & Scrub PII/PHI"]
+    Cat["S02 Catalog & Sectors\nServices, Journeys, AI Workloads & 5 Sector Ceilings"] --> Disc["S03 Discovery\nPoll 4 Clouds & Scrub PII/PHI"]
     Disc -->|"Correlated telemetry batch"| Ev["S04 Evidence\nNo-Synthetic-Fallback & WORM Lock"]
     Ev -->|"VERIFIED batches only"| Graph["S06 Graph\nSole Neo4j Writer (58 Nodes / 55 Edges)\n& Drift Reconciler"]
 
@@ -26,50 +30,58 @@ flowchart TB
 
 ## 2. Step 1 — Zero-Trust Identity & Short-Lived Delegation (`S01`)
 
-**Code:** `services/identity-service` (`:8082`) · **Schema:** `foundation.*`
+**Code:** `services/identity-service` (`:8082`) · **Schema:** `foundation.*` · **UI:** `/access`
 
-### The Plain-English Idea
+### Plain-English Idea
 Suppose an engineer tries to promote themselves to full `ORG_ADMIN`, or deletes the only remaining administrator account. In a naive system, that takes one API click and breaks governance.
 
 `IdentityAuthorityService` blocks both mistakes automatically:
 1. **Two-Person Grant Rule:** Sensitive privilege grants saved in `foundation.grant_decision` require a second distinct approver before becoming active.
 2. **Last-Admin Guard:** Attempting to remove the sole active administrator (`foundation.membership`) fails safely rather than stranding a tenant.
-3. **30-Second Delegation JWTs (`/v1/delegations/exchange`):** When `edge-gateway` or an upstream orchestrator calls downstream services on behalf of a user, `S01` mints a **30-second RS256 delegation JWT** verifiable via `/.well-known/jwks.json`. Wait 31 seconds? The token expires automatically. Notice too that `edge-gateway` hides `/v1/delegations/exchange` from public callers!
+3. **30-Second Delegation JWTs (`/v1/delegations/exchange`):** When `edge-gateway` or an upstream orchestrator calls downstream services on behalf of a user, `S01` mints a **30-second RS256 delegation JWT** verifiable via `/.well-known/jwks.json`. Wait 31 seconds? The token expires automatically. Notice too that `edge-gateway` blocks external callers from invoking `/v1/delegations/exchange` directly!
 
 ---
 
-## 3. Step 2 — Registering Services, Journeys & AI Agents (`S02`)
+## 3. Step 2 — Registering Services, Journeys, AI Workloads & Critical Sectors (`S02`)
 
-**Code:** `services/catalog-service` (`:8083`) · **Schema:** `catalog.*`
+**Code:** `services/catalog-service` (`:8083`) · **Schema:** `catalog.*` · **UI:** `/services`, `/journeys`, `/agents`, `/compute`, `/resources`
 
-Cloud providers see raw resource IDs like `arn:aws:ecs:...` or `projects/demo/instances/...`. Business leaders care about **Customer Journeys** (like *"Checkout & Payment"* or *"AI Claims Review"*).
+Cloud providers see raw machine IDs like `arn:aws:ecs:...` or `projects/demo/instances/...`. Business leaders care about **Customer Journeys** (like *"Checkout & Payment"* or *"AI Claims Review"*).
 
 `S02` bridges both worlds cleanly:
-- **Services & Capabilities (`catalog.service`, `catalog.capability_asset`, `catalog.shared_resource`):** Core software units and shared dependencies.
-- **Customer Journeys (`catalog.customer_journey`, `catalog.journey_step`, `catalog.journey_impact_profile`):** Ordered multi-step flows (`steps:reorder`) tagged with business/financial/regulatory impact dimensions.
-- **Protected AI Agent Workloads (`catalog.agent_workload_profile`, `catalog.agent_workload_version`):** Tracks versioned AI agents running in production so they receive the same resilience protection and kill-switch boundaries as classic databases.
-- **Compute Placements & Multi-Cloud Aliases (`ComputeAndAliasService`):** Maps each canonical asset to concrete **compute placements** (`GCP`, `AWS`, `Azure`, `OCI`, `K8S`) and **provider resource aliases** (`catalog.provider_resource_alias`), making cross-cloud deduplication automatic.
+- **Services & Capabilities (`catalog.service`, `catalog.capability_asset`, `catalog.shared_resource`):** Core software units and shared dependencies (`UI`: `/services`, `/resources`).
+- **Customer Journeys (`catalog.customer_journey`, `catalog.journey_step`, `catalog.journey_impact_profile`):** Ordered multi-step flows (`steps:reorder`) tagged with business/financial/regulatory impact dimensions (`UI`: `/journeys`).
+- **Protected AI Agent Workloads (`catalog.agent_workload_profile`, `catalog.agent_workload_version`):** Tracks versioned AI agents running in production so they receive the same resilience protection and kill-switch boundaries as classic databases (`UI`: `/agents`).
+- **Compute Placements & Multi-Cloud Aliases (`ComputeAndAliasService`):** Maps each canonical asset to concrete **compute placements** (`GCP`, `AWS`, `Azure`, `OCI`, `K8S`) and **provider resource aliases** (`catalog.provider_resource_alias`), making cross-cloud deduplication automatic (`UI`: `/compute`).
+
+### First-Class 5-Sector Resilience Profiles (`SectorProfileService`)
+An online gaming site does not share the same risk tolerance as a **hospital clinical system** or an **electrical grid operator**. `SectorProfileService` (`V4__sector_resilience_profiles.sql`) assigns every tenant environment to a sector template that sets concrete **governed autonomy ceilings (`0..4`)** and **mandatory two-person approval**—with **zero subjective numeric weights**:
+
+| Sector Code | Critical Outcome | Max Autonomy | Dual Approval | Regulatory Baseline Frameworks |
+|---|---|---|---|---|
+| **`FINANCIAL_SERVICES`** | Transaction integrity & continuous settlement access | `3` | `TRUE` | `SOC 2`, `EU DORA`, `PCI DSS v4.0`, `UK PRA / FCA / NYDFS`, `ISO 27001` |
+| **`HEALTHCARE`** | Patient safety & clinical data continuity / PHI safety | `2` | `TRUE` | `HIPAA`, `ISO 42001`, `ISO 27001`, `NIST AI RMF / EU AI Act`, `SOC 2` |
+| **`GOVERNMENT`** | Continuity, sovereignty & trusted citizen services | `2` | `TRUE` | `FedRAMP`, `NIST SSDF / SLSA`, `ISO 27001`, `ISO 22301`, `SOC 2` |
+| **`TELECOMMUNICATIONS`** | Low-latency connectivity & regional availability | `3` | `TRUE` | `EU NIS2 / NERC CIP`, `ISO 27001`, `ISO 22301`, `SOC 2` |
+| **`ENERGY_INDUSTRIAL`** | Safe cyber-physical support & IT/OT boundary isolation | `2` | `TRUE` | `EU NIS2 / NERC CIP`, `ISO 27001`, `ISO 22301`, `NIST SSDF / SLSA` |
+| **`GENERAL_ENTERPRISE`** *(Default)* | General multi-cloud business continuity | `3` | `TRUE` | `SOC 2`, `ISO 27001`, `GDPR / CCPA`, `ISO 42001` |
 
 ---
 
 ## 4. Step 3 — Seeing Across 4 Clouds Safely (`S03`)
 
-**Code:** `services/discovery-service` (`:8084`) · **Schema:** `discovery.*`
+**Code:** `services/discovery-service` (`:8084`) · **Schema:** `discovery.*` · **UI:** `/settings/connections`
 
 ### How `discovery-service` Avoids Common Monitoring Traps
 
-1. **Lightweight Native Signers (No SDK Bloat):**
+1. **Read-Only Multi-Cloud Signers (`NFR-SEC-003` — Zero Write Permissions):**
    Using `AwsSigV4SignerSupport`, `GcpOAuthAssertionSupport`, and `OciRequestSignerSupport` from `uacrf-crypto`, `{Aws,Azure,Gcp,Oci}CredentialProvider` + `CloudInventoryPollerGateway` inspect **all `20` cloud resource families** across AWS, Azure, GCP, and OCI.
-
 2. **Continuous Stream Policies (`ContinuousTelemetryStreamService`):**
    Operators configure continuous polling rules (`/v1/telemetry/stream-policy*`) alongside on-demand polls (`/v1/telemetry/poll/{gcp,aws,azure,oci}`).
-
 3. **PII / PHI Scrubbing *Before* Disk (`PiiPhiScrubber`):**
    Cloud audit logs sometimes contain user emails, IP/session tokens, or medical hints. `PiiPhiScrubber` masks sensitive fields right at ingestion so raw secrets never land in PostgreSQL (`discovery.telemetry_observation`) or travel upstream to AI models.
-
 4. **Correlation Windows (`CorrelationWindowService`):**
    Events landing within matching time windows are stitched together (`/v1/telemetry/correlate-batch`) to discover live runtime edges (`discovery.discovered_edge`)—revealing dependencies engineers forgot existed!
-
 5. **Safe Local Testing (`SampleLocalScenarioGenerator`):**
    Generates realistic multi-layer incidents offline (`/v1/telemetry/sample-scenario`) when no live cloud credentials are wired.
 
@@ -77,7 +89,7 @@ Cloud providers see raw resource IDs like `arn:aws:ecs:...` or `projects/demo/in
 
 ## 5. Step 4 — Qualification & WORM Evidence Locking (`S04`)
 
-**Code:** `services/evidence-service` (`:8085`) · **Schema:** `evidence.*`
+**Code:** `services/evidence-service` (`:8085`) · **Schema:** `evidence.*` · **UI:** `/evidence`, `/ai-dependencies`
 
 Once telemetry arrives at `/v1/evidence/telemetry-batch`, `QualificationEngine` enforces **Patent 4 (No-Synthetic-Fallback)**:
 
@@ -95,7 +107,7 @@ Important extra guarantees in `S04`:
 
 ## 6. Step 5 — One Honest Graph Writer & Drift Detection (`S06`)
 
-**Code:** `services/graph-service` (`:8086`) · **Schema:** `graph.*` · **Neo4j `5.26`**
+**Code:** `services/graph-service` (`:8086`) · **Schema:** `graph.*` · **Neo4j `5.26`** · **UI:** `/dependencies`
 
 ### Why Only `graph-service` Touches Neo4j
 If four different services ran random Cypher `MERGE` statements directly against Neo4j, nobody could say when a dependency appeared, who verified it, or whether it violates naming standards.
@@ -111,7 +123,40 @@ Suppose someone logs directly into the Neo4j browser (`:7474`) and deletes an in
 
 ---
 
-### Practice Walkthrough: Trace a Compromised Metric
+## 7. Hands-On Walkthrough: Trace a Compromised Metric & Inspect Live UI
+
+### Part A — Conceptual Trace
 1. An engineer runs an unapproved script feeding synthetic `99.99%` success telemetry into `S03`.
 2. `S04`'s `QualificationEngine` spots the synthetic marker -> stamps it **`REJECTED`** (does *not* mark `VERIFIED`).
 3. `S06` refuses to promote unverified edges; `S05` sees zero fresh `VERIFIED` telemetry -> returns **`RiskState = UNKNOWN`** (`GOV-TEL-001`) instead of letting the synthetic metric trick the dashboard green!
+
+### Part B — Live UI Walkthrough (`http://127.0.0.1:8081`)
+1. Open **`/journeys`** and click through a seeded or Chaos Workbench journey (such as *Checkout*): inspect its ordered **Steps**, **Business Impact**, and **Participating Services**.
+2. Open **`/dependencies`** and inspect upstream/downstream graph relationships projected by `S06`.
+3. Open **`/evidence`** to see WORM-locked telemetry verification badges (`VERIFIED` vs `PROVISIONAL` vs `REJECTED`).
+4. Open **`/settings/connections`** to view how multi-cloud discovery (`AWS`, `GCP`, `Azure`, `OCI`, `OTel`) separates read-only polling (`S03`) from recovery execution (`S11`).
+
+---
+
+## 8. Module 2 Self-Check Quiz
+
+1. **Q1:** Why does `S01` (`identity-service`) mint internal **30-second delegation JWTs**, and why does `edge-gateway` block `/v1/delegations/exchange` externally?
+2. **Q2:** Why does `SectorProfileService` assign `HEALTHCARE` and `ENERGY_INDUSTRIAL` a lower `max_autonomy_level` (`2`) than `FINANCIAL_SERVICES` (`3`), while keeping `requires_dual_approval = TRUE` for both?
+3. **Q3:** At which exact stage does `PiiPhiScrubber` sanitize emails, tokens, and personal data—before disk/AI storage or only when exporting reports?
+4. **Q4:** What is the difference between `REJECTED`, `PROVISIONAL`, and `VERIFIED` inside `S04 QualificationEngine`?
+5. **Q5:** What happens if someone manually edits a node directly in Neo4j Browser (`:7474`) instead of going through `S06 Neo4jGraphGateway`?
+
+<details>
+<summary><strong>Click to reveal Module 2 Answer Key</strong></summary>
+
+1. **A1:** Short 30-second RS256 delegation JWTs tightly limit damage if an internal service token is ever captured mid-flight. `edge-gateway` blocks `/v1/delegations/exchange` publicly so untrusted external callers can never impersonate internal delegation requests.
+2. **A2:** Healthcare (patient clinical safety / PHI) and Energy/Industrial (cyber-physical IT/OT actuation boundaries) carry catastrophic real-world harm risks if over-automated, so UACRF caps autonomous scope strictly (`2`) and always insists on two-person sign-off before production changes.
+3. **A3:** **At ingestion (`S03 discovery-service`) before writing to disk (`discovery.telemetry_observation`) or passing context to AI (`S09`).** Prompt inputs to outbound LLMs are scrubbed again for defense-in-depth.
+4. **A4:** `REJECTED` blocks synthetic/unverified sources outright (Patent 4); `PROVISIONAL` marks stale/incomplete lineage telemetry (not trusted for green health assertions); only `VERIFIED` fresh/provenance-bound batches feed downstream `S06` graphs and `S05` risk evaluations.
+5. **A5:** `GraphDriftReconciler` compares PostgreSQL `graph.projected_*` state against Neo4j, detects the unauthorized mismatch, and marks the graph **`DRIFTED`**, freezing downstream policy decisions from trusting corrupted topology.
+
+</details>
+
+---
+
+**Next step:** Learn how UACRF scores risk, detects hidden cloud single points of failure (`P5`), enforces OPA & Two-Person approvals (`P2`/`P3`), and auto-rolls back failures across 8 layers (`P6`) in **[Module 3: Rules, Assessments, Policy & Durable Recovery (`S05`, `S07`, `S10`, `S11`)](03_DEEP_DIVE_CONTROL_POLICY_AND_DURABLE_RECOVERY.md)**.

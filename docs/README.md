@@ -5,8 +5,9 @@
 > [!TIP]
 > **First time here?** Read in this order:
 > 1. [Root Project Overview](../README.md) *(3 minutes — what UACRF solves and how to boot it)*
-> 2. [Training Module 1: Foundations & Why UACRF Exists](training/01_FOUNDATIONS_AND_WHY_UACRF_EXISTS.md) *(15 minutes — everyday analogies for the core architecture)*
-> 3. [Platform Reference & Pending Work Rollup](Platform-reference.md) *(5 minutes — ports, SKUs, and live status)*
+> 2. [Module 0: Absolute Beginner Primer (Zero Prerequisites)](training/00_START_HERE_ABSOLUTE_BEGINNERS_PRIMER.md) *(30 minutes — cloud basics, live 10-minute UI tour, full glossary)*
+> 3. [Module 1: Foundations & Why UACRF Exists](training/01_FOUNDATIONS_AND_WHY_UACRF_EXISTS.md) *(35 minutes — everyday analogies for the core architecture)*
+> 4. [Platform Reference & Pending Work Rollup](Platform-reference.md) *(5 minutes — ports, SKUs, and live status)*
 
 ---
 
@@ -28,17 +29,19 @@ flowchart LR
 
 ---
 
-## 1. Hands-On Training Curriculum (Plain-English Walkthroughs & Lab)
+## 1. Hands-On Zero-to-Expert Training Curriculum (Novice to Principal Practitioner)
 
-*Written from first principles with everyday analogies, worked incident examples, terminal commands, and a 5-question quiz.*
+*Designed so an absolute novice can start from zero and progress all the way to expert production operations—complete with everyday analogies, UI click-throughs (`:8081` & `:8490`), quizzes + answer keys, and expert capstone scenarios.*
 
 | Order | Document | Focus | Link |
 |---|---|---|---|
-| **0** | Syllabus, Tracks & Local Workbench | Operator / Engineer / Auditor paths + `docker-compose.yml` ports | [training/README.md](training/README.md) |
-| **1** | Foundations & Why UACRF Exists | Advice != Authority, Fail-Closed `UNKNOWN`, Polyglot Data, 4 Product SKUs | [training/01_FOUNDATIONS_AND_WHY_UACRF_EXISTS.md](training/01_FOUNDATIONS_AND_WHY_UACRF_EXISTS.md) |
-| **2** | Deep Dive: Identity, Discovery, Evidence & Graph | `S01`–`S06`, PII scrubbing, No-Synthetic-Fallback WORM, Neo4j Drift | [training/02_DEEP_DIVE_INGESTION_EVIDENCE_AND_GRAPH.md](training/02_DEEP_DIVE_INGESTION_EVIDENCE_AND_GRAPH.md) |
-| **3** | Deep Dive: Rules, Assessments, Policy & Recovery | `S05`, `S07` P5/P1, `S10` OPA/P2/P3/Break-Glass, `S11` Temporal & 8-Layer Undo | [training/03_DEEP_DIVE_CONTROL_POLICY_AND_DURABLE_RECOVERY.md](training/03_DEEP_DIVE_CONTROL_POLICY_AND_DURABLE_RECOVERY.md) |
-| **4** | Deep Dive: AI Safety, ML Pipeline, Assurance & Lab | `S09` P7, `S08`/`S13` Shadow Math, Keras 3 + Ray, `S14` OSCAL, UI & Lab | [training/04_DEEP_DIVE_AI_SAFETY_ASSURANCE_AND_UI.md](training/04_DEEP_DIVE_AI_SAFETY_ASSURANCE_AND_UI.md) |
+| **Hub** | Syllabus, Tracks & Local Workbench | Novice/Operator/Engineer/Auditor/Expert paths + `--profile uacrf` ports | [training/README.md](training/README.md) |
+| **0** | Start Here: Cloud, Microservices & Primer | Zero-prerequisite basics, HTTP codes, `SLI`/`SLO`/`RTO`/`RPO`, Live UI Tour & Glossary | [training/00_START_HERE_ABSOLUTE_BEGINNERS_PRIMER.md](training/00_START_HERE_ABSOLUTE_BEGINNERS_PRIMER.md) |
+| **1** | Foundations & Why UACRF Exists | Advice != Authority, Fail-Closed `UNKNOWN`, Polyglot Data, SKUs & RLS | [training/01_FOUNDATIONS_AND_WHY_UACRF_EXISTS.md](training/01_FOUNDATIONS_AND_WHY_UACRF_EXISTS.md) |
+| **2** | Deep Dive: Identity, Discovery, Sectors & Graph | `S01`–`S06`, 5 Critical Sectors, PII scrubbing, WORM Evidence, Neo4j Drift | [training/02_DEEP_DIVE_INGESTION_EVIDENCE_AND_GRAPH.md](training/02_DEEP_DIVE_INGESTION_EVIDENCE_AND_GRAPH.md) |
+| **3** | Deep Dive: Rules, Assessments, Policy & Recovery | `S05`, `S07` `P5`/`P1`, `S10` OPA/`P2`/`P3`/Break-Glass, `S11` Temporal & `P6` | [training/03_DEEP_DIVE_CONTROL_POLICY_AND_DURABLE_RECOVERY.md](training/03_DEEP_DIVE_CONTROL_POLICY_AND_DURABLE_RECOVERY.md) |
+| **4** | Deep Dive: AI Safety, Adaptation, Assurance & Lab | `S09` `P7`, `Learn->Adapt` (`S08`), Keras 3 + Ray, `S14` OSCAL, Dual UI/CLI Lab | [training/04_DEEP_DIVE_AI_SAFETY_ASSURANCE_AND_UI.md](training/04_DEEP_DIVE_AI_SAFETY_ASSURANCE_AND_UI.md) |
+| **5** | Expert Mastery: Helm, Rego, Multi-Cloud & Drills | `infra/helm/uacrf`, `baseline.rego`, PITR/k6 drills, Incident Matrix & Capstone | [training/05_EXPERT_PRODUCTION_ARCHITECTURE_OPERATIONS_AND_MASTERY.md](training/05_EXPERT_PRODUCTION_ARCHITECTURE_OPERATIONS_AND_MASTERY.md) |
 
 ---
 
