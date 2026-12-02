@@ -11,6 +11,7 @@ import org.springframework.web.bind.annotation.*;
 
 import java.math.BigDecimal;
 import java.util.List;
+import java.util.Map;
 import java.util.UUID;
 
 @RestController
@@ -143,5 +144,11 @@ public class KnowledgeController {
             @RequestHeader("X-UACRF-Actor-Id") UUID actorId,
             @Valid @RequestBody MlTrainingOrchestrationService.CompleteTrainingJobRequest request) {
         return mlTrainingService.completeTrainingJob(jobId, actorId, request);
+    }
+
+    @PostMapping("/models/shadow-predict")
+    public Map<String, Object> predictShadowViaRayServe(
+            @Valid @RequestBody MlTrainingOrchestrationService.ShadowPredictRequest request) {
+        return mlTrainingService.predictShadowViaRayServe(request);
     }
 }

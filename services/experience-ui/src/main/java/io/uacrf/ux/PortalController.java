@@ -1336,6 +1336,34 @@ public class PortalController {
         return "redirect:/models";
     }
 
+    @PostMapping("/models/shadow-predict")
+    public String shadowPredict(@ModelAttribute("tenantId") UUID tenantId,
+                                @ModelAttribute("environmentId") UUID envId,
+                                @ModelAttribute("actorId") UUID actorId,
+                                @RequestParam String modelName,
+                                @RequestParam(defaultValue = "0.85") double appErrorBurn,
+                                @RequestParam(defaultValue = "0.75") double infraCpuSat,
+                                RedirectAttributes ra) {
+        try {
+            var pred = edge.postJson("/v1/models/shadow-predict", actorId, null, Map.of(
+                    "tenantId", tenantId,
+                    "environmentId", envId,
+                    "modelName", modelName,
+                    "features", Map.of(
+                            "infra_cpu_sat", infraCpuSat,
+                            "app_error_burn", appErrorBurn
+                    )
+            ));
+            ra.addFlashAttribute("flashSuccess",
+                    "Ray Serve SHADOW score for " + modelName + ": probability="
+                            + pred.getOrDefault("incident_probability", "?")
+                            + " (" + pred.getOrDefault("shadow_risk_hint", "UNKNOWN") + ")");
+        } catch (RestClientResponseException ex) {
+            ra.addFlashAttribute("flashError", ex.getResponseBodyAsString());
+        }
+        return "redirect:/models";
+    }
+
     @GetMapping("/orchestration")
     public String orchestration(Model model,
                                 @ModelAttribute("tenantId") UUID tenantId,

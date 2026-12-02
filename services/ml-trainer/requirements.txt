@@ -1,5 +1,5 @@
 keras>=3.15.1
-ray[data,train]>=2.60.0
+ray[data,train,tune,serve]>=2.60.0
 torch>=2.5.0
 numpy>=1.26.0,<3.0.0
 fastapi>=0.115.0

@@ -242,6 +242,37 @@ public class MlTrainingOrchestrationService {
         );
     }
 
+    /**
+     * Queries the optional Ray Serve Keras 3 shadow predictor while enforcing the dual-gate toggle
+     * and preserving strictly SHADOW_NON_AUTHORITATIVE posture (ADR-002).
+     */
+    @SuppressWarnings("unchecked")
+    public Map<String, Object> predictShadowViaRayServe(ShadowPredictRequest req) {
+        TrainingPolicyDto policy = getTrainingPolicy(req.tenantId(), req.environmentId());
+        if (!"EFFECTIVE_ENABLED".equals(policy.effectiveMode())) {
+            throw new KnowledgeDomainException(HttpStatus.FORBIDDEN, "ML_TRAINING_DISABLED",
+                    "Ray Serve shadow scoring is disabled (effectiveMode=" + policy.effectiveMode() + ").");
+        }
+        try {
+            Map<String, Object> resp = trainerClient.post()
+                    .uri("/v1/serve/predict")
+                    .contentType(MediaType.APPLICATION_JSON)
+                    .body(Map.of("model_name", req.modelName().trim(), "features", req.features()))
+                    .retrieve()
+                    .body(Map.class);
+            if (resp == null) {
+                throw new KnowledgeDomainException(HttpStatus.BAD_GATEWAY, "RAY_SERVE_EMPTY",
+                        "Ray Serve returned an empty prediction response.");
+            }
+            return resp;
+        } catch (KnowledgeDomainException kde) {
+            throw kde;
+        } catch (Exception ex) {
+            throw new KnowledgeDomainException(HttpStatus.BAD_GATEWAY, "RAY_SERVE_UNREACHABLE",
+                    "Failed to query Ray Serve shadow deployment: " + ex.getMessage());
+        }
+    }
+
     private TrainingJobDto recordCompletedJob(
             UUID jobId, UUID actorId, UUID tenantId, UUID environmentId,
             String modelName, String modelVersion, String backend, int workers, int epochs,
@@ -339,6 +370,14 @@ public class MlTrainingOrchestrationService {
             String framework, BigDecimal calibrationBrier, BigDecimal fairnessGap,
             BigDecimal driftScore, String checkpointUri, UUID modelCardId,
             UUID requestedBy, Instant createdAt, Instant completedAt
+    ) {
+    }
+
+    public record ShadowPredictRequest(
+            @NotNull UUID tenantId,
+            @NotNull UUID environmentId,
+            @NotBlank String modelName,
+            @NotNull Map<String, Double> features
     ) {
     }
 }
