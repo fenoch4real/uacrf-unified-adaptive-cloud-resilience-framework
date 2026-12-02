@@ -72,7 +72,7 @@ docker compose --profile uacrf ps
 ```
 
 > [!TIP]
-> **Optional AI & ML Profiles:** Want to test the `Keras 3 + Ray` Python sidecar (`ml-trainer`)? Add `--profile ml`. Want Grafana + Prometheus dashboards? Add `--profile observability`. When finished studying, run `docker compose --profile uacrf down` (add `-v` only if you want to erase local lab databases and start clean).
+> **Optional ML Sidecar Profile:** Want to test the `Keras 3 + Ray` Python sidecar (`ml-trainer`)? Run `docker compose --profile uacrf --profile ml-training up -d --build`. (`otel-collector` on `:4317/:4318` starts automatically without an extra profile.) When finished studying, run `docker compose --profile uacrf down` (add `-v` only if you want to erase local lab databases and start clean).
 
 ### Complete Local Port Reference (`docker-compose.yml`)
 
@@ -93,9 +93,9 @@ docker compose --profile uacrf ps
 | `uacrf-knowledge-service` | `S08`/`S12`/`S13` (`Memory & Quant`) | `8091` | Post-incident lessons, `Learn -> Adapt`, shadow risk & ML sync |
 | `uacrf-advisory-service` | `S09` (`AI Advisory & P7`) | `8092` | Multi-agent briefings, prompt firewall (`422`), Critic dissent |
 | `uacrf-reporting-service` | `S14` (`Assurance & FinOps`) | `8093` | `OSCAL 1.1.2`, `13` framework crosswalks, webhooks, metering |
-| `uacrf-ml-trainer` *(profile `ml`)* | `Keras 3 + Ray` (`Python 3.12`) | `8094` | Shadow outage forecasting + drift auto-demotion |
+| `uacrf-ml-trainer` *(profile `ml-training`)* | `Keras 3 + Ray` (`Python 3.12`) | `8094` | Shadow outage forecasting + drift auto-demotion |
 | **PostgreSQL 17 (`max_connections=300`)** | Canonical System-of-Record | `5432` | Multi-schema relational state + `FORCE RLS` + Outbox tables |
 | **Neo4j 5.26** | Live Topology Graph | `7474` / `7687` | Browser graph explorer (`7474`) & Bolt driver (`7687`) |
 | **OPA `1.0.0`** | Policy Engine (`Rego v1`) | `8181` | Evaluates `policies/baseline.rego` (`fail-closed`) |
 | **Keycloak** | Local Identity Provider (`OIDC`) | `8180` | Issues signed JWT badges (`uacrf` realm) |
-| **Redpanda / LocalStack S3 / Temporal / OTel** | Backing Event, WORM, Workflow & Telemetry Mesh | `19092` / `4566` / `7233,8233` / `4317,4318` | Kafka broker, S3 Object Lock WORM, Temporal UI (`8233`), OTLP ingest |
+| **Redpanda / LocalStack S3 / Temporal / OTel** | Backing Event, WORM, Workflow & Telemetry Mesh | `19092` / `9000` *(->`4566`)* / `7233` / `4317,4318` | Kafka broker, S3 Object Lock WORM, Temporal gRPC (`7233`), OTLP ingest |

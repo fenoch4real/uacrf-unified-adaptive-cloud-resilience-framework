@@ -48,7 +48,7 @@ flowchart LR
 - **Closed-Loop Learning (`KnowledgeGovernanceService`, `FR-LRN-002`):** Post-incident lessons enter `knowledge.learning_item` and must clear structured governance checks before promoting into `knowledge.knowledge_article`.
 - **`Learn -> Adapt` Completion (`AdaptationLifecycleService`):** Real incidents shouldn't stop at a passive PDF post-mortem. Operators propose concrete system improvements—either a **`POLICY_THRESHOLD`**, **`RUNBOOK`**, or **`FAULT_DRILL`**—into `knowledge.adaptation_proposal` (`PROPOSED`). Strict separation of duties enforces **`SELF_APPROVAL_FORBIDDEN` (HTTP `403`)** if the proposer tries to approve their own adaptation!
 - **Guarded Experiments & Model Cards (`MlPromotionService`):** Tracks chaos/resilience hypotheses (`knowledge.resilience_experiment` at `/experiments`), governs ML/AI lifecycle transparency in `knowledge.ai_model_card` (`/models`), and runs automatic drift-triggered demotion (`evaluateDriftAndAutoDemote`) back to `SHADOW` whenever **`driftScore > 0.15`**.
-- **Optional Toggle-Gated Keras 3 + Ray Anomaly Pipeline (`services/ml-trainer` + `MlTrainingOrchestrationService`):** A separate Python `3.12` build (`keras>=3.15.1` + `ray[data,train,tune,serve]>=2.60.0`) disabled by default (`UACRF_ML_TRAINING_ENABLED=false` + per-tenant toggle). When enabled via `/models` (and `docker compose --profile ml up -d`), **Ray Data** preprocesses and shards verified telemetry (`telemetry.verified_feature_window`), **Ray Tune** optimizes learning rate and width, **Ray Train** trains calibrated Keras 3 outage forecasters (registering into `SHADOW`), and **Ray Serve** serves live non-authoritative `SHADOW` inference behind `/v1/models/shadow-predict`.
+- **Optional Toggle-Gated Keras 3 + Ray Anomaly Pipeline (`services/ml-trainer` + `MlTrainingOrchestrationService`):** A separate Python `3.12` build (`keras>=3.15.1` + `ray[data,train,tune,serve]>=2.60.0`) disabled by default (`UACRF_ML_TRAINING_ENABLED=false` + per-tenant toggle). When enabled via `/models` (and `docker compose --profile ml-training up -d`), **Ray Data** preprocesses and shards verified telemetry (`telemetry.verified_feature_window`), **Ray Tune** optimizes learning rate and width, **Ray Train** trains calibrated Keras 3 outage forecasters (registering into `SHADOW`), and **Ray Serve** serves live non-authoritative `SHADOW` inference behind `/v1/models/shadow-predict`.
 - **Quantitative Resilience Shadow Engine (`QuantitativeShadowEngine`):** Computes step transition predictions `r(t+1)`, survival metric `S(t)`, and Resilience Capability Index `RCI(t)` alongside CSV benchmark exports (`/v1/quantitative/benchmarks*`). Because it runs strictly in **shadow mode (`ADR-002`)**, predictive math informs trends without ever overriding deterministic `S05` core stoplights.
 
 ---
@@ -119,7 +119,7 @@ docker compose --profile uacrf ps
    - Neo4j Browser (`http://localhost:7474`) with `58`-label ontology constraints applied
    - Keycloak Admin (`http://localhost:8180`) with `uacrf-realm.json`
    - OPA Policies (`http://localhost:8181`) serving [`policies/baseline.rego`](../../policies/baseline.rego)
-   - Temporal UI (`http://localhost:8233`) showing durable recovery workflow history
+   - Recovery Execution Ledger (`http://localhost:8081/recover`) backed by Temporal gRPC (`localhost:7233`)
 
 ---
 
