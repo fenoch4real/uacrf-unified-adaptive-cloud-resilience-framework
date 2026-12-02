@@ -35,47 +35,6 @@ UACRF enforces one simple architectural golden rule: **Advice Is Never Authority
 
 ![UACRF Closed-Loop Operating Model & Critical Sector Map](docs/assets/uacrf-operating-landscape.svg)
 
-```mermaid
-%%{init: {'theme': 'base', 'themeVariables': {'background': '#ffffff', 'fontFamily': '"SF Pro Text", -apple-system, BlinkMacSystemFont, "Inter", "Segoe UI", Roboto, sans-serif', 'fontSize': '13px', 'primaryColor': '#ffffff', 'primaryTextColor': '#0f172a', 'primaryBorderColor': '#cbd5e1', 'lineColor': '#64748b', 'secondaryColor': '#eff6ff', 'secondaryBorderColor': '#2563eb', 'tertiaryColor': '#f8fafc', 'tertiaryBorderColor': '#cbd5e1', 'clusterBkg': '#f8fafc', 'clusterBorder': '#cbd5e1', 'edgeLabelBackground': '#ffffff', 'actorBkg': '#ffffff', 'actorBorder': '#059669', 'actorTextColor': '#0f172a', 'activationBkgColor': '#ecfdf5', 'activationBorderColor': '#059669', 'signalColor': '#334155', 'signalTextColor': '#0f172a', 'noteBkgColor': '#fffbeb', 'noteBorderColor': '#d97706', 'noteTextColor': '#78350f', 'labelBoxBkgColor': '#eff6ff', 'labelBoxBorderColor': '#bfdbfe', 'labelTextColor': '#1e3a8a', 'loopTextColor': '#065f46', 'classText': '#0f172a'}, 'flowchart': {'curve': 'basis', 'nodeSpacing': 40, 'rankSpacing': 48, 'padding': 16, 'htmlLabels': true}, 'sequence': {'mirrorActors': false, 'actorMargin': 44, 'messageMargin': 32, 'boxMargin': 10, 'noteMargin': 12}}}%%
-flowchart TB
-    Trigger["External Threats & Operational Changes\n(outages · config drift · AI degradation · security alerts)"]
-    Trigger -->|"Continuous signals (PII/PHI scrubbed)"| Observe
-
-    subgraph Boundary["UACRF Framework Boundary (Out-of-Band Control Plane)"]
-        direction TB
-        Observe["1. Continuous Observability\nRead-only AWS/GCP/Azure/OCI/K8s + OTel (S03/S04)"]
-        Intelligence["2. Resilience Intelligence & Assessment\n9-Domain Path Proof & Readiness Graph (S06/S07)"]
-        Decision["3. Adaptive Decision-Making\nSLOs + Sandboxed AI Advisory Dissent (S05/S09/P7)"]
-        Gate["4. Policy & Human-Approval Gate\nOPA Rego Fail-Closed + Dual-Person Tokens (S10/P2/P3)"]
-        Orch["5. Resilience Orchestration\nDurable Temporal Sagas + 8-Layer Auto-Undo (S11/P6)"]
-        Layers["Operational System Layers\nApp & AI Lifecycle | Platform & K8s | Cloud Infrastructure"]
-        Outcomes["Resilience & Service Outcomes\nVerified Continuity + WORM Digests + OSCAL (S04/S14)"]
-
-        Observe --> Intelligence --> Decision --> Gate --> Orch --> Layers --> Outcomes
-
-        Learn["Learning & Adaptation\nClosed-loop runbook, threshold\n& drill proposals (S08/S12/ML)"]
-        Gov["Governance & Compliance\nLevels 0-4 Autonomy Ceilings\n& 13-Framework Crosswalk (S02/S14)"]
-
-        Outcomes -->|"Operational evidence"| Learn
-        Learn -.->|"Dual-approved changes"| Observe
-        Learn -.->|"Calibrated thresholds"| Decision
-        Outcomes -->|"Control & audit trail"| Gov
-        Gov -.->|"Policy & approval bounds"| Gate
-        Gov -.->|"Sector tolerances"| Decision
-    end
-
-    Outcomes -->|"Sustained critical service delivery"| Sectors["Protected Critical Digital Services\nFinancial Services · Healthcare · Government · Telecom · Energy & Industrial"]
-
-    classDef triggerStyle fill:#fffbeb,stroke:#d97706,color:#78350f,stroke-width:1.5px;
-    classDef coreStyle fill:#ecfdf5,stroke:#059669,color:#064e3b,stroke-width:1.5px;
-    classDef advisoryStyle fill:#eff6ff,stroke:#2563eb,color:#1e3a8a,stroke-width:1.5px;
-    classDef layerStyle fill:#f8fafc,stroke:#475569,color:#0f172a,stroke-width:1.5px;
-    class Trigger triggerStyle;
-    class Observe,Intelligence,Gate,Orch,Outcomes,Gov coreStyle;
-    class Decision,Learn advisoryStyle;
-    class Layers,Sectors layerStyle;
-```
-
 ---
 
 ## Documentation Hub

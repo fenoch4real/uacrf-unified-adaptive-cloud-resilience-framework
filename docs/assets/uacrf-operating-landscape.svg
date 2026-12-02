@@ -37,6 +37,8 @@
     <text x="168" y="45" font-family="-apple-system, BlinkMacSystemFont, 'SF Pro Text', Inter, 'Segoe UI', Roboto, sans-serif" font-size="11.5" fill="#78350f">Regional cloud outages · Kubernetes faults · Configuration drift · Security alerts · AI drift</text>
   </g>
   <line x1="362" y1="150" x2="362" y2="192" stroke="#d97706" stroke-width="1.8" marker-end="url(#arrowSlate)"/>
+  <rect x="372" y="152" width="212" height="18" rx="9" fill="#ffffff" stroke="#fde68a" stroke-width="1"/>
+  <text x="478" y="164.5" text-anchor="middle" font-family="-apple-system, BlinkMacSystemFont, 'SF Pro Text', Inter, 'Segoe UI', Roboto, sans-serif" font-size="10" font-weight="600" fill="#92400e">Continuous signals (PII/PHI scrubbed)</text>
 
   <!-- Control Boundary Container -->
   <rect x="34" y="172" width="1052" height="446" rx="16" fill="#f8fafc" fill-opacity="0.82" stroke="#cbd5e1" stroke-width="1.3" stroke-dasharray="6 4"/>
@@ -89,26 +91,29 @@
     <rect width="350" height="96" rx="14" fill="#ffffff" stroke="#059669" stroke-width="1.5"/>
     <rect x="16" y="14" width="150" height="22" rx="11" fill="#ecfdf5" stroke="#a7f3d0" stroke-width="1"/>
     <text x="91" y="29" text-anchor="middle" font-family="-apple-system, BlinkMacSystemFont, 'SF Pro Text', Inter, 'Segoe UI', Roboto, sans-serif" font-size="10" font-weight="700" fill="#047857">OUTCOMES &amp; PROOF (S04/S14)</text>
-    <text x="16" y="54" font-family="'SF Pro Display', -apple-system, BlinkMacSystemFont, Inter, sans-serif" font-size="14" font-weight="700" fill="#0f172a">Verified Continuity &amp; Sealed Proof</text>
-    <text x="16" y="73" font-family="-apple-system, BlinkMacSystemFont, 'SF Pro Text', Inter, 'Segoe UI', Roboto, sans-serif" font-size="11.5" fill="#475569">WORM Object Lock digests · P1 JWS envelopes · OSCAL 1.1.2</text>
+    <text x="334" y="29" text-anchor="end" font-family="-apple-system, BlinkMacSystemFont, 'SF Pro Text', Inter, 'Segoe UI', Roboto, sans-serif" font-size="9.5" font-weight="600" fill="#059669">← From Stage 05</text>
+    <text x="16" y="54" font-family="'SF Pro Display', -apple-system, BlinkMacSystemFont, Inter, sans-serif" font-size="14" font-weight="700" fill="#0f172a">Operational Evidence &amp; Sealed Proof</text>
+    <text x="16" y="73" font-family="-apple-system, BlinkMacSystemFont, 'SF Pro Text', Inter, 'Segoe UI', Roboto, sans-serif" font-size="11" fill="#475569">Control &amp; audit trail · WORM digests · P1 JWS · OSCAL 1.1.2</text>
   </g>
 
   <g transform="translate(716, 314)" filter="url(#cardShadow)">
     <rect width="350" height="114" rx="14" fill="#ffffff" stroke="#2563eb" stroke-width="1.5"/>
     <rect x="16" y="14" width="166" height="22" rx="11" fill="#eff6ff" stroke="#bfdbfe" stroke-width="1"/>
     <text x="99" y="29" text-anchor="middle" font-family="-apple-system, BlinkMacSystemFont, 'SF Pro Text', Inter, 'Segoe UI', Roboto, sans-serif" font-size="10" font-weight="700" fill="#1d4ed8">LEARN -&gt; ADAPT (S08/S12/ML)</text>
+    <text x="334" y="29" text-anchor="end" font-family="-apple-system, BlinkMacSystemFont, 'SF Pro Text', Inter, 'Segoe UI', Roboto, sans-serif" font-size="9.5" font-weight="600" fill="#2563eb">← Dashed feed to Stage 03</text>
     <text x="16" y="54" font-family="'SF Pro Display', -apple-system, BlinkMacSystemFont, Inter, sans-serif" font-size="14" font-weight="700" fill="#0f172a">Closed-Loop Learning &amp; Adaptation</text>
-    <text x="16" y="73" font-family="-apple-system, BlinkMacSystemFont, 'SF Pro Text', Inter, 'Segoe UI', Roboto, sans-serif" font-size="11.5" fill="#475569">Dual-approved runbook, threshold &amp; drill proposals</text>
-    <text x="16" y="92" font-family="-apple-system, BlinkMacSystemFont, 'SF Pro Text', Inter, 'Segoe UI', Roboto, sans-serif" font-size="11.5" fill="#475569">Toggle-gated Keras 3 + Ray (Parquet/SQL) shadow forecasts</text>
+    <text x="16" y="73" font-family="-apple-system, BlinkMacSystemFont, 'SF Pro Text', Inter, 'Segoe UI', Roboto, sans-serif" font-size="11.2" fill="#475569">Dual-approved changes · Calibrated thresholds &amp; drills</text>
+    <text x="16" y="92" font-family="-apple-system, BlinkMacSystemFont, 'SF Pro Text', Inter, 'Segoe UI', Roboto, sans-serif" font-size="11.2" fill="#475569">Toggle-gated Keras 3 + Ray (Parquet/SQL) shadow forecasts</text>
   </g>
 
   <g transform="translate(716, 450)" filter="url(#cardShadow)">
     <rect width="350" height="114" rx="14" fill="#ffffff" stroke="#059669" stroke-width="1.5"/>
     <rect x="16" y="14" width="186" height="22" rx="11" fill="#ecfdf5" stroke="#a7f3d0" stroke-width="1"/>
     <text x="109" y="29" text-anchor="middle" font-family="-apple-system, BlinkMacSystemFont, 'SF Pro Text', Inter, 'Segoe UI', Roboto, sans-serif" font-size="10" font-weight="700" fill="#047857">GOVERNANCE &amp; COMPLIANCE (S02/S14)</text>
-    <text x="16" y="54" font-family="'SF Pro Display', -apple-system, BlinkMacSystemFont, Inter, sans-serif" font-size="14" font-weight="700" fill="#0f172a">Sector Profiles &amp; 13 Crosswalks</text>
-    <text x="16" y="73" font-family="-apple-system, BlinkMacSystemFont, 'SF Pro Text', Inter, 'Segoe UI', Roboto, sans-serif" font-size="11.5" fill="#475569">Levels 0-4 governed autonomy ceilings &amp; blast-radius caps</text>
-    <text x="16" y="92" font-family="-apple-system, BlinkMacSystemFont, 'SF Pro Text', Inter, 'Segoe UI', Roboto, sans-serif" font-size="11.5" fill="#475569">Keycloak OIDC PKCE + EDGE01 JWT + strict fail-closed OPA</text>
+    <text x="334" y="29" text-anchor="end" font-family="-apple-system, BlinkMacSystemFont, 'SF Pro Text', Inter, 'Segoe UI', Roboto, sans-serif" font-size="9.5" font-weight="600" fill="#059669">← Dashed bounds to Stage 04</text>
+    <text x="16" y="54" font-family="'SF Pro Display', -apple-system, BlinkMacSystemFont, Inter, sans-serif" font-size="14" font-weight="700" fill="#0f172a">Policy Bounds &amp; Sector Tolerances</text>
+    <text x="16" y="73" font-family="-apple-system, BlinkMacSystemFont, 'SF Pro Text', Inter, 'Segoe UI', Roboto, sans-serif" font-size="11.2" fill="#475569">13 crosswalks · Levels 0-4 autonomy ceilings &amp; blast caps</text>
+    <text x="16" y="92" font-family="-apple-system, BlinkMacSystemFont, 'SF Pro Text', Inter, 'Segoe UI', Roboto, sans-serif" font-size="11.2" fill="#475569">Keycloak OIDC PKCE + EDGE01 JWT + strict fail-closed OPA</text>
   </g>
 
   <!-- Connectors between Stages and Right Cards -->
