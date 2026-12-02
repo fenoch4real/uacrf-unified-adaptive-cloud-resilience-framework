@@ -1,0 +1,25 @@
+[build-system]
+requires = ["setuptools>=68.0", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "uacrf-chaos-sandbox"
+version = "1.0.0"
+description = "Chaos Toolkit + Toxiproxy multi-cloud resilience simulation sandbox for UACRF"
+requires-python = ">=3.11,<3.14"
+dependencies = [
+    "chaostoolkit>=1.19.0",
+    "fastapi>=0.115.0",
+    "uvicorn[standard]>=0.32.0",
+    "httpx>=0.28.0",
+    "pydantic>=2.9.0",
+]
+
+[project.optional-dependencies]
+dev = [
+    "pytest>=8.3.0",
+]
+
+[tool.pytest.ini_options]
+pythonpath = ["."]
+testpaths = ["tests"]

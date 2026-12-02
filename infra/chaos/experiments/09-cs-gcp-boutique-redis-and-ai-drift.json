@@ -1,0 +1,123 @@
+{
+  "version": "1.0.0",
+  "title": "Case Study 2 (GCP Online Boutique): Redis latency spike, AI recommender drift & shadow demotion",
+  "description": "Exercises GoogleCloudPlatform/microservices-demo topology under Redis cart saturation and Vertex AI drift.",
+  "tags": [
+    "uacrf",
+    "case-study",
+    "gcp-boutique"
+  ],
+  "steady-state-hypothesis": {
+    "title": "UACRF sandbox baseline is healthy and NORMAL",
+    "probes": [
+      {
+        "type": "probe",
+        "name": "sandbox-up",
+        "tolerance": true,
+        "provider": {
+          "type": "python",
+          "module": "uacrf_chaos.probes",
+          "func": "probe_sandbox_health",
+          "arguments": {
+            "expected_status": "UP"
+          }
+        }
+      },
+      {
+        "type": "probe",
+        "name": "s05-normal-state",
+        "tolerance": true,
+        "provider": {
+          "type": "python",
+          "module": "uacrf_chaos.probes",
+          "func": "probe_objectives_risk_state",
+          "arguments": {
+            "expected_risk_state": "NORMAL"
+          }
+        }
+      }
+    ]
+  },
+  "method": [
+    {
+      "type": "action",
+      "name": "select-gcp-boutique",
+      "provider": {
+        "type": "python",
+        "module": "uacrf_chaos.actions",
+        "func": "select_case_study",
+        "arguments": {
+          "case_study": "gcp-boutique"
+        }
+      }
+    },
+    {
+      "type": "action",
+      "name": "inject-redis-latency-and-ai-drift",
+      "provider": {
+        "type": "python",
+        "module": "uacrf_chaos.actions",
+        "func": "set_sandbox_faults",
+        "arguments": {
+          "updates": {
+            "redis_latency_ms": 650,
+            "ai_drift_score": 0.29
+          }
+        }
+      }
+    },
+    {
+      "type": "probe",
+      "name": "verify-checkout-degraded",
+      "provider": {
+        "type": "python",
+        "module": "uacrf_chaos.probes",
+        "func": "probe_checkout_degraded"
+      }
+    },
+    {
+      "type": "probe",
+      "name": "verify-s05-elevated",
+      "provider": {
+        "type": "python",
+        "module": "uacrf_chaos.probes",
+        "func": "probe_objectives_risk_state",
+        "arguments": {
+          "expected_risk_state": "ELEVATED"
+        }
+      }
+    },
+    {
+      "type": "probe",
+      "name": "verify-ai-firewall-and-shadow-demotion",
+      "provider": {
+        "type": "python",
+        "module": "uacrf_chaos.probes",
+        "func": "probe_prompt_injection_blocked_and_model_demoted",
+        "arguments": {
+          "drift_score": 0.29
+        }
+      }
+    },
+    {
+      "type": "action",
+      "name": "restore-steady-state",
+      "provider": {
+        "type": "python",
+        "module": "uacrf_chaos.actions",
+        "func": "reset_sandbox"
+      }
+    }
+  ],
+  "rollbacks": [
+    {
+      "type": "action",
+      "name": "reset-sandbox-faults",
+      "provider": {
+        "type": "python",
+        "module": "uacrf_chaos.actions",
+        "func": "reset_sandbox"
+      }
+    }
+  ]
+}

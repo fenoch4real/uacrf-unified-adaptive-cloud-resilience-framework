@@ -1,0 +1,115 @@
+{
+  "version": "1.0.0",
+  "title": "F01 / NFR-DAT-001: Telemetry blackout forces fail-closed UNKNOWN and blocks PREAUTHORIZED recovery",
+  "description": "Induces telemetry blackout and verifies S05 outputs UNKNOWN and S10 refuses PREAUTHORIZED auto-approval.",
+  "tags": [
+    "uacrf",
+    "northstar",
+    "f01",
+    "fail-closed"
+  ],
+  "steady-state-hypothesis": {
+    "title": "UACRF sandbox baseline is healthy and NORMAL",
+    "probes": [
+      {
+        "type": "probe",
+        "name": "sandbox-up",
+        "tolerance": true,
+        "provider": {
+          "type": "python",
+          "module": "uacrf_chaos.probes",
+          "func": "probe_sandbox_health",
+          "arguments": {
+            "expected_status": "UP"
+          }
+        }
+      },
+      {
+        "type": "probe",
+        "name": "s05-normal-state",
+        "tolerance": true,
+        "provider": {
+          "type": "python",
+          "module": "uacrf_chaos.probes",
+          "func": "probe_objectives_risk_state",
+          "arguments": {
+            "expected_risk_state": "NORMAL"
+          }
+        }
+      }
+    ]
+  },
+  "method": [
+    {
+      "type": "action",
+      "name": "select-northstar",
+      "provider": {
+        "type": "python",
+        "module": "uacrf_chaos.actions",
+        "func": "select_case_study",
+        "arguments": {
+          "case_study": "northstar"
+        }
+      }
+    },
+    {
+      "type": "action",
+      "name": "inject-telemetry-blackout",
+      "provider": {
+        "type": "python",
+        "module": "uacrf_chaos.actions",
+        "func": "set_sandbox_faults",
+        "arguments": {
+          "updates": {
+            "telemetry_blackout": true
+          }
+        }
+      }
+    },
+    {
+      "type": "probe",
+      "name": "verify-s05-unknown",
+      "provider": {
+        "type": "python",
+        "module": "uacrf_chaos.probes",
+        "func": "probe_objectives_risk_state",
+        "arguments": {
+          "expected_risk_state": "UNKNOWN"
+        }
+      }
+    },
+    {
+      "type": "probe",
+      "name": "verify-s10-downgrades-to-recommend",
+      "provider": {
+        "type": "python",
+        "module": "uacrf_chaos.probes",
+        "func": "probe_opa_policy_outcome",
+        "arguments": {
+          "expected_outcome": "RECOMMEND",
+          "environment_kind": "nonproduction"
+        }
+      }
+    },
+    {
+      "type": "action",
+      "name": "restore-steady-state",
+      "provider": {
+        "type": "python",
+        "module": "uacrf_chaos.actions",
+        "func": "reset_sandbox"
+      }
+    }
+  ],
+  "rollbacks": [
+    {
+      "type": "action",
+      "name": "reset-sandbox-faults",
+      "provider": {
+        "type": "python",
+        "module": "uacrf_chaos.actions",
+        "func": "reset_sandbox"
+      }
+    }
+  ]
+}

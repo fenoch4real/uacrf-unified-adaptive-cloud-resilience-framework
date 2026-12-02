@@ -1,0 +1,120 @@
+{
+  "version": "1.0.0",
+  "title": "Case Study 3 (Azure AKS Store Demo): Cosmos 429 RU throttle, Service Bus stall & P2 graph widening",
+  "description": "Exercises Azure-Samples/aks-store-demo topology under Cosmos DB throttling and mid-approval graph widening.",
+  "tags": [
+    "uacrf",
+    "case-study",
+    "azure-store"
+  ],
+  "steady-state-hypothesis": {
+    "title": "UACRF sandbox baseline is healthy and NORMAL",
+    "probes": [
+      {
+        "type": "probe",
+        "name": "sandbox-up",
+        "tolerance": true,
+        "provider": {
+          "type": "python",
+          "module": "uacrf_chaos.probes",
+          "func": "probe_sandbox_health",
+          "arguments": {
+            "expected_status": "UP"
+          }
+        }
+      },
+      {
+        "type": "probe",
+        "name": "s05-normal-state",
+        "tolerance": true,
+        "provider": {
+          "type": "python",
+          "module": "uacrf_chaos.probes",
+          "func": "probe_objectives_risk_state",
+          "arguments": {
+            "expected_risk_state": "NORMAL"
+          }
+        }
+      }
+    ]
+  },
+  "method": [
+    {
+      "type": "action",
+      "name": "select-azure-store",
+      "provider": {
+        "type": "python",
+        "module": "uacrf_chaos.actions",
+        "func": "select_case_study",
+        "arguments": {
+          "case_study": "azure-store"
+        }
+      }
+    },
+    {
+      "type": "action",
+      "name": "inject-cosmos-429-and-graph-widening",
+      "provider": {
+        "type": "python",
+        "module": "uacrf_chaos.actions",
+        "func": "set_sandbox_faults",
+        "arguments": {
+          "updates": {
+            "cosmos_429_throttle": true,
+            "graph_widened": true
+          }
+        }
+      }
+    },
+    {
+      "type": "probe",
+      "name": "verify-checkout-degraded",
+      "provider": {
+        "type": "python",
+        "module": "uacrf_chaos.probes",
+        "func": "probe_checkout_degraded"
+      }
+    },
+    {
+      "type": "probe",
+      "name": "verify-s05-critical",
+      "provider": {
+        "type": "python",
+        "module": "uacrf_chaos.probes",
+        "func": "probe_objectives_risk_state",
+        "arguments": {
+          "expected_risk_state": "CRITICAL"
+        }
+      }
+    },
+    {
+      "type": "probe",
+      "name": "verify-p2-invalidates-auth",
+      "provider": {
+        "type": "python",
+        "module": "uacrf_chaos.probes",
+        "func": "probe_p2_widening_blocks_authorization"
+      }
+    },
+    {
+      "type": "action",
+      "name": "restore-steady-state",
+      "provider": {
+        "type": "python",
+        "module": "uacrf_chaos.actions",
+        "func": "reset_sandbox"
+      }
+    }
+  ],
+  "rollbacks": [
+    {
+      "type": "action",
+      "name": "reset-sandbox-faults",
+      "provider": {
+        "type": "python",
+        "module": "uacrf_chaos.actions",
+        "func": "reset_sandbox"
+      }
+    }
+  ]
+}

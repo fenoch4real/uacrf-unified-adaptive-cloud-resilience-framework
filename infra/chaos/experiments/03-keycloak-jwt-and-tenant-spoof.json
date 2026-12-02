@@ -1,0 +1,74 @@
+{
+  "version": "1.0.0",
+  "title": "NFR-SEC-001 / FR-UI-005: Keycloak JWT, cross-tenant claim block, and dev actor spoof lock",
+  "description": "Verifies EDGE01 blocks unauthenticated and cross-tenant requests and UX01 blocks /context/actor spoofing when OIDC is enforced.",
+  "tags": [
+    "uacrf",
+    "northstar",
+    "keycloak",
+    "oidc",
+    "jwt"
+  ],
+  "steady-state-hypothesis": {
+    "title": "UACRF sandbox baseline is healthy and NORMAL",
+    "probes": [
+      {
+        "type": "probe",
+        "name": "sandbox-up",
+        "tolerance": true,
+        "provider": {
+          "type": "python",
+          "module": "uacrf_chaos.probes",
+          "func": "probe_sandbox_health",
+          "arguments": {
+            "expected_status": "UP"
+          }
+        }
+      },
+      {
+        "type": "probe",
+        "name": "s05-normal-state",
+        "tolerance": true,
+        "provider": {
+          "type": "python",
+          "module": "uacrf_chaos.probes",
+          "func": "probe_objectives_risk_state",
+          "arguments": {
+            "expected_risk_state": "NORMAL"
+          }
+        }
+      }
+    ]
+  },
+  "method": [
+    {
+      "type": "probe",
+      "name": "verify-jwt-and-oidc-guards",
+      "provider": {
+        "type": "python",
+        "module": "uacrf_chaos.probes",
+        "func": "probe_jwt_and_tenant_enforcement"
+      }
+    },
+    {
+      "type": "action",
+      "name": "restore-steady-state",
+      "provider": {
+        "type": "python",
+        "module": "uacrf_chaos.actions",
+        "func": "reset_sandbox"
+      }
+    }
+  ],
+  "rollbacks": [
+    {
+      "type": "action",
+      "name": "reset-sandbox-faults",
+      "provider": {
+        "type": "python",
+        "module": "uacrf_chaos.actions",
+        "func": "reset_sandbox"
+      }
+    }
+  ]
+}

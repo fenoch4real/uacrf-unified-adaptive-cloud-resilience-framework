@@ -1,0 +1,97 @@
+{
+  "version": "1.0.0",
+  "title": "Patent 6: Post-recovery synthetic journey probe failure triggers automatic compensation",
+  "description": "Injects synthetic /checkout probe failure during S11 validation and verifies Temporal auto-compensation (COMPENSATED).",
+  "tags": [
+    "uacrf",
+    "northstar",
+    "p6",
+    "s11",
+    "auto-undo"
+  ],
+  "steady-state-hypothesis": {
+    "title": "UACRF sandbox baseline is healthy and NORMAL",
+    "probes": [
+      {
+        "type": "probe",
+        "name": "sandbox-up",
+        "tolerance": true,
+        "provider": {
+          "type": "python",
+          "module": "uacrf_chaos.probes",
+          "func": "probe_sandbox_health",
+          "arguments": {
+            "expected_status": "UP"
+          }
+        }
+      },
+      {
+        "type": "probe",
+        "name": "s05-normal-state",
+        "tolerance": true,
+        "provider": {
+          "type": "python",
+          "module": "uacrf_chaos.probes",
+          "func": "probe_objectives_risk_state",
+          "arguments": {
+            "expected_risk_state": "NORMAL"
+          }
+        }
+      }
+    ]
+  },
+  "method": [
+    {
+      "type": "action",
+      "name": "break-post-recovery-journey-probe",
+      "provider": {
+        "type": "python",
+        "module": "uacrf_chaos.actions",
+        "func": "set_sandbox_faults",
+        "arguments": {
+          "updates": {
+            "probe_failure_after_recovery": true
+          }
+        }
+      }
+    },
+    {
+      "type": "probe",
+      "name": "verify-checkout-degraded",
+      "provider": {
+        "type": "python",
+        "module": "uacrf_chaos.probes",
+        "func": "probe_checkout_degraded"
+      }
+    },
+    {
+      "type": "probe",
+      "name": "verify-s11-auto-compensated",
+      "provider": {
+        "type": "python",
+        "module": "uacrf_chaos.probes",
+        "func": "probe_s11_recovery_auto_compensated"
+      }
+    },
+    {
+      "type": "action",
+      "name": "restore-steady-state",
+      "provider": {
+        "type": "python",
+        "module": "uacrf_chaos.actions",
+        "func": "reset_sandbox"
+      }
+    }
+  ],
+  "rollbacks": [
+    {
+      "type": "action",
+      "name": "reset-sandbox-faults",
+      "provider": {
+        "type": "python",
+        "module": "uacrf_chaos.actions",
+        "func": "reset_sandbox"
+      }
+    }
+  ]
+}

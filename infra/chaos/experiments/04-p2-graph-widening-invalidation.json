@@ -1,0 +1,87 @@
+{
+  "version": "1.0.0",
+  "title": "Patent 2: Mid-approval blast-radius widening invalidates recovery authorization",
+  "description": "Simulates a dependency graph fan-out expansion between approval and authorization issuance and verifies 409 rejection.",
+  "tags": [
+    "uacrf",
+    "northstar",
+    "p2",
+    "neo4j"
+  ],
+  "steady-state-hypothesis": {
+    "title": "UACRF sandbox baseline is healthy and NORMAL",
+    "probes": [
+      {
+        "type": "probe",
+        "name": "sandbox-up",
+        "tolerance": true,
+        "provider": {
+          "type": "python",
+          "module": "uacrf_chaos.probes",
+          "func": "probe_sandbox_health",
+          "arguments": {
+            "expected_status": "UP"
+          }
+        }
+      },
+      {
+        "type": "probe",
+        "name": "s05-normal-state",
+        "tolerance": true,
+        "provider": {
+          "type": "python",
+          "module": "uacrf_chaos.probes",
+          "func": "probe_objectives_risk_state",
+          "arguments": {
+            "expected_risk_state": "NORMAL"
+          }
+        }
+      }
+    ]
+  },
+  "method": [
+    {
+      "type": "action",
+      "name": "widen-graph-topology",
+      "provider": {
+        "type": "python",
+        "module": "uacrf_chaos.actions",
+        "func": "set_sandbox_faults",
+        "arguments": {
+          "updates": {
+            "graph_widened": true
+          }
+        }
+      }
+    },
+    {
+      "type": "probe",
+      "name": "verify-p2-invalidates-auth",
+      "provider": {
+        "type": "python",
+        "module": "uacrf_chaos.probes",
+        "func": "probe_p2_widening_blocks_authorization"
+      }
+    },
+    {
+      "type": "action",
+      "name": "restore-steady-state",
+      "provider": {
+        "type": "python",
+        "module": "uacrf_chaos.actions",
+        "func": "reset_sandbox"
+      }
+    }
+  ],
+  "rollbacks": [
+    {
+      "type": "action",
+      "name": "reset-sandbox-faults",
+      "provider": {
+        "type": "python",
+        "module": "uacrf_chaos.actions",
+        "func": "reset_sandbox"
+      }
+    }
+  ]
+}

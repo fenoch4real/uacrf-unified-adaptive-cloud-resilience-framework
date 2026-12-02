@@ -1,0 +1,27 @@
+services:
+  toxiproxy:
+    image: ghcr.io/shopify/toxiproxy:2.11.0
+    container_name: uacrf-toxiproxy
+    ports:
+      - "8474:8474"
+      - "18490:18490"
+
+  chaos-target:
+    image: python:3.12-slim
+    container_name: uacrf-chaos-target
+    working_dir: /chaos
+    volumes:
+      - ./:/chaos
+    command: >
+      /bin/sh -c "
+      pip install --no-cache-dir -r requirements.txt &&
+      uvicorn uacrf_chaos.target_server:app --host 0.0.0.0 --port 8490
+      "
+    ports:
+      - "8490:8490"
+    environment:
+      UACRF_CHAOS_SANDBOX_URL: http://127.0.0.1:8490
+      UACRF_TOXIPROXY_URL: http://toxiproxy:8474
+      UACRF_CHAOS_ALLOWED_HOSTS: 127.0.0.1,localhost,toxiproxy,chaos-target,edge-gateway,policy-service
+    depends_on:
+      - toxiproxy
