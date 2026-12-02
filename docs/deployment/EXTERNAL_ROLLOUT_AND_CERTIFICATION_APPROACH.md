@@ -143,7 +143,7 @@ By default, ML training is **disabled** in both `services/ml-trainer` and `knowl
 ### 3.1 Build, Sign & Deploy via Helm (`infra/helm/uacrf/`)
 1. **Verify SSDF Supply-Chain Pipeline (`.github/workflows/ci.yml`):** Push or release on `main` to execute Gitleaks secret scanning, Trivy filesystem/IaC scans, CodeQL Java SAST, `mvn -B verify`, CycloneDX SBOM generation (`target/bom.*`), Cosign artifact signing readiness, `collect-soc2-evidence.sh`, and Playwright WCAG 2.2 AA verification.
 2. **Provision Runtime Dependencies in Target Private VPC/VCN:**
-   - PostgreSQL 17 Multi-AZ (with WAL archiving + `FORCE ROW LEVEL SECURITY` migrations across all 12 service databases)
+   - PostgreSQL 17 Multi-AZ (with WAL archiving, `FORCE ROW LEVEL SECURITY` migrations across all 12 service databases, and **`max_connections >= 300–500`** or bounded `SPRING_DATASOURCE_HIKARI_MAXIMUM_POOL_SIZE` so `12` DB-backed services × `2+` HA replicas + Temporal/Keycloak never exhaust client slots; also verify `init-databases.sql` creates all 12+ logical databases including `uacrf_discovery` and `uacrf_graph`)
    - Neo4j 5.26 Enterprise Cluster
    - Kafka / Redpanda TLS cluster
    - Open Policy Agent (`policies/baseline.rego`, automatically deployed as a `127.0.0.1:8181` sidecar on `policy-service` when `opa.enabled=true` in `infra/helm/uacrf/values.yaml`, with `strictFailClosed=true` and optional remote signed bundle via `opa.bundleUrl`)
