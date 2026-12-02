@@ -113,8 +113,10 @@ python3.12 -m venv .venv
 .venv/bin/pytest -v tests
 ```
 
-### 6. Run Public Website & Training Guide (`uacrf-website/`, `:3000`)
+### 6. Run Public Website & Training Guide (`uacrf-website/`, Separate Private Repo)
+The commercial website and `/guide` portal live in an independent private repository (`fenoch4real/uacrf-unified-adaptive-cloud-resilience-framework-website`, excluded via `.gitignore`):
 ```bash
+git clone https://github.com/fenoch4real/uacrf-unified-adaptive-cloud-resilience-framework-website.git uacrf-website
 cd uacrf-website
 npm install
 npm run dev
