@@ -66,13 +66,10 @@ Authored by **Oluwafemi O. Fabiyi** and **Michael M. Yeboah**, the peer-reviewed
 docker compose up -d postgres neo4j neo4j-init redpanda minio minio-init keycloak opa temporal otel-collector
 ```
 
-### 2. Option B · Boot Live UACRF Control Plane + Interactive Chaos Workbench
-Starts the core infrastructure, compiles the Java `25` services via [`Dockerfile.service`](Dockerfile.service) (`eclipse-temurin:25-jre`), and boots UACRF end-to-end:
+### 2. Option B · Boot Live UACRF Control Plane + Interactive Chaos Workbench *(Local / Non-Prod Evaluation)*
+Starts the core infrastructure, compiles the Java `25` services via [`Dockerfile.service`](Dockerfile.service) (`eclipse-temurin:25-jre`), and boots all `14` UACRF microservices plus the interactive chaos workbench end-to-end *(production clusters deploy [`infra/helm/uacrf`](infra/helm/uacrf) with strict OIDC/mTLS and without `chaos-workbench`)*:
 ```bash
-# Core live loop (Gateway :8080, Operator Portal :8081, Interactive Chaos Workbench :8490):
-docker compose --profile uacrf up -d --build edge-gateway experience-ui chaos-workbench catalog-service
-
-# Or boot every microservice in the control plane alongside backing infrastructure:
+# Boot all 14 UACRF microservices + backing infra + Interactive Chaos Workbench (:8490):
 docker compose --profile uacrf up -d --build
 ```
 - **UACRF Edge Gateway:** `http://127.0.0.1:8080/actuator/health`

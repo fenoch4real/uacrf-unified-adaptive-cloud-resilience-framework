@@ -913,7 +913,7 @@ def _evaluate_live_gates() -> tuple[dict[str, Any], list[dict[str, str]]]:
             if existing_journeys.is_success:
                 j_names = {str(j.get("name", "")).lower() for j in (existing_journeys.json() or [])}
                 if journey_name.lower() not in j_names:
-                    client.post(
+                    jr = client.post(
                         f"{STATE.live_edge_url}/v1/customer-journeys",
                         headers={**headers, "Idempotency-Key": f"chaos-jrn-{cs.key}"},
                         json={
@@ -925,6 +925,27 @@ def _evaluate_live_gates() -> tuple[dict[str, Any], list[dict[str, str]]]:
                             "operatingWindow": "24x7",
                         },
                     )
+                    if jr.is_success:
+                        jid = jr.json().get("journeyId")
+                        if jid:
+                            for seq, s_name, s_cond in (
+                                (1, "Browse & Add to Cart", "HTTP 200 catalog & cart state saved"),
+                                (2, "Authorize Payment", "Payment gateway approved < 800ms"),
+                                (3, "Confirm Order", "Order persisted and confirmation event emitted"),
+                            ):
+                                client.post(
+                                    f"{STATE.live_edge_url}/v1/customer-journeys/{jid}/steps",
+                                    headers=headers,
+                                    json={
+                                        "tenantId": STATE.tenant_id,
+                                        "environmentId": STATE.environment_id,
+                                        "sequenceNum": seq,
+                                        "name": s_name,
+                                        "successCondition": s_cond,
+                                        "timeoutSeconds": 10,
+                                        "failureBehavior": "FAIL_CLOSED_AND_RETRY",
+                                    },
+                                )
         except Exception:
             pass
 

@@ -96,9 +96,10 @@ Then you can inspect:
 - Keycloak Admin (`http://localhost:8180`) with `uacrf-realm.json` imported
 - OPA Policies (`http://localhost:8181`) serving `./policies`
 
-### Lab Step 4 — Boot Live UACRF Control Plane & Chaos Workbench (`--profile uacrf`)
+### Lab Step 4 — Boot Full Live UACRF Control Plane & Chaos Workbench (`--profile uacrf`)
+*(For local/non-prod practice; production Helm deployments in `infra/helm/uacrf` do not include `chaos-workbench`.)*
 ```bash
-docker compose --profile uacrf up -d --build edge-gateway experience-ui chaos-workbench catalog-service
+docker compose --profile uacrf up -d --build
 ```
 Then open:
 - **Interactive Chaos Workbench (`Live UACRF` mode):** `http://127.0.0.1:8490/`

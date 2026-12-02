@@ -39,8 +39,8 @@ View generated results under `infra/chaos/artifacts/`:
 ## Running with Full UACRF Stack (`--profile uacrf`) or Toxiproxy
 
 ```bash
-# Recommended: boot UACRF Gateway (:8080), Operator Portal (:8081), and Chaos Workbench (:8490 in Live mode)
-docker compose --profile uacrf up -d --build edge-gateway experience-ui chaos-workbench catalog-service
+# Recommended (local / non-prod evaluation): boot all 14 UACRF services + Chaos Workbench (:8490 in Live mode)
+docker compose --profile uacrf up -d --build
 
 # Or run the isolated Toxiproxy + Python Target harness:
 docker compose -f infra/chaos/docker-compose.chaos.yml up -d

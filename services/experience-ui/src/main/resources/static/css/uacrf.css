@@ -48,6 +48,18 @@ code {
   padding-inline: 1rem;
 }
 
+.btn-sm.btn-primary,
+.btn-sm.btn-outline-primary {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.35rem;
+  white-space: nowrap;
+  padding: 0.3rem 0.78rem;
+  font-size: 0.78rem;
+  line-height: 1.25;
+}
+
 .btn-outline-primary {
   --bs-btn-color: var(--uacrf-accent);
   --bs-btn-border-color: #cbd5e1;

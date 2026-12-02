@@ -17,15 +17,15 @@
                 <div class="table-responsive" th:unless="${#lists.isEmpty(journeys)}">
                     <table class="table table-hover align-middle mb-0">
                         <thead class="table-light">
-                        <tr><th>Name</th><th>Outcome / Purpose</th><th>Window</th><th>Status</th><th></th></tr>
+                        <tr><th>Name</th><th>Outcome / Purpose</th><th class="text-nowrap">Window</th><th class="text-nowrap">Status</th><th class="text-end text-nowrap">Details</th></tr>
                         </thead>
                         <tbody>
                         <tr th:each="j : ${journeys}">
                             <td class="fw-semibold" th:text="${j['name']}"></td>
                             <td class="small text-secondary" th:text="${j['purpose']}"></td>
-                            <td class="small" th:text="${j['operatingWindow']}"></td>
-                            <td><span class="uacrf-pill uacrf-pill-success" th:text="${j['lifecycle']}">ACTIVE</span></td>
-                            <td class="text-end"><a th:href="@{/journeys/{id}(id=${j['journeyId']})}" class="btn btn-sm btn-primary">Steps &amp; Impact</a></td>
+                            <td class="small text-nowrap" th:text="${j['operatingWindow']}"></td>
+                            <td class="text-nowrap"><span class="uacrf-pill uacrf-pill-success" th:text="${j['lifecycle']}">ACTIVE</span></td>
+                            <td class="text-end text-nowrap"><a th:href="@{/journeys/{id}(id=${j['journeyId']})}" class="btn btn-sm btn-primary text-nowrap">Steps &amp; Impact</a></td>
                         </tr>
                         </tbody>
                     </table>
