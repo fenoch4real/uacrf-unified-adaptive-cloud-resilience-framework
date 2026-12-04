@@ -52,19 +52,19 @@
                         <h2 class="h5 fw-bold mb-0">Registered multi-cloud connectors</h2>
                         <span class="small text-secondary" th:text="${#lists.size(connections)} + ' configured'">0 configured</span>
                     </div>
-                    <div class="table-responsive">
-                        <table class="table table-hover align-middle mb-0">
+                    <div class="table-responsive" tabindex="0" role="region" aria-label="Registered multi-cloud connectors">
+                        <table class="table table-sm table-hover align-middle mb-0">
                             <thead class="table-light">
-                            <tr><th>Connection &amp; Scope</th><th>Provider</th><th>Regions</th><th>Status &amp; Source</th></tr>
+                            <tr><th>Connection &amp; Scope</th><th>Provider</th><th>Regions</th><th>Status</th><th>Source</th></tr>
                             </thead>
                             <tbody>
                             <tr th:if="${#lists.isEmpty(connections)}">
-                                <td colspan="4" class="text-secondary small">No connectors registered yet. Register a multi-cloud connector below or load SAMPLE_LOCAL.</td>
+                                <td colspan="5" class="text-secondary small">No connectors registered yet. Register a multi-cloud connector below or load a sample fixture.</td>
                             </tr>
                             <tr th:each="c : ${connections}" style="cursor: pointer;"
                                 th:attr="data-conn-name=${c['connectionName']},data-conn-provider=${c['provider']},data-conn-status=${c['status']},data-conn-scope=${c['externalAccountId'] ?: (c['compartmentOrScope'] ?: 'default')},data-conn-regions=${#strings.isEmpty(c['regions']) ? 'default' : c['regions']},data-conn-access=${c['accessLevel']},data-conn-note=${c['impactNote'] ?: 'Read-only telemetry collection active'}"
                                 onclick="selectConnectorRow(this)">
-                                <td style="max-width: 15rem;">
+                                <td class="py-2" style="max-width: 11.5rem;">
                                     <div class="fw-semibold small" th:text="${c['connectionName']}"></div>
                                     <div class="small text-secondary font-monospace text-truncate"
                                          th:title="${c['externalAccountId'] ?: (c['compartmentOrScope'] ?: 'default')}"
@@ -92,19 +92,20 @@
                                         <span th:text="${c['provider']}"></span>
                                     </span>
                                 </td>
-                                <td class="small font-monospace text-truncate" style="max-width: 9rem;"
+                                <td class="small font-monospace text-truncate py-2" style="max-width: 6.5rem;"
                                     th:title="${#strings.isEmpty(c['regions']) ? 'default' : c['regions']}"
                                     th:text="${#strings.isEmpty(c['regions']) ? 'default' : c['regions']}"></td>
-                                <td>
-                                    <div class="d-flex flex-column align-items-start gap-1">
-                                        <span class="uacrf-pill"
-                                              th:classappend="${c['status'] == 'CONNECTED'} ? 'uacrf-pill-success' : (${c['status'] == 'ATTENTION_NEEDED'} ? 'uacrf-pill-warning' : 'uacrf-pill-danger')">
-                                            <span class="uacrf-dot"
-                                                  th:classappend="${c['status'] == 'CONNECTED'} ? 'uacrf-dot-success' : (${c['status'] == 'ATTENTION_NEEDED'} ? 'uacrf-dot-warning' : 'uacrf-dot-danger')"></span>
-                                            <span th:text="${c['status']}"></span>
-                                        </span>
-                                        <span class="badge text-bg-light border font-monospace" th:text="${c['telemetrySource']}"></span>
-                                    </div>
+                                <td class="text-nowrap">
+                                    <span class="uacrf-pill"
+                                          th:classappend="${c['status'] == 'CONNECTED'} ? 'uacrf-pill-success' : (${c['status'] == 'ATTENTION_NEEDED'} ? 'uacrf-pill-warning' : 'uacrf-pill-danger')">
+                                        <span class="uacrf-dot"
+                                              th:classappend="${c['status'] == 'CONNECTED'} ? 'uacrf-dot-success' : (${c['status'] == 'ATTENTION_NEEDED'} ? 'uacrf-dot-warning' : 'uacrf-dot-danger')"></span>
+                                        <span th:text="${c['status']}"></span>
+                                    </span>
+                                </td>
+                                <td class="text-nowrap">
+                                    <span class="badge rounded-pill text-bg-light border text-secondary fw-semibold px-2 py-1"
+                                          th:text="${c['telemetrySource']}"></span>
                                 </td>
                             </tr>
                             </tbody>
