@@ -18,7 +18,8 @@ import java.util.*;
 public class EvidenceQualificationService {
 
     private static final Set<String> NON_QUALIFYING_SOURCES = Set.of(
-            "SAMPLE_LOCAL", "KNOWLEDGE_DOC", "ADVISORY_DRAFT", "LLM_SUMMARY", "RUNBOOK"
+            "SAMPLE_LOCAL", "SAMPLE_ONLY", "SYNTHETIC", "SYNTHETIC_FALLBACK",
+            "MOCK", "UNKNOWN", "KNOWLEDGE_DOC", "ADVISORY_DRAFT", "LLM_SUMMARY", "RUNBOOK"
     );
 
     private final EvidenceRepository repository;

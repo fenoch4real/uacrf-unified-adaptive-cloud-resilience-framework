@@ -2,6 +2,7 @@ services:
   postgres:
     image: postgres:17-alpine
     container_name: uacrf-postgres
+    restart: unless-stopped
     command: ["postgres", "-c", "max_connections=300"]
     environment:
       POSTGRES_USER: uacrf_admin
@@ -21,11 +22,13 @@ services:
   neo4j:
     image: neo4j:5.26-community
     container_name: uacrf-neo4j
+    restart: unless-stopped
     environment:
       NEO4J_AUTH: neo4j/uacrf_neo4j_dev
       NEO4J_PLUGINS: '["apoc"]'
-      NEO4J_server_memory_heap_initial__size: 512m
-      NEO4J_server_memory_heap_max__size: 1G
+      NEO4J_server_memory_heap_initial__size: 256m
+      NEO4J_server_memory_heap_max__size: 512m
+      NEO4J_server_memory_pagecache_size: 128m
     ports:
       - "7474:7474"
       - "7687:7687"
@@ -204,6 +207,7 @@ services:
         SERVICE_PATH: services/catalog-service
         SERVER_PORT: "8083"
     container_name: uacrf-catalog
+    restart: unless-stopped
     profiles: ["uacrf"]
     depends_on:
       postgres:
@@ -450,6 +454,7 @@ services:
         SERVICE_PATH: services/edge-gateway
         SERVER_PORT: "8080"
     container_name: uacrf-edge-gateway
+    restart: unless-stopped
     profiles: ["uacrf"]
     depends_on:
       identity-service:
@@ -491,6 +496,7 @@ services:
         SERVICE_PATH: services/experience-ui
         SERVER_PORT: "8081"
     container_name: uacrf-experience-ui
+    restart: unless-stopped
     profiles: ["uacrf"]
     depends_on:
       edge-gateway:

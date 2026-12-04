@@ -529,6 +529,42 @@ a:focus-visible {
   display: flex;
   flex-direction: column;
   gap: 0.35rem;
+  min-width: 0;
+}
+
+.row > [class*="col-"],
+.uacrf-flow-grid > * {
+  min-width: 0;
+}
+
+.row > .d-grid,
+.uacrf-main .d-grid {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+@media (max-width: 991.98px) {
+  .uacrf-shell {
+    flex-direction: column;
+  }
+
+  .uacrf-sidebar {
+    display: none;
+    width: 100%;
+    min-width: 0;
+  }
+
+  .uacrf-sidebar.uacrf-sidebar-open {
+    display: flex;
+    position: fixed;
+    inset: 0;
+    z-index: 1045;
+    overflow-y: auto;
+    border-right: 0;
+  }
+
+  .uacrf-topbar {
+    padding: 0.65rem 1rem;
+  }
 }
 
 .uacrf-flow-connector {

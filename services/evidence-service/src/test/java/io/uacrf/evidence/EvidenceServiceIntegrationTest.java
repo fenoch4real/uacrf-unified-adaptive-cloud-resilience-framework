@@ -140,13 +140,19 @@ class EvidenceServiceIntegrationTest {
                                 "ELEVATED", "OTEL_STREAM", "sha256:sig2", Instant.now()),
                         new TelemetrySignalInput(UUID.randomUUID(), "urn:uacrf:svc:payments-stream", "SAMPLE",
                                 "SYNTHETIC", "sample.metric", 99.0, "%", null,
-                                "INFO", "SAMPLE_LOCAL", "sha256:sample", Instant.now())
+                                "INFO", "SAMPLE_LOCAL", "sha256:sample", Instant.now()),
+                        new TelemetrySignalInput(UUID.randomUUID(), "urn:uacrf:svc:payments-stream", "MOCK",
+                                "SYNTHETIC", "synthetic.fallback", 100.0, "%", null,
+                                "INFO", "SYNTHETIC_FALLBACK", "sha256:synth", Instant.now()),
+                        new TelemetrySignalInput(UUID.randomUUID(), "urn:uacrf:svc:payments-stream", "UNVERIFIED",
+                                "METRIC", "missing.source", 100.0, "%", null,
+                                "INFO", null, "sha256:null", Instant.now())
                 )
         ));
 
-        assertEquals(3, result.receivedCount());
+        assertEquals(5, result.receivedCount());
         assertEquals(2, result.qualifiedCount());
-        assertEquals(1, result.disqualifiedOrSkippedCount());
+        assertEquals(3, result.disqualifiedOrSkippedCount());
         assertEquals(1, result.packagesUpdated());
         assertEquals(1, result.riskEvaluationsTriggered());
 

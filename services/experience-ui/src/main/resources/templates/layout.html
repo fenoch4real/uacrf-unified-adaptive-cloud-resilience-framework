@@ -11,10 +11,17 @@
 <body>
 <a href="#main-content" class="uacrf-skip-link">Skip to main content</a>
 <div class="uacrf-shell">
-    <aside class="uacrf-sidebar" aria-label="Primary navigation">
-        <div class="uacrf-brand">
-            <span class="uacrf-brand-mark" aria-hidden="true"><i class="bi bi-shield-check"></i></span>
-            <span>UACRF</span>
+    <aside id="uacrfSidebar" class="uacrf-sidebar" aria-label="Primary navigation">
+        <div class="uacrf-brand justify-content-between">
+            <span class="d-inline-flex align-items-center gap-2">
+                <span class="uacrf-brand-mark" aria-hidden="true"><i class="bi bi-shield-check"></i></span>
+                <span>UACRF</span>
+            </span>
+            <button type="button" class="btn btn-sm btn-outline-secondary d-lg-none"
+                    aria-label="Close navigation menu"
+                    onclick="document.getElementById('uacrfSidebar').classList.remove('uacrf-sidebar-open')">
+                <i class="bi bi-x-lg" aria-hidden="true"></i>
+            </button>
         </div>
         <div class="uacrf-tenant-badge" title="Tenant Isolation Active · Northstar Payments">
             <span><i class="bi bi-lock-fill me-1"></i> Tenant Isolation Active</span>
@@ -109,7 +116,14 @@
 
     <div class="uacrf-main">
         <header class="uacrf-topbar">
-            <nav aria-label="Breadcrumb" class="small text-secondary fw-medium" th:text="${breadcrumb}">Overview</nav>
+            <div class="d-flex align-items-center gap-2">
+                <button type="button" class="btn btn-sm btn-outline-secondary d-lg-none"
+                        aria-label="Open navigation menu" aria-controls="uacrfSidebar"
+                        onclick="document.getElementById('uacrfSidebar').classList.add('uacrf-sidebar-open')">
+                    <i class="bi bi-list" aria-hidden="true"></i> Menu
+                </button>
+                <nav aria-label="Breadcrumb" class="small text-secondary fw-medium" th:text="${breadcrumb}">Overview</nav>
+            </div>
             <div class="d-flex align-items-center gap-2 flex-wrap">
                 <span class="uacrf-pill"
                       th:classappend="${isProductionEnv} ? 'uacrf-pill-success' : 'uacrf-pill-warning'">

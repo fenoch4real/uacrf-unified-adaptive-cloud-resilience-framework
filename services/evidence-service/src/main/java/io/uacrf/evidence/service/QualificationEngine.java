@@ -18,7 +18,8 @@ import java.util.Set;
 public class QualificationEngine {
 
     private static final Set<String> SYNTHETIC_OR_REFERENCE_KINDS = Set.of(
-            "KNOWLEDGE_DOC", "ADVISORY_DRAFT", "LLM_SUMMARY", "RUNBOOK"
+            "KNOWLEDGE_DOC", "ADVISORY_DRAFT", "LLM_SUMMARY", "RUNBOOK",
+            "SAMPLE_LOCAL", "SAMPLE_ONLY", "SYNTHETIC", "SYNTHETIC_FALLBACK", "MOCK"
     );
 
     private static final Set<String> PROBE_AND_COMPATIBILITY_KEYS = Set.of(
