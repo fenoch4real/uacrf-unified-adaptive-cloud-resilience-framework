@@ -300,5 +300,46 @@ class ExperienceUiControllerTest {
                 .andExpect(status().is3xxRedirection())
                 .andExpect(redirectedUrl("/settings/admin-suite"))
                 .andExpect(flash().attributeExists("flashSuccess"));
+
+        mockMvc.perform(get("/setup"))
+                .andExpect(status().isOk())
+                .andExpect(view().name("setup"));
+
+        mockMvc.perform(post("/context/environment")
+                        .param("environmentId", "22222222-2222-7222-8222-222222222223"))
+                .andExpect(status().is3xxRedirection())
+                .andExpect(redirectedUrl("/"))
+                .andExpect(flash().attributeExists("flashSuccess"));
+
+        when(edgeClient.postJson(org.mockito.ArgumentMatchers.contains("/environments"), any(), any(), any()))
+                .thenReturn(java.util.Map.of("environmentId", "22222222-2222-7222-8222-222222222299"));
+        mockMvc.perform(post("/environments")
+                        .param("name", "Fresh Staging")
+                        .param("envClass", "STAGING"))
+                .andExpect(status().is3xxRedirection())
+                .andExpect(redirectedUrl("/setup"))
+                .andExpect(flash().attributeExists("flashSuccess"));
+    }
+
+    @Test
+    void blocksSampleLoadAndFlushInProductionEnvironment() throws Exception {
+        String prodId = "22222222-2222-7222-8222-222222222223";
+        when(edgeClient.getList(org.mockito.ArgumentMatchers.contains("/environments"), any())).thenReturn(List.of(
+                java.util.Map.of("environmentId", prodId, "name", "Production Boundary", "production", true)
+        ));
+        when(edgeClient.getList(org.mockito.ArgumentMatchers.contains("/v1/principals"), any())).thenReturn(List.of());
+        when(edgeClient.getObjectOrEmpty(anyString())).thenReturn(java.util.Map.of());
+
+        mockMvc.perform(post("/settings/connections/sample-scenario")
+                        .sessionAttr("environmentId", java.util.UUID.fromString(prodId)))
+                .andExpect(status().is3xxRedirection())
+                .andExpect(redirectedUrl("/settings/connections"))
+                .andExpect(flash().attributeExists("flashError"));
+
+        mockMvc.perform(post("/settings/connections/flush-sandbox")
+                        .sessionAttr("environmentId", java.util.UUID.fromString(prodId)))
+                .andExpect(status().is3xxRedirection())
+                .andExpect(redirectedUrl("/settings/connections"))
+                .andExpect(flash().attributeExists("flashError"));
     }
 }

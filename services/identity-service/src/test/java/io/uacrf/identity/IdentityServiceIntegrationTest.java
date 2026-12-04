@@ -108,4 +108,19 @@ class IdentityServiceIntegrationTest {
             assertEquals(0, otherCount);
         });
     }
+
+    @Test
+    void createsCleanEnvironmentWithBootstrappedHumanOwners() {
+        var created = service.createEnvironment(TENANT_ID, ADMIN_ID,
+                new CreateEnvironmentRequest("aws-live-west", "AWS Live West", "PRODUCTION", null));
+        assertTrue(created.production());
+        assertEquals("APPROVAL_GATED", created.authorityTier());
+        assertEquals("ACTIVE", created.status());
+
+        var owners = service.listEligibleOwners(TENANT_ID, created.environmentId());
+        assertFalse(owners.isEmpty());
+
+        assertThrows(IdentityDomainException.class, () -> service.createEnvironment(TENANT_ID, ADMIN_ID,
+                new CreateEnvironmentRequest("aws-live-west", "Duplicate", "STAGING", null)));
+    }
 }

@@ -39,6 +39,7 @@ Suppose an engineer tries to promote themselves to full `ORG_ADMIN`, or deletes 
 1. **Two-Person Grant Rule:** Sensitive privilege grants saved in `foundation.grant_decision` require a second distinct approver before becoming active.
 2. **Last-Admin Guard:** Attempting to remove the sole active administrator (`foundation.membership`) fails safely rather than stranding a tenant.
 3. **30-Second Delegation JWTs (`/v1/delegations/exchange`):** When `edge-gateway` or an upstream orchestrator calls downstream services on behalf of a user, `S01` mints a **30-second RS256 delegation JWT** verifiable via `/.well-known/jwks.json`. Wait 31 seconds? The token expires automatically. Notice too that `edge-gateway` blocks external callers from invoking `/v1/delegations/exchange` directly!
+4. **Strict Environment Isolation & Clean Bootstrap (`/v1/tenants/{tenantId}/environments`):** Every tenant maintains independent environments in `foundation.environment` (`DEV`/`STAGING`/`PREPROD` `production=false` vs `PRODUCTION`/`REGULATED` `production=true`). Creating a new clean environment starts with `0` catalog services/journeys/telemetry while cloning active `HUMAN` principals + `owner.eligible` grants so operators can govern it immediately. Non-production sandboxes can also be flushed (`POST /v1/environments/{environmentId}:flush` when `uacrf.sandbox.flush-enabled=true`) without touching `PRODUCTION` or immutable `evidence.object_blob` / `recovery.consumed_nonce` ledgers.
 
 ---
 

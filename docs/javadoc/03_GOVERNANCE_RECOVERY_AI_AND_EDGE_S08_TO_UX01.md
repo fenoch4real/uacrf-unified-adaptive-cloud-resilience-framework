@@ -135,14 +135,14 @@ Large Language Models help triage root causes quickly, **but** they can hallucin
 
 ### `edge-gateway` (`io.uacrf.edge`)
 - **`EdgeSecurityConfig`**: Configures OAuth2 Resource Server JWT verification, strict Content Security Policy (`CSP`), `Cache-Control: no-store`, and zero-trust route rules.
-- **`EdgeProxyController`**: Proxies authenticated user and API calls to internal `S01`–`S14` upstreams while **authoritatively injecting `X-UACRF-Actor-Id` and `X-UACRF-Tenant-Id` from verified JWT claims** and **explicitly concealing internal-only endpoints** (such as `/v1/delegations/exchange`, so external callers cannot forge delegation token swaps).
+- **`EdgeProxyController`**: Proxies authenticated user and API calls to internal `S01`–`S14` upstreams while **authoritatively injecting `X-UACRF-Actor-Id` and `X-UACRF-Tenant-Id` from verified JWT claims**, orchestrating toggle-gated non-prod resets via `/v1/environments/{environmentId}:flush` (enforcing `403 PRODUCTION_FLUSH_FORBIDDEN` on `production=true` environments), and **explicitly concealing internal-only endpoints** (such as `/v1/delegations/exchange`, so external callers cannot forge delegation token swaps).
 
 ### `experience-ui` (`io.uacrf.ux`)
 - **`UxSecurityConfig`**: When `uacrf.ux.security.oidc-enabled=true` (production Helm default), enforces Keycloak/corporate **OAuth2 Authorization Code + PKCE** login, rejects dev actor switcher calls (`403 OIDC_MANAGED_IDENTITY`), and applies strict referrer/frame headers.
-- **`PortalController` + `UacrfEdgeClient`**: Serves **27 HTTP GET pages** plus a live **Server-Sent Events (`SSE`) stream at `/events/stream`** and POST action handlers, extracting `tenantId`/`environmentId`/`actorId`/`roles` from OIDC claims and forwarding `Authorization: Bearer <token>` through `edge-gateway`.
-- **27 Thymeleaf Templates (`services/experience-ui/src/main/resources/templates/`)**:
+- **`PortalController` + `UacrfEdgeClient`**: Serves **28 HTTP GET pages** (including `/setup` non-locking 4-step Onboarding Wizard and Topbar `SANDBOX` ↔ `LIVE PRODUCTION` Environment Switcher) plus a live **Server-Sent Events (`SSE`) stream at `/events/stream`** and POST action handlers, extracting `tenantId`/`environmentId`/`actorId`/`roles` from OIDC claims and forwarding `Authorization: Bearer <token>` through `edge-gateway`.
+- **28 Thymeleaf Templates (`services/experience-ui/src/main/resources/templates/`)**:
   - **Shared Layout & Fallbacks:** `layout.html`, `milestone-placeholder.html`
-  - **Operations & Topology:** `overview.html`, `services.html`, `agents.html`, `ai-dependencies.html`, `journeys.html`, `journey-detail.html`, `compute.html`, `resources.html`, `dependencies.html`
+  - **Operations & Topology:** `overview.html`, `setup.html`, `services.html`, `agents.html`, `ai-dependencies.html`, `journeys.html`, `journey-detail.html`, `compute.html`, `resources.html`, `dependencies.html`
   - **Assess, Control & Recover:** `assess.html`, `assess-report.html`, `evidence.html`, `control.html`, `recover.html`
   - **AI, Learning & Assurance:** `advisory.html`, `advisory-setup.html`, `orchestration.html`, `knowledge.html`, `experiments.html`, `models.html`, `assurance.html`
   - **Administration & Integrations:** `access.html`, `connections.html`, `webhooks.html`, `admin-suite.html`

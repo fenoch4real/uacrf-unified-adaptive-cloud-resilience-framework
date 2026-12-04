@@ -4,6 +4,7 @@ global:
   pullPolicy: IfNotPresent
   fipsEnabled: true
   mtlsStrict: true
+  sandboxFlushEnabled: false
 
 oauth2:
   jwtEnabled: true

@@ -64,6 +64,33 @@ public class IdentityAuthorityService {
         return repository.listEnvironments(tenantId);
     }
 
+    public EnvironmentView getEnvironment(UUID tenantId, UUID environmentId) {
+        return repository.findEnvironment(tenantId, environmentId)
+                .orElseThrow(() -> new IdentityDomainException(
+                        HttpStatus.NOT_FOUND, "ENVIRONMENT_NOT_FOUND", "Environment not found: " + environmentId));
+    }
+
+    @Transactional
+    public EnvironmentView createEnvironment(UUID tenantId, UUID actorId, CreateEnvironmentRequest req) {
+        String normalizedSlug = req.slug().trim().toLowerCase()
+                .replaceAll("[^a-z0-9-]+", "-")
+                .replaceAll("^-+|-+$", "");
+        if (normalizedSlug.isBlank()) {
+            throw new IdentityDomainException(HttpStatus.BAD_REQUEST, "INVALID_SLUG", "Environment slug must contain letters or digits.");
+        }
+        String envClass = req.envClass().trim().toUpperCase();
+        if (!Set.of("DEV", "STAGING", "PREPROD", "PRODUCTION", "REGULATED").contains(envClass)) {
+            throw new IdentityDomainException(HttpStatus.BAD_REQUEST, "INVALID_ENV_CLASS",
+                    "envClass must be one of DEV, STAGING, PREPROD, PRODUCTION, REGULATED.");
+        }
+        boolean production = "PRODUCTION".equals(envClass) || "REGULATED".equals(envClass);
+        String authorityTier = req.authorityTier() != null && !req.authorityTier().isBlank()
+                ? req.authorityTier().trim().toUpperCase()
+                : (production ? "APPROVAL_GATED" : "RECOMMEND");
+        return repository.insertEnvironmentWithBootstrapPrincipals(
+                tenantId, actorId, normalizedSlug, req.name().trim(), envClass, production, authorityTier);
+    }
+
     public List<PrincipalView> listPrincipals(UUID tenantId, UUID environmentId) {
         return repository.listPrincipals(tenantId, environmentId);
     }

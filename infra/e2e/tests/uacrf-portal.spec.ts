@@ -23,6 +23,7 @@ const PORTAL_ROUTES = [
   '/compute',
   '/models',
   '/orchestration',
+  '/setup',
   '/settings/connections',
   '/settings/webhooks',
   '/settings/access',
@@ -88,4 +89,29 @@ test('post-MVP UI enhancements expose webhooks, experiments, SSE toggle, and con
   await expect(page.locator('#engAccount')).toBeVisible();
   await expect(page.locator('a[href*="/settings/admin-suite/erp-export"]')).toBeVisible();
   await expect(page.locator('a[href*="/settings/admin-suite/oscal-ssp"]')).toBeVisible();
+});
+
+test('environment switcher and /setup wizard isolate sandbox vs live production', async ({ page }) => {
+  await page.goto('/setup', { waitUntil: 'domcontentloaded' });
+  await expect(page.locator('#envSelect')).toBeVisible();
+  await expect(page.locator('#newEnvName')).toBeVisible();
+  await expect(page.locator('#newEnvClass')).toBeVisible();
+  await expect(page.locator('#wizSector')).toBeVisible();
+  await expect(page.locator('#wizJourneyName')).toBeVisible();
+
+  await Promise.all([
+    page.waitForURL(url => url.pathname === '/setup'),
+    page.selectOption('#envSelect', { label: 'Production Boundary (LIVE)' })
+  ]);
+  await expect(page.locator('header.uacrf-topbar')).toContainText('LIVE PRODUCTION');
+
+  await page.goto('/settings/connections', { waitUntil: 'domcontentloaded' });
+  await expect(page.locator('form[action*="/settings/connections/sample-scenario"]')).toHaveCount(0);
+  await expect(page.locator('form[action*="/settings/connections/flush-sandbox"]')).toHaveCount(0);
+
+  await Promise.all([
+    page.waitForURL(url => url.pathname === '/settings/connections'),
+    page.selectOption('#envSelect', { label: 'Nonproduction Lab (SANDBOX)' })
+  ]);
+  await expect(page.locator('header.uacrf-topbar')).toContainText('Nonproduction Lab');
 });

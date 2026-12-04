@@ -23,6 +23,14 @@ public final class IdentityDtos {
     ) {
     }
 
+    public record CreateEnvironmentRequest(
+            @NotBlank String slug,
+            @NotBlank String name,
+            @NotBlank String envClass,
+            String authorityTier
+    ) {
+    }
+
     public record AdmitPrincipalRequest(
             @NotNull UUID tenantId,
             @NotNull UUID environmentId,

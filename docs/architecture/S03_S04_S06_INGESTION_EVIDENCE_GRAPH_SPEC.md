@@ -27,4 +27,6 @@
 
 4. **Customer AI Empirical Checks (`S04`):** Protected AI dependencies require 6 verified checks: `endpoint_availability`, `latency_p95`, `model_quality`, `subgroup_safety`, `feature_freshness`, and `fallback_capacity`.
 
-5. **Sole Neo4j Writer, Non-Causation & Drift Detection (`S06`):** All graph mutations validate `58` node labels, `55` relationship types, and prohibited property keys (`Neo4jOntology`). `UNCERTAIN` edges display dashed with non-causation notices, and `GraphDriftReconciler` compares Neo4j projections against sealed PostgreSQL revisions (`PROJECTED` vs. `DRIFTED`).
+5. **Sole Neo4j Writer, Non-Causation & Drift Detection (`S06`):** All graph mutations validate `58` node labels, `55` relationship types, and prohibited property keys (`Neo4jOntology`). `UNCERTAIN` edges display dashed with non-causation notices, and `GraphDriftReconciler` compares Neo4j projections against sealed PostgreSQL revisions (`PROJECTED` vs. `DRIFTED`). When non-production sandbox reset (`uacrf.sandbox.flush-enabled=true`) runs for a non-production `environmentId`, `Neo4jGraphGateway.flushEnvironmentSubgraph(...)` detaches and deletes only matching `(tenantId, environmentId)` Neo4j nodes via `SandboxEnvironmentResetHook` while preserving strict single-writer isolation.
+
+6. **Live Environment Safety Guard (`SANDBOX` vs. `LIVE`):** `UX01` refuses loading `SAMPLE_LOCAL` test fixtures into any `PRODUCTION` or `REGULATED` environment so sample telemetry never mixes with real enterprise evidence or `WORM` (`evidence.object_blob`) vaults.

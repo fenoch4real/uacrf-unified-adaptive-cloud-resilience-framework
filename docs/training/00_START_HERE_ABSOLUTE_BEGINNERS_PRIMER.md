@@ -125,7 +125,7 @@ Try this 5-click guided tour to watch UACRF react in real time:
 | **5. Test Safety Blocks** | Tab B (`:8490`) -> Click **`5. Prompt Injection Block`** and **`7. Telemetry Blackout (UNKNOWN)`** -> Check Tab A **`/advisory`** and **`/control`** | Watch how an injected instruction gets stopped (`422` firewall), missing telemetry shifts status to amber **`UNKNOWN`** rather than faking green, and **`/assurance`** shows how compliance frameworks (`SOC 2`, `DORA`, `HIPAA`, etc.) map onto every verified action. |
 
 > [!TIP]
-> You will explore every single screen of `UX01` (all `27` portal templates) in detail across Modules `02`–`04`, including `/assess`, `/dependencies`, `/resources`, `/compute`, `/recover`, `/knowledge`, `/models`, `/webhooks`, `/assurance`, `/settings/connections`, and `/admin-suite`.
+> You will explore every single screen of `UX01` (all `28` portal templates, including the topbar **Environment Switcher**, **`/setup`** 4-step Onboarding Wizard, **`/settings/connections`** non-prod Sandbox Flush, `/assess`, `/dependencies`, `/resources`, `/compute`, `/recover`, `/knowledge`, `/models`, `/webhooks`, `/assurance`, and `/admin-suite`) across Modules `02`–`04`.
 
 ---
 
@@ -156,7 +156,7 @@ Think of UACRF's `15` runtime services (plus `3` shared libraries = `18` Maven m
 | Code | Service Name & Port | Everyday Tower Job |
 |---|---|---|
 | **`EDGE01`** | `edge-gateway` (`:8080`) | **Front Security Gate** — Checks login badges (`JWT`), enforces rate limits, blocks cross-tenant impersonation (`403`). |
-| **`UX01`** | `experience-ui` (`:8081`) | **Operator Glass Dashboard** — The web screens (`27` templates) humans use to inspect journeys, approve fixes, and download audit proof. |
+| **`UX01`** | `experience-ui` (`:8081`) | **Operator Glass Dashboard** — The web screens (`28` templates including `/setup` Onboarding Wizard & Environment Switcher) humans use to inspect journeys, approve fixes, and download audit proof. |
 | **`S01`** | `identity-service` (`:8082`) | **Security Desk & Delegation** — Roles, two-person delegation requests, break-glass user directory. |
 | **`S02`** | `catalog-service` (`:8083`) | **Master Directory** — Services, Customer Journeys, AI workloads, compute cluster mappings, and **5 Critical Sector Profiles**. |
 | **`S03`** | `discovery-service` (`:8084`) | **Cloud Scanners** — Read-only connectors pulling assets & live metrics from `AWS`, `GCP`, `Azure`, `OCI`, and `OTel`, while scrubbing personal info (`PII`/`PHI`). |

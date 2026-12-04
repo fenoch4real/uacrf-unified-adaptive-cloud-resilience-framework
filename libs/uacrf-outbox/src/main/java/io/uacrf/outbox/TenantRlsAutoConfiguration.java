@@ -5,12 +5,17 @@ import jakarta.servlet.ServletException;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import org.springframework.beans.BeansException;
+import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.beans.factory.config.BeanPostProcessor;
 import org.springframework.boot.autoconfigure.AutoConfiguration;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnClass;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnMissingBean;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnWebApplication;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.web.bind.annotation.RestController;
 import org.springframework.core.Ordered;
 import org.springframework.core.annotation.Order;
 import org.springframework.web.filter.OncePerRequestFilter;
@@ -23,7 +28,10 @@ import java.util.UUID;
  * Shared Spring Boot AutoConfiguration activating PostgreSQL Row-Level Security (`app.tenant_id`)
  * across all 12 database-backed UACRF services via {@link TenantRlsDataSource} and HTTP tenant filter propagation.
  */
-@AutoConfiguration
+@AutoConfiguration(afterName = {
+        "org.springframework.boot.jdbc.autoconfigure.DataSourceAutoConfiguration",
+        "org.springframework.boot.autoconfigure.jdbc.DataSourceAutoConfiguration"
+})
 @ConditionalOnClass({DataSource.class, TenantRlsDataSource.class})
 public class TenantRlsAutoConfiguration {
 
@@ -72,6 +80,21 @@ public class TenantRlsAutoConfiguration {
                     }
                 }
             };
+        }
+    }
+
+    @Configuration(proxyBeanMethods = false)
+    @ConditionalOnWebApplication(type = ConditionalOnWebApplication.Type.SERVLET)
+    @ConditionalOnClass({RestController.class, JdbcTemplate.class})
+    @ConditionalOnProperty(name = "uacrf.sandbox.flush-enabled", havingValue = "true")
+    static class SandboxFlushEndpointConfig {
+
+        @Bean
+        @ConditionalOnMissingBean
+        SandboxFlushController sandboxFlushController(
+                ObjectProvider<DataSource> dataSourceProvider,
+                ObjectProvider<SandboxEnvironmentResetHook> hooks) {
+            return new SandboxFlushController(dataSourceProvider.getIfAvailable(), hooks.orderedStream().toList());
         }
     }
 }

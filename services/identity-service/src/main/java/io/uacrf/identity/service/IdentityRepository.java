@@ -46,6 +46,131 @@ public class IdentityRepository {
                 .list();
     }
 
+    public Optional<EnvironmentView> findEnvironment(UUID tenantId, UUID environmentId) {
+        return jdbc.sql("""
+                SELECT environment_id, tenant_id, slug, name, env_class, production, authority_tier, status
+                FROM foundation.environment
+                WHERE tenant_id = :tenantId AND environment_id = :environmentId
+                """)
+                .param("tenantId", tenantId)
+                .param("environmentId", environmentId)
+                .query((rs, rowNum) -> new EnvironmentView(
+                        rs.getObject("environment_id", UUID.class),
+                        rs.getObject("tenant_id", UUID.class),
+                        rs.getString("slug"),
+                        rs.getString("name"),
+                        rs.getString("env_class"),
+                        rs.getBoolean("production"),
+                        rs.getString("authority_tier"),
+                        rs.getString("status")
+                ))
+                .optional();
+    }
+
+    public EnvironmentView insertEnvironmentWithBootstrapPrincipals(
+            UUID tenantId, UUID actorId, String slug, String name,
+            String envClass, boolean production, String authorityTier) {
+        var existingBySlug = jdbc.sql("""
+                SELECT count(*) FROM foundation.environment WHERE tenant_id = :tenantId AND slug = :slug
+                """).param("tenantId", tenantId).param("slug", slug).query(Integer.class).single();
+        if (existingBySlug != null && existingBySlug > 0) {
+            throw new IdentityDomainException(HttpStatus.CONFLICT, "ENVIRONMENT_SLUG_EXISTS",
+                    "An environment with slug '" + slug + "' already exists for this tenant.");
+        }
+
+        UUID environmentId = UUID.randomUUID();
+        jdbc.sql("""
+                INSERT INTO foundation.environment
+                  (environment_id, tenant_id, slug, name, env_class, production, authority_tier, status)
+                VALUES
+                  (:envId, :tenantId, :slug, :name, :envClass, :production, :authorityTier, 'ACTIVE')
+                """)
+                .param("envId", environmentId)
+                .param("tenantId", tenantId)
+                .param("slug", slug)
+                .param("name", name)
+                .param("envClass", envClass)
+                .param("production", production)
+                .param("authorityTier", authorityTier)
+                .update();
+
+        // Seed bootstrap HUMAN principals from the tenant's earliest environment so the new workspace has valid actors
+        List<PrincipalView> seedHumans = jdbc.sql("""
+                SELECT DISTINCT ON (issuer, external_subject)
+                       principal_id, tenant_id, environment_id, principal_type, issuer,
+                       external_subject, display_name, email, status, version
+                FROM foundation.principal
+                WHERE tenant_id = :tenantId AND principal_type = 'HUMAN' AND status = 'ENABLED'
+                ORDER BY issuer, external_subject, created_at ASC
+                """)
+                .param("tenantId", tenantId)
+                .query((rs, rowNum) -> mapPrincipal(rs, "NONE"))
+                .list();
+
+        List<UUID> seededIds = new java.util.ArrayList<>();
+        for (PrincipalView src : seedHumans) {
+            UUID newPrincipalId = UUID.randomUUID();
+            seededIds.add(newPrincipalId);
+            jdbc.sql("""
+                    INSERT INTO foundation.principal
+                      (principal_id, tenant_id, environment_id, principal_type, issuer, external_subject, display_name, email, status)
+                    VALUES
+                      (:pid, :tid, :eid, 'HUMAN', :issuer, :sub, :disp, :email, 'ENABLED')
+                    """)
+                    .param("pid", newPrincipalId)
+                    .param("tid", tenantId)
+                    .param("eid", environmentId)
+                    .param("issuer", src.issuer())
+                    .param("sub", src.externalSubject())
+                    .param("disp", src.displayName())
+                    .param("email", src.email())
+                    .update();
+        }
+
+        // Seed distinct-approver owner.eligible membership if >= 2 human principals exist
+        if (seededIds.size() >= 2) {
+            UUID ownerId = seededIds.get(0);
+            UUID approverId = seededIds.get(1);
+            UUID grantId = UUID.randomUUID();
+            Instant expires = Instant.now().plusSeconds(365L * 24 * 3600);
+            jdbc.sql("""
+                    INSERT INTO foundation.grant_decision
+                      (grant_decision_id, tenant_id, environment_id, target_principal_id, capability,
+                       service_scope, approver_principal_id, decision, rationale, expires_at, consumed_at)
+                    VALUES
+                      (:gid, :tid, :eid, :targetId, 'owner.eligible', 'GLOBAL', :approverId,
+                       'APPROVE', 'Bootstrap environment creation distinct grant', :exp, now())
+                    """)
+                    .param("gid", grantId)
+                    .param("tid", tenantId)
+                    .param("eid", environmentId)
+                    .param("targetId", ownerId)
+                    .param("approverId", approverId)
+                    .param("exp", Timestamp.from(expires))
+                    .update();
+            jdbc.sql("""
+                    INSERT INTO foundation.membership
+                      (membership_id, tenant_id, environment_id, principal_id, capability,
+                       service_scope, grant_decision_id, granted_by_principal_id, expires_at)
+                    VALUES
+                      (:mid, :tid, :eid, :targetId, 'owner.eligible', 'GLOBAL', :gid, :approverId, :exp)
+                    """)
+                    .param("mid", UUID.randomUUID())
+                    .param("tid", tenantId)
+                    .param("eid", environmentId)
+                    .param("targetId", ownerId)
+                    .param("gid", grantId)
+                    .param("approverId", approverId)
+                    .param("exp", Timestamp.from(expires))
+                    .update();
+        }
+
+        EnvironmentView created = new EnvironmentView(environmentId, tenantId, slug, name, envClass, production, authorityTier, "ACTIVE");
+        recordAuditAndOutbox(tenantId, environmentId, actorId, "identity.environment.created",
+                "Environment", environmentId, "Environment initialized via S01", null, created, 1L);
+        return created;
+    }
+
     public List<PrincipalView> listPrincipals(UUID tenantId, UUID environmentId) {
         return jdbc.sql("""
                 SELECT principal_id, tenant_id, environment_id, principal_type, issuer, external_subject,

@@ -89,6 +89,9 @@
         </details>
 
         <div class="mt-auto pt-3 border-top">
+            <a th:href="@{/setup}" class="uacrf-nav-link" th:classappend="${activeNav == 'setup'} ? ' active'">
+                <i class="bi bi-magic"></i> Setup Wizard
+            </a>
             <a th:href="@{/settings/connections}" class="uacrf-nav-link" th:classappend="${activeNav == 'connections'} ? ' active'">
                 <i class="bi bi-plug"></i> Connections
             </a>
@@ -107,10 +110,28 @@
     <div class="uacrf-main">
         <header class="uacrf-topbar">
             <nav aria-label="Breadcrumb" class="small text-secondary fw-medium" th:text="${breadcrumb}">Overview</nav>
-            <div class="d-flex align-items-center gap-3 flex-wrap">
-                <span class="uacrf-pill uacrf-pill-warning">
-                    <i class="bi bi-exclamation-circle"></i> Nonproduction Lab
+            <div class="d-flex align-items-center gap-2 flex-wrap">
+                <span class="uacrf-pill"
+                      th:classappend="${isProductionEnv} ? 'uacrf-pill-success' : 'uacrf-pill-warning'">
+                    <i class="bi" th:classappend="${isProductionEnv} ? 'bi-shield-lock-fill' : 'bi-exclamation-circle'"></i>
+                    <span th:text="${isProductionEnv} ? 'LIVE PRODUCTION' : (${currentEnvironment['name']} ?: 'Nonproduction Lab')">Nonproduction Lab</span>
                 </span>
+                <form th:action="@{/context/environment}" method="post" class="d-flex align-items-center gap-1 mb-0">
+                    <label for="envSelect" class="visually-hidden">Active Environment</label>
+                    <select id="envSelect" name="environmentId" class="form-select form-select-sm" style="width: auto;"
+                            aria-label="Switch active environment"
+                            onchange="this.form.submit()">
+                        <option th:each="env : ${environments}"
+                                th:value="${env['environmentId']}"
+                                th:selected="${env['environmentId'].toString() == environmentId.toString()}"
+                                th:text="${env['name'] + ' (' + (env['production'] == true ? 'LIVE' : 'SANDBOX') + ')'}"></option>
+                        <option th:if="${#lists.isEmpty(environments)}" th:value="${environmentId}"
+                                th:text="${currentEnvironment['name'] ?: 'Default Environment'}" selected></option>
+                    </select>
+                    <a th:href="@{/setup}" class="btn btn-sm btn-outline-primary py-1 px-2" title="New Environment &amp; Guided Setup">
+                        <i class="bi bi-plus-lg"></i> New / Setup
+                    </a>
+                </form>
                 <div class="uacrf-provider-bar d-none d-xl-inline-flex" aria-label="Supported multi-cloud environments">
                     <span class="uacrf-provider-item" title="Google Cloud Platform">
                         <svg width="14" height="14" viewBox="0 0 24 24" aria-hidden="true">

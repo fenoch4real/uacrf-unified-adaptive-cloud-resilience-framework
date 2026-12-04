@@ -23,3 +23,5 @@
 4. **Short-Lived Delegation Exchange:** Issue `30`-second audience-bound RS256 delegation JWTs via internal `/v1/delegations/exchange` (shielded from public ingress by `EDGE01`) and publish public verification keys at `/.well-known/jwks.json`.
 
 5. **Database-Level Isolation:** Enforce PostgreSQL `FORCE ROW LEVEL SECURITY` (`V2__enable_rls.sql`) on tenant and membership tables alongside `EDGE01` OAuth2 JWT enforcement.
+
+6. **Isolated Environment Registry & Non-Prod Sandbox Reset (`SANDBOX` vs. `LIVE`):** Environments in `foundation.environment` isolate `DEV`/`STAGING`/`PREPROD` sandboxes (`production=false`) from `PRODUCTION`/`REGULATED` boundaries (`production=true`). Creating a new environment (`POST /v1/tenants/{tenantId}/environments`) allocates an empty workspace and clones active `HUMAN` principals + `owner.eligible` grants for seamless onboarding. Operational sandbox flushing (`POST /v1/environments/{environmentId}:flush` via `EDGE01` → `libs/uacrf-outbox` `SandboxFlushController`) is **disabled by default (`uacrf.sandbox.flush-enabled=false`)** and rejected (`403 PRODUCTION_FLUSH_FORBIDDEN`) against any `production=true` environment.

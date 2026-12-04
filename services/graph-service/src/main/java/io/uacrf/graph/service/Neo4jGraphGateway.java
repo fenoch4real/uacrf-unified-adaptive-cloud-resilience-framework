@@ -121,6 +121,24 @@ public class Neo4jGraphGateway {
         }
     }
 
+    public boolean flushEnvironmentSubgraph(UUID tenantId, UUID environmentId) {
+        if (!enabled) {
+            return false;
+        }
+        try (var session = getOrCreateDriver().session()) {
+            session.executeWrite(tx -> {
+                tx.run(
+                        "MATCH (n {tenantId: $tenantId, environmentId: $envId}) DETACH DELETE n",
+                        Map.of("tenantId", tenantId.toString(), "envId", environmentId.toString())
+                ).consume();
+                return null;
+            });
+            return true;
+        } catch (Exception ex) {
+            return false;
+        }
+    }
+
     @PreDestroy
     public void shutdown() {
         if (driver != null) {

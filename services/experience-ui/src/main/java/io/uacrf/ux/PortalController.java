@@ -40,6 +40,7 @@ public class PortalController {
     private final UUID defaultTenantId;
     private final UUID defaultEnvId;
     private final boolean oidcEnabled;
+    private final boolean sandboxFlushEnabled;
     private final ScheduledExecutorService sseScheduler = Executors.newSingleThreadScheduledExecutor(r -> {
         Thread t = new Thread(r, "ux01-sse-heartbeat");
         t.setDaemon(true);
@@ -49,7 +50,11 @@ public class PortalController {
     private static final UUID DEFAULT_ACTOR_ID = UUID.fromString("33333333-3333-7333-8333-333333333303");
 
     public PortalController(UacrfEdgeClient edge, UUID defaultTenantId, UUID defaultEnvId) {
-        this(edge, defaultTenantId, defaultEnvId, false);
+        this(edge, defaultTenantId, defaultEnvId, false, false);
+    }
+
+    public PortalController(UacrfEdgeClient edge, UUID defaultTenantId, UUID defaultEnvId, boolean oidcEnabled) {
+        this(edge, defaultTenantId, defaultEnvId, oidcEnabled, false);
     }
 
     @Autowired
@@ -57,11 +62,13 @@ public class PortalController {
             UacrfEdgeClient edge,
             @Value("${uacrf.ux.default-tenant-id}") UUID defaultTenantId,
             @Value("${uacrf.ux.default-environment-id}") UUID defaultEnvId,
-            @Value("${uacrf.ux.security.oidc-enabled:false}") boolean oidcEnabled) {
+            @Value("${uacrf.ux.security.oidc-enabled:false}") boolean oidcEnabled,
+            @Value("${uacrf.sandbox.flush-enabled:false}") boolean sandboxFlushEnabled) {
         this.edge = edge;
         this.defaultTenantId = defaultTenantId;
         this.defaultEnvId = defaultEnvId;
         this.oidcEnabled = oidcEnabled;
+        this.sandboxFlushEnabled = sandboxFlushEnabled;
     }
 
     @ModelAttribute
@@ -89,19 +96,113 @@ public class PortalController {
 
         if (tenantId == null) tenantId = defaultTenantId;
         if (envId == null) envId = defaultEnvId;
+
+        var environments = edge.getList("/v1/tenants/" + tenantId + "/environments", Map.class);
+        UUID selectedEnvId = envId;
+        Map<String, Object> currentEnvironment = environments.stream()
+                .filter(e -> selectedEnvId.toString().equals(String.valueOf(e.get("environmentId"))))
+                .findFirst()
+                .orElse(Map.of(
+                        "environmentId", selectedEnvId.toString(),
+                        "slug", "nonproduction",
+                        "name", "Nonproduction Lab",
+                        "envClass", "STAGING",
+                        "production", false,
+                        "authorityTier", "RECOMMEND"
+                ));
+        boolean isProductionEnv = Boolean.TRUE.equals(currentEnvironment.get("production"));
+
+        var principals = edge.getList("/v1/principals?tenantId=" + tenantId + "&environmentId=" + envId, Map.class);
+        if (!oidcAuthenticated && !principals.isEmpty()) {
+            UUID currentActor = actorId;
+            boolean actorInEnv = currentActor != null && principals.stream()
+                    .anyMatch(p -> currentActor.toString().equals(String.valueOf(p.get("principalId"))));
+            if (!actorInEnv) {
+                var preferred = principals.stream()
+                        .filter(p -> String.valueOf(p.getOrDefault("displayName", "")).contains("Maya"))
+                        .findFirst()
+                        .orElse(principals.getFirst());
+                try {
+                    actorId = UUID.fromString(String.valueOf(preferred.get("principalId")));
+                    actorName = String.valueOf(preferred.getOrDefault("displayName", "Platform Operator"));
+                } catch (IllegalArgumentException ignored) {
+                    // Fallback cleanly to default actor
+                }
+            }
+        }
+
         if (actorId == null) {
             actorId = DEFAULT_ACTOR_ID;
             actorName = "Maya Chen (Owner)";
         }
         model.addAttribute("tenantId", tenantId);
         model.addAttribute("environmentId", envId);
+        model.addAttribute("environments", environments);
+        model.addAttribute("currentEnvironment", currentEnvironment);
+        model.addAttribute("isProductionEnv", isProductionEnv);
+        model.addAttribute("sandboxFlushEnabled", sandboxFlushEnabled);
         model.addAttribute("actorId", actorId);
         model.addAttribute("actorName", actorName);
         model.addAttribute("oidcEnabled", oidcEnabled);
         model.addAttribute("oidcAuthenticated", oidcAuthenticated);
         model.addAttribute("oidcRoles", oidcRoles);
-        model.addAttribute("principals", edge.getList(
-                "/v1/principals?tenantId=" + tenantId + "&environmentId=" + envId, Map.class));
+        model.addAttribute("principals", principals);
+    }
+
+    @PostMapping("/context/environment")
+    public String switchEnvironment(@RequestParam UUID environmentId,
+                                    @RequestHeader(value = "Referer", required = false) String referer,
+                                    HttpSession session,
+                                    RedirectAttributes ra) {
+        session.setAttribute("environmentId", environmentId);
+        session.removeAttribute("actorId");
+        session.removeAttribute("actorName");
+        ra.addFlashAttribute("flashSuccess", "Switched active environment workspace.");
+        return "redirect:" + safeRedirectTarget(referer, "/");
+    }
+
+    @PostMapping("/environments")
+    public String createEnvironment(@ModelAttribute("tenantId") UUID tenantId,
+                                    @ModelAttribute("actorId") UUID actorId,
+                                    @RequestParam String name,
+                                    @RequestParam(required = false) String slug,
+                                    @RequestParam(defaultValue = "STAGING") String envClass,
+                                    HttpSession session,
+                                    RedirectAttributes ra) {
+        try {
+            String computedSlug = (slug != null && !slug.isBlank()) ? slug : name;
+            var created = edge.postJson("/v1/tenants/" + tenantId + "/environments", actorId, null, Map.of(
+                    "slug", computedSlug,
+                    "name", name.trim(),
+                    "envClass", envClass
+            ));
+            if (created != null && created.get("environmentId") != null) {
+                session.setAttribute("environmentId", UUID.fromString(String.valueOf(created.get("environmentId"))));
+                session.removeAttribute("actorId");
+                session.removeAttribute("actorName");
+            }
+            ra.addFlashAttribute("flashSuccess",
+                    "Created clean environment [" + name.trim() + "] (" + envClass + "). Complete setup steps below or connect live clouds.");
+        } catch (RestClientResponseException ex) {
+            ra.addFlashAttribute("flashError", "Failed to create environment: " + ex.getResponseBodyAsString());
+        }
+        return "redirect:/setup";
+    }
+
+    private static String safeRedirectTarget(String referer, String fallback) {
+        if (referer == null || referer.isBlank()) {
+            return fallback;
+        }
+        try {
+            var uri = java.net.URI.create(referer);
+            String path = uri.getRawPath();
+            if (path == null || path.isBlank() || path.startsWith("//")) {
+                return fallback;
+            }
+            return uri.getRawQuery() != null ? path + "?" + uri.getRawQuery() : path;
+        } catch (IllegalArgumentException ex) {
+            return fallback;
+        }
     }
 
     @PostMapping("/context/actor")
@@ -724,7 +825,14 @@ public class PortalController {
     public String loadSampleScenario(@ModelAttribute("tenantId") UUID tenantId,
                                      @ModelAttribute("environmentId") UUID envId,
                                      @ModelAttribute("actorId") UUID actorId,
+                                     @ModelAttribute("isProductionEnv") boolean isProductionEnv,
+                                     @RequestHeader(value = "Referer", required = false) String referer,
                                      RedirectAttributes ra) {
+        if (isProductionEnv) {
+            ra.addFlashAttribute("flashError",
+                    "Blocked: SAMPLE_LOCAL fixtures cannot be loaded into a PRODUCTION / REGULATED environment. Switch to Nonproduction Lab or create a DEV/STAGING environment first.");
+            return "redirect:" + safeRedirectTarget(referer, "/settings/connections");
+        }
         try {
             var res = edge.postJson("/v1/telemetry/sample-scenario", actorId, null, Map.of(
                     "tenantId", tenantId, "environmentId", envId, "scenarioKey", "checkout-defective-deployment-v43"
@@ -735,7 +843,121 @@ public class PortalController {
         } catch (RestClientResponseException ex) {
             ra.addFlashAttribute("flashError", ex.getResponseBodyAsString());
         }
-        return "redirect:/settings/connections";
+        return "redirect:" + safeRedirectTarget(referer, "/settings/connections");
+    }
+
+    @PostMapping("/settings/connections/flush-sandbox")
+    public String flushSandboxEnvironment(@ModelAttribute("tenantId") UUID tenantId,
+                                          @ModelAttribute("environmentId") UUID envId,
+                                          @ModelAttribute("actorId") UUID actorId,
+                                          @ModelAttribute("isProductionEnv") boolean isProductionEnv,
+                                          @RequestHeader(value = "Referer", required = false) String referer,
+                                          RedirectAttributes ra) {
+        if (isProductionEnv) {
+            ra.addFlashAttribute("flashError", "Refused: PRODUCTION or REGULATED environments cannot be flushed.");
+            return "redirect:" + safeRedirectTarget(referer, "/settings/connections");
+        }
+        try {
+            var res = edge.postJson("/v1/environments/" + envId + ":flush?tenantId=" + tenantId, actorId, null, Map.of());
+            ra.addFlashAttribute("flashSuccess",
+                    "Sandbox flushed cleanly (" + res.getOrDefault("totalDeletedRows", 0)
+                            + " operational rows cleared across services + Neo4j subgraph detached). Workspace is now clean.");
+        } catch (RestClientResponseException ex) {
+            ra.addFlashAttribute("flashError", "Sandbox flush blocked/failed: " + ex.getResponseBodyAsString());
+        }
+        return "redirect:" + safeRedirectTarget(referer, "/settings/connections");
+    }
+
+    @GetMapping("/setup")
+    public String setupWizard(Model model,
+                              @ModelAttribute("tenantId") UUID tenantId,
+                              @ModelAttribute("environmentId") UUID envId) {
+        model.addAttribute("activeNav", "setup");
+        model.addAttribute("sectorTemplates", edge.getList("/v1/sectors/templates", Map.class));
+        model.addAttribute("sectorProfile", edge.getObjectOrEmpty("/v1/sectors/profile?tenantId=" + tenantId + "&environmentId=" + envId));
+        model.addAttribute("connections", edge.getList("/v1/connections?tenantId=" + tenantId + "&environmentId=" + envId, Map.class));
+        model.addAttribute("inventoryProfiles", edge.getList("/v1/inventory/profiles", Map.class));
+        model.addAttribute("services", edge.getList("/v1/services?tenantId=" + tenantId + "&environmentId=" + envId, Map.class));
+        model.addAttribute("journeys", edge.getList("/v1/customer-journeys?tenantId=" + tenantId + "&environmentId=" + envId, Map.class));
+        model.addAttribute("owners", edge.getList("/v1/owner-candidates?tenantId=" + tenantId + "&environmentId=" + envId, Map.class));
+        model.addAttribute("assessments", edge.getList("/v1/assessments?tenantId=" + tenantId + "&environmentId=" + envId, Map.class));
+        model.addAttribute("policyStatus", edge.getObjectOrEmpty("/v1/policy/status"));
+        return "setup";
+    }
+
+    @PostMapping("/setup/journey")
+    public String setupCreateJourney(@ModelAttribute("tenantId") UUID tenantId,
+                                     @ModelAttribute("environmentId") UUID envId,
+                                     @ModelAttribute("actorId") UUID actorId,
+                                     @RequestParam String journeyName,
+                                     @RequestParam(defaultValue = "Critical business customer workflow") String purpose,
+                                     @RequestParam UUID ownerId,
+                                     @RequestParam(required = false) List<UUID> serviceIds,
+                                     @RequestParam(defaultValue = "99.5") BigDecimal availabilitySloPct,
+                                     RedirectAttributes ra) {
+        try {
+            var created = edge.postJson("/v1/customer-journeys", actorId, UUID.randomUUID().toString(), Map.of(
+                    "tenantId", tenantId,
+                    "environmentId", envId,
+                    "name", journeyName.trim(),
+                    "purpose", purpose.trim(),
+                    "ownerId", ownerId,
+                    "operatingWindow", "24x7"
+            ));
+            UUID journeyId = UUID.fromString(String.valueOf(created.get("journeyId")));
+            if (serviceIds != null && !serviceIds.isEmpty()) {
+                for (UUID svcId : serviceIds) {
+                    edge.postJson("/v1/customer-journeys/" + journeyId + "/capabilities", actorId, null, Map.of(
+                            "tenantId", tenantId,
+                            "environmentId", envId,
+                            "capabilityKind", "SERVICE",
+                            "targetId", svcId,
+                            "participationCriticality", "REQUIRED",
+                            "rationale", "Linked via Setup Wizard"
+                    ));
+                    edge.postJson("/v1/objectives", actorId, UUID.randomUUID().toString(), Map.of(
+                            "tenantId", tenantId,
+                            "environmentId", envId,
+                            "subjectCanonicalId", "urn:uacrf:svc:" + svcId,
+                            "objectiveName", journeyName.trim() + " Availability SLO",
+                            "sliMetricName", "http.server.success_rate_pct",
+                            "targetValue", availabilitySloPct,
+                            "comparator", "GTE",
+                            "evaluationWindowMinutes", 15,
+                            "rtoTargetMinutes", 15,
+                            "rpoTargetMinutes", 5
+                    ));
+                }
+            }
+            ra.addFlashAttribute("flashSuccess",
+                    "Setup Step 3 completed: created journey [" + journeyName.trim() + "] with starter SLOs.");
+        } catch (RestClientResponseException ex) {
+            ra.addFlashAttribute("flashError", "Wizard Journey creation failed: " + ex.getResponseBodyAsString());
+        }
+        return "redirect:/setup";
+    }
+
+    @PostMapping("/setup/baseline-assess")
+    public String setupRunBaselineAssessment(@ModelAttribute("tenantId") UUID tenantId,
+                                             @ModelAttribute("environmentId") UUID envId,
+                                             @ModelAttribute("actorId") UUID actorId,
+                                             @RequestParam(required = false) UUID journeyId,
+                                             RedirectAttributes ra) {
+        try {
+            if (journeyId != null) {
+                edge.postJson("/v1/assessments/run", actorId, UUID.randomUUID().toString(), Map.of(
+                        "tenantId", tenantId,
+                        "environmentId", envId,
+                        "journeyId", journeyId
+                ));
+                ra.addFlashAttribute("flashSuccess", "Baseline P5 shared-fate & P1 sealed resilience assessment completed.");
+            } else {
+                ra.addFlashAttribute("flashError", "Create at least one Customer Journey in Step 3 before running a baseline assessment.");
+            }
+        } catch (RestClientResponseException ex) {
+            ra.addFlashAttribute("flashError", "Baseline assessment failed: " + ex.getResponseBodyAsString());
+        }
+        return "redirect:/setup";
     }
 
     @PostMapping("/settings/connections/create")
@@ -751,6 +973,7 @@ public class PortalController {
                                    @RequestParam(defaultValue = "") String externalId,
                                    @RequestParam(defaultValue = "") String regions,
                                    @RequestParam(defaultValue = "true") boolean continuousEnabled,
+                                   @RequestHeader(value = "Referer", required = false) String referer,
                                    RedirectAttributes ra) {
         try {
             Map<String, Object> body = new LinkedHashMap<>();
@@ -780,7 +1003,7 @@ public class PortalController {
         } catch (RestClientResponseException ex) {
             ra.addFlashAttribute("flashError", ex.getResponseBodyAsString());
         }
-        return "redirect:/settings/connections";
+        return "redirect:" + safeRedirectTarget(referer, "/settings/connections");
     }
 
     @PostMapping("/settings/connections/poll-cloud")
@@ -792,6 +1015,7 @@ public class PortalController {
                                 @RequestParam(defaultValue = "") String region,
                                 @RequestParam(defaultValue = "") String externalAccountId,
                                 @RequestParam(defaultValue = "true") boolean includeRuntimeTelemetry,
+                                @RequestHeader(value = "Referer", required = false) String referer,
                                 RedirectAttributes ra) {
         try {
             Map<String, Object> invBody = new LinkedHashMap<>();
@@ -877,7 +1101,7 @@ public class PortalController {
         } catch (RestClientResponseException ex) {
             ra.addFlashAttribute("flashError", ex.getResponseBodyAsString());
         }
-        return "redirect:/settings/connections";
+        return "redirect:" + safeRedirectTarget(referer, "/settings/connections");
     }
 
     @GetMapping("/assess")
@@ -1661,6 +1885,7 @@ public class PortalController {
                                       @RequestParam String sectorCode,
                                       @RequestParam int maxAutonomyLevel,
                                       @RequestParam(defaultValue = "false") boolean requiresDualApproval,
+                                      @RequestHeader(value = "Referer", required = false) String referer,
                                       RedirectAttributes ra) {
         try {
             edge.putJson("/v1/sectors/profile", actorId, Map.of(
@@ -1674,7 +1899,7 @@ public class PortalController {
         } catch (RestClientResponseException ex) {
             ra.addFlashAttribute("flashError", ex.getResponseBodyAsString());
         }
-        return "redirect:/settings/admin-suite";
+        return "redirect:" + safeRedirectTarget(referer, "/settings/admin-suite");
     }
 
     @PostMapping("/settings/admin-suite/engagements")

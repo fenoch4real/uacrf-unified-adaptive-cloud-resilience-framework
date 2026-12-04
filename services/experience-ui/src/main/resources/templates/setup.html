@@ -1,0 +1,256 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org"
+      th:replace="~{layout :: shell('Environment Setup Wizard', 'Settings / Setup Wizard', ~{::section})}">
+<section>
+    <div class="d-flex justify-content-between align-items-start flex-wrap gap-3 mb-4">
+        <div>
+            <h1 class="h3 fw-bold mb-1">Environment Switcher &amp; Guided Onboarding Wizard</h1>
+            <p class="text-secondary mb-0">
+                Keep sample demos isolated in <strong>SANDBOX</strong> environments, flush test fixtures safely, or launch a completely fresh
+                <strong>LIVE</strong> workspace and wire clouds + Journey #1 in four non-locking steps.
+            </p>
+        </div>
+        <div class="d-flex align-items-center gap-2 flex-wrap">
+            <span class="uacrf-pill"
+                  th:classappend="${isProductionEnv} ? 'uacrf-pill-success' : 'uacrf-pill-warning'">
+                <i class="bi" th:classappend="${isProductionEnv} ? 'bi-shield-lock-fill' : 'bi-flask'"></i>
+                <span th:text="${currentEnvironment['name'] + ' · ' + (isProductionEnv ? 'LIVE MODE' : 'SANDBOX MODE')}">Nonproduction Lab</span>
+            </span>
+            <a th:href="@{/}" class="btn btn-sm btn-outline-secondary">Back to Overview</a>
+        </div>
+    </div>
+
+    <!-- Step Progress Strip (Non-Locking) -->
+    <div class="row g-3 mb-4">
+        <div class="col-md-3">
+            <div class="uacrf-card h-100">
+                <div class="small text-secondary fw-semibold">Step 1 · Environment &amp; Sector</div>
+                <div class="fw-bold mt-1" th:text="${sectorProfile['sectorCode'] ?: 'GENERAL_ENTERPRISE'}">GENERAL_ENTERPRISE</div>
+                <span class="uacrf-pill uacrf-pill-success mt-2"><i class="bi bi-check2"></i> Active</span>
+            </div>
+        </div>
+        <div class="col-md-3">
+            <div class="uacrf-card h-100">
+                <div class="small text-secondary fw-semibold">Step 2 · Cloud Connectors</div>
+                <div class="fw-bold mt-1" th:text="${#lists.size(connections)} + ' connectors · ' + ${#lists.size(services)} + ' services'">0</div>
+                <span class="uacrf-pill mt-2"
+                      th:classappend="${!#lists.isEmpty(connections) or !#lists.isEmpty(services)} ? 'uacrf-pill-success' : 'uacrf-pill-unknown'"
+                      th:text="${!#lists.isEmpty(connections) or !#lists.isEmpty(services)} ? 'Connected' : 'Pending'">Pending</span>
+            </div>
+        </div>
+        <div class="col-md-3">
+            <div class="uacrf-card h-100">
+                <div class="small text-secondary fw-semibold">Step 3 · Customer Journeys</div>
+                <div class="fw-bold mt-1" th:text="${#lists.size(journeys)} + ' registered'">0</div>
+                <span class="uacrf-pill mt-2"
+                      th:classappend="${!#lists.isEmpty(journeys)} ? 'uacrf-pill-success' : 'uacrf-pill-unknown'"
+                      th:text="${!#lists.isEmpty(journeys)} ? 'Ready' : 'Pending'">Pending</span>
+            </div>
+        </div>
+        <div class="col-md-3">
+            <div class="uacrf-card h-100">
+                <div class="small text-secondary fw-semibold">Step 4 · Baseline &amp; OPA Gate</div>
+                <div class="fw-bold mt-1" th:text="${#lists.size(assessments)} + ' assessments'">0</div>
+                <span class="uacrf-pill mt-2"
+                      th:classappend="${!#lists.isEmpty(assessments)} ? 'uacrf-pill-success' : 'uacrf-pill-info'"
+                      th:text="${!#lists.isEmpty(assessments)} ? 'Assessed' : 'Run Baseline'">Run Baseline</span>
+            </div>
+        </div>
+    </div>
+
+    <!-- Environment Management & Sandbox Flush Banner -->
+    <div class="row g-4 mb-4">
+        <div class="col-lg-6">
+            <div class="uacrf-card h-100">
+                <h2 class="h5 fw-bold mb-1">Create Fresh Clean Environment</h2>
+                <p class="small text-secondary mb-3">
+                    Allocates an isolated <code>environmentId</code> with <code>0</code> sample alerts, preserving your human admin/owner roles so you can onboard live cloud data cleanly.
+                </p>
+                <form th:action="@{/environments}" method="post" class="row g-2 align-items-end">
+                    <div class="col-md-5">
+                        <label for="newEnvName" class="form-label small fw-semibold mb-1">Environment Name</label>
+                        <input id="newEnvName" name="name" type="text" class="form-control form-control-sm"
+                               placeholder="e.g., AWS Prod US-East" required>
+                    </div>
+                    <div class="col-md-4">
+                        <label for="newEnvClass" class="form-label small fw-semibold mb-1">Mode &amp; Class</label>
+                        <select id="newEnvClass" name="envClass" class="form-select form-select-sm">
+                            <option value="PRODUCTION">PRODUCTION (LIVE · Locked)</option>
+                            <option value="REGULATED">REGULATED (LIVE · Strict)</option>
+                            <option value="STAGING">STAGING (SANDBOX)</option>
+                            <option value="DEV">DEV (SANDBOX)</option>
+                        </select>
+                    </div>
+                    <div class="col-md-3 d-grid">
+                        <button type="submit" class="btn btn-sm btn-primary">Create &amp; Switch</button>
+                    </div>
+                </form>
+            </div>
+        </div>
+
+        <div class="col-lg-6">
+            <div class="uacrf-card h-100">
+                <h2 class="h5 fw-bold mb-1">Sample Mode vs. Clean Reset Controls</h2>
+                <p class="small text-secondary mb-3" th:if="${!isProductionEnv}">
+                    You are in a <strong>SANDBOX / NON-PROD</strong> workspace. You may load <code>SAMPLE_LOCAL</code> fixtures or flush this workspace back to empty.
+                </p>
+                <p class="small text-success mb-3" th:if="${isProductionEnv}">
+                    <i class="bi bi-shield-lock-fill me-1"></i>
+                    <strong>LIVE Protection Active:</strong> Synthetic fixtures and environment flushing are disabled inside PRODUCTION / REGULATED workspaces.
+                </p>
+                <div class="uacrf-header-actions">
+                    <form th:if="${!isProductionEnv}" th:action="@{/settings/connections/sample-scenario}" method="post" class="m-0">
+                        <button type="submit" class="btn btn-sm btn-outline-primary">
+                            <i class="bi bi-cloud-download" aria-hidden="true"></i>
+                            <span>Load sample fixture</span>
+                        </button>
+                    </form>
+                    <form th:if="${!isProductionEnv and sandboxFlushEnabled}" th:action="@{/settings/connections/flush-sandbox}" method="post" class="m-0"
+                          onsubmit="return confirm('Flush all operational services, journeys, telemetry, and Neo4j graph nodes in this sandbox environment?');">
+                        <button type="submit" class="btn btn-sm btn-outline-danger">
+                            <i class="bi bi-trash3" aria-hidden="true"></i>
+                            <span>Flush sandbox data</span>
+                        </button>
+                    </form>
+                    <span th:if="${!isProductionEnv and !sandboxFlushEnabled}" class="small text-secondary align-self-center">
+                        Sandbox flush disabled (<code>uacrf.sandbox.flush-enabled=false</code>).
+                    </span>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Guided 4 Steps -->
+    <div class="row g-4">
+        <!-- Step 1: Critical Sector -->
+        <div class="col-lg-6">
+            <div class="uacrf-card h-100">
+                <h2 class="h5 fw-bold mb-2">Step 1 · Critical Sector &amp; Autonomy Ceiling</h2>
+                <p class="small text-secondary mb-3">Locks sector compliance baselines and governed autonomy caps (<code>0–4</code>).</p>
+                <form th:action="@{/settings/admin-suite/sector-profile}" method="post" class="row g-2 align-items-end">
+                    <div class="col-md-6">
+                        <label for="wizSector" class="form-label small fw-semibold mb-1">Sector Profile</label>
+                        <select id="wizSector" name="sectorCode" class="form-select form-select-sm">
+                            <option th:each="t : ${sectorTemplates}"
+                                    th:value="${t['sectorCode']}"
+                                    th:selected="${sectorProfile['sectorCode'] == t['sectorCode']}"
+                                    th:text="${t['displayName'] + ' (Max ' + t['maxAutonomyLevel'] + ')'}"></option>
+                            <option th:if="${#lists.isEmpty(sectorTemplates)}" value="GENERAL_ENTERPRISE">General Enterprise Cloud (Max 3)</option>
+                        </select>
+                    </div>
+                    <div class="col-md-3">
+                        <label for="wizMaxAuto" class="form-label small fw-semibold mb-1">Max Level</label>
+                        <select id="wizMaxAuto" name="maxAutonomyLevel" class="form-select form-select-sm">
+                            <option value="2" th:selected="${sectorProfile['maxAutonomyLevel'] == 2}">Level 2</option>
+                            <option value="3" th:selected="${sectorProfile['maxAutonomyLevel'] == null or sectorProfile['maxAutonomyLevel'] == 3}">Level 3</option>
+                            <option value="4" th:selected="${sectorProfile['maxAutonomyLevel'] == 4}">Level 4</option>
+                        </select>
+                    </div>
+                    <input type="hidden" name="requiresDualApproval" value="true">
+                    <div class="col-md-3 d-grid">
+                        <button type="submit" class="btn btn-sm btn-primary">Save Step 1</button>
+                    </div>
+                </form>
+            </div>
+        </div>
+
+        <!-- Step 2: Connect & Poll Live Cloud -->
+        <div class="col-lg-6">
+            <div class="uacrf-card h-100">
+                <h2 class="h5 fw-bold mb-2">Step 2 · Connect &amp; Poll Read-Only Cloud (<code>S03</code>)</h2>
+                <p class="small text-secondary mb-3">Run read-only discovery using external credentials (<code>NFR-SEC-003</code> — zero write permissions).</p>
+                <form th:action="@{/settings/connections/poll-cloud}" method="post" class="row g-2 align-items-end">
+                    <div class="col-md-4">
+                        <label for="wizProvider" class="form-label small fw-semibold mb-1">Cloud Provider</label>
+                        <select id="wizProvider" name="provider" class="form-select form-select-sm">
+                            <option value="GCP">GCP (Cloud Asset)</option>
+                            <option value="AWS">AWS (Resource Explorer)</option>
+                            <option value="AZURE">Azure (Resource Graph)</option>
+                            <option value="OCI">OCI (Resource Search)</option>
+                        </select>
+                    </div>
+                    <div class="col-md-5">
+                        <label for="wizScope" class="form-label small fw-semibold mb-1">Project / Account / Scope</label>
+                        <input id="wizScope" name="externalAccountId" type="text" class="form-control form-control-sm" placeholder="Optional scope ID">
+                    </div>
+                    <input type="hidden" name="includeRuntimeTelemetry" value="true">
+                    <div class="col-md-3 d-grid">
+                        <button type="submit" class="btn btn-sm btn-primary">Poll Cloud</button>
+                    </div>
+                </form>
+            </div>
+        </div>
+
+        <!-- Step 3: Build Customer Journey #1 -->
+        <div class="col-lg-6">
+            <div class="uacrf-card h-100">
+                <h2 class="h5 fw-bold mb-2">Step 3 · Register Journey #1 &amp; Starter SLO</h2>
+                <p class="small text-secondary mb-3">Tie discovered services to a critical user workflow with availability targets.</p>
+                <form th:action="@{/setup/journey}" method="post" class="row g-2 align-items-end">
+                    <div class="col-md-5">
+                        <label for="wizJourneyName" class="form-label small fw-semibold mb-1">Journey Name</label>
+                        <input id="wizJourneyName" name="journeyName" type="text" class="form-control form-control-sm"
+                               placeholder="e.g., Customer Checkout" required>
+                    </div>
+                    <div class="col-md-4">
+                        <label for="wizOwner" class="form-label small fw-semibold mb-1">Accountable Owner</label>
+                        <select id="wizOwner" name="ownerId" class="form-select form-select-sm" required>
+                            <option th:each="o : ${owners}" th:value="${o['principalId']}" th:text="${o['displayName']}"></option>
+                            <option th:if="${#lists.isEmpty(owners)}" th:value="${actorId}" th:text="${actorName}"></option>
+                        </select>
+                    </div>
+                    <div class="col-md-3">
+                        <label for="wizSlo" class="form-label small fw-semibold mb-1">SLO %</label>
+                        <input id="wizSlo" name="availabilitySloPct" type="number" step="0.1" value="99.5" class="form-control form-control-sm">
+                    </div>
+                    <div class="col-12 mt-2" th:if="${!#lists.isEmpty(services)}">
+                        <span class="small fw-semibold d-block mb-1">Link Discovered Services (Optional):</span>
+                        <div class="d-flex flex-wrap gap-2">
+                            <label th:each="s : ${services}" class="form-check form-check-inline small mb-0">
+                                <input class="form-check-input" type="checkbox" name="serviceIds" th:value="${s['serviceId']}">
+                                <span class="form-check-label" th:text="${s['name']}">checkout</span>
+                            </label>
+                        </div>
+                    </div>
+                    <div class="col-12 mt-2 d-flex justify-content-end">
+                        <button type="submit" class="btn btn-sm btn-primary">Create Journey &amp; Apply SLO</button>
+                    </div>
+                </form>
+            </div>
+        </div>
+
+        <!-- Step 4: Baseline Scan & OPA Verification -->
+        <div class="col-lg-6">
+            <div class="uacrf-card h-100 d-flex flex-column justify-content-between">
+                <div>
+                    <h2 class="h5 fw-bold mb-2">Step 4 · Verify OPA Fail-Closed &amp; Run Baseline Scan</h2>
+                    <p class="small text-secondary mb-3">
+                        Executes initial <code>P5</code> 9-axis shared-fate check + <code>P1</code> RS256 sealed assessment and confirms <code>S10</code> policy readiness.
+                    </p>
+                    <div class="small mb-3">
+                        <strong>Policy Engine Status:</strong>
+                        <span class="badge text-bg-light border font-monospace"
+                              th:text="${policyStatus['evaluationEngine'] ?: 'STRICT_OPA'}">OPA</span>
+                        <span class="badge text-bg-light border font-monospace"
+                              th:text="${policyStatus['policyVersion'] ?: 'baseline-1.0.0'}">baseline-1.0.0</span>
+                    </div>
+                </div>
+                <form th:action="@{/setup/baseline-assess}" method="post" class="row g-2 align-items-end">
+                    <div class="col-md-8">
+                        <label for="wizAssessJourney" class="form-label small fw-semibold mb-1">Target Journey</label>
+                        <select id="wizAssessJourney" name="journeyId" class="form-select form-select-sm">
+                            <option th:each="j : ${journeys}" th:value="${j['journeyId']}" th:text="${j['name']}"></option>
+                            <option th:if="${#lists.isEmpty(journeys)}" value="">No journeys registered yet</option>
+                        </select>
+                    </div>
+                    <div class="col-md-4 d-grid">
+                        <button type="submit" class="btn btn-sm btn-success" th:disabled="${#lists.isEmpty(journeys)}">
+                            Run Baseline Scan
+                        </button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+</section>
+</html>

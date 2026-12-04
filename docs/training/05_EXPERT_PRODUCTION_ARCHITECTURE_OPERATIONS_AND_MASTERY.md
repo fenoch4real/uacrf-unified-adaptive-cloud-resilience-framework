@@ -19,6 +19,7 @@ Notice carefully what changes when promoting UACRF from local evaluation (`docke
 | **Network Segmentation** | Shared Docker Compose bridge network | `NetworkPolicy` `uacrf-default-deny-ingress` + Istio `PeerAuthentication` `mtls.mode: STRICT` (`security-policies.yaml`) |
 | **Auth / Edge / UX** | Keycloak `:8180` dev realm | `oauth2.jwtEnabled: true`, `oauth2.uxOidcEnabled: true`, secret-mounted `UACRF_OIDC_CLIENT_SECRET`, FIPS mode (`fipsEnabled: true`) |
 | **Policy Engine (`OPA`)** | Local `./policies` bind-mounted into `:8181` | `opa.enabled: true`, `opa.strictFailClosed: true`, pinned `opa/authz-bundle.tar.gz` (`bundleVersion: "baseline-1.0.0"`), decision logs on |
+| **Sandbox Reset Toggle (`Flush`)** | Enabled in Compose (`UACRF_SANDBOX_FLUSH_ENABLED=true`, strictly blocked on `PRODUCTION`) | **Hard-disabled (`global.sandboxFlushEnabled: false`)** in Kubernetes pods; `/v1/internal/sandbox/flush` and `/setup` flush actions remain unreachable in prod |
 | **ML Sidecar (`mlTrainer`)** | Toggle-gated via `--profile ml-training` | Disabled by default (`mlTrainer.enabled: false`), requires `requireLiveDataset: true` reading `telemetry.verified_feature_window` |
 
 ```mermaid

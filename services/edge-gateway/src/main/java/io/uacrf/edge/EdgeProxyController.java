@@ -12,8 +12,11 @@ import org.springframework.http.client.SimpleClientHttpRequestFactory;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.security.oauth2.server.resource.authentication.JwtAuthenticationToken;
+import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.client.ResourceAccessException;
 import org.springframework.web.client.RestClient;
@@ -49,6 +52,9 @@ public class EdgeProxyController {
     private final RestClient knowledgeClient;
     private final RestClient advisoryClient;
     private final RestClient reportingClient;
+
+    @Value("${uacrf.sandbox.flush-enabled:false}")
+    private boolean sandboxFlushEnabled;
 
     public EdgeProxyController(
             @Value("${uacrf.edge.identity-base-url}") String identityBaseUrl,
@@ -157,6 +163,105 @@ public class EdgeProxyController {
     public ResponseEntity<byte[]> routeToReporting(HttpServletRequest request,
                                                    @RequestBody(required = false) byte[] body) {
         return forward(reportingClient, request, body, "REPORTING_UNAVAILABLE");
+    }
+
+    @PostMapping("/v1/environments/{environmentId}:flush")
+    public ResponseEntity<Map<String, Object>> flushSandboxEnvironment(
+            @PathVariable UUID environmentId,
+            @RequestParam UUID tenantId,
+            HttpServletRequest request) {
+        if (!sandboxFlushEnabled) {
+            return ResponseEntity.status(HttpStatus.FORBIDDEN)
+                    .cacheControl(CacheControl.noStore())
+                    .body(Map.of("code", "SANDBOX_FLUSH_DISABLED",
+                            "message", "Sandbox environment flushing is disabled in this environment."));
+        }
+
+        ResponseEntity<byte[]> tenantError = enforceJwtTenantIfPresent(request, tenantId);
+        if (tenantError != null) {
+            return ResponseEntity.status(HttpStatus.FORBIDDEN)
+                    .cacheControl(CacheControl.noStore())
+                    .body(Map.of("code", "TENANT_CLAIM_MISMATCH",
+                            "message", "Authenticated JWT tenant claim does not match requested tenantId."));
+        }
+
+        // Verify with S01 identity-service that target environment is strictly non-production
+        try {
+            @SuppressWarnings("unchecked")
+            Map<String, Object> env = identityClient.get()
+                    .uri("/v1/tenants/{tenantId}/environments/{envId}", tenantId, environmentId)
+                    .retrieve()
+                    .body(Map.class);
+            if (env == null || Boolean.TRUE.equals(env.get("production"))) {
+                return ResponseEntity.status(HttpStatus.FORBIDDEN)
+                        .cacheControl(CacheControl.noStore())
+                        .body(Map.of("code", "PRODUCTION_FLUSH_FORBIDDEN",
+                                "message", "Refusing to flush a PRODUCTION or REGULATED environment."));
+            }
+        } catch (RestClientResponseException ex) {
+            return ResponseEntity.status(ex.getStatusCode())
+                    .cacheControl(CacheControl.noStore())
+                    .body(Map.of("code", "ENVIRONMENT_LOOKUP_FAILED", "message", ex.getMessage()));
+        } catch (ResourceAccessException ex) {
+            return ResponseEntity.status(HttpStatus.BAD_GATEWAY)
+                    .cacheControl(CacheControl.noStore())
+                    .body(Map.of("code", "IDENTITY_UNAVAILABLE", "message", "Identity service unreachable"));
+        }
+
+        Map<String, RestClient> targets = new java.util.LinkedHashMap<>();
+        targets.put("catalog", catalogClient);
+        targets.put("discovery", discoveryClient);
+        targets.put("evidence", evidenceClient);
+        targets.put("graph", graphClient);
+        targets.put("assessment", assessmentClient);
+        targets.put("objectives", objectivesClient);
+        targets.put("policy", policyClient);
+        targets.put("recovery", recoveryClient);
+        targets.put("knowledge", knowledgeClient);
+        targets.put("advisory", advisoryClient);
+        targets.put("reporting", reportingClient);
+
+        Map<String, Object> results = new java.util.LinkedHashMap<>();
+        int totalDeleted = 0;
+        for (var entry : targets.entrySet()) {
+            try {
+                @SuppressWarnings("unchecked")
+                Map<String, Object> res = entry.getValue().post()
+                        .uri("/v1/internal/sandbox/flush?tenantId={tid}&environmentId={eid}", tenantId, environmentId)
+                        .retrieve()
+                        .body(Map.class);
+                int rows = res != null && res.get("deletedRows") instanceof Number n ? n.intValue() : 0;
+                totalDeleted += rows;
+                results.put(entry.getKey(), res != null ? res.getOrDefault("status", "FLUSHED") : "FLUSHED");
+            } catch (Exception ex) {
+                results.put(entry.getKey(), "SKIPPED:" + ex.getClass().getSimpleName());
+            }
+        }
+        return ResponseEntity.ok()
+                .cacheControl(CacheControl.noStore())
+                .body(Map.of(
+                        "status", "FLUSHED",
+                        "tenantId", tenantId.toString(),
+                        "environmentId", environmentId.toString(),
+                        "totalDeletedRows", totalDeleted,
+                        "services", results
+                ));
+    }
+
+    private ResponseEntity<byte[]> enforceJwtTenantIfPresent(HttpServletRequest request, UUID requestedTenant) {
+        Authentication auth = SecurityContextHolder.getContext().getAuthentication();
+        if (auth instanceof JwtAuthenticationToken jwtAuth) {
+            var jwt = jwtAuth.getToken();
+            String claimTenant = jwt.getClaimAsString("tenant_id");
+            if (claimTenant == null || claimTenant.isBlank()) {
+                claimTenant = jwt.getClaimAsString("tenant");
+            }
+            if (claimTenant != null && !claimTenant.isBlank()
+                    && !claimTenant.trim().equalsIgnoreCase(requestedTenant.toString())) {
+                return ResponseEntity.status(HttpStatus.FORBIDDEN).build();
+            }
+        }
+        return null;
     }
 
     private ResponseEntity<byte[]> forward(RestClient client, HttpServletRequest request,

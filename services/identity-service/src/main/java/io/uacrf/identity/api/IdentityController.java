@@ -30,6 +30,20 @@ public class IdentityController {
         return service.listEnvironments(tenantId);
     }
 
+    @GetMapping("/v1/tenants/{tenantId}/environments/{environmentId}")
+    public EnvironmentView getEnvironment(@PathVariable UUID tenantId, @PathVariable UUID environmentId) {
+        return service.getEnvironment(tenantId, environmentId);
+    }
+
+    @PostMapping("/v1/tenants/{tenantId}/environments")
+    public ResponseEntity<EnvironmentView> createEnvironment(
+            @PathVariable UUID tenantId,
+            @RequestHeader(value = "X-UACRF-Actor-Id", defaultValue = "33333333-3333-7333-8333-333333333303") UUID actorId,
+            @Valid @RequestBody CreateEnvironmentRequest request) {
+        return ResponseEntity.status(HttpStatus.CREATED)
+                .body(service.createEnvironment(tenantId, actorId, request));
+    }
+
     @GetMapping("/v1/principals")
     public List<PrincipalView> listPrincipals(@RequestParam UUID tenantId, @RequestParam UUID environmentId) {
         return service.listPrincipals(tenantId, environmentId);

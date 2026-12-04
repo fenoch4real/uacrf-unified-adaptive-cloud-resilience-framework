@@ -81,13 +81,16 @@
 
         <div class="col-lg-4">
             <div class="uacrf-card">
-                <h2 class="h5 fw-bold mb-2">Non-locking onboarding guidance</h2>
-                <p class="small text-secondary">Recommended order; no workspace is locked behind checklist completion.</p>
+                <div class="d-flex justify-content-between align-items-center mb-2">
+                    <h2 class="h5 fw-bold mb-0">Onboarding &amp; Clean Reset</h2>
+                    <a th:href="@{/setup}" class="btn btn-sm btn-primary"><i class="bi bi-magic me-1"></i> Wizard</a>
+                </div>
+                <p class="small text-secondary">Recommended order for fresh environments; no workspace is locked behind checklist completion.</p>
                 <ul class="list-unstyled small mb-0 d-grid gap-2">
-                    <li><i class="bi bi-1-circle me-1 text-primary"></i> <a th:href="@{/settings/access}">Grant eligible human owners</a></li>
-                    <li><i class="bi bi-2-circle me-1 text-primary"></i> <a th:href="@{/journeys}">Define journey steps &amp; impact profile</a></li>
-                    <li><i class="bi bi-3-circle me-1 text-primary"></i> <a th:href="@{/services}">Register services</a> &amp; <a th:href="@{/agents}">agents</a></li>
-                    <li><i class="bi bi-4-circle me-1 text-primary"></i> <a th:href="@{/resources}">Link shared models, KBs &amp; tools</a></li>
+                    <li><i class="bi bi-1-circle me-1 text-primary"></i> <a th:href="@{/setup}">Create or switch environment &amp; sector</a></li>
+                    <li><i class="bi bi-2-circle me-1 text-primary"></i> <a th:href="@{/settings/connections}">Connect read-only clouds &amp; poll assets</a></li>
+                    <li><i class="bi bi-3-circle me-1 text-primary"></i> <a th:href="@{/services}">Confirm services</a> &amp; <a th:href="@{/journeys}">build Customer Journey #1</a></li>
+                    <li><i class="bi bi-4-circle me-1 text-primary"></i> <a th:href="@{/assess}">Run baseline assessment</a> &amp; <a th:href="@{/control}">check OPA gate</a></li>
                 </ul>
             </div>
         </div>

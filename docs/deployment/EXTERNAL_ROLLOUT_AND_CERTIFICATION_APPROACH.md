@@ -151,7 +151,7 @@ By default, ML training is **disabled** in both `services/ml-trainer` and `knowl
    - Keycloak / Corporate OIDC IdP (`https://<idp-host>/realms/uacrf/protocol/openid-connect/certs`)
    - Istio Service Mesh + Prometheus / OTel Collector (`infra/otel/otel-collector-config.yaml`)
 3. **Deploy Helm Chart (`infra/helm/uacrf/`):**
-   Inspect `infra/helm/uacrf/values.yaml` (`global.fipsEnabled: true`, `global.mtlsStrict: true`, `opa.enabled: true`, `opa.strictFailClosed: true`, `opa.decisionLogsConsole: true`, `replicas: 2`, `minAvailable: 1`, `NetworkPolicy` default-deny ingress, Istio `PeerAuthentication STRICT`, `PodDisruptionBudget`):
+   Inspect `infra/helm/uacrf/values.yaml` (`global.fipsEnabled: true`, `global.mtlsStrict: true`, `global.sandboxFlushEnabled: false`, `opa.enabled: true`, `opa.strictFailClosed: true`, `opa.decisionLogsConsole: true`, `replicas: 2`, `minAvailable: 1`, `NetworkPolicy` default-deny ingress, Istio `PeerAuthentication STRICT`, `PodDisruptionBudget`):
    ```bash
    helm upgrade --install uacrf ./infra/helm/uacrf \
      --namespace uacrf-prod --create-namespace \

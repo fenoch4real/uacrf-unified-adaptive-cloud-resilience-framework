@@ -36,6 +36,8 @@ spec:
           env:
             - name: UACRF_JWT_ENABLED
               value: "{{ $.Values.oauth2.jwtEnabled }}"
+            - name: UACRF_SANDBOX_FLUSH_ENABLED
+              value: "{{ $.Values.global.sandboxFlushEnabled | default false }}"
             - name: UACRF_JWT_JWK_SET_URI
               value: "{{ $.Values.oauth2.jwkSetUri }}"
             {{- if eq $name "edge-gateway" }}

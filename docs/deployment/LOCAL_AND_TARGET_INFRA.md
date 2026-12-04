@@ -45,6 +45,10 @@ flowchart LR
 
 You do **not** need to install UACRF inside a cloud account to scan that account. Keep UACRF running locally (or in SaaS) and connect `S03` read-only (`NFR-SEC-003` — strictly separated from any `S11` recovery identity). Never commit cloud JSON keys or tokens to Git; store keys outside the repo (for example under `~/.config/`).
 
+> **Guided Environment Switching & Safe Sandbox Flush (`/setup` & Topbar Switcher):**
+> - In `UX01` (`:8081`), use the **Topbar Environment Switcher** to switch cleanly between `SANDBOX` (`DEV`/`STAGING`/`PREPROD`, `production=false`) and `LIVE PRODUCTION` (`PRODUCTION`/`REGULATED`, `production=true`), or open **`/setup`** (the 4-step Guided Setup Wizard) to spin up a fresh isolated environment (`0` services/journeys/telemetry with bootstrapped `HUMAN` principals), assign a sector profile, poll real cloud accounts, register Journey #1 + SLO, and run an initial P5 + OPA scan.
+> - **Dual-Gate Sandbox Safety:** In local Docker Compose, `UACRF_SANDBOX_FLUSH_ENABLED=true` unlocks **Flush Sandbox Data** on non-production environments to reset sample telemetry/services before clean real-cloud testing (`SAMPLE_LOCAL` loading and flushing are strictly blocked whenever the target environment has `production=true` with `403 PRODUCTION_FLUSH_FORBIDDEN`, and production Helm sets `global.sandboxFlushEnabled: false`). Immutable WORM `evidence.object_blob`, `recovery.consumed_nonce`, `foundation.*`, and `catalog.sector_template` are never wiped.
+
 ### Provider Live-Auth Readiness Matrix
 
 | Provider | Live API Endpoint (`S03`) | Auth Implemented Today | Live Sandbox Status |
