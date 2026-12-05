@@ -35,6 +35,11 @@ This document holds the repository module map, commercial catalog and requiremen
 
 Everything in `UACRF_Technical_Approach_v1.0_rev23` (`7` Commercial Package SKUs, `7` Metering Units, `4` Deployment Editions, `103` Functional Requirements, `28` Non-Functional Requirements, `14` Failure Scenarios `F01–F14`, `7` Core Patents `P1–P7`, and `13` Regulatory Mandates) is mapped 1-to-1 row-by-row in [Requirements traceability matrix](traceability/REQUIREMENTS_TRACEABILITY_MATRIX.md) and machine-readable [requirements_traceability.json](../contracts/traceability/requirements_traceability.json).
 
+> **Plain-English Commercial Legend:**
+> - **SKU (`SKU-*`, Stock Keeping Unit):** A distinct sellable software package or add-on module billed as a base subscription or diagnostic line item (for example, `SKU-CONTROL` or `SKU-ASSESS`).
+> - **Metering Unit (`MTR-*`):** A counted usage dimension measured by `S14 reporting-service` (protected services, cloud connectors, recovery runs, WORM storage, etc.) that adds metered line items to invoices.
+> - **Deployment Edition (`ED-*`):** Where the platform runs and its tenancy/compliance boundary (`ED-SAAS-MT`, `ED-SAAS-DED`, `ED-CUST-CLOUD`, or `ED-REG-BOUNDARY`).
+
 ### Product and commercial catalog SKUs (Section 25 and Section 32)
 
 | Catalog SKU & Package              | Commercial Offer                              | Code Status              | What Is Implemented                                                                                                                                        | What Is Left                                                                                  |

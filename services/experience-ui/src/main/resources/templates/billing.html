@@ -76,7 +76,10 @@
         <div class="col-lg-7">
             <div class="uacrf-card h-100">
                 <h2 class="h5 fw-bold mb-1">Select Self-Serve Plan &amp; Deployment Edition</h2>
-                <p class="small text-secondary mb-3">Upgrade or change your UACRF package, deployment edition, billing cadence, and automated ERP sync.</p>
+                <p class="small text-secondary mb-3">
+                    Upgrade or change your package <strong>SKU</strong> (<em>Stock Keeping Unit</em> — the billable software plan),
+                    <strong>Deployment Edition</strong> (<code>ED-*</code> — SaaS vs. your VPC/FIPS boundary), billing cadence, and automated ERP sync.
+                </p>
                 <form th:action="@{/settings/billing/subscription}" method="post" class="row g-2 align-items-end">
                     <div class="col-md-6">
                         <label for="billSku" class="form-label small fw-semibold mb-1">UACRF Package (SKU)</label>
@@ -192,7 +195,8 @@
 
     <!-- Metered Usage Snapshot -->
     <div class="uacrf-card">
-        <h2 class="h5 fw-bold mb-2">Current Billing Period Usage Meters (<code>MTR-*</code>)</h2>
+        <h2 class="h5 fw-bold mb-1">Current Billing Period Usage Meters (<code>MTR-*</code>)</h2>
+        <p class="small text-secondary mb-2"><strong>Metering Units (<code>MTR-*</code>)</strong> count active protected services, cloud connectors, assessments, recoveries, and WORM retention included on generated invoices.</p>
         <div class="table-responsive" tabindex="0" role="region" aria-label="Metered usage events">
             <table class="table table-sm align-middle mb-0">
                 <thead class="table-light"><tr><th>Dimension</th><th>Cloud</th><th>Quantity</th><th>Unit</th><th>Digest</th></tr></thead>

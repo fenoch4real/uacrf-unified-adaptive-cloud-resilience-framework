@@ -156,7 +156,7 @@ Think of UACRF's `15` runtime services (plus `3` shared libraries = `18` Maven m
 | Code | Service Name & Port | Everyday Tower Job |
 |---|---|---|
 | **`EDGE01`** | `edge-gateway` (`:8080`) | **Front Security Gate** — Checks login badges (`JWT`), enforces rate limits, blocks cross-tenant impersonation (`403`). |
-| **`UX01`** | `experience-ui` (`:8081`) | **Operator Glass Dashboard** — The web screens (`28` templates including `/setup` Onboarding Wizard & Environment Switcher) humans use to inspect journeys, approve fixes, and download audit proof. |
+| **`UX01`** | `experience-ui` (`:8081`) | **Operator Glass Dashboard** — The web screens (`29` templates including `/setup` Onboarding Wizard, `/settings/billing`, & Environment Switcher) humans use to inspect journeys, approve fixes, and download audit proof. |
 | **`S01`** | `identity-service` (`:8082`) | **Security Desk & Delegation** — Roles, two-person delegation requests, break-glass user directory. |
 | **`S02`** | `catalog-service` (`:8083`) | **Master Directory** — Services, Customer Journeys, AI workloads, compute cluster mappings, and **5 Critical Sector Profiles**. |
 | **`S03`** | `discovery-service` (`:8084`) | **Cloud Scanners** — Read-only connectors pulling assets & live metrics from `AWS`, `GCP`, `Azure`, `OCI`, and `OTel`, while scrubbing personal info (`PII`/`PHI`). |
@@ -169,7 +169,7 @@ Think of UACRF's `15` runtime services (plus `3` shared libraries = `18` Maven m
 | **`S10`** | `policy-service` (`:8089`) | **Compliance Gatekeeper** — Queries `OPA`, enforces two-person approvals (`P2`), rejects stale approvals if topology widened (`409 WIDENING`), mints single-use recovery tokens (`P3`), and logs Break-Glass overrides. |
 | **`S11`** | `recovery-service` (`:8090`) | **Emergency Crew** — Runs Temporal workflows (`P6`), validates **8 layers** (`Infra -> K8s -> App -> Data -> Security -> AI -> SLO -> Synthetic Journey Probe`), and auto-undoes on any failure. |
 | **`S12`/`S13`** | `quantitative-service` *(inside `knowledge`/`ml-trainer`)* | **Math & Forecast Lab** — Computes shadow risk math (`S12`), runs quantitative fault experiments (`S13`), and auto-demotes drifting ML models (`driftScore > 0.15`). |
-| **`S14`** | `reporting-service` (`:8093`) | **Auditor & Commercial Office** — Exports compliance bundles (`OSCAL 1.1.2` across `13` regulations), webhook deliveries, tenant usage metering, and time-limited auditor Assurance Rooms. |
+| **`S14`** | `reporting-service` (`:8093`) | **Auditor & Commercial Office** — Exports compliance bundles (`OSCAL 1.1.2` across `13` regulations), webhook deliveries, tenant usage metering, self-serve billing/invoicing (`SKU-*`, Stripe/ERP sync), and time-limited auditor Assurance Rooms. |
 | **`ml-trainer`** | Python Sidecar (`:8094`) | **Optional ML Engine** — PyTorch/Keras 3 + Ray forecasting worker (disabled by default in prod until live feature dataset is explicitly enabled). |
 
 ### C. Quick Glance at UACRF's 7 Technical Guarantees (`P1`–`P7`)
@@ -181,6 +181,15 @@ You will learn how each one works in Modules `02`–`04`; keep this one-line map
 - **`P5` (`Cross-Domain Path Independence`):** Detects fake redundancy where two cloud paths share a hidden single point of failure (`IdP`, `KMS`, `DNS`, or upstream AI API).
 - **`P6` (`8-Layer Post-Action Validation`):** Proves every layer from cloud hardware up to a real Checkout probe works after recovery—or rolls back automatically.
 - **`P7` (`Non-Majority Critic Dissent`):** Even if 5 optimistic AI agents vote "restart now", 1 Critic objection warning stays blocking and visible.
+
+### D. Commercial & Billing Codes (`SKU-*`, `MTR-*`, `ED-*`)
+Think of these three code families as **What you buy**, **How much you used**, and **Where it runs**:
+
+| Code Prefix | Full Name | Plain-English Meaning | Examples |
+|---|---|---|---|
+| **`SKU-*`** | **Stock Keeping Unit** *(Product Package)* | A standard commerce/SaaS term for a distinct sellable product package or add-on line item with its own price on an order form or invoice. | `SKU-ASSESS`, `SKU-CONTROL`, `SKU-RECOVER`, `SKU-EVIDENCE`, `SKU-ADAPTIVE`, `SKU-ENTERPRISE`, `SKU-SERVICES` |
+| **`MTR-*`** | **Metering Unit** *(Usage Overage)* | A countable resource dimension tracked by `S14` that adds metered line items to monthly or annual invoices. | `MTR-SVC` (protected services), `MTR-CON` (cloud connectors), `MTR-ASS` (assessments), `MTR-WFL` (recoveries) |
+| **`ED-*`** | **Deployment Edition** *(Hosting Model)* | Where UACRF runs and how strongly infrastructure is isolated for compliance or residency. | `ED-SAAS-MT` (multi-tenant SaaS), `ED-SAAS-DED` (single-tenant SaaS), `ED-CUST-CLOUD` (customer VPC), `ED-REG-BOUNDARY` (FIPS enclave) |
 
 ---
 
