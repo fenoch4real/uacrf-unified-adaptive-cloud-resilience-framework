@@ -181,5 +181,41 @@ class ReportingServiceIntegrationTest {
         var settled = billingService.handleStripeWebhook(webhookPayload, validSig);
         assertEquals(true, settled.get("settled"));
         assertEquals("PAID", settled.get("invoiceStatus"));
+
+        // UI-editable Test & Live Stripe credentials: encrypted at rest, masked in DTOs, validated by prefix
+        assertThrows(ReportingDomainException.class, () ->
+                billingService.updateGatewayConfig(new io.uacrf.reporting.service.CommercialBillingService.UpdateGatewayConfigRequest(
+                        TENANT_ID, ENV_ID, "STRIPE_TEST", "sk_live_wrong_prefix", "", "", "", "http://localhost:8081", false, false
+                )));
+        var gw = billingService.updateGatewayConfig(new io.uacrf.reporting.service.CommercialBillingService.UpdateGatewayConfigRequest(
+                TENANT_ID, ENV_ID, "STRIPE_TEST",
+                "sk_test_51UnitMockSecretKey9876", "whsec_unit_test_secret_4321",
+                "sk_live_51UnitMockLiveKey5555", "whsec_unit_live_secret_8888",
+                "http://localhost:8081/", false, false
+        ));
+        assertEquals("STRIPE_TEST", gw.stripeMode());
+        assertTrue(gw.testKeyConfigured());
+        assertTrue(gw.liveKeyConfigured());
+        assertTrue(gw.testApiKeyHint().contains("9876"));
+        assertFalse(gw.testApiKeyHint().contains("UnitMock"));
+        assertTrue(gw.liveApiKeyHint().contains("5555"));
+        assertEquals("http://localhost:8081", gw.publicBaseUrl());
+
+        // DB-stored test webhook secret also authenticates Stripe webhook HMAC-SHA256 cleanly
+        var secondInv = billingService.generateInvoice(TENANT_ID, ENV_ID);
+        String uiWebhookPayload = """
+                {"type":"invoice.paid","livemode":false,"data":{"object":{"payment_intent":"pi_ui_456","metadata":{"invoiceId":"%s"}}}}
+                """.formatted(secondInv.invoiceId());
+        String uiValidSig = io.uacrf.reporting.service.CommercialBillingService.computeStripeSignatureHeader(
+                uiWebhookPayload, "whsec_unit_test_secret_4321", java.time.Instant.now().getEpochSecond());
+        var uiSettled = billingService.handleStripeWebhook(uiWebhookPayload, uiValidSig);
+        assertEquals("PAID", uiSettled.get("invoiceStatus"));
+
+        var cleared = billingService.updateGatewayConfig(new io.uacrf.reporting.service.CommercialBillingService.UpdateGatewayConfigRequest(
+                TENANT_ID, ENV_ID, "SANDBOX_SIMULATION", "", "", "", "", "http://localhost:8081", true, true
+        ));
+        assertEquals("SANDBOX_SIMULATION", cleared.stripeMode());
+        assertFalse(cleared.testKeyConfigured());
+        assertFalse(cleared.liveKeyConfigured());
     }
 }

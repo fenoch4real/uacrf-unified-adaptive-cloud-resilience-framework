@@ -193,6 +193,102 @@
         </div>
     </div>
 
+    <!-- Stripe Test & Live Keys Settings -->
+    <div class="uacrf-card mb-4">
+        <div class="d-flex justify-content-between align-items-start flex-wrap gap-2 mb-3">
+            <div>
+                <h2 class="h5 fw-bold mb-1">Stripe Payment Gateway Keys (Test &amp; Live Mode)</h2>
+                <p class="small text-secondary mb-0">
+                    Store separate Stripe <strong>Test</strong> (<code>sk_test_*</code>) and <strong>Live</strong> (<code>sk_live_*</code>) API keys and webhook secrets.
+                    Keys are AES-256-GCM encrypted at rest in <code>S14</code>, masked cleanly, and never echoed back to the browser.
+                </p>
+            </div>
+            <span class="uacrf-pill"
+                  th:classappend="${gatewayConfig['stripeMode'] == 'STRIPE_LIVE'} ? 'uacrf-pill-warning' : (${gatewayConfig['stripeMode'] == 'STRIPE_TEST'} ? 'uacrf-pill-info' : 'uacrf-pill-success')"
+                  th:text="${gatewayConfig['stripeMode'] ?: 'SANDBOX_SIMULATION'}">SANDBOX_SIMULATION</span>
+        </div>
+
+        <form th:action="@{/settings/billing/gateway-config}" method="post" class="row g-3" autocomplete="off">
+            <div class="col-md-5">
+                <label for="stripeMode" class="form-label small fw-semibold mb-1">Active Checkout Mode</label>
+                <select id="stripeMode" name="stripeMode" class="form-select form-select-sm">
+                    <option value="SANDBOX_SIMULATION" th:selected="${gatewayConfig['stripeMode'] == null or gatewayConfig['stripeMode'] == 'SANDBOX_SIMULATION'}">SANDBOX_SIMULATION (Local Offline Demo)</option>
+                    <option value="STRIPE_TEST" th:selected="${gatewayConfig['stripeMode'] == 'STRIPE_TEST'}">STRIPE_TEST (Stripe Test Mode — sk_test_*)</option>
+                    <option value="STRIPE_LIVE" th:selected="${gatewayConfig['stripeMode'] == 'STRIPE_LIVE'}">STRIPE_LIVE (Production Charging — sk_live_*)</option>
+                </select>
+            </div>
+            <div class="col-md-7">
+                <label for="stripePublicBaseUrl" class="form-label small fw-semibold mb-1">Portal Return / Callback Base URL</label>
+                <input id="stripePublicBaseUrl" name="publicBaseUrl" type="url" class="form-control form-control-sm"
+                       th:value="${gatewayConfig['publicBaseUrl'] ?: 'http://localhost:8081'}"
+                       placeholder="http://localhost:8081 or https://uacrf.example.com" required>
+            </div>
+
+            <div class="col-md-6">
+                <div class="border rounded p-3 h-100 bg-light">
+                    <div class="d-flex justify-content-between align-items-center mb-2">
+                        <span class="small fw-bold"><i class="bi bi-wrench-adjustable me-1 text-primary" aria-hidden="true"></i>Stripe Test Credentials (<code>STRIPE_TEST</code>)</span>
+                        <span class="badge rounded-pill text-bg-light border small"
+                              th:text="${gatewayConfig['testKeyConfigured'] == true ? ('Saved: ' + (gatewayConfig['testApiKeyHint'] ?: 'sk_test_••••')) : 'Not set'}">Not set</span>
+                    </div>
+                    <div class="mb-2">
+                        <label for="testApiKey" class="form-label small fw-semibold mb-1">Test Secret Key</label>
+                        <input id="testApiKey" name="testApiKey" type="password" autocomplete="new-password" class="form-control form-control-sm font-monospace"
+                               th:placeholder="${gatewayConfig['testKeyConfigured'] == true ? 'Stored securely (leave blank to keep)' : 'sk_test_... or rk_test_...'}">
+                    </div>
+                    <div class="mb-2">
+                        <label for="testWebhookSecret" class="form-label small fw-semibold mb-1">
+                            Test Webhook Signing Secret
+                            <span th:if="${gatewayConfig['testWebhookSecretConfigured'] == true}" class="text-secondary fw-normal font-monospace"
+                                  th:text="${'(' + (gatewayConfig['testWebhookSecretHint'] ?: 'whsec_••••') + ')'}"></span>
+                        </label>
+                        <input id="testWebhookSecret" name="testWebhookSecret" type="password" autocomplete="new-password" class="form-control form-control-sm font-monospace"
+                               th:placeholder="${gatewayConfig['testWebhookSecretConfigured'] == true ? 'Stored securely (leave blank to keep)' : 'whsec_... (from Stripe CLI or Dashboard)'}">
+                    </div>
+                    <div class="form-check">
+                        <input id="clearTestSecrets" name="clearTestSecrets" value="true" type="checkbox" class="form-check-input">
+                        <label for="clearTestSecrets" class="form-check-label small text-secondary">Clear saved Test keys</label>
+                    </div>
+                </div>
+            </div>
+
+            <div class="col-md-6">
+                <div class="border rounded p-3 h-100 bg-light">
+                    <div class="d-flex justify-content-between align-items-center mb-2">
+                        <span class="small fw-bold"><i class="bi bi-credit-card-2-front me-1 text-primary" aria-hidden="true"></i>Stripe Live Credentials (<code>STRIPE_LIVE</code>)</span>
+                        <span class="badge rounded-pill text-bg-light border small"
+                              th:text="${gatewayConfig['liveKeyConfigured'] == true ? ('Saved: ' + (gatewayConfig['liveApiKeyHint'] ?: 'sk_live_••••')) : 'Not set'}">Not set</span>
+                    </div>
+                    <div class="mb-2">
+                        <label for="liveApiKey" class="form-label small fw-semibold mb-1">Live Secret Key</label>
+                        <input id="liveApiKey" name="liveApiKey" type="password" autocomplete="new-password" class="form-control form-control-sm font-monospace"
+                               th:placeholder="${gatewayConfig['liveKeyConfigured'] == true ? 'Stored securely (leave blank to keep)' : 'sk_live_... or rk_live_...'}">
+                    </div>
+                    <div class="mb-2">
+                        <label for="liveWebhookSecret" class="form-label small fw-semibold mb-1">
+                            Live Webhook Signing Secret
+                            <span th:if="${gatewayConfig['liveWebhookSecretConfigured'] == true}" class="text-secondary fw-normal font-monospace"
+                                  th:text="${'(' + (gatewayConfig['liveWebhookSecretHint'] ?: 'whsec_••••') + ')'}"></span>
+                        </label>
+                        <input id="liveWebhookSecret" name="liveWebhookSecret" type="password" autocomplete="new-password" class="form-control form-control-sm font-monospace"
+                               th:placeholder="${gatewayConfig['liveWebhookSecretConfigured'] == true ? 'Stored securely (leave blank to keep)' : 'whsec_... (from Stripe Live Webhook)'}">
+                    </div>
+                    <div class="form-check">
+                        <input id="clearLiveSecrets" name="clearLiveSecrets" value="true" type="checkbox" class="form-check-input">
+                        <label for="clearLiveSecrets" class="form-check-label small text-secondary">Clear saved Live keys</label>
+                    </div>
+                </div>
+            </div>
+
+            <div class="col-12 d-flex justify-content-between align-items-center flex-wrap gap-2">
+                <div class="small text-secondary">
+                    Point Stripe / Stripe CLI webhooks to <code>/v1/reporting/billing/stripe-webhook</code> on your Edge Gateway (<code>:8080</code> locally).
+                </div>
+                <button type="submit" class="btn btn-sm btn-primary">Save Stripe Gateway Keys</button>
+            </div>
+        </form>
+    </div>
+
     <!-- Metered Usage Snapshot -->
     <div class="uacrf-card">
         <h2 class="h5 fw-bold mb-1">Current Billing Period Usage Meters (<code>MTR-*</code>)</h2>

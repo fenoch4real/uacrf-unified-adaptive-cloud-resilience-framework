@@ -355,5 +355,16 @@ class ExperienceUiControllerTest {
                 .andExpect(status().is3xxRedirection())
                 .andExpect(redirectedUrl("/settings/billing"))
                 .andExpect(flash().attributeExists("flashSuccess"));
+
+        mockMvc.perform(post("/settings/billing/gateway-config")
+                        .param("stripeMode", "STRIPE_TEST")
+                        .param("testApiKey", "sk_test_51MvcMockKey1234")
+                        .param("testWebhookSecret", "whsec_mvc_test_5678")
+                        .param("liveApiKey", "sk_live_51MvcMockKey9999")
+                        .param("liveWebhookSecret", "whsec_mvc_live_0000")
+                        .param("publicBaseUrl", "http://localhost:8081"))
+                .andExpect(status().is3xxRedirection())
+                .andExpect(redirectedUrl("/settings/billing"))
+                .andExpect(flash().attributeExists("flashSuccess"));
     }
 }

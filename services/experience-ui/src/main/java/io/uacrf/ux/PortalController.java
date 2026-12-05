@@ -1994,13 +1994,48 @@ public class PortalController {
                           @RequestParam(required = false) String invoiceId) {
         model.addAttribute("activeNav", "billing");
         model.addAttribute("billingPlans", edge.getList("/v1/reporting/billing/plans", Map.class));
-        model.addAttribute("billingStatus", edge.getObjectOrEmpty("/v1/reporting/billing/status"));
+        model.addAttribute("billingStatus", edge.getObjectOrEmpty("/v1/reporting/billing/status?tenantId=" + tenantId + "&environmentId=" + envId));
+        model.addAttribute("gatewayConfig", edge.getObjectOrEmpty("/v1/reporting/billing/gateway-config?tenantId=" + tenantId + "&environmentId=" + envId));
         model.addAttribute("subscription", edge.getObjectOrEmpty("/v1/reporting/billing/subscription?tenantId=" + tenantId + "&environmentId=" + envId));
         model.addAttribute("invoices", edge.getList("/v1/reporting/billing/invoices?tenantId=" + tenantId + "&environmentId=" + envId, Map.class));
         model.addAttribute("metering", edge.getList("/v1/reporting/metering?tenantId=" + tenantId + "&environmentId=" + envId, Map.class));
         model.addAttribute("checkoutSession", checkoutSession);
         model.addAttribute("checkoutInvoiceId", invoiceId);
         return "billing";
+    }
+
+    @PostMapping("/settings/billing/gateway-config")
+    public String saveBillingGatewayConfig(@ModelAttribute("tenantId") UUID tenantId,
+                                           @ModelAttribute("environmentId") UUID envId,
+                                           @ModelAttribute("actorId") UUID actorId,
+                                           @RequestParam String stripeMode,
+                                           @RequestParam(required = false) String testApiKey,
+                                           @RequestParam(required = false) String testWebhookSecret,
+                                           @RequestParam(required = false) String liveApiKey,
+                                           @RequestParam(required = false) String liveWebhookSecret,
+                                           @RequestParam(required = false) String publicBaseUrl,
+                                           @RequestParam(defaultValue = "false") boolean clearTestSecrets,
+                                           @RequestParam(defaultValue = "false") boolean clearLiveSecrets,
+                                           RedirectAttributes ra) {
+        try {
+            Map<String, Object> body = new java.util.LinkedHashMap<>();
+            body.put("tenantId", tenantId);
+            body.put("environmentId", envId);
+            body.put("stripeMode", stripeMode);
+            body.put("testApiKey", testApiKey != null ? testApiKey : "");
+            body.put("testWebhookSecret", testWebhookSecret != null ? testWebhookSecret : "");
+            body.put("liveApiKey", liveApiKey != null ? liveApiKey : "");
+            body.put("liveWebhookSecret", liveWebhookSecret != null ? liveWebhookSecret : "");
+            body.put("publicBaseUrl", publicBaseUrl != null ? publicBaseUrl : "");
+            body.put("clearTestSecrets", clearTestSecrets);
+            body.put("clearLiveSecrets", clearLiveSecrets);
+            var saved = edge.postJson("/v1/reporting/billing/gateway-config", actorId, null, body);
+            ra.addFlashAttribute("flashSuccess", "Stripe gateway configuration saved (active mode: "
+                    + saved.getOrDefault("stripeMode", stripeMode) + ").");
+        } catch (RestClientResponseException ex) {
+            ra.addFlashAttribute("flashError", ex.getResponseBodyAsString());
+        }
+        return "redirect:/settings/billing";
     }
 
     @PostMapping("/settings/billing/subscription")

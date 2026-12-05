@@ -159,6 +159,35 @@ test('self-serve billing workflow supports plan change, metered invoice generati
     page.click('button:has-text("Push Unsynced Invoices to ERP Webhook")')
   ]);
 
+  // Test saving both Test and Live Stripe credentials via Settings UI (masked hints only, never raw echoes)
+  await expect(page.locator('#stripeMode')).toBeVisible();
+  await expect(page.locator('#testApiKey')).toBeVisible();
+  await expect(page.locator('#liveApiKey')).toBeVisible();
+  await page.selectOption('#stripeMode', 'STRIPE_TEST');
+  await page.fill('#testApiKey', 'sk_test_51E2eMockSecretKey9999');
+  await page.fill('#testWebhookSecret', 'whsec_e2e_test_1234');
+  await page.fill('#liveApiKey', 'sk_live_51E2eMockLiveKey8888');
+  await page.fill('#liveWebhookSecret', 'whsec_e2e_live_5678');
+  await Promise.all([
+    page.waitForURL(url => url.pathname === '/settings/billing'),
+    page.click('button:has-text("Save Stripe Gateway Keys")')
+  ]);
+  await expect(page.locator('text=Saved: sk_test_')).toBeVisible();
+  await expect(page.locator('text=Saved: sk_live_')).toBeVisible();
+  const pageHtml = await page.content();
+  expect(pageHtml).not.toContain('sk_test_51E2eMockSecretKey9999');
+  expect(pageHtml).not.toContain('sk_live_51E2eMockLiveKey8888');
+
+  // Clear temporary test/live credentials and restore SANDBOX_SIMULATION for clean demo state
+  await page.selectOption('#stripeMode', 'SANDBOX_SIMULATION');
+  await page.check('#clearTestSecrets');
+  await page.check('#clearLiveSecrets');
+  await Promise.all([
+    page.waitForURL(url => url.pathname === '/settings/billing'),
+    page.click('button:has-text("Save Stripe Gateway Keys")')
+  ]);
+  await expect(page.locator('#stripeMode')).toHaveValue('SANDBOX_SIMULATION');
+
   // Restore baseline SKU-CONTROL entitlement for clean demo state
   await page.selectOption('#billSku', 'SKU-CONTROL');
   await page.fill('#billEmail', 'finance@company.com');

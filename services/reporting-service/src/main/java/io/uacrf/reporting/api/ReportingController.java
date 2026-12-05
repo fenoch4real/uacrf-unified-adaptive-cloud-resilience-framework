@@ -193,8 +193,23 @@ public class ReportingController {
     }
 
     @GetMapping("/reporting/billing/status")
-    public Map<String, Object> billingModeStatus() {
-        return billingService.billingModeStatus();
+    public Map<String, Object> billingModeStatus(
+            @RequestParam(required = false) UUID tenantId,
+            @RequestParam(required = false) UUID environmentId) {
+        return billingService.billingModeStatus(tenantId, environmentId);
+    }
+
+    @GetMapping("/reporting/billing/gateway-config")
+    public CommercialBillingService.GatewayConfigDto getBillingGatewayConfig(
+            @RequestParam UUID tenantId,
+            @RequestParam UUID environmentId) {
+        return billingService.getGatewayConfig(tenantId, environmentId);
+    }
+
+    @PostMapping("/reporting/billing/gateway-config")
+    public CommercialBillingService.GatewayConfigDto updateBillingGatewayConfig(
+            @Valid @RequestBody CommercialBillingService.UpdateGatewayConfigRequest request) {
+        return billingService.updateGatewayConfig(request);
     }
 
     @GetMapping("/reporting/billing/subscription")

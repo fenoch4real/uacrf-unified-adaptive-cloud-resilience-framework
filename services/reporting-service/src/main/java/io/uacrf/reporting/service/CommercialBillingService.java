@@ -8,6 +8,7 @@ import io.uacrf.reporting.api.ReportingDomainException;
 import io.uacrf.reporting.api.ReportingDtos.MeteringEventDto;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
@@ -21,19 +22,24 @@ import org.springframework.util.LinkedMultiValueMap;
 import org.springframework.util.MultiValueMap;
 import org.springframework.web.client.RestClient;
 
+import javax.crypto.Cipher;
 import javax.crypto.Mac;
+import javax.crypto.spec.GCMParameterSpec;
 import javax.crypto.spec.SecretKeySpec;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
+import java.security.SecureRandom;
 import java.sql.Timestamp;
 import java.time.Instant;
 import java.time.Year;
 import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
+import java.util.Base64;
 import java.util.HexFormat;
 import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
@@ -57,6 +63,10 @@ public class CommercialBillingService {
     private static final Set<String> VALID_CYCLES = Set.of(
             "DIAGNOSTIC_14D", "MONTHLY", "ANNUAL"
     );
+    private static final Set<String> VALID_STRIPE_MODES = Set.of(
+            "SANDBOX_SIMULATION", "STRIPE_TEST", "STRIPE_LIVE"
+    );
+    private static final SecureRandom SECURE_RANDOM = new SecureRandom();
     private static final Map<String, PlanDefinition> PLAN_CATALOG = Map.of(
             "SKU-ASSESS", new PlanDefinition("SKU-ASSESS", "2-Week Diagnostic & P5 SPOF Audit", new BigDecimal("7500.00"), "1 Critical Journey, Read-Only 4-Cloud S03 Poll, Neo4j Topology & P1 RS256 Sealed Dossier"),
             "SKU-CONTROL", new PlanDefinition("SKU-CONTROL", "Continuous Resilience & Fail-Closed OPA Control", new BigDecimal("4000.00"), "24/7 Fail-Closed UNKNOWN Rule Engine, SLO Conflict Staging, OPA Policy Gate & Portal"),
@@ -73,7 +83,9 @@ public class CommercialBillingService {
     private final String stripeApiKey;
     private final String stripeWebhookSecret;
     private final String publicBaseUrl;
+    private final SecretKeySpec configAesKey;
 
+    @Autowired
     public CommercialBillingService(
             JdbcTemplate jdbc,
             ReportingRepository reportingRepository,
@@ -81,14 +93,16 @@ public class CommercialBillingService {
             @Value("${uacrf.billing.stripe.live-enabled:false}") boolean stripeLiveEnabled,
             @Value("${uacrf.billing.stripe.api-key:}") String stripeApiKey,
             @Value("${uacrf.billing.stripe.webhook-secret:}") String stripeWebhookSecret,
-            @Value("${uacrf.billing.public-base-url:http://localhost:8081}") String publicBaseUrl) {
+            @Value("${uacrf.billing.public-base-url:http://localhost:8081}") String publicBaseUrl,
+            @Value("${uacrf.billing.config-encryption-key:uacrf-dev-billing-seal-key-rotate-in-prod}") String configEncryptionKey) {
         this.jdbc = jdbc;
         this.reportingRepository = reportingRepository;
         this.webhookDispatcher = webhookDispatcher;
         this.stripeLiveEnabled = stripeLiveEnabled;
         this.stripeApiKey = stripeApiKey != null ? stripeApiKey.trim() : "";
         this.stripeWebhookSecret = stripeWebhookSecret != null ? stripeWebhookSecret.trim() : "";
-        this.publicBaseUrl = publicBaseUrl != null ? publicBaseUrl.trim() : "http://localhost:8081";
+        this.publicBaseUrl = normalizeBaseUrl(publicBaseUrl, "http://localhost:8081");
+        this.configAesKey = deriveAesKey(configEncryptionKey);
         SimpleClientHttpRequestFactory factory = new SimpleClientHttpRequestFactory();
         factory.setConnectTimeout(4000);
         factory.setReadTimeout(6000);
@@ -150,14 +164,173 @@ public class CommercialBillingService {
     }
 
     public Map<String, Object> billingModeStatus() {
-        boolean configured = stripeLiveEnabled && !stripeApiKey.isBlank();
-        return Map.of(
-                "stripeLiveEnabled", stripeLiveEnabled,
-                "stripeKeyConfigured", !stripeApiKey.isBlank(),
-                "stripeWebhookSecretConfigured", !stripeWebhookSecret.isBlank(),
-                "mode", configured ? "STRIPE_LIVE_API" : "SANDBOX_CHECKOUT_SIMULATION",
-                "nfrCom001SafetyIsolation", true
+        return billingModeStatus(null, null);
+    }
+
+    public Map<String, Object> billingModeStatus(UUID tenantId, UUID environmentId) {
+        if (tenantId != null && environmentId != null) {
+            GatewayConfigDto cfg = getGatewayConfig(tenantId, environmentId);
+            boolean activeLiveOrTest = "STRIPE_TEST".equals(cfg.stripeMode()) || "STRIPE_LIVE".equals(cfg.stripeMode());
+            boolean activeKeyPresent = "STRIPE_LIVE".equals(cfg.stripeMode())
+                    ? cfg.liveKeyConfigured()
+                    : ("STRIPE_TEST".equals(cfg.stripeMode()) && cfg.testKeyConfigured());
+            boolean activeWebhookPresent = "STRIPE_LIVE".equals(cfg.stripeMode())
+                    ? cfg.liveWebhookSecretConfigured()
+                    : ("STRIPE_TEST".equals(cfg.stripeMode())
+                        ? cfg.testWebhookSecretConfigured()
+                        : (cfg.testWebhookSecretConfigured() || cfg.liveWebhookSecretConfigured()));
+            Map<String, Object> out = new LinkedHashMap<>();
+            out.put("stripeLiveEnabled", activeLiveOrTest);
+            out.put("stripeMode", cfg.stripeMode());
+            out.put("mode", cfg.stripeMode());
+            out.put("stripeKeyConfigured", activeKeyPresent);
+            out.put("stripeWebhookSecretConfigured", activeWebhookPresent);
+            out.put("testKeyConfigured", cfg.testKeyConfigured());
+            out.put("testWebhookSecretConfigured", cfg.testWebhookSecretConfigured());
+            out.put("liveKeyConfigured", cfg.liveKeyConfigured());
+            out.put("liveWebhookSecretConfigured", cfg.liveWebhookSecretConfigured());
+            out.put("publicBaseUrl", cfg.publicBaseUrl());
+            out.put("configSource", cfg.configSource());
+            out.put("nfrCom001SafetyIsolation", true);
+            return out;
+        }
+        boolean envTestKey = isTestStripeKey(stripeApiKey);
+        boolean envLiveKey = isLiveStripeKey(stripeApiKey);
+        String defaultMode = stripeLiveEnabled && !stripeApiKey.isBlank()
+                ? (envLiveKey ? "STRIPE_LIVE" : "STRIPE_TEST")
+                : "SANDBOX_CHECKOUT_SIMULATION";
+        Map<String, Object> out = new LinkedHashMap<>();
+        out.put("stripeLiveEnabled", stripeLiveEnabled);
+        out.put("stripeMode", defaultMode);
+        out.put("mode", defaultMode.equals("SANDBOX_CHECKOUT_SIMULATION") ? "SANDBOX_CHECKOUT_SIMULATION" : "STRIPE_LIVE_API");
+        out.put("stripeKeyConfigured", !stripeApiKey.isBlank());
+        out.put("stripeWebhookSecretConfigured", !stripeWebhookSecret.isBlank());
+        out.put("testKeyConfigured", envTestKey);
+        out.put("liveKeyConfigured", envLiveKey);
+        out.put("publicBaseUrl", publicBaseUrl);
+        out.put("configSource", !stripeApiKey.isBlank() || !stripeWebhookSecret.isBlank() ? "ENVIRONMENT" : "SANDBOX_DEFAULT");
+        out.put("nfrCom001SafetyIsolation", true);
+        return out;
+    }
+
+    public GatewayConfigDto getGatewayConfig(UUID tenantId, UUID environmentId) {
+        ResolvedGateway resolved = resolveGateway(tenantId, environmentId);
+        return toGatewayConfigDto(tenantId, environmentId, resolved);
+    }
+
+    @Transactional
+    public GatewayConfigDto updateGatewayConfig(UpdateGatewayConfigRequest req) {
+        String requestedMode = req.stripeMode().trim().toUpperCase(Locale.ROOT);
+        if (!VALID_STRIPE_MODES.contains(requestedMode)) {
+            throw new ReportingDomainException(HttpStatus.BAD_REQUEST, "INVALID_STRIPE_MODE",
+                    "Unsupported Stripe mode: " + requestedMode);
+        }
+
+        String nextBaseUrl = normalizeBaseUrl(req.publicBaseUrl(), this.publicBaseUrl);
+        StoredGatewayRow existing = findGatewayRow(req.tenantId(), req.environmentId());
+
+        String nextTestKeyEnc = existing != null ? existing.testApiKeyEnc() : null;
+        String nextTestKeyHint = existing != null ? existing.testApiKeyHint() : null;
+        String nextTestWhEnc = existing != null ? existing.testWebhookSecretEnc() : null;
+        String nextTestWhHint = existing != null ? existing.testWebhookSecretHint() : null;
+        if (req.clearTestSecrets()) {
+            nextTestKeyEnc = null;
+            nextTestKeyHint = null;
+            nextTestWhEnc = null;
+            nextTestWhHint = null;
+        }
+        if (req.testApiKey() != null && !req.testApiKey().isBlank()) {
+            String key = req.testApiKey().trim();
+            if (!isTestStripeKey(key)) {
+                throw new ReportingDomainException(HttpStatus.BAD_REQUEST, "INVALID_TEST_STRIPE_KEY",
+                        "Test secret key must start with sk_test_ or rk_test_");
+            }
+            nextTestKeyEnc = encryptSecret(key);
+            nextTestKeyHint = maskSecret(key, 8);
+        }
+        if (req.testWebhookSecret() != null && !req.testWebhookSecret().isBlank()) {
+            String wh = req.testWebhookSecret().trim();
+            if (!wh.startsWith("whsec_")) {
+                throw new ReportingDomainException(HttpStatus.BAD_REQUEST, "INVALID_STRIPE_WEBHOOK_SECRET",
+                        "Stripe webhook signing secret must start with whsec_");
+            }
+            nextTestWhEnc = encryptSecret(wh);
+            nextTestWhHint = maskSecret(wh, 6);
+        }
+
+        String nextLiveKeyEnc = existing != null ? existing.liveApiKeyEnc() : null;
+        String nextLiveKeyHint = existing != null ? existing.liveApiKeyHint() : null;
+        String nextLiveWhEnc = existing != null ? existing.liveWebhookSecretEnc() : null;
+        String nextLiveWhHint = existing != null ? existing.liveWebhookSecretHint() : null;
+        if (req.clearLiveSecrets()) {
+            nextLiveKeyEnc = null;
+            nextLiveKeyHint = null;
+            nextLiveWhEnc = null;
+            nextLiveWhHint = null;
+        }
+        if (req.liveApiKey() != null && !req.liveApiKey().isBlank()) {
+            String key = req.liveApiKey().trim();
+            if (!isLiveStripeKey(key)) {
+                throw new ReportingDomainException(HttpStatus.BAD_REQUEST, "INVALID_LIVE_STRIPE_KEY",
+                        "Live secret key must start with sk_live_ or rk_live_");
+            }
+            nextLiveKeyEnc = encryptSecret(key);
+            nextLiveKeyHint = maskSecret(key, 8);
+        }
+        if (req.liveWebhookSecret() != null && !req.liveWebhookSecret().isBlank()) {
+            String wh = req.liveWebhookSecret().trim();
+            if (!wh.startsWith("whsec_")) {
+                throw new ReportingDomainException(HttpStatus.BAD_REQUEST, "INVALID_STRIPE_WEBHOOK_SECRET",
+                        "Stripe webhook signing secret must start with whsec_");
+            }
+            nextLiveWhEnc = encryptSecret(wh);
+            nextLiveWhHint = maskSecret(wh, 6);
+        }
+
+        boolean hasEffectiveTestKey = (nextTestKeyEnc != null && !nextTestKeyEnc.isBlank()) || isTestStripeKey(stripeApiKey);
+        boolean hasEffectiveLiveKey = (nextLiveKeyEnc != null && !nextLiveKeyEnc.isBlank()) || isLiveStripeKey(stripeApiKey);
+        if ("STRIPE_TEST".equals(requestedMode) && !hasEffectiveTestKey) {
+            throw new ReportingDomainException(HttpStatus.BAD_REQUEST, "STRIPE_KEY_REQUIRED",
+                    "Provide a Stripe Test secret key (sk_test_... or rk_test_...) before activating STRIPE_TEST mode");
+        }
+        if ("STRIPE_LIVE".equals(requestedMode) && !hasEffectiveLiveKey) {
+            throw new ReportingDomainException(HttpStatus.BAD_REQUEST, "STRIPE_KEY_REQUIRED",
+                    "Provide a Stripe Live secret key (sk_live_... or rk_live_...) before activating STRIPE_LIVE mode");
+        }
+
+        UUID configId = existing != null ? existing.configId() : UUID.randomUUID();
+        jdbc.update("""
+                INSERT INTO reporting.billing_gateway_config (
+                    config_id, tenant_id, environment_id, stripe_mode,
+                    test_api_key_enc, test_api_key_hint, test_webhook_secret_enc, test_webhook_secret_hint,
+                    live_api_key_enc, live_api_key_hint, live_webhook_secret_enc, live_webhook_secret_hint,
+                    public_base_url, updated_at
+                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, now())
+                ON CONFLICT (tenant_id, environment_id) DO UPDATE SET
+                    stripe_mode = EXCLUDED.stripe_mode,
+                    test_api_key_enc = EXCLUDED.test_api_key_enc,
+                    test_api_key_hint = EXCLUDED.test_api_key_hint,
+                    test_webhook_secret_enc = EXCLUDED.test_webhook_secret_enc,
+                    test_webhook_secret_hint = EXCLUDED.test_webhook_secret_hint,
+                    live_api_key_enc = EXCLUDED.live_api_key_enc,
+                    live_api_key_hint = EXCLUDED.live_api_key_hint,
+                    live_webhook_secret_enc = EXCLUDED.live_webhook_secret_enc,
+                    live_webhook_secret_hint = EXCLUDED.live_webhook_secret_hint,
+                    public_base_url = EXCLUDED.public_base_url,
+                    updated_at = now()
+                """,
+                configId, req.tenantId(), req.environmentId(), requestedMode,
+                nextTestKeyEnc, nextTestKeyHint, nextTestWhEnc, nextTestWhHint,
+                nextLiveKeyEnc, nextLiveKeyHint, nextLiveWhEnc, nextLiveWhHint,
+                nextBaseUrl);
+
+        GatewayConfigDto updated = getGatewayConfig(req.tenantId(), req.environmentId());
+        reportingRepository.insertOutbox(
+                req.tenantId(), req.environmentId(), "reporting.billing_gateway.updated",
+                "BillingGatewayConfig", configId.toString(),
+                UUID.randomUUID(), CanonicalJson.toJson(updated)
         );
+        return updated;
     }
 
     public SubscriptionDto getSubscription(UUID tenantId, UUID environmentId) {
@@ -322,13 +495,18 @@ public class CommercialBillingService {
             return inv;
         }
 
+        ResolvedGateway gw = resolveGateway(tenantId, environmentId);
+        String activeKey = "STRIPE_LIVE".equals(gw.stripeMode())
+                ? gw.liveApiKey()
+                : ("STRIPE_TEST".equals(gw.stripeMode()) ? gw.testApiKey() : "");
+
         String sessionId;
         String checkoutUrl;
-        if (stripeLiveEnabled && !stripeApiKey.isBlank()) {
+        if (("STRIPE_TEST".equals(gw.stripeMode()) || "STRIPE_LIVE".equals(gw.stripeMode())) && !activeKey.isBlank()) {
             MultiValueMap<String, String> form = new LinkedMultiValueMap<>();
             form.add("mode", "payment");
-            form.add("success_url", publicBaseUrl + "/settings/billing?paidInvoice=" + inv.invoiceId());
-            form.add("cancel_url", publicBaseUrl + "/settings/billing?canceledInvoice=" + inv.invoiceId());
+            form.add("success_url", gw.publicBaseUrl() + "/settings/billing?paidInvoice=" + inv.invoiceId());
+            form.add("cancel_url", gw.publicBaseUrl() + "/settings/billing?canceledInvoice=" + inv.invoiceId());
             form.add("client_reference_id", inv.invoiceId().toString());
             form.add("line_items[0][price_data][currency]", "usd");
             form.add("line_items[0][price_data][product_data][name]", "UACRF Invoice " + inv.invoiceNumber());
@@ -342,13 +520,14 @@ public class CommercialBillingService {
             try {
                 String body = stripeClient.post()
                         .uri("/v1/checkout/sessions")
-                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + stripeApiKey)
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + activeKey)
                         .contentType(MediaType.APPLICATION_FORM_URLENCODED)
                         .body(form)
                         .retrieve()
                         .body(String.class);
                 JsonNode root = MAPPER.readTree(body);
-                sessionId = root.path("id").asText("cs_live_" + UUID.randomUUID().toString().substring(0, 8));
+                String fallbackPrefix = "STRIPE_LIVE".equals(gw.stripeMode()) ? "cs_live_" : "cs_test_";
+                sessionId = root.path("id").asText(fallbackPrefix + UUID.randomUUID().toString().substring(0, 8));
                 checkoutUrl = root.path("url").asText("/settings/billing?invoiceId=" + inv.invoiceId());
             } catch (Exception ex) {
                 throw new ReportingDomainException(HttpStatus.BAD_GATEWAY, "STRIPE_CHECKOUT_FAILED",
@@ -402,12 +581,6 @@ public class CommercialBillingService {
      */
     @Transactional
     public Map<String, Object> handleStripeWebhook(String rawPayload, String stripeSignatureHeader) {
-        if (stripeWebhookSecret == null || stripeWebhookSecret.isBlank()) {
-            throw new ReportingDomainException(HttpStatus.UNAUTHORIZED, "STRIPE_WEBHOOK_SECRET_NOT_CONFIGURED",
-                    "Stripe webhook endpoint requires uacrf.billing.stripe.webhook-secret to be configured");
-        }
-        verifyStripeSignature(rawPayload, stripeSignatureHeader, stripeWebhookSecret);
-
         JsonNode event;
         try {
             event = MAPPER.readTree(rawPayload);
@@ -416,29 +589,28 @@ public class CommercialBillingService {
         }
 
         String eventType = event.path("type").asText("");
+        boolean livemode = event.path("livemode").asBoolean(false);
         JsonNode dataObj = event.path("data").path("object");
         String invoiceIdStr = dataObj.path("metadata").path("invoiceId").asText(
                 dataObj.path("client_reference_id").asText(""));
         String sessionId = dataObj.path("id").asText("");
         String paymentIntent = dataObj.path("payment_intent").asText("pi_stripe_" + UUID.randomUUID().toString().substring(0, 8));
 
-        if (!("checkout.session.completed".equals(eventType) || "invoice.paid".equals(eventType))) {
-            return Map.of("accepted", true, "eventType", eventType, "settled", false);
+        InvoiceDto target = lookupInvoiceForWebhook(invoiceIdStr, sessionId);
+        List<String> candidateSecrets = collectWebhookSecrets(
+                target != null ? target.tenantId() : null,
+                target != null ? target.environmentId() : null,
+                livemode
+        );
+        if (candidateSecrets.isEmpty()) {
+            throw new ReportingDomainException(HttpStatus.UNAUTHORIZED, "STRIPE_WEBHOOK_SECRET_NOT_CONFIGURED",
+                    "Stripe webhook endpoint requires a webhook secret in Settings UI or uacrf.billing.stripe.webhook-secret");
         }
 
-        InvoiceDto target = null;
-        if (!invoiceIdStr.isBlank()) {
-            try {
-                UUID iid = UUID.fromString(invoiceIdStr.trim());
-                target = jdbc.query("SELECT * FROM reporting.billing_invoice WHERE invoice_id = ?", INVOICE_MAPPER, iid)
-                        .stream().findFirst().orElse(null);
-            } catch (IllegalArgumentException ignored) {
-                // Fall back to stripe_session_id lookup below
-            }
-        }
-        if (target == null && !sessionId.isBlank()) {
-            target = jdbc.query("SELECT * FROM reporting.billing_invoice WHERE stripe_session_id = ?", INVOICE_MAPPER, sessionId)
-                    .stream().findFirst().orElse(null);
+        verifyAnyStripeSignature(rawPayload, stripeSignatureHeader, candidateSecrets);
+
+        if (!("checkout.session.completed".equals(eventType) || "invoice.paid".equals(eventType))) {
+            return Map.of("accepted", true, "eventType", eventType, "settled", false);
         }
 
         if (target == null) {
@@ -595,6 +767,281 @@ public class CommercialBillingService {
         return ts != null ? ts.toInstant() : null;
     }
 
+    private StoredGatewayRow findGatewayRow(UUID tenantId, UUID environmentId) {
+        if (tenantId == null || environmentId == null) {
+            return null;
+        }
+        List<StoredGatewayRow> rows = jdbc.query("""
+                SELECT config_id, tenant_id, environment_id, stripe_mode,
+                       test_api_key_enc, test_api_key_hint, test_webhook_secret_enc, test_webhook_secret_hint,
+                       live_api_key_enc, live_api_key_hint, live_webhook_secret_enc, live_webhook_secret_hint,
+                       public_base_url, updated_at
+                FROM reporting.billing_gateway_config
+                WHERE tenant_id = ? AND environment_id = ?
+                """,
+                (rs, rowNum) -> new StoredGatewayRow(
+                        rs.getObject("config_id", UUID.class),
+                        rs.getObject("tenant_id", UUID.class),
+                        rs.getObject("environment_id", UUID.class),
+                        rs.getString("stripe_mode"),
+                        rs.getString("test_api_key_enc"),
+                        rs.getString("test_api_key_hint"),
+                        rs.getString("test_webhook_secret_enc"),
+                        rs.getString("test_webhook_secret_hint"),
+                        rs.getString("live_api_key_enc"),
+                        rs.getString("live_api_key_hint"),
+                        rs.getString("live_webhook_secret_enc"),
+                        rs.getString("live_webhook_secret_hint"),
+                        rs.getString("public_base_url"),
+                        rs.getTimestamp("updated_at").toInstant()
+                ),
+                tenantId, environmentId);
+        return rows.isEmpty() ? null : rows.getFirst();
+    }
+
+    private ResolvedGateway resolveGateway(UUID tenantId, UUID environmentId) {
+        StoredGatewayRow row = findGatewayRow(tenantId, environmentId);
+        String envTestKey = isTestStripeKey(stripeApiKey) ? stripeApiKey : "";
+        String envLiveKey = isLiveStripeKey(stripeApiKey) ? stripeApiKey : "";
+        String envWebhook = !stripeWebhookSecret.isBlank() ? stripeWebhookSecret : "";
+
+        if (row == null) {
+            String mode = stripeLiveEnabled && !stripeApiKey.isBlank()
+                    ? (!envLiveKey.isBlank() ? "STRIPE_LIVE" : "STRIPE_TEST")
+                    : "SANDBOX_SIMULATION";
+            String source = !stripeApiKey.isBlank() || !envWebhook.isBlank() ? "ENVIRONMENT" : "SANDBOX_DEFAULT";
+            return new ResolvedGateway(
+                    mode,
+                    envTestKey,
+                    !envTestKey.isBlank() ? maskSecret(envTestKey, 8) : null,
+                    "STRIPE_TEST".equals(mode) ? envWebhook : "",
+                    "STRIPE_TEST".equals(mode) && !envWebhook.isBlank() ? maskSecret(envWebhook, 6) : null,
+                    envLiveKey,
+                    !envLiveKey.isBlank() ? maskSecret(envLiveKey, 8) : null,
+                    "STRIPE_LIVE".equals(mode) ? envWebhook : (!"STRIPE_TEST".equals(mode) ? envWebhook : ""),
+                    (!"STRIPE_TEST".equals(mode) && !envWebhook.isBlank()) ? maskSecret(envWebhook, 6) : null,
+                    publicBaseUrl,
+                    source,
+                    null
+            );
+        }
+
+        String testKey = decryptSecret(row.testApiKeyEnc());
+        String testHint = row.testApiKeyHint();
+        if (testKey.isBlank() && !envTestKey.isBlank()) {
+            testKey = envTestKey;
+            testHint = maskSecret(envTestKey, 8);
+        }
+
+        String testWh = decryptSecret(row.testWebhookSecretEnc());
+        String testWhHint = row.testWebhookSecretHint();
+        if (testWh.isBlank() && !envWebhook.isBlank() && !"STRIPE_LIVE".equals(row.stripeMode())) {
+            testWh = envWebhook;
+            testWhHint = maskSecret(envWebhook, 6);
+        }
+
+        String liveKey = decryptSecret(row.liveApiKeyEnc());
+        String liveHint = row.liveApiKeyHint();
+        if (liveKey.isBlank() && !envLiveKey.isBlank()) {
+            liveKey = envLiveKey;
+            liveHint = maskSecret(envLiveKey, 8);
+        }
+
+        String liveWh = decryptSecret(row.liveWebhookSecretEnc());
+        String liveWhHint = row.liveWebhookSecretHint();
+        if (liveWh.isBlank() && !envWebhook.isBlank() && "STRIPE_LIVE".equals(row.stripeMode())) {
+            liveWh = envWebhook;
+            liveWhHint = maskSecret(envWebhook, 6);
+        }
+
+        return new ResolvedGateway(
+                row.stripeMode(),
+                testKey, testHint,
+                testWh, testWhHint,
+                liveKey, liveHint,
+                liveWh, liveWhHint,
+                normalizeBaseUrl(row.publicBaseUrl(), this.publicBaseUrl),
+                "DATABASE_SETTINGS",
+                row.updatedAt()
+        );
+    }
+
+    private static GatewayConfigDto toGatewayConfigDto(UUID tenantId, UUID environmentId, ResolvedGateway g) {
+        return new GatewayConfigDto(
+                tenantId,
+                environmentId,
+                g.stripeMode(),
+                !g.testApiKey().isBlank(),
+                g.testApiKeyHint(),
+                !g.testWebhookSecret().isBlank(),
+                g.testWebhookSecretHint(),
+                !g.liveApiKey().isBlank(),
+                g.liveApiKeyHint(),
+                !g.liveWebhookSecret().isBlank(),
+                g.liveWebhookSecretHint(),
+                g.publicBaseUrl(),
+                g.configSource(),
+                g.updatedAt()
+        );
+    }
+
+    private InvoiceDto lookupInvoiceForWebhook(String invoiceIdStr, String sessionId) {
+        if (invoiceIdStr != null && !invoiceIdStr.isBlank()) {
+            try {
+                UUID iid = UUID.fromString(invoiceIdStr.trim());
+                var match = jdbc.query("SELECT * FROM reporting.billing_invoice WHERE invoice_id = ?", INVOICE_MAPPER, iid);
+                if (!match.isEmpty()) {
+                    return match.getFirst();
+                }
+            } catch (IllegalArgumentException ignored) {
+                // Fall back to stripe_session_id lookup below
+            }
+        }
+        if (sessionId != null && !sessionId.isBlank()) {
+            var match = jdbc.query("SELECT * FROM reporting.billing_invoice WHERE stripe_session_id = ?", INVOICE_MAPPER, sessionId);
+            if (!match.isEmpty()) {
+                return match.getFirst();
+            }
+        }
+        return null;
+    }
+
+    private List<String> collectWebhookSecrets(UUID tenantId, UUID environmentId, boolean livemode) {
+        Set<String> candidates = new LinkedHashSet<>();
+        if (tenantId != null && environmentId != null) {
+            StoredGatewayRow row = findGatewayRow(tenantId, environmentId);
+            if (row != null) {
+                String primary = decryptSecret(livemode ? row.liveWebhookSecretEnc() : row.testWebhookSecretEnc());
+                String secondary = decryptSecret(livemode ? row.testWebhookSecretEnc() : row.liveWebhookSecretEnc());
+                if (!primary.isBlank()) {
+                    candidates.add(primary);
+                }
+                if (!secondary.isBlank()) {
+                    candidates.add(secondary);
+                }
+            }
+        } else {
+            List<Map<String, Object>> allRows = jdbc.queryForList("""
+                    SELECT test_webhook_secret_enc, live_webhook_secret_enc
+                    FROM reporting.billing_gateway_config
+                    ORDER BY updated_at DESC
+                    """);
+            for (Map<String, Object> r : allRows) {
+                String firstEnc = (String) r.get(livemode ? "live_webhook_secret_enc" : "test_webhook_secret_enc");
+                String secondEnc = (String) r.get(livemode ? "test_webhook_secret_enc" : "live_webhook_secret_enc");
+                String first = decryptSecret(firstEnc);
+                String second = decryptSecret(secondEnc);
+                if (!first.isBlank()) {
+                    candidates.add(first);
+                }
+                if (!second.isBlank()) {
+                    candidates.add(second);
+                }
+            }
+        }
+        if (!stripeWebhookSecret.isBlank()) {
+            candidates.add(stripeWebhookSecret);
+        }
+        return new ArrayList<>(candidates);
+    }
+
+    private static void verifyAnyStripeSignature(String rawPayload, String sigHeader, List<String> secrets) {
+        ReportingDomainException lastFailure = null;
+        for (String secret : secrets) {
+            try {
+                verifyStripeSignature(rawPayload, sigHeader, secret);
+                return;
+            } catch (ReportingDomainException ex) {
+                lastFailure = ex;
+            }
+        }
+        if (lastFailure != null) {
+            throw lastFailure;
+        }
+        throw new ReportingDomainException(HttpStatus.UNAUTHORIZED, "INVALID_STRIPE_SIGNATURE",
+                "Stripe signature verification failed");
+    }
+
+    private String encryptSecret(String plaintext) {
+        try {
+            byte[] iv = new byte[12];
+            SECURE_RANDOM.nextBytes(iv);
+            Cipher cipher = Cipher.getInstance("AES/GCM/NoPadding");
+            cipher.init(Cipher.ENCRYPT_MODE, configAesKey, new GCMParameterSpec(128, iv));
+            byte[] ct = cipher.doFinal(plaintext.getBytes(StandardCharsets.UTF_8));
+            return "v1:" + Base64.getEncoder().encodeToString(iv) + ":" + Base64.getEncoder().encodeToString(ct);
+        } catch (Exception ex) {
+            throw new IllegalStateException("Failed encrypting billing credential", ex);
+        }
+    }
+
+    private String decryptSecret(String stored) {
+        if (stored == null || stored.isBlank()) {
+            return "";
+        }
+        try {
+            String[] parts = stored.split(":", 3);
+            if (parts.length != 3 || !"v1".equals(parts[0])) {
+                return "";
+            }
+            byte[] iv = Base64.getDecoder().decode(parts[1]);
+            byte[] ct = Base64.getDecoder().decode(parts[2]);
+            Cipher cipher = Cipher.getInstance("AES/GCM/NoPadding");
+            cipher.init(Cipher.DECRYPT_MODE, configAesKey, new GCMParameterSpec(128, iv));
+            return new String(cipher.doFinal(ct), StandardCharsets.UTF_8);
+        } catch (Exception ex) {
+            return "";
+        }
+    }
+
+    private static SecretKeySpec deriveAesKey(String rawKey) {
+        try {
+            String effective = rawKey != null && !rawKey.isBlank()
+                    ? rawKey.trim()
+                    : "uacrf-dev-billing-seal-key-rotate-in-prod";
+            byte[] digest = MessageDigest.getInstance("SHA-256")
+                    .digest(effective.getBytes(StandardCharsets.UTF_8));
+            return new SecretKeySpec(digest, "AES");
+        } catch (Exception ex) {
+            throw new IllegalStateException("Failed deriving billing AES key", ex);
+        }
+    }
+
+    private static String maskSecret(String secret, int prefixLen) {
+        if (secret == null || secret.isBlank()) {
+            return null;
+        }
+        String s = secret.trim();
+        int safePrefix = Math.min(prefixLen, Math.max(4, s.length() / 3));
+        if (s.length() <= safePrefix + 4) {
+            return s.substring(0, Math.min(4, s.length())) + "••••";
+        }
+        return s.substring(0, safePrefix) + "••••" + s.substring(s.length() - 4);
+    }
+
+    private static String normalizeBaseUrl(String rawUrl, String fallback) {
+        String candidate = rawUrl != null ? rawUrl.trim() : "";
+        if (candidate.isBlank()) {
+            candidate = fallback;
+        }
+        if (!(candidate.startsWith("http://") || candidate.startsWith("https://"))) {
+            throw new ReportingDomainException(HttpStatus.BAD_REQUEST, "INVALID_PUBLIC_BASE_URL",
+                    "Callback Base URL must start with http:// or https://");
+        }
+        while (candidate.endsWith("/")) {
+            candidate = candidate.substring(0, candidate.length() - 1);
+        }
+        return candidate;
+    }
+
+    private static boolean isTestStripeKey(String key) {
+        return key != null && (key.startsWith("sk_test_") || key.startsWith("rk_test_"));
+    }
+
+    private static boolean isLiveStripeKey(String key) {
+        return key != null && (key.startsWith("sk_live_") || key.startsWith("rk_live_"));
+    }
+
     private static String hmacSha256Hex(String secret, String payload) {
         try {
             Mac mac = Mac.getInstance("HmacSHA256");
@@ -675,6 +1122,72 @@ public class CommercialBillingService {
             Instant dueAt,
             Instant paidAt,
             String payloadSha256
+    ) {
+    }
+
+    public record GatewayConfigDto(
+            UUID tenantId,
+            UUID environmentId,
+            String stripeMode,
+            boolean testKeyConfigured,
+            String testApiKeyHint,
+            boolean testWebhookSecretConfigured,
+            String testWebhookSecretHint,
+            boolean liveKeyConfigured,
+            String liveApiKeyHint,
+            boolean liveWebhookSecretConfigured,
+            String liveWebhookSecretHint,
+            String publicBaseUrl,
+            String configSource,
+            Instant updatedAt
+    ) {
+    }
+
+    public record UpdateGatewayConfigRequest(
+            @NotNull UUID tenantId,
+            @NotNull UUID environmentId,
+            @NotBlank String stripeMode,
+            String testApiKey,
+            String testWebhookSecret,
+            String liveApiKey,
+            String liveWebhookSecret,
+            String publicBaseUrl,
+            boolean clearTestSecrets,
+            boolean clearLiveSecrets
+    ) {
+    }
+
+    private record StoredGatewayRow(
+            UUID configId,
+            UUID tenantId,
+            UUID environmentId,
+            String stripeMode,
+            String testApiKeyEnc,
+            String testApiKeyHint,
+            String testWebhookSecretEnc,
+            String testWebhookSecretHint,
+            String liveApiKeyEnc,
+            String liveApiKeyHint,
+            String liveWebhookSecretEnc,
+            String liveWebhookSecretHint,
+            String publicBaseUrl,
+            Instant updatedAt
+    ) {
+    }
+
+    private record ResolvedGateway(
+            String stripeMode,
+            String testApiKey,
+            String testApiKeyHint,
+            String testWebhookSecret,
+            String testWebhookSecretHint,
+            String liveApiKey,
+            String liveApiKeyHint,
+            String liveWebhookSecret,
+            String liveWebhookSecretHint,
+            String publicBaseUrl,
+            String configSource,
+            Instant updatedAt
     ) {
     }
 }
