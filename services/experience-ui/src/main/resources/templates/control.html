@@ -34,6 +34,49 @@
         <a th:href="@{/control/approvals}" class="uacrf-tab-link" th:classappend="${controlMode == 'approvals'} ? ' active'">Approval Queue</a>
     </div>
 
+    <!-- Pillar 2: Multi-Service Fleet & Journey Portfolio Heatmap -->
+    <div th:unless="${#lists.isEmpty(fleetRows)}" class="uacrf-card mb-4">
+        <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-3">
+            <div>
+                <h2 class="h5 fw-bold mb-0">Multi-Service Fleet &amp; Journey Portfolio Heatmap</h2>
+                <p class="small text-secondary mb-0">Inspect resilience posture across every registered service and journey in this environment. Select any service to inspect or re-evaluate.</p>
+            </div>
+            <div class="d-flex flex-wrap gap-2 small">
+                <span class="uacrf-pill uacrf-pill-info" th:text="${fleetSummary['total'] + ' Services'}">0 Services</span>
+                <span class="uacrf-pill uacrf-pill-success" th:text="${fleetSummary['normal'] + ' Normal'}">0 Normal</span>
+                <span class="uacrf-pill uacrf-pill-warning" th:text="${fleetSummary['degraded'] + ' At Risk'}">0 At Risk</span>
+                <span class="uacrf-pill uacrf-pill-unknown" th:text="${fleetSummary['unknown'] + ' Unknown'}">0 Unknown</span>
+            </div>
+        </div>
+        <div class="table-responsive" tabindex="0" role="region" aria-label="Service fleet resilience portfolio">
+            <table class="table table-sm table-hover align-middle mb-0">
+                <thead class="table-light">
+                <tr><th>Service</th><th>Domain</th><th>Criticality</th><th>Risk State</th><th>Observed SLI</th><th>Journey</th><th class="text-end">Inspect</th></tr>
+                </thead>
+                <tbody>
+                <tr th:each="row : ${fleetRows}" th:classappend="${selectedServiceCanonicalId == row['canonicalId']} ? 'table-primary'">
+                    <td>
+                        <div class="fw-semibold small" th:text="${row['name']}">Service</div>
+                        <div class="font-monospace text-secondary" style="font-size: 0.7rem;" th:text="${row['canonicalId']}"></div>
+                    </td>
+                    <td class="small" th:text="${row['domain']}"></td>
+                    <td><span class="badge text-bg-light border" th:text="${row['criticality']}">P1</span></td>
+                    <td class="text-nowrap">
+                        <span class="uacrf-pill"
+                              th:classappend="${row['riskState'] == 'NORMAL'} ? 'uacrf-pill-success' : (${row['riskState'] == 'UNKNOWN'} ? 'uacrf-pill-info' : (${row['riskState'] == 'CRITICAL'} ? 'uacrf-pill-danger' : 'uacrf-pill-warning'))"
+                              th:text="${row['riskState']}">UNKNOWN</span>
+                    </td>
+                    <td class="small fw-semibold" th:text="${row['observedSliValue'] != '--' ? (row['observedSliValue'] + '%') : '--'}">--</td>
+                    <td class="small text-secondary" th:text="${row['journeyName']}">Unmapped</td>
+                    <td class="text-end text-nowrap">
+                        <a th:href="@{/control(service=${row['canonicalId']})}" class="btn btn-sm btn-outline-primary py-0 px-2">Focus</a>
+                    </td>
+                </tr>
+                </tbody>
+            </table>
+        </div>
+    </div>
+
     <div th:if="${#maps.isEmpty(evaluation)}" class="uacrf-card mb-4 d-flex justify-content-between align-items-center flex-wrap gap-3">
         <div>
             <h2 class="h5 fw-bold mb-1">No Control Evaluation in This Environment Yet</h2>

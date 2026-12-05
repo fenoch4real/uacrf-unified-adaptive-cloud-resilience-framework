@@ -79,6 +79,14 @@ public class DiscoveryRepository {
                 """, Timestamp.from(collectedAt), tenantId, environmentId, connectionId);
     }
 
+    public void updateConnectionVerification(UUID tenantId, UUID environmentId, UUID connectionId, String nextStatus, String impactNote, Instant checkedAt) {
+        jdbc.update("""
+                UPDATE discovery.connector_connection
+                SET status = ?, impact_note = ?, last_collected_at = ?
+                WHERE tenant_id = ? AND environment_id = ? AND connection_id = ?
+                """, nextStatus, impactNote, Timestamp.from(checkedAt), tenantId, environmentId, connectionId);
+    }
+
     public void insertObservation(ObservationDto o, String payloadJson) {
         jdbc.update("""
                 INSERT INTO discovery.telemetry_observation (

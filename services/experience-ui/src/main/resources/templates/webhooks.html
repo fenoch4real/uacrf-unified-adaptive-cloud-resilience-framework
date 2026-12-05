@@ -32,7 +32,10 @@
                         </tr>
                         <tr th:each="w : ${webhooks}">
                             <td style="max-width: 15rem;">
-                                <div class="fw-semibold small" th:text="${w['subscriptionName']}"></div>
+                                <div class="fw-semibold small">
+                                    <span th:text="${w['subscriptionName']}"></span>
+                                    <span class="badge rounded-pill text-bg-light border ms-1" th:text="${w['channelType'] ?: 'CLOUDEVENTS'}">CLOUDEVENTS</span>
+                                </div>
                                 <div class="small text-secondary font-monospace text-truncate" th:title="${w['targetUrl']}" th:text="${w['targetUrl']}"></div>
                             </td>
                             <td class="small font-monospace text-truncate" style="max-width: 10rem;" th:title="${w['eventTypes']}" th:text="${w['eventTypes']}"></td>
@@ -73,9 +76,20 @@
                         <input id="whUrl" name="targetUrl" type="url" class="form-control form-control-sm" placeholder="https://hooks.customer.example/uacrf" required>
                     </div>
                     <div>
+                        <label for="whChannel" class="form-label small fw-semibold mb-1">Format / Channel</label>
+                        <select id="whChannel" name="channelType" class="form-select form-select-sm">
+                            <option value="CLOUDEVENTS">CloudEvents v1.0 (Generic HTTPS)</option>
+                            <option value="SLACK_BLOCKS">Slack Interactive Approval Blocks</option>
+                            <option value="TEAMS_CARD">Microsoft Teams Adaptive Card</option>
+                            <option value="PAGERDUTY_V2">PagerDuty Events v2</option>
+                            <option value="JIRA_ISSUE">Jira Issue Auto-Sync</option>
+                            <option value="SERVICENOW_INCIDENT">ServiceNow Incident Ticket</option>
+                        </select>
+                    </div>
+                    <div>
                         <label for="whEvents" class="form-label small fw-semibold mb-1">Subscribed CloudEvents</label>
                         <input id="whEvents" name="eventTypes" class="form-control form-control-sm"
-                               value="uacrf.risk.state_changed,uacrf.recovery.completed,uacrf.evidence.sealed" required>
+                               value="uacrf.risk.state_changed,uacrf.recovery.approval_requested,uacrf.recovery.completed,uacrf.learning.ticket_sync" required>
                     </div>
                     <div>
                         <label for="whSecret" class="form-label small fw-semibold mb-1">HMAC signing secret hint</label>
@@ -113,6 +127,97 @@
                 </tr>
                 </tbody>
             </table>
+        </div>
+    </div>
+
+    <!-- Pillar 3: ChatOps Actions, On-Call Chaos Freeze & Shift-Left CI/CD SPOF Gate -->
+    <div class="row g-4 mt-2">
+        <div class="col-lg-6">
+            <div class="uacrf-card h-100">
+                <div class="d-flex justify-content-between align-items-center mb-2">
+                    <h2 class="h5 fw-bold mb-0">On-Call &amp; Active Incident Chaos Freeze</h2>
+                    <span class="uacrf-pill"
+                          th:classappend="${oncallFreeze['freezeActive'] == true} ? 'uacrf-pill-danger' : 'uacrf-pill-success'"
+                          th:text="${oncallFreeze['freezeActive'] == true} ? 'FREEZE ACTIVE' : 'DRILLS OPEN'">DRILLS OPEN</span>
+                </div>
+                <p class="small text-secondary mb-3">Sync active PagerDuty/Opsgenie P1 incidents and primary responder identity to pause chaos drills automatically.</p>
+                <form th:action="@{/settings/webhooks/oncall-freeze}" method="post" class="row g-2 mb-3">
+                    <div class="col-sm-4">
+                        <label for="freezeProvider" class="form-label small fw-semibold mb-1">Provider</label>
+                        <select id="freezeProvider" name="provider" class="form-select form-select-sm">
+                            <option value="PAGERDUTY" th:selected="${oncallFreeze['provider'] == 'PAGERDUTY'}">PagerDuty</option>
+                            <option value="OPSGENIE" th:selected="${oncallFreeze['provider'] == 'OPSGENIE'}">Opsgenie</option>
+                            <option value="INCIDENT_IO" th:selected="${oncallFreeze['provider'] == 'INCIDENT_IO'}">incident.io</option>
+                        </select>
+                    </div>
+                    <div class="col-sm-8">
+                        <label for="oncallPrimaryEmail" class="form-label small fw-semibold mb-1">Primary On-Call Responder</label>
+                        <input id="oncallPrimaryEmail" name="oncallPrimaryEmail" type="email" class="form-control form-control-sm"
+                               th:value="${oncallFreeze['oncallPrimaryEmail'] ?: 'sre-primary@northstar-payments.example'}" required>
+                    </div>
+                    <div class="col-sm-5">
+                        <label for="activeIncidentRef" class="form-label small fw-semibold mb-1">Incident Ref</label>
+                        <input id="activeIncidentRef" name="activeIncidentRef" class="form-control form-control-sm"
+                               th:value="${oncallFreeze['activeIncidentRef'] ?: ''}" placeholder="INC-1042">
+                    </div>
+                    <div class="col-sm-7">
+                        <label for="freezeReason" class="form-label small fw-semibold mb-1">Status / Reason</label>
+                        <input id="freezeReason" name="reason" class="form-control form-control-sm"
+                               th:value="${oncallFreeze['reason'] ?: 'No active P1 incident'}" placeholder="Change window / P1 note">
+                    </div>
+                    <div class="col-12 d-flex justify-content-between align-items-center pt-1">
+                        <div class="form-check">
+                            <input id="freezeActiveToggle" name="freezeActive" value="true" type="checkbox" class="form-check-input"
+                                   th:checked="${oncallFreeze['freezeActive'] == true}">
+                            <label for="freezeActiveToggle" class="form-check-label small fw-semibold">Pause non-prod chaos drills (P1 active)</label>
+                        </div>
+                        <button type="submit" class="btn btn-sm btn-primary">Save On-Call State</button>
+                    </div>
+                </form>
+                <div class="d-flex flex-wrap gap-2">
+                    <form th:action="@{/settings/webhooks/chatops-test}" method="post" class="m-0">
+                        <input type="hidden" name="actionKind" value="SLACK_APPROVAL">
+                        <button type="submit" class="btn btn-sm btn-outline-primary">Send Slack P2/P3 Approval Card</button>
+                    </form>
+                    <form th:action="@{/settings/webhooks/chatops-test}" method="post" class="m-0">
+                        <input type="hidden" name="actionKind" value="JIRA_TICKET">
+                        <button type="submit" class="btn btn-sm btn-outline-secondary">Trigger Jira Ticket Sync</button>
+                    </form>
+                </div>
+            </div>
+        </div>
+
+        <div class="col-lg-6">
+            <div class="uacrf-card h-100">
+                <h2 class="h5 fw-bold mb-1">Shift-Left CI/CD &amp; GitOps SPOF Gate</h2>
+                <p class="small text-secondary mb-3">
+                    Block PR merges and ArgoCD rollouts via <code>POST /v1/policy/ci-gate</code> (or <code>.github/actions/uacrf-gate</code>) if shared KMS/IdP/DNS SPOFs are introduced.
+                </p>
+                <form th:action="@{/settings/webhooks/ci-gate-test}" method="post" class="row g-2 align-items-end mb-3">
+                    <div class="col-sm-6">
+                        <label for="ciServiceId" class="form-label small fw-semibold mb-1">Service Canonical ID</label>
+                        <input id="ciServiceId" name="serviceCanonicalId" class="form-control form-control-sm font-monospace" value="urn:uacrf:svc:checkout" required>
+                    </div>
+                    <div class="col-sm-6">
+                        <label for="ciSharedTag" class="form-label small fw-semibold mb-1">Shared Dependency Check</label>
+                        <select id="ciSharedTag" name="sharedResourceTag" class="form-select form-select-sm">
+                            <option value="">Clean Multi-Region Dependencies (ALLOW)</option>
+                            <option value="SHARED_KMS_KEY:us-east-prod">SHARED_KMS_KEY (Expect BLOCK)</option>
+                            <option value="SINGLE_IDP:okta-prod">SINGLE_IDP (Expect BLOCK)</option>
+                        </select>
+                    </div>
+                    <div class="col-12 d-flex justify-content-end">
+                        <button type="submit" class="btn btn-sm btn-primary">Run Shift-Left CI Gate Check</button>
+                    </div>
+                </form>
+                <div class="small text-secondary font-monospace bg-light border rounded p-2">
+                    uses: ./.github/actions/uacrf-gate<br>
+                    with:<br>
+                    &nbsp;&nbsp;edge-url: https://edge.uacrf.example<br>
+                    &nbsp;&nbsp;service-id: urn:uacrf:svc:checkout<br>
+                    &nbsp;&nbsp;shared-resources-json: '["SHARED_KMS_KEY"]'
+                </div>
+            </div>
         </div>
     </div>
 </section>

@@ -123,4 +123,32 @@ class IdentityServiceIntegrationTest {
         assertThrows(IdentityDomainException.class, () -> service.createEnvironment(TENANT_ID, ADMIN_ID,
                 new CreateEnvironmentRequest("aws-live-west", "Duplicate", "STAGING", null)));
     }
+
+    @Test
+    void supportsSelfServeTenantSignupAndTokenizedInvites() {
+        var org = service.signupTenant(new TenantSignupRequest(
+                "Acme Global Payments", null, "Elena Vance", "elena@acme.example",
+                "Marcus Chen", "marcus@acme.example"
+        ));
+        assertNotNull(org.tenantId());
+        assertEquals(2, service.listEnvironments(org.tenantId()).size());
+        assertFalse(service.listEligibleOwners(org.tenantId(), org.sandboxEnvironmentId()).isEmpty());
+
+        // Teammate & external auditor tokenized single-use invites
+        var inv = service.createInvite(org.adminPrincipalId(), new CreateInviteRequest(
+                org.tenantId(), org.sandboxEnvironmentId(), "EXTERNAL_AUDITOR",
+                "auditor@cpa-firm.example", "CPA External Auditor", "EXTERNAL_AUDITOR"
+        ));
+        assertTrue(inv.oneTimeToken().startsWith("inv_"));
+        assertEquals("PENDING", inv.invite().inviteStatus());
+
+        var admitted = service.acceptInvite(new AcceptInviteRequest(inv.oneTimeToken()));
+        assertEquals("CPA External Auditor", admitted.displayName());
+        assertEquals("invite:external-auditor", admitted.issuer());
+
+        // Reuse of single-use invite token must fail cleanly
+        IdentityDomainException reused = assertThrows(IdentityDomainException.class,
+                () -> service.acceptInvite(new AcceptInviteRequest(inv.oneTimeToken())));
+        assertEquals("INVITE_NOT_PENDING", reused.getCode());
+    }
 }

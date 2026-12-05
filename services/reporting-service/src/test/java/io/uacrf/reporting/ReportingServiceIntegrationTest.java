@@ -47,6 +47,9 @@ class ReportingServiceIntegrationTest {
     private io.uacrf.reporting.service.CommercialBillingService billingService;
 
     @Autowired
+    private io.uacrf.reporting.service.EcosystemIntegrationService ecosystemService;
+
+    @Autowired
     private javax.sql.DataSource dataSource;
 
     @Test
@@ -217,5 +220,22 @@ class ReportingServiceIntegrationTest {
         assertEquals("SANDBOX_SIMULATION", cleared.stripeMode());
         assertFalse(cleared.testKeyConfigured());
         assertFalse(cleared.liveKeyConfigured());
+
+        // Pillar 3: Slack Blocks / Jira channels + On-Call & P1 Change Freeze toggle
+        var slackSub = webhookService.createWebhook(new io.uacrf.reporting.service.WebhookSubscriptionService.CreateWebhookRequest(
+                TENANT_ID, ENV_ID, "Slack #inc-resilience", "https://hooks.slack.example/services/T00/B00/XYZ",
+                "uacrf.recovery.approval_requested,uacrf.learning.ticket_sync", "sec_slack", "Maya Chen", "SLACK_BLOCKS"
+        ));
+        assertEquals("SLACK_BLOCKS", slackSub.channelType());
+
+        var chatDispatch = ecosystemService.dispatchChatOpsOrTicketAction(
+                TENANT_ID, ENV_ID, "SLACK_APPROVAL", "Rollback Checkout v42", "prop-123");
+        assertTrue((Integer) chatDispatch.get("deliveriesDispatched") >= 1);
+
+        var freezeOn = ecosystemService.updateOncallFreeze(
+                new io.uacrf.reporting.service.EcosystemIntegrationService.UpdateOncallFreezeRequest(
+                        TENANT_ID, ENV_ID, "PAGERDUTY", true, "INC-9001", "oncall@acme.example", "P1 payment latency"));
+        assertTrue(freezeOn.freezeActive());
+        assertEquals("INC-9001", freezeOn.activeIncidentRef());
     }
 }

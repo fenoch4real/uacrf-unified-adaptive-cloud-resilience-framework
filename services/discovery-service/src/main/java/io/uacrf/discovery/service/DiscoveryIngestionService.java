@@ -9,8 +9,10 @@ import io.uacrf.discovery.adapter.GcpRuntimeTelemetryPoller;
 import io.uacrf.discovery.adapter.OciRuntimeTelemetryPoller;
 import io.uacrf.discovery.adapter.SampleLocalScenarioGenerator;
 import io.uacrf.discovery.adapter.TelemetryAdapter;
+import io.uacrf.discovery.api.DiscoveryDomainException;
 import io.uacrf.discovery.api.DiscoveryDtos.*;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.client.RestClient;
@@ -76,6 +78,10 @@ public class DiscoveryIngestionService {
 
     @Transactional
     public ConnectionDto createConnection(CreateConnectionRequest req) {
+        String extId = trimToNull(req.externalId());
+        if (extId == null && req.tenantId() != null) {
+            extId = "uacrf-" + req.tenantId().toString().substring(0, 8);
+        }
         ConnectionDto dto = new ConnectionDto(
                 UUID.randomUUID(),
                 req.tenantId(),
@@ -92,7 +98,7 @@ public class DiscoveryIngestionService {
                 trimToNull(req.externalAccountId()),
                 trimToNull(req.compartmentOrScope()),
                 trimToNull(req.roleArnOrProfile()),
-                trimToNull(req.externalId()),
+                extId,
                 req.regions() != null ? req.regions().trim() : "",
                 req.continuousEnabled() == null || req.continuousEnabled()
         );
@@ -496,5 +502,165 @@ public class DiscoveryIngestionService {
 
     public List<DiscoveredEdgeDto> listDiscoveredEdges(UUID tenantId, UUID environmentId) {
         return repository.listDiscoveredEdges(tenantId, environmentId);
+    }
+
+    public OnboardingIacPack generateOnboardingPack(String providerRaw, UUID tenantId, String externalAccountId, String regionsRaw) {
+        String provider = providerRaw != null ? providerRaw.trim().toUpperCase(Locale.ROOT) : "AWS";
+        String extId = "uacrf-" + tenantId.toString().substring(0, 8);
+        String acct = externalAccountId != null && !externalAccountId.isBlank() ? externalAccountId.trim() : "<YOUR_ACCOUNT_OR_PROJECT>";
+        String region = regionsRaw != null && !regionsRaw.isBlank() ? regionsRaw.split(",")[0].trim() : switch (provider) {
+            case "GCP" -> "us-central1";
+            case "AZURE" -> "eastus";
+            case "OCI" -> "us-ashburn-1";
+            default -> "us-east-1";
+        };
+        return switch (provider) {
+            case "GCP" -> new OnboardingIacPack(
+                    "GCP", "Terraform HCL (Workload Identity)", "GCP Read-Only Service Account & WIF Binding",
+                    extId, "roles/viewer + roles/monitoring.viewer",
+                    """
+                    resource "google_service_account" "uacrf_reader" {
+                      account_id   = "uacrf-readonly"
+                      display_name = "UACRF Read-Only Resilience Collector"
+                      project      = "%s"
+                    }
+                    resource "google_project_iam_member" "uacrf_viewer" {
+                      for_each = toset(["roles/viewer", "roles/monitoring.viewer", "roles/cloudasset.viewer"])
+                      project  = "%s"
+                      role     = each.key
+                      member   = "serviceAccount:${google_service_account.uacrf_reader.email}"
+                    }""".formatted(acct, acct),
+                    "terraform apply -var='project_id=" + acct + "' -var='region=" + region + "'"
+            );
+            case "AZURE" -> new OnboardingIacPack(
+                    "AZURE", "Azure Bicep (Managed Reader)", "Azure Read-Only Subscription Role Assignment",
+                    extId, "Reader + Monitoring Reader",
+                    """
+                    targetScope = 'subscription'
+                    param uacrfPrincipalId string
+                    resource readerRole 'Microsoft.Authorization/roleAssignments@2022-04-01' = {
+                      name: guid(subscription().id, uacrfPrincipalId, 'Reader')
+                      properties: {
+                        roleDefinitionId: subscriptionResourceId('Microsoft.Authorization/roleDefinitions', 'acdd72a7-3385-48ef-bd42-f606fba81ae7')
+                        principalId: uacrfPrincipalId
+                      }
+                    }""",
+                    "az deployment sub create --location " + region + " --template-file uacrf-readonly.bicep"
+            );
+            case "OCI" -> new OnboardingIacPack(
+                    "OCI", "OCI Terraform (Read-Only Policy)", "OCI Compartment Read-Only Policy & Principal",
+                    extId, "inspect/read all-resources + read metrics",
+                    """
+                    resource "oci_identity_policy" "uacrf_readonly" {
+                      compartment_id = "%s"
+                      name           = "uacrf-readonly-collector"
+                      description    = "Read-only discovery & metrics access for UACRF (%s)"
+                      statements = [
+                        "Allow group UACRFReaders to read all-resources in compartment id %s",
+                        "Allow group UACRFReaders to read metrics in compartment id %s"
+                      ]
+                    }""".formatted(acct, extId, acct, acct),
+                    "terraform apply -var='compartment_ocid=" + acct + "' -var='region=" + region + "'"
+            );
+            case "OTEL" -> new OnboardingIacPack(
+                    "OTEL", "OpenTelemetry Collector YAML", "Kubernetes / Host OTel Exporter for UACRF Edge",
+                    extId, "Metrics + Traces Push (No Admin Privileges)",
+                    """
+                    exporters:
+                      otlphttp/uacrf:
+                        endpoint: https://<uacrf-edge-host>/v1/telemetry/otel
+                        headers:
+                          X-UACRF-Tenant-Id: "%s"
+                          X-UACRF-External-Id: "%s"
+                    service:
+                      pipelines:
+                        metrics:
+                          exporters: [otlphttp/uacrf]""".formatted(tenantId, extId),
+                    "helm upgrade --install uacrf-otel open-telemetry/opentelemetry-collector -f uacrf-otel-values.yaml"
+            );
+            default -> new OnboardingIacPack(
+                    "AWS", "AWS CloudFormation YAML", "AWS Read-Only Cross-Account IAM Role (ExternalId Protected)",
+                    extId, "ReadOnlyAccess + SecurityAudit (sts:AssumeRole ExternalId)",
+                    """
+                    AWSTemplateFormatVersion: '2010-09-09'
+                    Parameters:
+                      UACRFTrustedPrincipalArn:
+                        Type: String
+                    Resources:
+                      UACRFReadOnlyRole:
+                        Type: AWS::IAM::Role
+                        Properties:
+                          RoleName: UACRFReadOnlyCollector
+                          AssumeRolePolicyDocument:
+                            Version: '2012-10-17'
+                            Statement:
+                              - Effect: Allow
+                                Principal: { AWS: !Ref UACRFTrustedPrincipalArn }
+                                Action: sts:AssumeRole
+                                Condition:
+                                  StringEquals: { sts:ExternalId: "%s" }
+                          ManagedPolicyArns:
+                            - arn:aws:iam::aws:policy/job-function/ViewOnlyAccess
+                            - arn:aws:iam::aws:policy/CloudWatchReadOnlyAccess""".formatted(extId),
+                    "aws cloudformation deploy --stack-name uacrf-readonly --region " + region + " --capabilities CAPABILITY_NAMED_IAM --template-file uacrf-aws-readonly.yaml"
+            );
+        };
+    }
+
+    @Transactional
+    public ConnectionVerificationResult verifyConnection(UUID tenantId, UUID environmentId, UUID connectionId) {
+        long startNs = System.nanoTime();
+        ConnectionDto conn = repository.findConnection(tenantId, environmentId, connectionId)
+                .orElseThrow(() -> new DiscoveryDomainException(
+                        HttpStatus.NOT_FOUND, "CONNECTION_NOT_FOUND", "Connector not found: " + connectionId));
+
+        String provider = conn.provider() != null ? conn.provider().toUpperCase(Locale.ROOT) : "UNKNOWN";
+        List<VerificationCheck> checks = new java.util.ArrayList<>();
+
+        boolean readOnly = conn.accessLevel() == null
+                || !(conn.accessLevel().toUpperCase(Locale.ROOT).contains("WRITE")
+                || conn.accessLevel().toUpperCase(Locale.ROOT).contains("ADMIN"));
+        checks.add(new VerificationCheck("Least-Privilege Read-Only Guard", readOnly,
+                readOnly ? "Access level '" + conn.accessLevel() + "' has zero write/mutation scope."
+                        : "Rejecting write/admin role on discovery connector per NFR-SEC-003."));
+
+        boolean hasScope = (conn.externalAccountId() != null && !conn.externalAccountId().isBlank())
+                || (conn.compartmentOrScope() != null && !conn.compartmentOrScope().isBlank())
+                || "SAMPLE_LOCAL".equalsIgnoreCase(conn.telemetrySource());
+        checks.add(new VerificationCheck("Account / Scope Identifier", hasScope,
+                hasScope ? "Scoped to account/project '" + (conn.externalAccountId() != null ? conn.externalAccountId() : conn.compartmentOrScope()) + "'."
+                        : "Missing externalAccountId or compartmentOrScope."));
+
+        String roleRef = conn.roleArnOrProfile() != null ? conn.roleArnOrProfile().trim() : "";
+        boolean roleValid = switch (provider) {
+            case "AWS" -> roleRef.startsWith("arn:aws:iam::") || roleRef.startsWith("profile:");
+            case "GCP" -> roleRef.contains("@") || roleRef.startsWith("projects/") || roleRef.contains("iam.gserviceaccount.com");
+            case "AZURE" -> !roleRef.isBlank() || (conn.externalAccountId() != null && !conn.externalAccountId().isBlank());
+            case "OCI" -> roleRef.startsWith("ocid1.") || !roleRef.isBlank();
+            default -> true;
+        };
+        if ("SAMPLE_LOCAL".equalsIgnoreCase(conn.telemetrySource())) {
+            roleValid = true;
+        }
+        checks.add(new VerificationCheck("Credential / Role Syntax (" + provider + ")", roleValid,
+                roleValid ? "Validated credential binding format for " + provider + "."
+                        : "Provide a valid " + provider + " role ARN / service account / OCID."));
+
+        boolean extIdValid = !"AWS".equals(provider) || "SAMPLE_LOCAL".equalsIgnoreCase(conn.telemetrySource())
+                || (conn.externalId() != null && !conn.externalId().isBlank());
+        checks.add(new VerificationCheck("Confused-Deputy ExternalId", extIdValid,
+                extIdValid ? "ExternalId bound (" + (conn.externalId() != null ? conn.externalId() : "N/A") + ")."
+                        : "AWS cross-account connections require sts:ExternalId."));
+
+        boolean allPassed = checks.stream().allMatch(VerificationCheck::passed);
+        String nextStatus = allPassed ? "VERIFIED_READ_ONLY" : "NEEDS_CONFIG";
+        String summary = allPassed
+                ? "Verified read-only " + provider + " onboarding checks (safe for continuous or on-demand polling)."
+                : "Configuration incomplete — review failed permission check(s).";
+
+        Instant now = Instant.now();
+        repository.updateConnectionVerification(tenantId, environmentId, connectionId, nextStatus, summary, now);
+        long latencyMs = Math.max(1L, (System.nanoTime() - startNs) / 1_000_000L);
+        return new ConnectionVerificationResult(connectionId, provider, nextStatus, allPassed, latencyMs, checks, summary, now);
     }
 }

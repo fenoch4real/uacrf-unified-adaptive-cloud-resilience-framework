@@ -5,6 +5,7 @@ import io.uacrf.reporting.service.CommercialBillingService;
 import io.uacrf.reporting.service.CommercialFinOpsService;
 import io.uacrf.reporting.service.CommercialLifecycleService;
 import io.uacrf.reporting.service.ComplianceAssuranceService;
+import io.uacrf.reporting.service.EcosystemIntegrationService;
 import io.uacrf.reporting.service.WebhookDeliveryDispatcher;
 import io.uacrf.reporting.service.WebhookSubscriptionService;
 import jakarta.validation.Valid;
@@ -28,19 +29,22 @@ public class ReportingController {
     private final WebhookDeliveryDispatcher webhookDispatcher;
     private final CommercialLifecycleService lifecycleService;
     private final CommercialBillingService billingService;
+    private final EcosystemIntegrationService ecosystemService;
 
     public ReportingController(ComplianceAssuranceService service,
                                CommercialFinOpsService finOpsService,
                                WebhookSubscriptionService webhookService,
                                WebhookDeliveryDispatcher webhookDispatcher,
                                CommercialLifecycleService lifecycleService,
-                               CommercialBillingService billingService) {
+                               CommercialBillingService billingService,
+                               EcosystemIntegrationService ecosystemService) {
         this.service = service;
         this.finOpsService = finOpsService;
         this.webhookService = webhookService;
         this.webhookDispatcher = webhookDispatcher;
         this.lifecycleService = lifecycleService;
         this.billingService = billingService;
+        this.ecosystemService = ecosystemService;
     }
 
     @GetMapping("/reporting/metering")
@@ -265,6 +269,29 @@ public class ReportingController {
             @RequestBody String rawPayload,
             @RequestHeader(value = "Stripe-Signature", required = false) String stripeSignature) {
         return billingService.handleStripeWebhook(rawPayload, stripeSignature);
+    }
+
+    @GetMapping("/reporting/integrations/oncall-freeze")
+    public EcosystemIntegrationService.OncallFreezeDto getOncallFreeze(
+            @RequestParam UUID tenantId,
+            @RequestParam UUID environmentId) {
+        return ecosystemService.getOncallFreeze(tenantId, environmentId);
+    }
+
+    @PostMapping("/reporting/integrations/oncall-freeze")
+    public EcosystemIntegrationService.OncallFreezeDto updateOncallFreeze(
+            @Valid @RequestBody EcosystemIntegrationService.UpdateOncallFreezeRequest request) {
+        return ecosystemService.updateOncallFreeze(request);
+    }
+
+    @PostMapping("/reporting/integrations/chatops-dispatch")
+    public Map<String, Object> dispatchChatOpsOrTicket(
+            @RequestParam UUID tenantId,
+            @RequestParam UUID environmentId,
+            @RequestParam(defaultValue = "SLACK_APPROVAL") String actionKind,
+            @RequestParam(defaultValue = "P2/P3 Recovery Approval Request") String summaryTitle,
+            @RequestParam(required = false) String referenceId) {
+        return ecosystemService.dispatchChatOpsOrTicketAction(tenantId, environmentId, actionKind, summaryTitle, referenceId);
     }
 
     @GetMapping("/reporting/oscal-ssp")

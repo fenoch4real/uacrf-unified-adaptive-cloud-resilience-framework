@@ -55,11 +55,11 @@
                     <div class="table-responsive" tabindex="0" role="region" aria-label="Registered multi-cloud connectors">
                         <table class="table table-sm table-hover align-middle mb-0">
                             <thead class="table-light">
-                            <tr><th>Connection &amp; Scope</th><th>Provider</th><th>Regions</th><th>Status</th><th>Source</th></tr>
+                            <tr><th>Connection &amp; Scope</th><th>Provider</th><th>Regions</th><th>Status</th><th>Source</th><th class="text-end">Verify</th></tr>
                             </thead>
                             <tbody>
                             <tr th:if="${#lists.isEmpty(connections)}">
-                                <td colspan="5" class="text-secondary small">No connectors registered yet. Register a multi-cloud connector below or load a sample fixture.</td>
+                                <td colspan="6" class="text-secondary small">No connectors registered yet. Register a multi-cloud connector below or load a sample fixture.</td>
                             </tr>
                             <tr th:each="c : ${connections}" style="cursor: pointer;"
                                 th:attr="data-conn-name=${c['connectionName']},data-conn-provider=${c['provider']},data-conn-status=${c['status']},data-conn-scope=${c['externalAccountId'] ?: (c['compartmentOrScope'] ?: 'default')},data-conn-regions=${#strings.isEmpty(c['regions']) ? 'default' : c['regions']},data-conn-access=${c['accessLevel']},data-conn-note=${c['impactNote'] ?: 'Read-only telemetry collection active'}"
@@ -97,15 +97,21 @@
                                     th:text="${#strings.isEmpty(c['regions']) ? 'default' : c['regions']}"></td>
                                 <td class="text-nowrap">
                                     <span class="uacrf-pill"
-                                          th:classappend="${c['status'] == 'CONNECTED'} ? 'uacrf-pill-success' : (${c['status'] == 'ATTENTION_NEEDED'} ? 'uacrf-pill-warning' : 'uacrf-pill-danger')">
+                                          th:classappend="${c['status'] == 'CONNECTED' or c['status'] == 'VERIFIED_READ_ONLY'} ? 'uacrf-pill-success' : (${c['status'] == 'ATTENTION_NEEDED'} ? 'uacrf-pill-warning' : 'uacrf-pill-danger')">
                                         <span class="uacrf-dot"
-                                              th:classappend="${c['status'] == 'CONNECTED'} ? 'uacrf-dot-success' : (${c['status'] == 'ATTENTION_NEEDED'} ? 'uacrf-dot-warning' : 'uacrf-dot-danger')"></span>
+                                              th:classappend="${c['status'] == 'CONNECTED' or c['status'] == 'VERIFIED_READ_ONLY'} ? 'uacrf-dot-success' : (${c['status'] == 'ATTENTION_NEEDED'} ? 'uacrf-dot-warning' : 'uacrf-dot-danger')"></span>
                                         <span th:text="${c['status']}"></span>
                                     </span>
                                 </td>
                                 <td class="text-nowrap">
                                     <span class="badge rounded-pill text-bg-light border text-secondary fw-semibold px-2 py-1"
                                           th:text="${c['telemetrySource']}"></span>
+                                </td>
+                                <td class="text-end text-nowrap">
+                                    <form th:action="@{'/settings/connections/' + ${c['connectionId']} + '/verify'}" method="post" class="d-inline"
+                                          onclick="event.stopPropagation();">
+                                        <button type="submit" class="btn btn-sm btn-outline-primary py-0 px-2">Verify</button>
+                                    </form>
                                 </td>
                             </tr>
                             </tbody>
@@ -279,6 +285,45 @@
                     </div>
                     <input type="hidden" name="accessLevel" value="READ_ONLY" />
                 </form>
+            </div>
+        </div>
+    </div>
+
+    <!-- Pillar 1: 1-Click Cloud Onboarding IaC Packs -->
+    <div class="uacrf-card mt-4" th:if="${onboardingPack != null and !#maps.isEmpty(onboardingPack)}">
+        <div class="d-flex justify-content-between align-items-start flex-wrap gap-2 mb-3">
+            <div>
+                <h2 class="h5 fw-bold mb-1">1-Click Read-Only Cloud Onboarding IaC Pack</h2>
+                <p class="small text-secondary mb-0">
+                    Copy &amp; deploy pre-scoped least-privilege read-only credentials bound to your tenant ExternalId
+                    (<code th:text="${onboardingPack['externalId']}">uacrf-ext</code>).
+                </p>
+            </div>
+            <form th:action="@{/settings/connections}" method="get" class="d-flex align-items-center gap-2">
+                <label for="packProviderSelect" class="small fw-semibold mb-0">Provider</label>
+                <select id="packProviderSelect" name="packProvider" class="form-select form-select-sm" style="width: auto;" onchange="this.form.submit()">
+                    <option value="AWS" th:selected="${packProvider == 'AWS'}">AWS CloudFormation</option>
+                    <option value="GCP" th:selected="${packProvider == 'GCP'}">GCP Terraform WIF</option>
+                    <option value="AZURE" th:selected="${packProvider == 'AZURE'}">Azure Bicep</option>
+                    <option value="OCI" th:selected="${packProvider == 'OCI'}">OCI Terraform</option>
+                    <option value="OTEL" th:selected="${packProvider == 'OTEL'}">Kubernetes OTel Helm</option>
+                </select>
+            </form>
+        </div>
+        <div class="row g-3">
+            <div class="col-md-4">
+                <div class="border rounded p-3 h-100 bg-light small">
+                    <div class="fw-bold mb-1" th:text="${onboardingPack['templateTitle']}">Template</div>
+                    <div class="text-secondary mb-2" th:text="${onboardingPack['format']}">Format</div>
+                    <div><strong>Scope:</strong> <span th:text="${onboardingPack['requiredReadOnlyRole']}"></span></div>
+                    <div class="mt-2"><strong>CLI Quickstart:</strong></div>
+                    <code class="d-block mt-1 text-break" th:text="${onboardingPack['quickstartCommand']}"></code>
+                </div>
+            </div>
+            <div class="col-md-8">
+                <label for="iacSnippetBox" class="form-label small fw-semibold mb-1">Generated Read-Only IaC Definition</label>
+                <textarea id="iacSnippetBox" class="form-control form-control-sm font-monospace" rows="8" readonly
+                          th:text="${onboardingPack['snippet']}"></textarea>
             </div>
         </div>
     </div>

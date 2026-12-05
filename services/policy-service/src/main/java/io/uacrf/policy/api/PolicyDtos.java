@@ -126,4 +126,42 @@ public final class PolicyDtos {
             Instant expiresAt
     ) {
     }
+
+    public record CiGateRequest(
+            @NotNull UUID tenantId,
+            @NotNull UUID environmentId,
+            @NotBlank String serviceCanonicalId,
+            @NotBlank String environmentKind,
+            List<String> declaredDependencies,
+            List<String> sharedResources,
+            boolean multiRegionRequired,
+            boolean reversible,
+            int blastRadiusCount,
+            boolean runbookCertified,
+            Double proposedSloTargetPct
+    ) {
+    }
+
+    public record CiGateResult(
+            String serviceCanonicalId,
+            String decision,
+            int exitCode,
+            List<String> sharedFateFindings,
+            List<String> reasons,
+            String evaluationEngine,
+            String policyVersion,
+            Instant evaluatedAt
+    ) {
+    }
+
+    public record ChatOpsApproveRequest(
+            @NotNull UUID tenantId,
+            @NotNull UUID environmentId,
+            @NotNull UUID proposalId,
+            @NotNull UUID actorPrincipalId,
+            @NotBlank String approverName,
+            @NotBlank String decision,
+            String channelId
+    ) {
+    }
 }

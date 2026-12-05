@@ -219,6 +219,86 @@ public class IdentityAuthorityService {
         repository.revokeMembership(tenantId, environmentId, membershipId, actorId, reason, clock.instant());
     }
 
+    @Transactional
+    public TenantSignupResponse signupTenant(TenantSignupRequest req) {
+        String rawSlug = (req.organizationSlug() != null && !req.organizationSlug().isBlank())
+                ? req.organizationSlug() : req.organizationName();
+        String slug = rawSlug.trim().toLowerCase()
+                .replaceAll("[^a-z0-9-]+", "-")
+                .replaceAll("^-+|-+$", "");
+        if (slug.isBlank()) {
+            throw new IdentityDomainException(HttpStatus.BAD_REQUEST, "INVALID_ORG_SLUG", "Organization name/slug must contain letters or digits");
+        }
+        if (repository.tenantSlugExists(slug)) {
+            throw new IdentityDomainException(HttpStatus.CONFLICT, "TENANT_SLUG_EXISTS", "Organization slug already registered: " + slug);
+        }
+        String adminEmail = req.adminEmail().trim();
+        String approverName = req.approverName() != null && !req.approverName().isBlank()
+                ? req.approverName().trim() : req.adminName().trim() + " Independent Approver";
+        String approverEmail = req.approverEmail() != null && !req.approverEmail().isBlank()
+                ? req.approverEmail().trim()
+                : "approver+" + adminEmail;
+        if (adminEmail.equalsIgnoreCase(approverEmail)) {
+            throw new IdentityDomainException(HttpStatus.BAD_REQUEST, "DISTINCT_APPROVER_REQUIRED",
+                    "Separation of duties requires adminEmail and approverEmail to be distinct.");
+        }
+        return repository.insertSignedUpTenant(slug, req.organizationName().trim(),
+                req.adminName().trim(), adminEmail, approverName, approverEmail);
+    }
+
+    public List<InviteView> listInvites(UUID tenantId, UUID environmentId) {
+        return repository.listInvites(tenantId, environmentId);
+    }
+
+    @Transactional
+    public InviteCreatedResponse createInvite(UUID actorId, CreateInviteRequest req) {
+        String kind = req.inviteKind().trim().toUpperCase();
+        if (!Set.of("TEAMMATE", "EXTERNAL_AUDITOR").contains(kind)) {
+            throw new IdentityDomainException(HttpStatus.BAD_REQUEST, "INVALID_INVITE_KIND",
+                    "inviteKind must be TEAMMATE or EXTERNAL_AUDITOR");
+        }
+        String rawToken = "inv_" + UUID.randomUUID().toString().replace("-", "");
+        String hash = CanonicalJson.sha256Hex(rawToken.getBytes(java.nio.charset.StandardCharsets.UTF_8));
+        Instant exp = clock.instant().plusSeconds(7L * 24 * 3600);
+        InviteView view = repository.insertInvite(
+                UUID.randomUUID(), req.tenantId(), req.environmentId(), kind,
+                req.email().trim(), req.displayName().trim(), req.suggestedRole().trim(),
+                hash, actorId, exp
+        );
+        return new InviteCreatedResponse(view, rawToken, "/settings/access?acceptInvite=" + rawToken,
+                "IN_APP_LINK_READY (SMTP optional)");
+    }
+
+    @Transactional
+    public PrincipalView acceptInvite(AcceptInviteRequest req) {
+        String hash = CanonicalJson.sha256Hex(req.token().trim().getBytes(java.nio.charset.StandardCharsets.UTF_8));
+        InviteView invite = repository.findInviteByTokenHash(hash)
+                .orElseThrow(() -> new IdentityDomainException(HttpStatus.NOT_FOUND, "INVITE_NOT_FOUND", "Invalid invite token"));
+        if (!"PENDING".equals(invite.inviteStatus())) {
+            throw new IdentityDomainException(HttpStatus.CONFLICT, "INVITE_NOT_PENDING",
+                    "Invite is already " + invite.inviteStatus());
+        }
+        if (invite.expiresAt().isBefore(clock.instant())) {
+            repository.updateInviteStatus(invite.inviteId(), "EXPIRED", false);
+            throw new IdentityDomainException(HttpStatus.GONE, "INVITE_EXPIRED", "Invite token has expired");
+        }
+        repository.updateInviteStatus(invite.inviteId(), "ACCEPTED", true);
+        String issuerTag = "EXTERNAL_AUDITOR".equals(invite.inviteKind())
+                ? "invite:external-auditor"
+                : "invite:teammate";
+        return repository.insertPrincipal(new AdmitPrincipalRequest(
+                invite.tenantId(), invite.environmentId(), "HUMAN",
+                issuerTag, invite.email().toLowerCase(), invite.displayName(), invite.email()
+        ), invite.invitedBy());
+    }
+
+    @Transactional
+    public InviteView revokeInvite(UUID tenantId, UUID environmentId, UUID inviteId) {
+        repository.findInvite(tenantId, environmentId, inviteId)
+                .orElseThrow(() -> new IdentityDomainException(HttpStatus.NOT_FOUND, "INVITE_NOT_FOUND", "Invite not found"));
+        return repository.updateInviteStatus(inviteId, "REVOKED", false);
+    }
+
     public DelegationExchangeResponse exchangeDelegation(DelegationExchangeRequest req) {
         Instant now = clock.instant();
         PrincipalView actor = repository.findPrincipal(req.tenantId(), req.environmentId(), req.actorPrincipalId())

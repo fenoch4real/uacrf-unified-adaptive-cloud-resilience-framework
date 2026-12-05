@@ -256,6 +256,17 @@ class DiscoveryServiceIntegrationTest {
 
         // Seeded demo tenant remains completely isolated
         assertEquals(6, service.listConnections(TENANT_ID, ENV_ID).size());
+
+        // Pillar 1: 1-Click Cloud Onboarding IaC Packs + Connection Read-Only Verification
+        var awsPack = service.generateOnboardingPack("AWS", customerTenant, "111122223333", "us-east-1");
+        assertTrue(awsPack.snippet().contains("UACRFReadOnlyRole"));
+        assertTrue(awsPack.externalId().startsWith("uacrf-"));
+        var gcpPack = service.generateOnboardingPack("GCP", customerTenant, "core-platform-prod", "us-central1");
+        assertTrue(gcpPack.snippet().contains("google_service_account"));
+
+        var verifyOk = service.verifyConnection(customerTenant, customerEnv, awsProd.connectionId());
+        assertTrue(verifyOk.verified());
+        assertEquals("VERIFIED_READ_ONLY", verifyOk.status());
     }
 
     @Test

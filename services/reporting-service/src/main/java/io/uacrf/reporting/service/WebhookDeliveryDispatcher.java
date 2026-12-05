@@ -87,7 +87,9 @@ public class WebhookDeliveryDispatcher {
             if (!sub.eventTypes().contains(eventType) && !sub.eventTypes().contains("*")) {
                 continue;
             }
-            String sigHeader = "sha256=" + hmacSha256(sub.signingSecretDigest(), envelopeJson);
+            String formattedBody = formatPayloadForChannel(sub.channelType(), eventType, tenantId, environmentId, data, envelopeJson);
+            String formattedSha = CanonicalJson.sha256Hex(formattedBody.getBytes(StandardCharsets.UTF_8));
+            String sigHeader = "sha256=" + hmacSha256(sub.signingSecretDigest(), formattedBody);
             String mode;
             int status;
             String note;
@@ -99,21 +101,22 @@ public class WebhookDeliveryDispatcher {
             } else if (!liveDispatchEnabled || URI.create(sub.targetUrl()).getHost().endsWith(".example")) {
                 mode = "DRY_RUN_SIGNED";
                 status = 202;
-                note = "CloudEvents v1.0 HMAC-signed ready (" + (liveDispatchEnabled ? "RFC2606 .example target" : "dry-run safe mode") + ")";
+                note = sub.channelType() + " HMAC-signed ready (" + (liveDispatchEnabled ? "RFC2606 .example target" : "dry-run safe mode") + ")";
             } else {
                 try {
                     var resp = httpClient.post()
                             .uri(sub.targetUrl())
                             .contentType(MediaType.APPLICATION_JSON)
                             .header("X-UACRF-Signature-256", sigHeader)
+                            .header("X-UACRF-Channel", sub.channelType())
                             .header("ce-specversion", "1.0")
                             .header("ce-type", eventType)
-                            .body(envelopeJson)
+                            .body(formattedBody)
                             .retrieve()
                             .toBodilessEntity();
                     mode = "HTTP_DELIVERED";
                     status = resp.getStatusCode().value();
-                    note = "HTTP " + status + " delivered";
+                    note = "HTTP " + status + " delivered (" + sub.channelType() + ")";
                 } catch (Exception ex) {
                     mode = "FAILED_BACKOFF";
                     status = 502;
@@ -128,7 +131,7 @@ public class WebhookDeliveryDispatcher {
                         payload_sha256, signature_header, delivery_mode, http_status, response_note
                     ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                     """, deliveryId, sub.webhookId(), tenantId, environmentId, eventType,
-                    payloadSha, sigHeader, mode, status, note);
+                    formattedSha, sigHeader, mode, status, note);
 
             jdbc.update("""
                     UPDATE reporting.webhook_subscription
@@ -140,6 +143,58 @@ public class WebhookDeliveryDispatcher {
                     LOG_MAPPER, deliveryId).getFirst());
         }
         return results;
+    }
+
+    private static String formatPayloadForChannel(
+            String channelType, String eventType, UUID tenantId, UUID environmentId,
+            Map<String, Object> data, String defaultCloudEventsJson) {
+        String channel = channelType != null ? channelType.toUpperCase(java.util.Locale.ROOT) : "CLOUDEVENTS";
+        Map<String, Object> safeData = data != null ? data : Map.of();
+        String summary = String.valueOf(safeData.getOrDefault("summaryTitle", eventType));
+        return switch (channel) {
+            case "SLACK_BLOCKS" -> CanonicalJson.toJson(Map.of(
+                    "text", "UACRF Alert: " + eventType + " — " + summary,
+                    "blocks", List.of(
+                            Map.of("type", "header", "text", Map.of("type", "plain_text", "text", "UACRF Governance · " + eventType)),
+                            Map.of("type", "section", "text", Map.of("type", "mrkdwn",
+                                    "text", "*" + summary + "*\nTenant: `" + tenantId + "` · Env: `" + environmentId + "`")),
+                            Map.of("type", "actions", "elements", List.of(
+                                    Map.of("type", "button", "text", Map.of("type", "plain_text", "text", "Approve (Step-Up OIDC)"),
+                                            "style", "primary", "action_id", "uacrf_approve_proposal"),
+                                    Map.of("type", "button", "text", Map.of("type", "plain_text", "text", "Reject"),
+                                            "style", "danger", "action_id", "uacrf_reject_proposal")
+                            ))
+                    )
+            ));
+            case "TEAMS_CARD" -> CanonicalJson.toJson(Map.of(
+                    "type", "MessageCard",
+                    "title", "UACRF Governance · " + eventType,
+                    "summary", summary,
+                    "sections", List.of(Map.of("facts", List.of(
+                            Map.of("name", "Tenant", "value", tenantId.toString()),
+                            Map.of("name", "Environment", "value", environmentId.toString()),
+                            Map.of("name", "Event", "value", eventType)
+                    )))
+            ));
+            case "PAGERDUTY_V2" -> CanonicalJson.toJson(Map.of(
+                    "event_action", "trigger",
+                    "payload", Map.of(
+                            "summary", "UACRF " + eventType + ": " + summary,
+                            "source", "uacrf-reporting",
+                            "severity", eventType.contains("CRITICAL") || eventType.contains("risk") ? "warning" : "info",
+                            "custom_details", safeData
+                    )
+            ));
+            case "JIRA_ISSUE", "SERVICENOW_INCIDENT" -> CanonicalJson.toJson(Map.of(
+                    "fields", Map.of(
+                            "summary", "[UACRF] " + summary,
+                            "description", "Event: " + eventType + " | Tenant: " + tenantId + " | Env: " + environmentId,
+                            "labels", List.of("uacrf", "resilience", channel.toLowerCase(java.util.Locale.ROOT)),
+                            "metadata", safeData
+                    )
+            ));
+            default -> defaultCloudEventsJson;
+        };
     }
 
     private static String hmacSha256(String secretDigest, String payload) {

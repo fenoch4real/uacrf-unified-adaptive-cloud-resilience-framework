@@ -1,5 +1,6 @@
 package io.uacrf.policy.api;
 
+import com.fasterxml.jackson.databind.ObjectMapper;
 import io.uacrf.policy.api.PolicyDtos.*;
 import io.uacrf.policy.service.BreakGlassService;
 import io.uacrf.policy.service.PolicyAuthorityService;
@@ -15,6 +16,7 @@ import java.util.UUID;
 @RequestMapping("/v1/policy")
 public class PolicyController {
 
+    private static final ObjectMapper MAPPER = new ObjectMapper();
     private final PolicyAuthorityService service;
     private final BreakGlassService breakGlassService;
 
@@ -74,5 +76,23 @@ public class PolicyController {
     @ResponseStatus(HttpStatus.CREATED)
     public BreakGlassService.BreakGlassGrantDto issueBreakGlass(@Valid @RequestBody BreakGlassService.BreakGlassRequest request) {
         return breakGlassService.issueBreakGlass(request);
+    }
+
+    @PostMapping("/ci-gate")
+    public CiGateResult evaluateCiGate(@Valid @RequestBody CiGateRequest request) {
+        return service.evaluateCiGate(request);
+    }
+
+    @PostMapping("/chatops/approve")
+    public ProposalDto chatopsApprove(
+            @RequestBody String rawPayload,
+            @RequestHeader(value = "X-UACRF-ChatOps-Signature", required = false) String signature) {
+        ChatOpsApproveRequest parsed;
+        try {
+            parsed = MAPPER.readValue(rawPayload, ChatOpsApproveRequest.class);
+        } catch (Exception ex) {
+            throw new PolicyDomainException(HttpStatus.BAD_REQUEST, "INVALID_CHATOPS_JSON", "Malformed ChatOps approval JSON");
+        }
+        return service.approveProposalViaChatOps(rawPayload, signature, parsed);
     }
 }

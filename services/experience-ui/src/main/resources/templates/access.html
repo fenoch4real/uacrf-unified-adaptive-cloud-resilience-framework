@@ -55,6 +55,33 @@
                     </tbody>
                 </table>
             </div>
+
+            <div class="uacrf-card">
+                <h2 class="h5 fw-bold mb-3">Pending &amp; accepted teammate / auditor invitations</h2>
+                <div class="table-responsive" tabindex="0" role="region" aria-label="Workspace invitations">
+                    <table class="table table-sm align-middle mb-0">
+                        <thead class="table-light"><tr><th>Invitee</th><th>Type</th><th>Role</th><th>Status</th><th class="text-end">Action</th></tr></thead>
+                        <tbody>
+                        <tr th:if="${#lists.isEmpty(invites)}"><td colspan="5" class="text-secondary small">No pending invitations issued yet.</td></tr>
+                        <tr th:each="inv : ${invites}">
+                            <td>
+                                <div class="fw-semibold small" th:text="${inv['displayName']}"></div>
+                                <div class="small text-secondary font-monospace" th:text="${inv['email']}"></div>
+                            </td>
+                            <td class="small" th:text="${inv['inviteKind']}">TEAMMATE</td>
+                            <td class="small" th:text="${inv['suggestedRole']}">RESILIENCE_OPERATOR</td>
+                            <td><span class="badge rounded-pill text-bg-light border" th:text="${inv['inviteStatus']}">PENDING</span></td>
+                            <td class="text-end">
+                                <form th:if="${inv['inviteStatus'] == 'PENDING'}"
+                                      th:action="@{'/settings/access/invites/' + ${inv['inviteId']} + '/revoke'}" method="post" class="d-inline">
+                                    <button type="submit" class="btn btn-sm btn-outline-danger py-0 px-2">Revoke</button>
+                                </form>
+                            </td>
+                        </tr>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
         </div>
 
         <div class="col-lg-4 d-grid gap-3">
@@ -86,6 +113,30 @@
                     <input name="serviceScope" aria-label="Membership service scope" class="form-control form-control-sm" value="GLOBAL" required>
                     <input name="grantDecisionId" aria-label="Grant decision UUID" class="form-control form-control-sm font-monospace" placeholder="Grant Decision UUID" required>
                     <button class="btn btn-sm btn-outline-primary" type="submit">Apply membership</button>
+                </form>
+            </div>
+
+            <div class="uacrf-card">
+                <h2 class="h6 fw-bold mb-2">Invite teammate or external auditor</h2>
+                <p class="small text-secondary mb-2">Generates a single-use SHA-256 hashed invitation link (SMTP optional).</p>
+                <form th:action="@{/settings/access/invites}" method="post" class="d-grid gap-2">
+                    <select name="inviteKind" aria-label="Invite kind" class="form-select form-select-sm">
+                        <option value="TEAMMATE">Teammate (Internal Operator/Approver)</option>
+                        <option value="EXTERNAL_AUDITOR">External Auditor (Assurance Room)</option>
+                    </select>
+                    <input name="displayName" aria-label="Invitee full name" class="form-control form-control-sm" placeholder="Full Name (e.g., Priya Nair)" required>
+                    <input name="email" type="email" aria-label="Invitee email" class="form-control form-control-sm" placeholder="email@company.example" required>
+                    <select name="suggestedRole" aria-label="Suggested role" class="form-select form-select-sm">
+                        <option value="RESILIENCE_OPERATOR">RESILIENCE_OPERATOR</option>
+                        <option value="SECURITY_APPROVER">SECURITY_APPROVER</option>
+                        <option value="EXTERNAL_AUDITOR">EXTERNAL_AUDITOR</option>
+                    </select>
+                    <button class="btn btn-sm btn-primary" type="submit">Generate One-Time Invite</button>
+                </form>
+                <form th:action="@{/settings/access/invites/accept}" method="post" class="d-flex gap-1 mt-2">
+                    <input name="token" aria-label="Invite token to accept" class="form-control form-control-sm font-monospace"
+                           th:value="${acceptInviteToken ?: ''}" placeholder="Accept inv_... token" required>
+                    <button class="btn btn-sm btn-outline-primary text-nowrap" type="submit">Accept</button>
                 </form>
             </div>
         </div>

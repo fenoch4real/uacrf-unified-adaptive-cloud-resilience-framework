@@ -40,6 +40,23 @@ public class DiscoveryController {
         return service.createConnection(request);
     }
 
+    @GetMapping("/connections/onboarding-pack")
+    public OnboardingIacPack onboardingPack(
+            @RequestParam(defaultValue = "AWS") String provider,
+            @RequestParam UUID tenantId,
+            @RequestParam(required = false) String externalAccountId,
+            @RequestParam(required = false) String regions) {
+        return service.generateOnboardingPack(provider, tenantId, externalAccountId, regions);
+    }
+
+    @PostMapping("/connections/{connectionId}/verify")
+    public ConnectionVerificationResult verifyConnection(
+            @PathVariable UUID connectionId,
+            @RequestParam UUID tenantId,
+            @RequestParam UUID environmentId) {
+        return service.verifyConnection(tenantId, environmentId, connectionId);
+    }
+
     @PostMapping("/telemetry/events")
     @ResponseStatus(HttpStatus.ACCEPTED)
     public ObservationDto ingestTelemetry(@Valid @RequestBody TelemetryIngestRequest request) {

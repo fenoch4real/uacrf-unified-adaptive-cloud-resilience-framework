@@ -366,5 +366,24 @@ class ExperienceUiControllerTest {
                 .andExpect(status().is3xxRedirection())
                 .andExpect(redirectedUrl("/settings/billing"))
                 .andExpect(flash().attributeExists("flashSuccess"));
+
+        mockMvc.perform(post("/settings/access/invites")
+                        .param("inviteKind", "TEAMMATE")
+                        .param("email", "sre@acme.example")
+                        .param("displayName", "Sam SRE")
+                        .param("suggestedRole", "RESILIENCE_OPERATOR"))
+                .andExpect(status().is3xxRedirection())
+                .andExpect(redirectedUrl("/settings/access"))
+                .andExpect(flash().attributeExists("flashSuccess"));
+
+        mockMvc.perform(post("/settings/webhooks/oncall-freeze")
+                        .param("provider", "PAGERDUTY")
+                        .param("freezeActive", "true")
+                        .param("activeIncidentRef", "INC-44")
+                        .param("oncallPrimaryEmail", "oncall@acme.example")
+                        .param("reason", "P1 freeze test"))
+                .andExpect(status().is3xxRedirection())
+                .andExpect(redirectedUrl("/settings/webhooks"))
+                .andExpect(flash().attributeExists("flashSuccess"));
     }
 }

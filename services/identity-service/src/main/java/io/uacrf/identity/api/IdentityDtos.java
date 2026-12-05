@@ -136,4 +136,65 @@ public final class IdentityDtos {
             List<String> grantedCapabilities
     ) {
     }
+
+    public record TenantSignupRequest(
+            @NotBlank String organizationName,
+            String organizationSlug,
+            @NotBlank String adminName,
+            @NotBlank String adminEmail,
+            String approverName,
+            String approverEmail
+    ) {
+    }
+
+    public record TenantSignupResponse(
+            UUID tenantId,
+            String slug,
+            String organizationName,
+            UUID sandboxEnvironmentId,
+            UUID productionEnvironmentId,
+            UUID adminPrincipalId,
+            UUID approverPrincipalId,
+            Instant createdAt
+    ) {
+    }
+
+    public record CreateInviteRequest(
+            @NotNull UUID tenantId,
+            @NotNull UUID environmentId,
+            @NotBlank String inviteKind,
+            @NotBlank String email,
+            @NotBlank String displayName,
+            @NotBlank String suggestedRole
+    ) {
+    }
+
+    public record InviteView(
+            UUID inviteId,
+            UUID tenantId,
+            UUID environmentId,
+            String inviteKind,
+            String email,
+            String displayName,
+            String suggestedRole,
+            String inviteStatus,
+            UUID invitedBy,
+            Instant expiresAt,
+            Instant acceptedAt,
+            Instant createdAt
+    ) {
+    }
+
+    public record InviteCreatedResponse(
+            InviteView invite,
+            String oneTimeToken,
+            String acceptPath,
+            String deliveryMode
+    ) {
+    }
+
+    public record AcceptInviteRequest(
+            @NotBlank String token
+    ) {
+    }
 }

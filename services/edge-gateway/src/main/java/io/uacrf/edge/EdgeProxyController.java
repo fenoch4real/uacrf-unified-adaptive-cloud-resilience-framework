@@ -89,7 +89,7 @@ public class EdgeProxyController {
     }
 
     @RequestMapping({"/v1/tenants/**", "/v1/principals", "/v1/principals/**", "/v1/owner-candidates",
-            "/v1/grants/**", "/v1/memberships", "/v1/memberships/**"})
+            "/v1/grants/**", "/v1/memberships", "/v1/memberships/**", "/v1/invites", "/v1/invites/**"})
     public ResponseEntity<byte[]> routeToIdentity(HttpServletRequest request,
                                                   @RequestBody(required = false) byte[] body) {
         return forward(identityClient, request, body, "IDENTITY_UNAVAILABLE");

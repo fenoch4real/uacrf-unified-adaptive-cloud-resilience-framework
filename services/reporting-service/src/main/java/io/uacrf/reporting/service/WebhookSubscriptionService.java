@@ -44,7 +44,8 @@ public class WebhookSubscriptionService {
                 rs.getString("last_delivery_status"),
                 testedTs != null ? testedTs.toInstant() : null,
                 rs.getString("created_by"),
-                rs.getTimestamp("created_at").toInstant()
+                rs.getTimestamp("created_at").toInstant(),
+                rs.getString("channel_type")
         );
     };
 
@@ -66,13 +67,14 @@ public class WebhookSubscriptionService {
         String secretDigest = CanonicalJson.sha256Hex(secretMaterial.getBytes(java.nio.charset.StandardCharsets.UTF_8));
         String createdBy = (req.createdBy() == null || req.createdBy().isBlank()) ? "Maya Chen" : req.createdBy().trim();
 
+        String channelType = normalizeChannelType(req.channelType());
         jdbc.update("""
                 INSERT INTO reporting.webhook_subscription (
                     webhook_id, tenant_id, environment_id, subscription_name, target_url,
-                    event_types, signing_secret_digest, enabled, last_delivery_status, created_by
-                ) VALUES (?, ?, ?, ?, ?, ?, ?, TRUE, 'PENDING_TEST', ?)
+                    event_types, signing_secret_digest, enabled, last_delivery_status, created_by, channel_type
+                ) VALUES (?, ?, ?, ?, ?, ?, ?, TRUE, 'PENDING_TEST', ?, ?)
                 """, id, req.tenantId(), req.environmentId(), req.subscriptionName().trim(),
-                normalizedUrl, req.eventTypes().trim(), secretDigest, createdBy);
+                normalizedUrl, req.eventTypes().trim(), secretDigest, createdBy, channelType);
 
         return findById(id, req.tenantId(), req.environmentId());
     }
@@ -148,6 +150,18 @@ public class WebhookSubscriptionService {
         }
     }
 
+    private static String normalizeChannelType(String raw) {
+        if (raw == null || raw.isBlank()) {
+            return "CLOUDEVENTS";
+        }
+        String norm = raw.trim().toUpperCase(Locale.ROOT);
+        if (!java.util.Set.of("CLOUDEVENTS", "SLACK_BLOCKS", "TEAMS_CARD", "PAGERDUTY_V2", "JIRA_ISSUE", "SERVICENOW_INCIDENT").contains(norm)) {
+            throw new ReportingDomainException(HttpStatus.BAD_REQUEST, "INVALID_CHANNEL_TYPE",
+                    "Unsupported channelType: " + norm);
+        }
+        return norm;
+    }
+
     public record CreateWebhookRequest(
             @NotNull UUID tenantId,
             @NotNull UUID environmentId,
@@ -155,8 +169,13 @@ public class WebhookSubscriptionService {
             @NotBlank String targetUrl,
             @NotBlank String eventTypes,
             String signingSecretHint,
-            String createdBy
+            String createdBy,
+            String channelType
     ) {
+        public CreateWebhookRequest(UUID tenantId, UUID environmentId, String subscriptionName,
+                                    String targetUrl, String eventTypes, String signingSecretHint, String createdBy) {
+            this(tenantId, environmentId, subscriptionName, targetUrl, eventTypes, signingSecretHint, createdBy, "CLOUDEVENTS");
+        }
     }
 
     public record WebhookSubscriptionDto(
@@ -171,7 +190,14 @@ public class WebhookSubscriptionService {
             String lastDeliveryStatus,
             Instant lastTestedAt,
             String createdBy,
-            Instant createdAt
+            Instant createdAt,
+            String channelType
     ) {
+        public WebhookSubscriptionDto(UUID webhookId, UUID tenantId, UUID environmentId, String subscriptionName,
+                                      String targetUrl, String eventTypes, String signingSecretDigest, boolean enabled,
+                                      String lastDeliveryStatus, Instant lastTestedAt, String createdBy, Instant createdAt) {
+            this(webhookId, tenantId, environmentId, subscriptionName, targetUrl, eventTypes, signingSecretDigest,
+                    enabled, lastDeliveryStatus, lastTestedAt, createdBy, createdAt, "CLOUDEVENTS");
+        }
     }
 }

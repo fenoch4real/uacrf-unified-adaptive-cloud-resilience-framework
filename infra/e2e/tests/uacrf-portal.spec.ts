@@ -221,3 +221,21 @@ test('empty environments (/control, /assess, /dependencies) do not leak syntheti
     page.selectOption('#envSelect', { label: 'Nonproduction Lab (SANDBOX)' })
   ]);
 });
+
+test('commercial product enhancements (IaC packs, fleet matrix, invites, ChatOps & CI gate) render cleanly', async ({ page }) => {
+  await page.goto('/control', { waitUntil: 'domcontentloaded' });
+  await expect(page.locator('text=Multi-Service Fleet & Journey Portfolio Heatmap')).toBeVisible();
+
+  await page.goto('/settings/connections', { waitUntil: 'domcontentloaded' });
+  await expect(page.locator('text=1-Click Read-Only Cloud Onboarding IaC Pack')).toBeVisible();
+  await expect(page.locator('#packProviderSelect')).toBeVisible();
+  await expect(page.locator('#iacSnippetBox')).toBeVisible();
+
+  await page.goto('/settings/access', { waitUntil: 'domcontentloaded' });
+  await expect(page.locator('text=Invite teammate or external auditor')).toBeVisible();
+
+  await page.goto('/settings/webhooks', { waitUntil: 'domcontentloaded' });
+  await expect(page.locator('#whChannel')).toBeVisible();
+  await expect(page.locator('#freezeProvider')).toBeVisible();
+  await expect(page.locator('text=Shift-Left CI/CD & GitOps SPOF Gate')).toBeVisible();
+});

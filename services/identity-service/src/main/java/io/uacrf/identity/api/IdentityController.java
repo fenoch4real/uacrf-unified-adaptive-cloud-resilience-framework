@@ -108,4 +108,36 @@ public class IdentityController {
     public DelegationExchangeResponse exchangeDelegation(@Valid @RequestBody DelegationExchangeRequest request) {
         return service.exchangeDelegation(request);
     }
+
+    @PostMapping("/v1/tenants/signup")
+    @ResponseStatus(HttpStatus.CREATED)
+    public TenantSignupResponse signupTenant(@Valid @RequestBody TenantSignupRequest request) {
+        return service.signupTenant(request);
+    }
+
+    @GetMapping("/v1/invites")
+    public List<InviteView> listInvites(@RequestParam UUID tenantId, @RequestParam UUID environmentId) {
+        return service.listInvites(tenantId, environmentId);
+    }
+
+    @PostMapping("/v1/invites")
+    @ResponseStatus(HttpStatus.CREATED)
+    public InviteCreatedResponse createInvite(
+            @RequestHeader(value = "X-UACRF-Actor-Id", defaultValue = "33333333-3333-7333-8333-333333333301") UUID actorId,
+            @Valid @RequestBody CreateInviteRequest request) {
+        return service.createInvite(actorId, request);
+    }
+
+    @PostMapping("/v1/invites/accept")
+    public PrincipalView acceptInvite(@Valid @RequestBody AcceptInviteRequest request) {
+        return service.acceptInvite(request);
+    }
+
+    @PostMapping("/v1/invites/{inviteId}:revoke")
+    public InviteView revokeInvite(
+            @PathVariable UUID inviteId,
+            @RequestParam UUID tenantId,
+            @RequestParam UUID environmentId) {
+        return service.revokeInvite(tenantId, environmentId, inviteId);
+    }
 }

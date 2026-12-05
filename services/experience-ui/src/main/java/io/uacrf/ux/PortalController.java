@@ -580,23 +580,80 @@ public class PortalController {
     @GetMapping("/settings/access")
     public String accessSettings(@RequestParam(defaultValue = "people") String tab,
                                  Model model, @ModelAttribute("tenantId") UUID tenantId,
-                                 @ModelAttribute("environmentId") UUID envId) {
+                                 @ModelAttribute("environmentId") UUID envId,
+                                 @RequestParam(required = false) String acceptInvite) {
         model.addAttribute("activeNav", "settings");
         model.addAttribute("accessTab", tab);
         model.addAttribute("memberships", edge.getList("/v1/memberships?tenantId=" + tenantId + "&environmentId=" + envId, Map.class));
+        model.addAttribute("invites", edge.getList("/v1/invites?tenantId=" + tenantId + "&environmentId=" + envId, Map.class));
+        model.addAttribute("acceptInviteToken", acceptInvite);
         return "access";
     }
 
     @GetMapping("/settings/roles")
     public String rolesAlias(Model model, @ModelAttribute("tenantId") UUID tenantId,
                              @ModelAttribute("environmentId") UUID envId) {
-        return accessSettings("roles", model, tenantId, envId);
+        return accessSettings("roles", model, tenantId, envId, null);
     }
 
     @GetMapping("/settings/audit")
     public String auditAlias(Model model, @ModelAttribute("tenantId") UUID tenantId,
                              @ModelAttribute("environmentId") UUID envId) {
-        return accessSettings("audit", model, tenantId, envId);
+        return accessSettings("audit", model, tenantId, envId, null);
+    }
+
+    @PostMapping("/settings/access/invites")
+    public String createAccessInvite(@ModelAttribute("tenantId") UUID tenantId,
+                                     @ModelAttribute("environmentId") UUID envId,
+                                     @ModelAttribute("actorId") UUID actorId,
+                                     @RequestParam(defaultValue = "TEAMMATE") String inviteKind,
+                                     @RequestParam String email,
+                                     @RequestParam String displayName,
+                                     @RequestParam(defaultValue = "RESILIENCE_OPERATOR") String suggestedRole,
+                                     RedirectAttributes ra) {
+        try {
+            var created = edge.postJson("/v1/invites", actorId, null, Map.of(
+                    "tenantId", tenantId,
+                    "environmentId", envId,
+                    "inviteKind", inviteKind,
+                    "email", email,
+                    "displayName", displayName,
+                    "suggestedRole", suggestedRole
+            ));
+            ra.addFlashAttribute("flashSuccess",
+                    "Invite created (" + inviteKind + "). One-time accept link: " + created.getOrDefault("acceptPath", ""));
+            ra.addFlashAttribute("lastCreatedInviteToken", created.getOrDefault("oneTimeToken", ""));
+        } catch (RestClientResponseException ex) {
+            ra.addFlashAttribute("flashError", ex.getResponseBodyAsString());
+        }
+        return "redirect:/settings/access";
+    }
+
+    @PostMapping("/settings/access/invites/accept")
+    public String acceptAccessInvite(@RequestParam String token, RedirectAttributes ra) {
+        try {
+            var principal = edge.postJson("/v1/invites/accept", null, null, Map.of("token", token));
+            ra.addFlashAttribute("flashSuccess", "Accepted invite and admitted principal: " + principal.getOrDefault("displayName", ""));
+        } catch (RestClientResponseException ex) {
+            ra.addFlashAttribute("flashError", ex.getResponseBodyAsString());
+        }
+        return "redirect:/settings/access";
+    }
+
+    @PostMapping("/settings/access/invites/{inviteId}/revoke")
+    public String revokeAccessInvite(@PathVariable UUID inviteId,
+                                     @ModelAttribute("tenantId") UUID tenantId,
+                                     @ModelAttribute("environmentId") UUID envId,
+                                     @ModelAttribute("actorId") UUID actorId,
+                                     RedirectAttributes ra) {
+        try {
+            edge.postJson("/v1/invites/" + inviteId + ":revoke?tenantId=" + tenantId + "&environmentId=" + envId,
+                    actorId, null, Map.of());
+            ra.addFlashAttribute("flashSuccess", "Invite revoked.");
+        } catch (RestClientResponseException ex) {
+            ra.addFlashAttribute("flashError", ex.getResponseBodyAsString());
+        }
+        return "redirect:/settings/access";
     }
 
     @PostMapping("/settings/access/decisions")
@@ -770,14 +827,39 @@ public class PortalController {
     @GetMapping("/settings/connections")
     public String connections(Model model,
                               @ModelAttribute("tenantId") UUID tenantId,
-                              @ModelAttribute("environmentId") UUID envId) {
+                              @ModelAttribute("environmentId") UUID envId,
+                              @RequestParam(defaultValue = "AWS") String packProvider) {
         model.addAttribute("activeNav", "connections");
         model.addAttribute("connections", edge.getList("/v1/connections?tenantId=" + tenantId + "&environmentId=" + envId, Map.class));
         model.addAttribute("observations", edge.getList("/v1/telemetry/events?tenantId=" + tenantId + "&environmentId=" + envId, Map.class));
         model.addAttribute("inventoryProfiles", edge.getList("/v1/inventory/profiles", Map.class));
         model.addAttribute("streamPolicy", edge.getObjectOrEmpty(
                 "/v1/telemetry/stream-policy?tenantId=" + tenantId + "&environmentId=" + envId));
+        model.addAttribute("packProvider", packProvider);
+        model.addAttribute("onboardingPack", edge.getObjectOrEmpty(
+                "/v1/connections/onboarding-pack?provider=" + packProvider + "&tenantId=" + tenantId));
         return "connections";
+    }
+
+    @PostMapping("/settings/connections/{connectionId}/verify")
+    public String verifyCloudConnection(@PathVariable UUID connectionId,
+                                        @ModelAttribute("tenantId") UUID tenantId,
+                                        @ModelAttribute("environmentId") UUID envId,
+                                        @ModelAttribute("actorId") UUID actorId,
+                                        RedirectAttributes ra) {
+        try {
+            var res = edge.postJson("/v1/connections/" + connectionId + "/verify?tenantId=" + tenantId + "&environmentId=" + envId,
+                    actorId, null, Map.of());
+            if (Boolean.TRUE.equals(res.get("verified"))) {
+                ra.addFlashAttribute("flashSuccess", res.getOrDefault("summary", "Verified read-only permissions.")
+                        + " (" + res.getOrDefault("latencyMs", 1) + " ms)");
+            } else {
+                ra.addFlashAttribute("flashError", String.valueOf(res.getOrDefault("summary", "Verification failed.")));
+            }
+        } catch (RestClientResponseException ex) {
+            ra.addFlashAttribute("flashError", ex.getResponseBodyAsString());
+        }
+        return "redirect:/settings/connections";
     }
 
     @PostMapping("/settings/connections/stream-policy")
@@ -884,6 +966,47 @@ public class PortalController {
         model.addAttribute("assessments", edge.getList("/v1/assessments?tenantId=" + tenantId + "&environmentId=" + envId, Map.class));
         model.addAttribute("policyStatus", edge.getObjectOrEmpty("/v1/policy/status"));
         return "setup";
+    }
+
+    @PostMapping("/signup/tenant")
+    public String signupOrganization(@RequestParam String organizationName,
+                                     @RequestParam String adminName,
+                                     @RequestParam String adminEmail,
+                                     @RequestParam(required = false) String approverName,
+                                     @RequestParam(required = false) String approverEmail,
+                                     HttpSession session,
+                                     RedirectAttributes ra) {
+        try {
+            Map<String, Object> body = new java.util.LinkedHashMap<>();
+            body.put("organizationName", organizationName);
+            body.put("adminName", adminName);
+            body.put("adminEmail", adminEmail);
+            body.put("approverName", approverName != null ? approverName : "");
+            body.put("approverEmail", approverEmail != null ? approverEmail : "");
+            var created = edge.postJson("/v1/tenants/signup", null, null, body);
+            if (created != null && created.get("tenantId") != null && created.get("sandboxEnvironmentId") != null) {
+                session.setAttribute("tenantId", UUID.fromString(String.valueOf(created.get("tenantId"))));
+                session.setAttribute("environmentId", UUID.fromString(String.valueOf(created.get("sandboxEnvironmentId"))));
+                session.removeAttribute("actorId");
+                session.removeAttribute("actorName");
+            }
+            ra.addFlashAttribute("flashSuccess",
+                    "Provisioned new isolated SaaS org [" + created.getOrDefault("organizationName", organizationName)
+                            + "] with Sandbox + Production boundaries & dual approvers.");
+        } catch (RestClientResponseException ex) {
+            ra.addFlashAttribute("flashError", "Org signup failed: " + ex.getResponseBodyAsString());
+        }
+        return "redirect:/setup";
+    }
+
+    @PostMapping("/signup/reset-default-tenant")
+    public String resetToDefaultOrganization(HttpSession session, RedirectAttributes ra) {
+        session.removeAttribute("tenantId");
+        session.removeAttribute("environmentId");
+        session.removeAttribute("actorId");
+        session.removeAttribute("actorName");
+        ra.addFlashAttribute("flashSuccess", "Returned workspace session to default reference organization.");
+        return "redirect:/setup";
     }
 
     @PostMapping("/setup/journey")
@@ -1186,26 +1309,77 @@ public class PortalController {
     @GetMapping("/control")
     public String control(Model model,
                           @ModelAttribute("tenantId") UUID tenantId,
-                          @ModelAttribute("environmentId") UUID envId) {
-        model.addAttribute("activeNav", "control");
-        model.addAttribute("controlMode", "overview");
-        var evals = edge.getList("/v1/control/evaluations?tenantId=" + tenantId + "&environmentId=" + envId, Map.class);
-        model.addAttribute("evaluation", evals.isEmpty() ? Map.of() : evals.getFirst());
-        model.addAttribute("services", edge.getList("/v1/services?tenantId=" + tenantId + "&environmentId=" + envId, Map.class));
-        model.addAttribute("proposals", edge.getList("/v1/policy/proposals?tenantId=" + tenantId + "&environmentId=" + envId, Map.class));
-        model.addAttribute("authorizations", edge.getList("/v1/policy/authorizations?tenantId=" + tenantId + "&environmentId=" + envId, Map.class));
-        return "control";
+                          @ModelAttribute("environmentId") UUID envId,
+                          @RequestParam(required = false) String service) {
+        return renderControlView("overview", service, model, tenantId, envId);
     }
 
     @GetMapping("/control/approvals")
     public String controlApprovals(Model model,
                                    @ModelAttribute("tenantId") UUID tenantId,
-                                   @ModelAttribute("environmentId") UUID envId) {
+                                   @ModelAttribute("environmentId") UUID envId,
+                                   @RequestParam(required = false) String service) {
+        return renderControlView("approvals", service, model, tenantId, envId);
+    }
+
+    private String renderControlView(String controlMode, String selectedServiceCanonicalId,
+                                     Model model, UUID tenantId, UUID envId) {
         model.addAttribute("activeNav", "control");
-        model.addAttribute("controlMode", "approvals");
+        model.addAttribute("controlMode", controlMode);
         var evals = edge.getList("/v1/control/evaluations?tenantId=" + tenantId + "&environmentId=" + envId, Map.class);
-        model.addAttribute("evaluation", evals.isEmpty() ? Map.of() : evals.getFirst());
-        model.addAttribute("services", edge.getList("/v1/services?tenantId=" + tenantId + "&environmentId=" + envId, Map.class));
+        var services = edge.getList("/v1/services?tenantId=" + tenantId + "&environmentId=" + envId, Map.class);
+        var journeys = edge.getList("/v1/customer-journeys?tenantId=" + tenantId + "&environmentId=" + envId, Map.class);
+
+        Map<String, Map<?, ?>> evalByService = new java.util.LinkedHashMap<>();
+        for (Map<?, ?> ev : evals) {
+            String cid = String.valueOf(ev.get("serviceCanonicalId"));
+            evalByService.putIfAbsent(cid, ev);
+        }
+
+        List<Map<String, Object>> fleetRows = new java.util.ArrayList<>();
+        int normalCount = 0;
+        int degradedCount = 0;
+        int unknownCount = 0;
+        for (Map<?, ?> svc : services) {
+            String cid = String.valueOf(svc.get("canonicalId"));
+            Map<?, ?> ev = evalByService.get(cid);
+            String state = ev != null && ev.get("riskState") != null ? String.valueOf(ev.get("riskState")) : "UNKNOWN";
+            if ("NORMAL".equals(state)) normalCount++;
+            else if ("UNKNOWN".equals(state)) unknownCount++;
+            else degradedCount++;
+
+            Map<String, Object> row = new java.util.LinkedHashMap<>();
+            row.put("canonicalId", cid);
+            row.put("name", String.valueOf(svc.get("name")));
+            row.put("domain", svc.get("domain") != null ? String.valueOf(svc.get("domain")) : "Core");
+            row.put("criticality", svc.get("criticality") != null ? String.valueOf(svc.get("criticality")) : "P1");
+            row.put("riskState", state);
+            row.put("observedSliValue", ev != null && ev.get("observedSliValue") != null ? ev.get("observedSliValue") : "--");
+            row.put("journeyName", ev != null && ev.get("journeyName") != null ? String.valueOf(ev.get("journeyName")) : "Unmapped");
+            row.put("ownerName", ev != null && ev.get("ownerName") != null ? String.valueOf(ev.get("ownerName")) : "Unassigned");
+            fleetRows.add(row);
+        }
+
+        Map<?, ?> activeEval = Map.of();
+        if (selectedServiceCanonicalId != null && !selectedServiceCanonicalId.isBlank() && evalByService.containsKey(selectedServiceCanonicalId)) {
+            activeEval = evalByService.get(selectedServiceCanonicalId);
+        } else if (!evals.isEmpty()) {
+            activeEval = evals.getFirst();
+        }
+
+        model.addAttribute("evaluation", activeEval);
+        model.addAttribute("evaluations", evals);
+        model.addAttribute("services", services);
+        model.addAttribute("journeys", journeys);
+        model.addAttribute("fleetRows", fleetRows);
+        model.addAttribute("fleetSummary", Map.of(
+                "total", fleetRows.size(),
+                "normal", normalCount,
+                "degraded", degradedCount,
+                "unknown", unknownCount,
+                "journeys", journeys.size()
+        ));
+        model.addAttribute("selectedServiceCanonicalId", selectedServiceCanonicalId);
         model.addAttribute("proposals", edge.getList("/v1/policy/proposals?tenantId=" + tenantId + "&environmentId=" + envId, Map.class));
         model.addAttribute("authorizations", edge.getList("/v1/policy/authorizations?tenantId=" + tenantId + "&environmentId=" + envId, Map.class));
         return "control";
@@ -1806,6 +1980,7 @@ public class PortalController {
         model.addAttribute("activeNav", "webhooks");
         model.addAttribute("webhooks", edge.getList("/v1/reporting/webhooks?tenantId=" + tenantId + "&environmentId=" + envId, Map.class));
         model.addAttribute("deliveries", edge.getList("/v1/reporting/webhooks/deliveries?tenantId=" + tenantId + "&environmentId=" + envId, Map.class));
+        model.addAttribute("oncallFreeze", edge.getObjectOrEmpty("/v1/reporting/integrations/oncall-freeze?tenantId=" + tenantId + "&environmentId=" + envId));
         return "webhooks";
     }
 
@@ -1817,6 +1992,7 @@ public class PortalController {
                                 @RequestParam String subscriptionName,
                                 @RequestParam String targetUrl,
                                 @RequestParam String eventTypes,
+                                @RequestParam(defaultValue = "CLOUDEVENTS") String channelType,
                                 @RequestParam(required = false) String signingSecretHint,
                                 RedirectAttributes ra) {
         try {
@@ -1826,10 +2002,94 @@ public class PortalController {
                     "subscriptionName", subscriptionName,
                     "targetUrl", targetUrl,
                     "eventTypes", eventTypes,
+                    "channelType", channelType,
                     "signingSecretHint", signingSecretHint == null ? "" : signingSecretHint,
                     "createdBy", actorName
             ));
-            ra.addFlashAttribute("flashSuccess", "CloudEvents webhook subscription registered.");
+            ra.addFlashAttribute("flashSuccess", "Registered " + channelType + " webhook subscription.");
+        } catch (RestClientResponseException ex) {
+            ra.addFlashAttribute("flashError", ex.getResponseBodyAsString());
+        }
+        return "redirect:/settings/webhooks";
+    }
+
+    @PostMapping("/settings/webhooks/oncall-freeze")
+    public String updateOncallFreezeState(@ModelAttribute("tenantId") UUID tenantId,
+                                         @ModelAttribute("environmentId") UUID envId,
+                                         @ModelAttribute("actorId") UUID actorId,
+                                         @RequestParam String provider,
+                                         @RequestParam(defaultValue = "false") boolean freezeActive,
+                                         @RequestParam(required = false) String activeIncidentRef,
+                                         @RequestParam String oncallPrimaryEmail,
+                                         @RequestParam(required = false) String reason,
+                                         RedirectAttributes ra) {
+        try {
+            var res = edge.postJson("/v1/reporting/integrations/oncall-freeze", actorId, null, Map.of(
+                    "tenantId", tenantId,
+                    "environmentId", envId,
+                    "provider", provider,
+                    "freezeActive", freezeActive,
+                    "activeIncidentRef", activeIncidentRef != null ? activeIncidentRef : "",
+                    "oncallPrimaryEmail", oncallPrimaryEmail,
+                    "reason", reason != null ? reason : ""
+            ));
+            ra.addFlashAttribute("flashSuccess", "On-call & Change Freeze state updated (" + res.getOrDefault("provider", provider)
+                    + ", freezeActive=" + res.getOrDefault("freezeActive", freezeActive) + ").");
+        } catch (RestClientResponseException ex) {
+            ra.addFlashAttribute("flashError", ex.getResponseBodyAsString());
+        }
+        return "redirect:/settings/webhooks";
+    }
+
+    @PostMapping("/settings/webhooks/chatops-test")
+    public String sendChatOpsOrTicketPreview(@ModelAttribute("tenantId") UUID tenantId,
+                                             @ModelAttribute("environmentId") UUID envId,
+                                             @ModelAttribute("actorId") UUID actorId,
+                                             @RequestParam(defaultValue = "SLACK_APPROVAL") String actionKind,
+                                             @RequestParam(defaultValue = "P2/P3 Approval · Checkout Recovery") String summaryTitle,
+                                             RedirectAttributes ra) {
+        try {
+            var res = edge.postJson("/v1/reporting/integrations/chatops-dispatch?tenantId=" + tenantId
+                    + "&environmentId=" + envId + "&actionKind=" + actionKind
+                    + "&summaryTitle=" + java.net.URLEncoder.encode(summaryTitle, java.nio.charset.StandardCharsets.UTF_8),
+                    actorId, null, Map.of());
+            ra.addFlashAttribute("flashSuccess", "Dispatched " + actionKind + " (" + res.getOrDefault("eventType", "") + ") across "
+                    + res.getOrDefault("deliveriesDispatched", 0) + " matching subscription(s).");
+        } catch (RestClientResponseException ex) {
+            ra.addFlashAttribute("flashError", ex.getResponseBodyAsString());
+        }
+        return "redirect:/settings/webhooks";
+    }
+
+    @PostMapping("/settings/webhooks/ci-gate-test")
+    public String testShiftLeftCiGate(@ModelAttribute("tenantId") UUID tenantId,
+                                      @ModelAttribute("environmentId") UUID envId,
+                                      @ModelAttribute("actorId") UUID actorId,
+                                      @RequestParam String serviceCanonicalId,
+                                      @RequestParam(required = false) String sharedResourceTag,
+                                      RedirectAttributes ra) {
+        try {
+            List<String> shared = (sharedResourceTag != null && !sharedResourceTag.isBlank())
+                    ? List.of(sharedResourceTag.trim()) : List.of();
+            var res = edge.postJson("/v1/policy/ci-gate", actorId, null, Map.ofEntries(
+                    Map.entry("tenantId", tenantId),
+                    Map.entry("environmentId", envId),
+                    Map.entry("serviceCanonicalId", serviceCanonicalId),
+                    Map.entry("environmentKind", "PRODUCTION"),
+                    Map.entry("declaredDependencies", List.of("postgres-orders")),
+                    Map.entry("sharedResources", shared),
+                    Map.entry("multiRegionRequired", true),
+                    Map.entry("reversible", true),
+                    Map.entry("blastRadiusCount", 1),
+                    Map.entry("runbookCertified", true),
+                    Map.entry("proposedSloTargetPct", 99.9)
+            ));
+            String decision = String.valueOf(res.getOrDefault("decision", "BLOCK"));
+            if ("ALLOW".equals(decision)) {
+                ra.addFlashAttribute("flashSuccess", "Shift-Left CI Gate PASSED (ALLOW · exit 0 · " + res.getOrDefault("evaluationEngine", "OPA") + ").");
+            } else {
+                ra.addFlashAttribute("flashError", "Shift-Left CI Gate " + decision + " (exit " + res.get("exitCode") + "): " + res.get("sharedFateFindings"));
+            }
         } catch (RestClientResponseException ex) {
             ra.addFlashAttribute("flashError", ex.getResponseBodyAsString());
         }

@@ -410,4 +410,34 @@ public final class DiscoveryDtos {
             String note
     ) {
     }
+
+    public record OnboardingIacPack(
+            String provider,
+            String format,
+            String templateTitle,
+            String externalId,
+            String requiredReadOnlyRole,
+            String snippet,
+            String quickstartCommand
+    ) {
+    }
+
+    public record VerificationCheck(
+            String checkName,
+            boolean passed,
+            String detail
+    ) {
+    }
+
+    public record ConnectionVerificationResult(
+            UUID connectionId,
+            String provider,
+            String status,
+            boolean verified,
+            long latencyMs,
+            List<VerificationCheck> checks,
+            String summary,
+            Instant verifiedAt
+    ) {
+    }
 }

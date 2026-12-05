@@ -579,6 +579,173 @@ public class IdentityRepository {
         );
     }
 
+    public boolean tenantSlugExists(String slug) {
+        Integer cnt = jdbc.sql("SELECT count(*) FROM foundation.tenant WHERE slug = :slug")
+                .param("slug", slug).query(Integer.class).single();
+        return cnt != null && cnt > 0;
+    }
+
+    public TenantSignupResponse insertSignedUpTenant(
+            String slug, String orgName,
+            String adminName, String adminEmail,
+            String approverName, String approverEmail) {
+        UUID tenantId = UUID.randomUUID();
+        UUID sandboxEnvId = UUID.randomUUID();
+        UUID prodEnvId = UUID.randomUUID();
+        UUID adminId = UUID.randomUUID();
+        UUID approverId = UUID.randomUUID();
+        Instant now = Instant.now();
+
+        jdbc.sql("""
+                INSERT INTO foundation.tenant (tenant_id, slug, name, status)
+                VALUES (:tid, :slug, :name, 'ACTIVE')
+                """).param("tid", tenantId).param("slug", slug).param("name", orgName).update();
+
+        jdbc.sql("""
+                INSERT INTO foundation.environment (environment_id, tenant_id, slug, name, env_class, production, authority_tier, status)
+                VALUES (:sId, :tid, 'nonproduction', 'Nonproduction Lab', 'STAGING', false, 'RECOMMEND', 'ACTIVE'),
+                       (:pId, :tid, 'production', 'Production Boundary', 'PRODUCTION', true, 'APPROVAL_GATED', 'ACTIVE')
+                """).param("sId", sandboxEnvId).param("pId", prodEnvId).param("tid", tenantId).update();
+
+        jdbc.sql("""
+                INSERT INTO foundation.principal (principal_id, tenant_id, environment_id, principal_type, issuer, external_subject, display_name, email, status)
+                VALUES
+                  (:aid, :tid, :sId, 'HUMAN', 'self-serve', :asub, :aname, :aemail, 'ENABLED'),
+                  (:apid, :tid, :sId, 'HUMAN', 'self-serve', :apsub, :apname, :apemail, 'ENABLED'),
+                  (:paid, :tid, :pId, 'HUMAN', 'self-serve', :asub, :aname, :aemail, 'ENABLED'),
+                  (:papid, :tid, :pId, 'HUMAN', 'self-serve', :apsub, :apname, :apemail, 'ENABLED')
+                """)
+                .param("aid", adminId)
+                .param("apid", approverId)
+                .param("paid", UUID.randomUUID())
+                .param("papid", UUID.randomUUID())
+                .param("tid", tenantId)
+                .param("sId", sandboxEnvId)
+                .param("pId", prodEnvId)
+                .param("asub", adminEmail.toLowerCase())
+                .param("aname", adminName)
+                .param("aemail", adminEmail)
+                .param("apsub", approverEmail.toLowerCase())
+                .param("apname", approverName)
+                .param("apemail", approverEmail)
+                .update();
+
+        UUID grantId = UUID.randomUUID();
+        Instant expires = now.plusSeconds(365L * 24 * 3600);
+        jdbc.sql("""
+                INSERT INTO foundation.grant_decision
+                  (grant_decision_id, tenant_id, environment_id, target_principal_id, capability,
+                   service_scope, approver_principal_id, decision, rationale, expires_at, consumed_at)
+                VALUES
+                  (:gid, :tid, :eid, :targetId, 'owner.eligible', 'GLOBAL', :approverId,
+                   'APPROVE', 'Self-serve signup dual-principal separation-of-duties grant', :exp, now())
+                """)
+                .param("gid", grantId).param("tid", tenantId).param("eid", sandboxEnvId)
+                .param("targetId", adminId).param("approverId", approverId).param("exp", Timestamp.from(expires))
+                .update();
+        jdbc.sql("""
+                INSERT INTO foundation.membership
+                  (membership_id, tenant_id, environment_id, principal_id, capability,
+                   service_scope, grant_decision_id, granted_by_principal_id, expires_at)
+                VALUES
+                  (:mid, :tid, :eid, :targetId, 'owner.eligible', 'GLOBAL', :gid, :approverId, :exp)
+                """)
+                .param("mid", UUID.randomUUID()).param("tid", tenantId).param("eid", sandboxEnvId)
+                .param("targetId", adminId).param("gid", grantId).param("approverId", approverId)
+                .param("exp", Timestamp.from(expires)).update();
+
+        recordAuditAndOutbox(tenantId, sandboxEnvId, adminId, "tenant.signed_up", "Tenant",
+                tenantId, "Self-serve SaaS workspace provisioning", null,
+                Map.of("tenantId", tenantId, "slug", slug, "name", orgName), 1L);
+
+        return new TenantSignupResponse(tenantId, slug, orgName, sandboxEnvId, prodEnvId, adminId, approverId, now);
+    }
+
+    public InviteView insertInvite(UUID inviteId, UUID tenantId, UUID environmentId, String inviteKind,
+                                   String email, String displayName, String suggestedRole,
+                                   String tokenSha256, UUID invitedBy, Instant expiresAt) {
+        jdbc.sql("""
+                INSERT INTO foundation.tenant_invite
+                  (invite_id, tenant_id, environment_id, invite_kind, email, display_name, suggested_role,
+                   token_sha256, invite_status, invited_by, expires_at)
+                VALUES
+                  (:iid, :tid, :eid, :kind, :email, :dname, :role, :hash, 'PENDING', :invBy, :exp)
+                """)
+                .param("iid", inviteId).param("tid", tenantId).param("eid", environmentId)
+                .param("kind", inviteKind).param("email", email).param("dname", displayName)
+                .param("role", suggestedRole).param("hash", tokenSha256)
+                .param("invBy", invitedBy).param("exp", Timestamp.from(expiresAt))
+                .update();
+        return findInvite(tenantId, environmentId, inviteId).orElseThrow();
+    }
+
+    public List<InviteView> listInvites(UUID tenantId, UUID environmentId) {
+        return jdbc.sql("""
+                SELECT invite_id, tenant_id, environment_id, invite_kind, email, display_name,
+                       suggested_role, invite_status, invited_by, expires_at, accepted_at, created_at
+                FROM foundation.tenant_invite
+                WHERE tenant_id = :tid AND environment_id = :eid
+                ORDER BY created_at DESC
+                """)
+                .param("tid", tenantId).param("eid", environmentId)
+                .query(IdentityRepository::mapInvite).list();
+    }
+
+    public Optional<InviteView> findInvite(UUID tenantId, UUID environmentId, UUID inviteId) {
+        return jdbc.sql("""
+                SELECT invite_id, tenant_id, environment_id, invite_kind, email, display_name,
+                       suggested_role, invite_status, invited_by, expires_at, accepted_at, created_at
+                FROM foundation.tenant_invite
+                WHERE tenant_id = :tid AND environment_id = :eid AND invite_id = :iid
+                """)
+                .param("tid", tenantId).param("eid", environmentId).param("iid", inviteId)
+                .query(IdentityRepository::mapInvite).optional();
+    }
+
+    public Optional<InviteView> findInviteByTokenHash(String tokenSha256) {
+        return jdbc.sql("""
+                SELECT invite_id, tenant_id, environment_id, invite_kind, email, display_name,
+                       suggested_role, invite_status, invited_by, expires_at, accepted_at, created_at
+                FROM foundation.tenant_invite
+                WHERE token_sha256 = :hash
+                """)
+                .param("hash", tokenSha256)
+                .query(IdentityRepository::mapInvite).optional();
+    }
+
+    public InviteView updateInviteStatus(UUID inviteId, String status, boolean setAcceptedAt) {
+        jdbc.sql("""
+                UPDATE foundation.tenant_invite
+                SET invite_status = :st,
+                    accepted_at = CASE WHEN :setAcc THEN now() ELSE accepted_at END
+                WHERE invite_id = :iid
+                """)
+                .param("st", status).param("setAcc", setAcceptedAt).param("iid", inviteId).update();
+        return jdbc.sql("""
+                SELECT invite_id, tenant_id, environment_id, invite_kind, email, display_name,
+                       suggested_role, invite_status, invited_by, expires_at, accepted_at, created_at
+                FROM foundation.tenant_invite WHERE invite_id = :iid
+                """).param("iid", inviteId).query(IdentityRepository::mapInvite).single();
+    }
+
+    private static InviteView mapInvite(ResultSet rs, int rowNum) throws SQLException {
+        var accTs = rs.getTimestamp("accepted_at");
+        return new InviteView(
+                rs.getObject("invite_id", UUID.class),
+                rs.getObject("tenant_id", UUID.class),
+                rs.getObject("environment_id", UUID.class),
+                rs.getString("invite_kind"),
+                rs.getString("email"),
+                rs.getString("display_name"),
+                rs.getString("suggested_role"),
+                rs.getString("invite_status"),
+                rs.getObject("invited_by", UUID.class),
+                rs.getTimestamp("expires_at").toInstant(),
+                accTs != null ? accTs.toInstant() : null,
+                rs.getTimestamp("created_at").toInstant()
+        );
+    }
+
     public record StoredIdempotency(String requestDigest, int status, String responseJson) {
     }
 }

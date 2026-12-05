@@ -17,6 +17,7 @@ import org.testcontainers.junit.jupiter.Container;
 import org.testcontainers.junit.jupiter.Testcontainers;
 import org.testcontainers.utility.MountableFile;
 
+import java.util.List;
 import java.util.UUID;
 
 import static org.junit.jupiter.api.Assertions.*;
@@ -175,5 +176,30 @@ class PolicyServiceIntegrationTest {
                 "Maya Chen", "Emergency Sev1 checkout outage", true, 30));
         assertEquals("REQUIRED_OPEN", bg.postIncidentReviewStatus());
         assertNotNull(bg.signedJwsGrant());
+
+        // Pillar 3: Shift-Left CI/CD Gate blocks shared-fate SPOFs & approves clean multi-region PRs
+        var blockedCi = service.evaluateCiGate(new io.uacrf.policy.api.PolicyDtos.CiGateRequest(
+                TENANT_ID, ENV_ID, "urn:uacrf:svc:checkout", "PRODUCTION",
+                List.of("postgres-orders"), List.of("SHARED_KMS_KEY:us-east-1"),
+                true, true, 1, true, 99.9
+        ));
+        assertEquals("BLOCK", blockedCi.decision());
+        assertEquals(1, blockedCi.exitCode());
+        assertFalse(blockedCi.sharedFateFindings().isEmpty());
+
+        var cleanNonprodCi = service.evaluateCiGate(new io.uacrf.policy.api.PolicyDtos.CiGateRequest(
+                TENANT_ID, ENV_ID, "urn:uacrf:svc:checkout", "nonproduction",
+                List.of("postgres-orders"), List.of(),
+                true, true, 1, true, 99.9
+        ));
+        assertEquals("ALLOW", cleanNonprodCi.decision());
+        assertEquals(0, cleanNonprodCi.exitCode());
+
+        // ChatOps callback fails closed unless signing secret is configured
+        PolicyDomainException chatopsMissing = assertThrows(PolicyDomainException.class, () ->
+                service.approveProposalViaChatOps("{}", "sha256=deadbeef",
+                        new io.uacrf.policy.api.PolicyDtos.ChatOpsApproveRequest(
+                                TENANT_ID, ENV_ID, UUID.randomUUID(), OWNER_ID, "Maya Chen", "APPROVE", "#inc-1")));
+        assertEquals("CHATOPS_SECRET_NOT_CONFIGURED", chatopsMissing.getCode());
     }
 }

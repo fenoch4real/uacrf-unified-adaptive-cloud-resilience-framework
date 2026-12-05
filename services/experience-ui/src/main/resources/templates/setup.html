@@ -85,6 +85,31 @@
                         <button type="submit" class="btn btn-sm btn-primary">Create &amp; Switch</button>
                     </div>
                 </form>
+                <hr class="my-3">
+                <h3 class="h6 fw-bold mb-1">Self-Serve SaaS Org Provisioning (New Tenant)</h3>
+                <p class="small text-secondary mb-2">
+                    Provision an isolated brand-new organization with PostgreSQL RLS isolation, Nonproduction + Production boundaries, and two distinct human principals.
+                </p>
+                <form th:action="@{/signup/tenant}" method="post" class="row g-2 align-items-end">
+                    <div class="col-12 col-sm-6">
+                        <label for="signupOrgName" class="form-label small fw-semibold mb-1">Organization Name</label>
+                        <input id="signupOrgName" name="organizationName" class="form-control form-control-sm" placeholder="e.g., Meridian Cloud Bank" required>
+                    </div>
+                    <div class="col-12 col-sm-6">
+                        <label for="signupAdminName" class="form-label small fw-semibold mb-1">Primary Admin Name</label>
+                        <input id="signupAdminName" name="adminName" class="form-control form-control-sm" placeholder="e.g., Alex Rivera" required>
+                    </div>
+                    <div class="col-12 col-sm-8">
+                        <label for="signupAdminEmail" class="form-label small fw-semibold mb-1">Admin Email</label>
+                        <input id="signupAdminEmail" name="adminEmail" type="email" class="form-control form-control-sm" placeholder="alex@meridian.example" required>
+                    </div>
+                    <div class="col-12 col-sm-4 d-grid">
+                        <button type="submit" class="btn btn-sm btn-outline-primary">Provision Org</button>
+                    </div>
+                </form>
+                <form th:action="@{/signup/reset-default-tenant}" method="post" class="mt-2">
+                    <button type="submit" class="btn btn-link btn-sm p-0 text-decoration-none">Return to Default Reference Org</button>
+                </form>
             </div>
         </div>
 
