@@ -6,10 +6,13 @@
         <div>
             <div class="d-flex align-items-center gap-2">
                 <h1 class="h3 fw-bold mb-0">Journey resilience assessment</h1>
-                <span class="uacrf-pill uacrf-pill-warning" th:text="${assessment['reportStatus'] ?: 'In progress'}">In progress</span>
+                <span class="uacrf-pill"
+                      th:classappend="${#maps.isEmpty(assessment)} ? 'uacrf-pill-info' : 'uacrf-pill-warning'"
+                      th:text="${#maps.isEmpty(assessment)} ? 'Pending' : (${assessment['reportStatus'] ?: 'In progress'})">Pending</span>
             </div>
-            <p class="text-secondary mb-0" th:text="'Can ' + (${assessment['journeyName'] ?: 'Place Order'}) + ' recover from a defective deployment?'">
-                Can this journey recover from a defective deployment?
+            <p class="text-secondary mb-0"
+               th:text="${#maps.isEmpty(assessment)} ? 'Run a read-only resilience assessment for a customer journey in this environment.' : ('Can ' + (${assessment['journeyName'] ?: 'this journey'}) + ' recover from a defective deployment?')">
+                Run a read-only resilience assessment for a customer journey in this environment.
             </p>
         </div>
         <span class="badge text-bg-light border px-3 py-2">
@@ -17,7 +20,7 @@
         </span>
     </div>
 
-    <div class="uacrf-card mb-4 py-3">
+    <div th:unless="${#maps.isEmpty(assessment)}" class="uacrf-card mb-4 py-3">
         <div class="uacrf-stepper">
             <div class="uacrf-step-item uacrf-step-done">
                 <span class="uacrf-step-circle" aria-hidden="true"><i class="bi bi-check-lg"></i></span>

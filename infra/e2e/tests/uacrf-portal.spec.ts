@@ -197,3 +197,27 @@ test('self-serve billing workflow supports plan change, metered invoice generati
   ]);
   expect(pageErrors).toEqual([]);
 });
+
+test('empty environments (/control, /assess, /dependencies) do not leak synthetic Checkout Service data', async ({ page }) => {
+  await page.goto('/control', { waitUntil: 'domcontentloaded' });
+  await Promise.all([
+    page.waitForURL(url => url.pathname === '/control'),
+    page.selectOption('#envSelect', { label: 'Production Boundary (LIVE)' })
+  ]);
+  await expect(page.locator('header.uacrf-topbar')).toContainText('LIVE PRODUCTION');
+  await expect(page.locator('h1')).not.toContainText('Checkout service');
+  await expect(page.locator('text=UNKNOWN · NOT EVALUATED')).toBeVisible();
+  await expect(page.locator('text=No Control Evaluation in This Environment Yet')).toBeVisible();
+  await expect(page.locator('text=81.6%')).toHaveCount(0);
+
+  await page.goto('/assess', { waitUntil: 'domcontentloaded' });
+  await expect(page.locator('main')).not.toContainText('Place Order');
+
+  await page.goto('/dependencies', { waitUntil: 'domcontentloaded' });
+  await expect(page.locator('main .uacrf-pill')).toContainText('LIVE PRODUCTION');
+
+  await Promise.all([
+    page.waitForURL(url => url.pathname === '/dependencies'),
+    page.selectOption('#envSelect', { label: 'Nonproduction Lab (SANDBOX)' })
+  ]);
+});

@@ -5,15 +5,17 @@
     <div class="d-flex justify-content-between align-items-start flex-wrap gap-2 mb-3">
         <div>
             <div class="d-flex align-items-center gap-2">
-                <h1 class="h3 fw-bold mb-0" th:text="${controlMode == 'approvals'} ? 'Review approval requests' : (${evaluation['serviceName'] ?: 'Checkout service'})">Checkout service</h1>
+                <h1 class="h3 fw-bold mb-0"
+                    th:text="${controlMode == 'approvals'} ? 'Review approval requests' : (${#maps.isEmpty(evaluation)} ? 'Control · Risk &amp; Policy Gate' : ${evaluation['serviceName']})">Control · Risk &amp; Policy Gate</h1>
                 <span class="uacrf-pill"
-                      th:classappend="${evaluation['riskState'] == 'NORMAL'} ? 'uacrf-pill-success' : (${evaluation['riskState'] == 'CRITICAL'} ? 'uacrf-pill-danger' : 'uacrf-pill-warning')"
-                      th:text="${evaluation['riskState'] ?: 'DEGRADED'}">ELEVATED</span>
+                      th:classappend="${#maps.isEmpty(evaluation)} ? 'uacrf-pill-info' : (${evaluation['riskState'] == 'NORMAL'} ? 'uacrf-pill-success' : (${evaluation['riskState'] == 'CRITICAL'} ? 'uacrf-pill-danger' : 'uacrf-pill-warning'))"
+                      th:text="${#maps.isEmpty(evaluation)} ? 'UNKNOWN · NOT EVALUATED' : ${evaluation['riskState']}">UNKNOWN · NOT EVALUATED</span>
             </div>
-            <p class="text-secondary mb-0" th:text="${evaluation['explanationSummary'] ?: 'Continuous multi-layer rule evaluation & OPA policy gate'}"></p>
+            <p class="text-secondary mb-0"
+               th:text="${#maps.isEmpty(evaluation)} ? 'No rule evaluation recorded in this environment yet. State remains fail-closed UNKNOWN until verified telemetry is evaluated.' : ${evaluation['explanationSummary']}"></p>
         </div>
         <div class="d-flex align-items-center gap-2 flex-wrap no-print">
-            <span class="small text-secondary me-2">Owner: <strong th:text="${evaluation['ownerName'] ?: 'Maya Chen'}"></strong></span>
+            <span class="small text-secondary me-2">Owner: <strong th:text="${#maps.isEmpty(evaluation)} ? 'Unassigned' : (${evaluation['ownerName'] ?: 'Unassigned'})"></strong></span>
             <button type="button" id="sseToggleBtn" class="btn btn-sm btn-outline-primary" aria-live="polite" onclick="toggleUacrfLiveStream()">
                 <span class="uacrf-dot uacrf-dot-muted me-1" id="sseDot"></span>
                 <span id="sseStatusLabel">Live SSE: Off</span>
@@ -32,15 +34,36 @@
         <a th:href="@{/control/approvals}" class="uacrf-tab-link" th:classappend="${controlMode == 'approvals'} ? ' active'">Approval Queue</a>
     </div>
 
-    <div class="row g-3 mb-4">
+    <div th:if="${#maps.isEmpty(evaluation)}" class="uacrf-card mb-4 d-flex justify-content-between align-items-center flex-wrap gap-3">
+        <div>
+            <h2 class="h5 fw-bold mb-1">No Control Evaluation in This Environment Yet</h2>
+            <p class="small text-secondary mb-0">
+                Per fail-closed <code>GOV-TEL-001</code> / No-Synthetic-Fallback rules, UACRF stays <strong>UNKNOWN</strong> instead of showing sample sandbox services here.
+                Register services in <a th:href="@{/setup}">Setup</a> or load telemetry from <a th:href="@{/settings/connections}">Connections</a> (non-production environments only).
+            </p>
+        </div>
+        <div class="d-flex align-items-center gap-2 flex-wrap" th:unless="${#lists.isEmpty(services)}">
+            <form th:action="@{/control/evaluate}" method="post" class="d-flex align-items-center gap-2 m-0">
+                <select name="serviceCanonicalId" aria-label="Service to evaluate" class="form-select form-select-sm" style="width: auto;">
+                    <option th:each="s : ${services}" th:value="${s['canonicalId']}" th:text="${s['name']}"></option>
+                </select>
+                <input name="orderSuccessRatePct" aria-label="Simulated SLI percentage" type="number" step="0.1" class="form-control form-control-sm" style="width: 5.5rem;" value="99.5" title="Observed SLI %">
+                <button type="submit" class="btn btn-sm btn-primary text-nowrap">Evaluate Service</button>
+            </form>
+        </div>
+    </div>
+
+    <div th:unless="${#maps.isEmpty(evaluation)}" class="row g-3 mb-4">
         <div class="col-md-4">
             <div class="uacrf-card h-100 d-flex align-items-center justify-content-between gap-3">
                 <div>
-                    <div class="small text-secondary fw-medium">Order success (SLI)</div>
-                    <div class="h2 fw-bold text-warning mb-0" th:text="(${evaluation['observedSliValue'] ?: 81.6}) + '%'">81.6%</div>
-                    <div class="small text-danger fw-semibold" th:text="${evaluation['deltaVsBaseline'] ?: '-12.4 pp vs previous hour'}"></div>
+                    <div class="small text-secondary fw-medium">Observed SLI</div>
+                    <div class="h2 fw-bold mb-0"
+                         th:classappend="${evaluation['riskState'] == 'NORMAL'} ? 'text-success' : 'text-warning'"
+                         th:text="(${evaluation['observedSliValue'] ?: '--'}) + '%'">99.7%</div>
+                    <div class="small text-secondary fw-semibold" th:text="${evaluation['deltaVsBaseline'] ?: 'Evaluated against Core objective'}"></div>
                 </div>
-                <svg width="112" height="42" viewBox="0 0 112 42" aria-label="Order success downward trend" role="img" class="flex-shrink-0">
+                <svg width="112" height="42" viewBox="0 0 112 42" aria-label="Observed SLI trend" role="img" class="flex-shrink-0">
                     <defs>
                         <linearGradient id="sliTrendFill" x1="0" y1="0" x2="0" y2="1">
                             <stop offset="0%" stop-color="#f59e0b" stop-opacity="0.22"/>
@@ -57,17 +80,19 @@
             <div class="uacrf-card h-100 d-flex align-items-start gap-3">
                 <span class="uacrf-kpi-icon mt-1" aria-hidden="true"><i class="bi bi-cart3"></i></span>
                 <div>
-                    <div class="small text-secondary fw-medium">Affected journey</div>
-                    <div class="h5 fw-bold mt-1 mb-1" th:text="${evaluation['journeyName'] ?: 'Place Order'}">Place Order</div>
-                    <div class="small text-secondary">Customers impacted during checkout authorization step</div>
+                    <div class="small text-secondary fw-medium">Evaluated journey / domain</div>
+                    <div class="h5 fw-bold mt-1 mb-1" th:text="${evaluation['journeyName'] ?: 'Registered Service'}">Journey</div>
+                    <div class="small text-secondary font-monospace" th:text="${evaluation['serviceCanonicalId']}"></div>
                 </div>
             </div>
         </div>
         <div class="col-md-4">
             <div class="uacrf-card h-100">
-                <div class="small text-secondary fw-medium">Core Rule Evaluation</div>
+                <div class="small text-secondary fw-medium">Core Rule Re-Evaluation</div>
                 <form th:action="@{/control/evaluate}" method="post" class="d-flex gap-2 mt-2">
-                    <input name="orderSuccessRatePct" aria-label="Simulated SLI percentage" type="number" step="0.1" class="form-control form-control-sm" value="81.6" title="Simulated SLI %">
+                    <input type="hidden" name="serviceCanonicalId" th:value="${evaluation['serviceCanonicalId']}">
+                    <input name="orderSuccessRatePct" aria-label="Simulated SLI percentage" type="number" step="0.1" class="form-control form-control-sm"
+                           th:value="${evaluation['observedSliValue'] ?: 99.5}" title="Observed SLI %">
                     <button type="submit" class="btn btn-sm btn-primary text-nowrap">Re-evaluate</button>
                 </form>
             </div>
@@ -76,9 +101,9 @@
 
     <div class="row g-4">
         <div class="col-lg-8">
-            <div class="uacrf-card mb-4">
+            <div th:unless="${#maps.isEmpty(evaluation)}" class="uacrf-card mb-4">
                 <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-3">
-                    <h2 class="h5 fw-bold mb-0">Journey and dependencies</h2>
+                    <h2 class="h5 fw-bold mb-0">Evaluated service &amp; runtime layers</h2>
                     <div class="d-flex align-items-center gap-3 small text-secondary">
                         <span><span class="uacrf-dot uacrf-dot-warning me-1"></span>Degraded</span>
                         <span><span class="uacrf-dot uacrf-dot-success me-1"></span>Healthy</span>
@@ -90,90 +115,49 @@
                     <div class="uacrf-flow-col">
                         <div class="uacrf-flow-step" th:classappend="${stepCls}">
                             <div class="d-flex align-items-center gap-2 fw-semibold small">
-                                <span class="uacrf-dot" th:classappend="${dotCls}"></span> Start checkout
+                                <span class="uacrf-dot" th:classappend="${dotCls}"></span>
+                                <span th:text="${evaluation['journeyName'] ?: 'Target Journey'}">Target Journey</span>
                             </div>
-                            <div class="small text-secondary mt-1" style="font-size: 0.74rem;">Customer begins checkout.</div>
+                            <div class="small text-secondary mt-1" style="font-size: 0.74rem;">Active customer journey under evaluation.</div>
                         </div>
                         <div class="uacrf-flow-connector" aria-hidden="true"><i class="bi bi-arrow-down"></i></div>
                         <div class="uacrf-flow-service">
                             <div class="d-flex justify-content-between align-items-center small fw-semibold">
-                                <span><i class="bi bi-box me-1 text-primary"></i> Checkout</span>
+                                <span><i class="bi bi-box me-1 text-primary"></i> <span th:text="${evaluation['serviceName']}">Service</span></span>
                                 <span class="uacrf-dot" th:classappend="${dotCls}"></span>
                             </div>
                         </div>
                         <div class="uacrf-flow-connector" aria-hidden="true"><i class="bi bi-arrow-down"></i></div>
                         <div class="uacrf-flow-infra">
-                            <div class="fw-semibold">GKE workload</div>
-                            <div class="text-secondary">GCP · Cache service</div>
+                            <div class="fw-semibold">Observed Telemetry</div>
+                            <div class="text-secondary" th:text="${(evaluation['observedSliValue'] ?: '--') + '% SLI'}">SLI</div>
                         </div>
                     </div>
 
                     <div class="uacrf-flow-col">
                         <div class="uacrf-flow-step" th:classappend="${stepCls}">
                             <div class="d-flex align-items-center gap-2 fw-semibold small">
-                                <span class="uacrf-dot" th:classappend="${dotCls}"></span> Authorize payment
+                                <span class="uacrf-dot" th:classappend="${dotCls}"></span> Policy &amp; Guardrails
                             </div>
-                            <div class="small text-secondary mt-1" style="font-size: 0.74rem;">Payment authorized via provider.</div>
+                            <div class="small text-secondary mt-1" style="font-size: 0.74rem;">Fail-closed OPA &amp; graph delta verification.</div>
                         </div>
                         <div class="uacrf-flow-connector" aria-hidden="true"><i class="bi bi-arrow-down"></i></div>
                         <div class="uacrf-flow-service">
                             <div class="d-flex justify-content-between align-items-center small fw-semibold">
-                                <span><i class="bi bi-credit-card me-1 text-primary"></i> Payment</span>
+                                <span><i class="bi bi-shield-check me-1 text-primary"></i> <span th:text="${evaluation['riskState']}">NORMAL</span></span>
                                 <span class="uacrf-dot" th:classappend="${dotCls}"></span>
                             </div>
                         </div>
                         <div class="uacrf-flow-connector" aria-hidden="true"><i class="bi bi-arrow-down"></i></div>
                         <div class="uacrf-flow-infra">
-                            <div class="fw-semibold">Fraud API &amp; Gateway</div>
-                            <div class="text-secondary">Azure · External</div>
-                        </div>
-                    </div>
-
-                    <div class="uacrf-flow-col">
-                        <div class="uacrf-flow-step">
-                            <div class="d-flex align-items-center gap-2 fw-semibold small">
-                                <span class="uacrf-dot uacrf-dot-muted"></span> Create order
-                            </div>
-                            <div class="small text-secondary mt-1" style="font-size: 0.74rem;">Order persisted in core ledger.</div>
-                        </div>
-                        <div class="uacrf-flow-connector" aria-hidden="true"><i class="bi bi-arrow-down"></i></div>
-                        <div class="uacrf-flow-service">
-                            <div class="d-flex justify-content-between align-items-center small fw-semibold">
-                                <span><i class="bi bi-box me-1 text-secondary"></i> Order service</span>
-                                <span class="uacrf-dot uacrf-dot-muted"></span>
-                            </div>
-                        </div>
-                        <div class="uacrf-flow-connector" aria-hidden="true"><i class="bi bi-arrow-down"></i></div>
-                        <div class="uacrf-flow-infra">
-                            <div class="fw-semibold">Ledger &amp; Queue</div>
-                            <div class="text-secondary">AWS · GCP Pub/Sub</div>
-                        </div>
-                    </div>
-
-                    <div class="uacrf-flow-col">
-                        <div class="uacrf-flow-step">
-                            <div class="d-flex align-items-center gap-2 fw-semibold small">
-                                <span class="uacrf-dot uacrf-dot-muted"></span> Confirm order
-                            </div>
-                            <div class="small text-secondary mt-1" style="font-size: 0.74rem;">Confirmation sent to customer.</div>
-                        </div>
-                        <div class="uacrf-flow-connector" aria-hidden="true"><i class="bi bi-arrow-down"></i></div>
-                        <div class="uacrf-flow-service">
-                            <div class="d-flex justify-content-between align-items-center small fw-semibold">
-                                <span><i class="bi bi-shield-check me-1 text-secondary"></i> Notifications</span>
-                                <span class="uacrf-dot uacrf-dot-muted"></span>
-                            </div>
-                        </div>
-                        <div class="uacrf-flow-connector" aria-hidden="true"><i class="bi bi-arrow-down"></i></div>
-                        <div class="uacrf-flow-infra">
-                            <div class="fw-semibold">Email &amp; SMS</div>
-                            <div class="text-secondary">External providers</div>
+                            <div class="fw-semibold">Control Authority</div>
+                            <div class="text-secondary">OPA + Single-Use Tokens</div>
                         </div>
                     </div>
                 </div>
             </div>
 
-            <div class="uacrf-card mb-4">
+            <div th:unless="${#maps.isEmpty(evaluation)}" class="uacrf-card mb-4">
                 <h2 class="h5 fw-bold mb-3">What happened &amp; triggered rules</h2>
                 <div th:each="t : ${evaluation['timeline']}" class="d-flex gap-3 border-bottom py-2">
                     <span class="font-monospace small text-secondary fw-semibold" th:text="${t['time']}"></span>

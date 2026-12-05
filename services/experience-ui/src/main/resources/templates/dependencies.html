@@ -6,7 +6,9 @@
         <div>
             <div class="d-flex align-items-center gap-2 flex-wrap">
                 <h1 class="h3 fw-bold mb-0">Explore dependencies</h1>
-                <span class="uacrf-pill uacrf-pill-warning">Nonproduction</span>
+                <span class="uacrf-pill"
+                      th:classappend="${isProductionEnv} ? 'uacrf-pill-success' : 'uacrf-pill-warning'"
+                      th:text="${isProductionEnv} ? 'LIVE PRODUCTION' : (${currentEnvironment['name']} ?: 'Sandbox')">Sandbox</span>
                 <span class="badge text-bg-light border font-monospace"
                       th:text="${graph['revisionDigest'] ?: 'Current reconciled view'}"></span>
             </div>
@@ -22,9 +24,11 @@
             <div class="col-md-4">
                 <label for="depFocusSelect" class="form-label small fw-semibold mb-1">Focus service</label>
                 <select id="depFocusSelect" name="focus" class="form-select form-select-sm" onchange="this.form.submit()">
-                    <option value="urn:uacrf:svc:checkout" th:selected="${focus == 'urn:uacrf:svc:checkout'}">Checkout</option>
-                    <option value="urn:uacrf:svc:payment" th:selected="${focus == 'urn:uacrf:svc:payment'}">Payment</option>
                     <option value="" th:selected="${focus == ''}">All Services</option>
+                    <option th:each="s : ${services}"
+                            th:value="${s['canonicalId']}"
+                            th:selected="${focus == s['canonicalId']}"
+                            th:text="${s['name']}"></option>
                 </select>
             </div>
             <div class="col-md-3">

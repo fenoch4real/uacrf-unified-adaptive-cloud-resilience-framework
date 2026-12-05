@@ -650,13 +650,14 @@ public class PortalController {
     public String dependencies(Model model,
                                @ModelAttribute("tenantId") UUID tenantId,
                                @ModelAttribute("environmentId") UUID envId,
-                               @RequestParam(defaultValue = "urn:uacrf:svc:checkout") String focus,
+                               @RequestParam(defaultValue = "") String focus,
                                @RequestParam(defaultValue = "2") int depth,
                                @RequestParam(defaultValue = "true") boolean includeUncertain) {
         model.addAttribute("activeNav", "dependencies");
         model.addAttribute("focus", focus);
         model.addAttribute("depth", depth);
         model.addAttribute("includeUncertain", includeUncertain);
+        model.addAttribute("services", edge.getList("/v1/services?tenantId=" + tenantId + "&environmentId=" + envId, Map.class));
         var graph = edge.getObjectOrEmpty(
                 "/v1/graph/dependencies?tenantId=" + tenantId + "&environmentId=" + envId
                         + "&focusCanonicalId=" + focus + "&depth=" + depth + "&includeUncertain=" + includeUncertain);
@@ -1190,6 +1191,7 @@ public class PortalController {
         model.addAttribute("controlMode", "overview");
         var evals = edge.getList("/v1/control/evaluations?tenantId=" + tenantId + "&environmentId=" + envId, Map.class);
         model.addAttribute("evaluation", evals.isEmpty() ? Map.of() : evals.getFirst());
+        model.addAttribute("services", edge.getList("/v1/services?tenantId=" + tenantId + "&environmentId=" + envId, Map.class));
         model.addAttribute("proposals", edge.getList("/v1/policy/proposals?tenantId=" + tenantId + "&environmentId=" + envId, Map.class));
         model.addAttribute("authorizations", edge.getList("/v1/policy/authorizations?tenantId=" + tenantId + "&environmentId=" + envId, Map.class));
         return "control";
@@ -1203,6 +1205,7 @@ public class PortalController {
         model.addAttribute("controlMode", "approvals");
         var evals = edge.getList("/v1/control/evaluations?tenantId=" + tenantId + "&environmentId=" + envId, Map.class);
         model.addAttribute("evaluation", evals.isEmpty() ? Map.of() : evals.getFirst());
+        model.addAttribute("services", edge.getList("/v1/services?tenantId=" + tenantId + "&environmentId=" + envId, Map.class));
         model.addAttribute("proposals", edge.getList("/v1/policy/proposals?tenantId=" + tenantId + "&environmentId=" + envId, Map.class));
         model.addAttribute("authorizations", edge.getList("/v1/policy/authorizations?tenantId=" + tenantId + "&environmentId=" + envId, Map.class));
         return "control";
@@ -1240,7 +1243,7 @@ public class PortalController {
                 Map<String, Object> payload = Map.of(
                         "timestamp", Instant.now().toString(),
                         "riskState", String.valueOf(firstEval.getOrDefault("riskState", "UNKNOWN")),
-                        "observedSliValue", String.valueOf(firstEval.getOrDefault("observedSliValue", "81.6")),
+                        "observedSliValue", String.valueOf(firstEval.getOrDefault("observedSliValue", "--")),
                         "connectionsCount", conns.size(),
                         "proposalsCount", proposals.size()
                 );
@@ -1264,14 +1267,35 @@ public class PortalController {
     public String evaluateControl(@ModelAttribute("tenantId") UUID tenantId,
                                   @ModelAttribute("environmentId") UUID envId,
                                   @ModelAttribute("actorId") UUID actorId,
+                                  @RequestParam(required = false) String serviceCanonicalId,
                                   @RequestParam Double orderSuccessRatePct,
                                   RedirectAttributes ra) {
         try {
+            var svcs = edge.getList("/v1/services?tenantId=" + tenantId + "&environmentId=" + envId, Map.class);
+            if (svcs.isEmpty()) {
+                ra.addFlashAttribute("flashError",
+                        "No services registered in this environment yet. Onboard a service in /setup or connect telemetry first.");
+                return "redirect:/control";
+            }
+            Map<?, ?> selected = svcs.getFirst();
+            if (serviceCanonicalId != null && !serviceCanonicalId.isBlank()) {
+                for (Map<?, ?> candidate : svcs) {
+                    if (serviceCanonicalId.equals(String.valueOf(candidate.get("canonicalId")))) {
+                        selected = candidate;
+                        break;
+                    }
+                }
+            }
+            String canonical = String.valueOf(selected.get("canonicalId"));
+            String svcName = String.valueOf(selected.get("name"));
+            String domain = selected.get("domainName") != null ? String.valueOf(selected.get("domainName")) : "Core Operations";
+            String owner = selected.get("ownerName") != null ? String.valueOf(selected.get("ownerName")) : "Platform Owner";
             var res = edge.postJson("/v1/control/evaluate", actorId, null, Map.of(
                     "tenantId", tenantId, "environmentId", envId,
-                    "serviceCanonicalId", "urn:uacrf:svc:checkout",
-                    "serviceName", "Checkout service", "journeyName", "Place Order",
-                    "ownerName", "Maya Chen", "orderSuccessRatePct", orderSuccessRatePct
+                    "serviceCanonicalId", canonical,
+                    "serviceName", svcName, "journeyName", domain,
+                    "ownerName", owner,
+                    "orderSuccessRatePct", orderSuccessRatePct
             ));
             ra.addFlashAttribute("flashSuccess", "Rule evaluation completed -> RiskState: " + res.get("riskState"));
         } catch (RestClientResponseException ex) {
