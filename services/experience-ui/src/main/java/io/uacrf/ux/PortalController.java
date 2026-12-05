@@ -1985,4 +1985,116 @@ public class PortalController {
                 .header(HttpHeaders.CONTENT_DISPOSITION, "attachment; filename=\"uacrf-oscal-1.1.2-ssp.json\"")
                 .body(ssp);
     }
+
+    @GetMapping("/settings/billing")
+    public String billing(Model model,
+                          @ModelAttribute("tenantId") UUID tenantId,
+                          @ModelAttribute("environmentId") UUID envId,
+                          @RequestParam(required = false) String checkoutSession,
+                          @RequestParam(required = false) String invoiceId) {
+        model.addAttribute("activeNav", "billing");
+        model.addAttribute("billingPlans", edge.getList("/v1/reporting/billing/plans", Map.class));
+        model.addAttribute("billingStatus", edge.getObjectOrEmpty("/v1/reporting/billing/status"));
+        model.addAttribute("subscription", edge.getObjectOrEmpty("/v1/reporting/billing/subscription?tenantId=" + tenantId + "&environmentId=" + envId));
+        model.addAttribute("invoices", edge.getList("/v1/reporting/billing/invoices?tenantId=" + tenantId + "&environmentId=" + envId, Map.class));
+        model.addAttribute("metering", edge.getList("/v1/reporting/metering?tenantId=" + tenantId + "&environmentId=" + envId, Map.class));
+        model.addAttribute("checkoutSession", checkoutSession);
+        model.addAttribute("checkoutInvoiceId", invoiceId);
+        return "billing";
+    }
+
+    @PostMapping("/settings/billing/subscription")
+    public String saveBillingSubscription(@ModelAttribute("tenantId") UUID tenantId,
+                                          @ModelAttribute("environmentId") UUID envId,
+                                          @ModelAttribute("actorId") UUID actorId,
+                                          @RequestParam String skuCode,
+                                          @RequestParam String editionCode,
+                                          @RequestParam String billingCycle,
+                                          @RequestParam String billingEmail,
+                                          @RequestParam(defaultValue = "false") boolean autoErpSync,
+                                          RedirectAttributes ra) {
+        try {
+            edge.postJson("/v1/reporting/billing/subscription", actorId, null, Map.of(
+                    "tenantId", tenantId,
+                    "environmentId", envId,
+                    "skuCode", skuCode,
+                    "editionCode", editionCode,
+                    "billingCycle", billingCycle,
+                    "billingEmail", billingEmail,
+                    "autoErpSync", autoErpSync
+            ));
+            ra.addFlashAttribute("flashSuccess", "Subscription plan saved (" + skuCode + " · " + editionCode + ").");
+        } catch (RestClientResponseException ex) {
+            ra.addFlashAttribute("flashError", ex.getResponseBodyAsString());
+        }
+        return "redirect:/settings/billing";
+    }
+
+    @PostMapping("/settings/billing/invoices/generate")
+    public String generateBillingInvoice(@ModelAttribute("tenantId") UUID tenantId,
+                                         @ModelAttribute("environmentId") UUID envId,
+                                         @ModelAttribute("actorId") UUID actorId,
+                                         RedirectAttributes ra) {
+        try {
+            var inv = edge.postJson("/v1/reporting/billing/invoices/generate?tenantId=" + tenantId + "&environmentId=" + envId,
+                    actorId, null, Map.of());
+            ra.addFlashAttribute("flashSuccess", "Generated invoice " + inv.getOrDefault("invoiceNumber", "")
+                    + " ($" + inv.getOrDefault("totalUsd", "0.00") + " USD).");
+        } catch (RestClientResponseException ex) {
+            ra.addFlashAttribute("flashError", ex.getResponseBodyAsString());
+        }
+        return "redirect:/settings/billing";
+    }
+
+    @PostMapping("/settings/billing/invoices/{invoiceId}/checkout")
+    public String startInvoiceCheckout(@PathVariable UUID invoiceId,
+                                       @ModelAttribute("tenantId") UUID tenantId,
+                                       @ModelAttribute("environmentId") UUID envId,
+                                       @ModelAttribute("actorId") UUID actorId,
+                                       RedirectAttributes ra) {
+        try {
+            var inv = edge.postJson("/v1/reporting/billing/invoices/" + invoiceId + "/checkout?tenantId=" + tenantId + "&environmentId=" + envId,
+                    actorId, null, Map.of());
+            String checkoutUrl = String.valueOf(inv.getOrDefault("checkoutUrl", "/settings/billing"));
+            if (checkoutUrl.startsWith("https://")) {
+                return "redirect:" + checkoutUrl;
+            }
+            return "redirect:" + safeRedirectTarget(checkoutUrl, "/settings/billing");
+        } catch (RestClientResponseException ex) {
+            ra.addFlashAttribute("flashError", ex.getResponseBodyAsString());
+            return "redirect:/settings/billing";
+        }
+    }
+
+    @PostMapping("/settings/billing/invoices/{invoiceId}/mark-paid")
+    public String settleInvoice(@PathVariable UUID invoiceId,
+                                @ModelAttribute("tenantId") UUID tenantId,
+                                @ModelAttribute("environmentId") UUID envId,
+                                @ModelAttribute("actorId") UUID actorId,
+                                RedirectAttributes ra) {
+        try {
+            var inv = edge.postJson("/v1/reporting/billing/invoices/" + invoiceId + "/mark-paid?tenantId=" + tenantId + "&environmentId=" + envId,
+                    actorId, null, Map.of());
+            ra.addFlashAttribute("flashSuccess", "Invoice " + inv.getOrDefault("invoiceNumber", "") + " marked PAID.");
+        } catch (RestClientResponseException ex) {
+            ra.addFlashAttribute("flashError", ex.getResponseBodyAsString());
+        }
+        return "redirect:/settings/billing";
+    }
+
+    @PostMapping("/settings/billing/erp-push")
+    public String pushInvoicesToErp(@ModelAttribute("tenantId") UUID tenantId,
+                                    @ModelAttribute("environmentId") UUID envId,
+                                    @ModelAttribute("actorId") UUID actorId,
+                                    RedirectAttributes ra) {
+        try {
+            var res = edge.postJson("/v1/reporting/billing/erp-push?tenantId=" + tenantId + "&environmentId=" + envId,
+                    actorId, null, Map.of());
+            ra.addFlashAttribute("flashSuccess", "ERP sync processed (" + res.getOrDefault("syncedCount", 0)
+                    + " invoice(s), status: " + res.getOrDefault("erpSyncStatus", "DRY_RUN_LOGGED") + ").");
+        } catch (RestClientResponseException ex) {
+            ra.addFlashAttribute("flashError", ex.getResponseBodyAsString());
+        }
+        return "redirect:/settings/billing";
+    }
 }

@@ -1,0 +1,213 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org"
+      th:replace="~{layout :: shell('Billing & Plans', 'Settings / Billing & Plans', ~{::section})}">
+<section>
+    <div class="d-flex justify-content-between align-items-start flex-wrap gap-3 mb-4">
+        <div>
+            <h1 class="h3 fw-bold mb-1">Self-Serve Subscription, Metering &amp; Billing</h1>
+            <p class="text-secondary mb-0">
+                Manage UACRF SKU plans, generate itemized invoices from live 7-dimension meters, launch Stripe Checkout, and sync invoices to ERP.
+            </p>
+        </div>
+        <div class="uacrf-header-actions">
+            <span class="uacrf-pill uacrf-pill-success" title="Entitlement or billing outages never affect tenant isolation or safety gates">
+                <i class="bi bi-shield-check" aria-hidden="true"></i>
+                <span>NFR-COM-001 Isolated</span>
+            </span>
+            <a th:href="@{/settings/admin-suite/erp-export}" class="btn btn-outline-primary">
+                <i class="bi bi-filetype-csv" aria-hidden="true"></i>
+                <span>Export ERP P&amp;L CSV</span>
+            </a>
+            <form th:action="@{/settings/billing/invoices/generate}" method="post" class="m-0">
+                <button type="submit" class="btn btn-primary">
+                    <i class="bi bi-receipt" aria-hidden="true"></i>
+                    <span>Generate metered invoice</span>
+                </button>
+            </form>
+        </div>
+    </div>
+
+    <!-- Sandbox Checkout Prompt Banner (shown after clicking Start Checkout when Stripe is in sandbox simulation mode) -->
+    <div th:if="${checkoutInvoiceId != null}" class="alert alert-info d-flex justify-content-between align-items-center flex-wrap gap-2 mb-4">
+        <div>
+            <strong>Sandbox Checkout Session Ready</strong>
+            <span class="ms-2 font-monospace small" th:text="${checkoutSession}">cs_sandbox</span> —
+            Confirm simulated payment to settle the invoice and emit <code>reporting.invoice.paid</code>.
+        </div>
+        <form th:action="@{/settings/billing/invoices/{id}/mark-paid(id=${checkoutInvoiceId})}" method="post" class="m-0">
+            <button type="submit" class="btn btn-sm btn-primary">
+                <i class="bi bi-check2-circle me-1" aria-hidden="true"></i> Complete Sandbox Payment
+            </button>
+        </form>
+    </div>
+
+    <!-- Active Subscription + Mode Card + Plan Switcher -->
+    <div class="row g-4 mb-4">
+        <div class="col-lg-5">
+            <div class="uacrf-card h-100">
+                <div class="d-flex justify-content-between align-items-start gap-2 mb-3">
+                    <div>
+                        <div class="small text-secondary text-uppercase fw-bold">Active Entitlement</div>
+                        <h2 class="h4 fw-bold mb-0 mt-1" th:text="${subscription['skuCode'] ?: 'SKU-CONTROL'}">SKU-CONTROL</h2>
+                    </div>
+                    <span class="uacrf-pill"
+                          th:classappend="${subscription['planStatus'] == 'ACTIVE'} ? 'uacrf-pill-success' : (${subscription['planStatus'] == 'PAST_DUE'} ? 'uacrf-pill-warning' : 'uacrf-pill-info')"
+                          th:text="${subscription['planStatus'] ?: 'TRIAL'}">ACTIVE</span>
+                </div>
+                <dl class="row small mb-3">
+                    <dt class="col-5 text-secondary">Deployment Edition</dt>
+                    <dd class="col-7 font-monospace fw-semibold" th:text="${subscription['editionCode'] ?: 'ED-CUST-CLOUD'}">ED-CUST-CLOUD</dd>
+                    <dt class="col-5 text-secondary">Billing Cycle</dt>
+                    <dd class="col-7" th:text="${subscription['billingCycle'] ?: 'ANNUAL'}">ANNUAL</dd>
+                    <dt class="col-5 text-secondary">Base Plan Fee</dt>
+                    <dd class="col-7 fw-bold" th:text="${'$' + (subscription['basePriceUsd'] ?: '4000.00') + ' USD'}">$4000.00 USD</dd>
+                    <dt class="col-5 text-secondary">Finance Contact</dt>
+                    <dd class="col-7 font-monospace text-truncate" th:text="${subscription['billingEmail'] ?: 'billing@customer.example'}">billing@customer.example</dd>
+                    <dt class="col-5 text-secondary">Payment Gateway</dt>
+                    <dd class="col-7 font-monospace" th:text="${billingStatus['mode'] ?: 'SANDBOX_CHECKOUT_SIMULATION'}">SANDBOX_CHECKOUT_SIMULATION</dd>
+                </dl>
+                <div class="uacrf-epistemic-banner">
+                    <i class="bi bi-lock-fill me-1" aria-hidden="true"></i>
+                    Tenant RLS, OPA fail-closed gates, and WORM retention remain enforced even if Stripe is unreachable.
+                </div>
+            </div>
+        </div>
+
+        <div class="col-lg-7">
+            <div class="uacrf-card h-100">
+                <h2 class="h5 fw-bold mb-1">Select Self-Serve Plan &amp; Deployment Edition</h2>
+                <p class="small text-secondary mb-3">Upgrade or change your UACRF package, deployment edition, billing cadence, and automated ERP sync.</p>
+                <form th:action="@{/settings/billing/subscription}" method="post" class="row g-2 align-items-end">
+                    <div class="col-md-6">
+                        <label for="billSku" class="form-label small fw-semibold mb-1">UACRF Package (SKU)</label>
+                        <select id="billSku" name="skuCode" class="form-select form-select-sm">
+                            <option th:each="p : ${billingPlans}"
+                                    th:value="${p['skuCode']}"
+                                    th:selected="${subscription['skuCode'] == p['skuCode']}"
+                                    th:text="${p['skuCode'] + ' — $' + p['monthlyOrBaseUsd'] + ' (' + p['name'] + ')'}"></option>
+                            <option th:if="${#lists.isEmpty(billingPlans)}" value="SKU-ASSESS">SKU-ASSESS ($7,500 diagnostic)</option>
+                            <option th:if="${#lists.isEmpty(billingPlans)}" value="SKU-CONTROL" selected>SKU-CONTROL ($4,000 base)</option>
+                        </select>
+                    </div>
+                    <div class="col-md-6">
+                        <label for="billEdition" class="form-label small fw-semibold mb-1">Deployment Edition</label>
+                        <select id="billEdition" name="editionCode" class="form-select form-select-sm">
+                            <option value="ED-CUST-CLOUD" th:selected="${subscription['editionCode'] == 'ED-CUST-CLOUD'}">ED-CUST-CLOUD (Customer VPC Helm)</option>
+                            <option value="ED-SAAS-MT" th:selected="${subscription['editionCode'] == 'ED-SAAS-MT'}">ED-SAAS-MT (Multi-Tenant SaaS)</option>
+                            <option value="ED-SAAS-DED" th:selected="${subscription['editionCode'] == 'ED-SAAS-DED'}">ED-SAAS-DED (Dedicated Single-Tenant SaaS)</option>
+                            <option value="ED-REG-BOUNDARY" th:selected="${subscription['editionCode'] == 'ED-REG-BOUNDARY'}">ED-REG-BOUNDARY (FIPS Regulated Enclave)</option>
+                        </select>
+                    </div>
+                    <div class="col-md-4">
+                        <label for="billCycle" class="form-label small fw-semibold mb-1">Billing Cycle</label>
+                        <select id="billCycle" name="billingCycle" class="form-select form-select-sm">
+                            <option value="DIAGNOSTIC_14D" th:selected="${subscription['billingCycle'] == 'DIAGNOSTIC_14D'}">14-Day Diagnostic Wedge</option>
+                            <option value="MONTHLY" th:selected="${subscription['billingCycle'] == 'MONTHLY'}">Monthly Subscription</option>
+                            <option value="ANNUAL" th:selected="${subscription['billingCycle'] == 'ANNUAL' or subscription['billingCycle'] == null}">Annual Subscription</option>
+                        </select>
+                    </div>
+                    <div class="col-md-5">
+                        <label for="billEmail" class="form-label small fw-semibold mb-1">Finance / AP Email</label>
+                        <input id="billEmail" name="billingEmail" type="email" class="form-control form-control-sm"
+                               th:value="${subscription['billingEmail'] ?: 'finance@company.com'}" required>
+                    </div>
+                    <div class="col-md-3">
+                        <div class="form-check mb-1">
+                            <input id="billAutoErp" name="autoErpSync" value="true" type="checkbox" class="form-check-input"
+                                   th:checked="${subscription['autoErpSync'] == true}">
+                            <label for="billAutoErp" class="form-check-label small fw-semibold">Auto-ERP Push</label>
+                        </div>
+                    </div>
+                    <div class="col-12 d-flex justify-content-end mt-2">
+                        <button type="submit" class="btn btn-sm btn-primary">Save Plan &amp; Entitlement</button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+
+    <!-- Invoices & Automated ERP Sync Ledger -->
+    <div class="uacrf-card mb-4">
+        <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-3">
+            <div>
+                <h2 class="h5 fw-bold mb-0">Invoices, Stripe Checkout &amp; ERP Sync Ledger</h2>
+                <p class="small text-secondary mb-0">Each invoice combines SKU base fee with live S14 metered usage (<code>MTR-*</code>) and cryptographic digest.</p>
+            </div>
+            <form th:action="@{/settings/billing/erp-push}" method="post" class="m-0">
+                <button type="submit" class="btn btn-sm btn-outline-primary">
+                    <i class="bi bi-cloud-upload me-1" aria-hidden="true"></i> Push Unsynced Invoices to ERP Webhook
+                </button>
+            </form>
+        </div>
+
+        <div class="table-responsive" tabindex="0" role="region" aria-label="Billing invoices and ERP sync ledger">
+            <table class="table table-sm table-hover align-middle mb-0">
+                <thead class="table-light">
+                <tr>
+                    <th>Invoice #</th>
+                    <th>Status</th>
+                    <th>Base Fee</th>
+                    <th>Metered Usage</th>
+                    <th>Total USD</th>
+                    <th>ERP Sync</th>
+                    <th>Actions</th>
+                </tr>
+                </thead>
+                <tbody>
+                <tr th:if="${#lists.isEmpty(invoices)}">
+                    <td colspan="7" class="small text-secondary">No invoices generated yet. Click "Generate metered invoice" above.</td>
+                </tr>
+                <tr th:each="inv : ${invoices}">
+                    <td>
+                        <div class="fw-semibold small font-monospace" th:text="${inv['invoiceNumber']}">INV-2026-0001</div>
+                        <div class="small text-secondary" th:text="${inv['lineItems'] != null ? (#lists.size(inv['lineItems']) + ' line item(s)') : 'Itemized'}"></div>
+                    </td>
+                    <td class="text-nowrap">
+                        <span class="uacrf-pill"
+                              th:classappend="${inv['invoiceStatus'] == 'PAID'} ? 'uacrf-pill-success' : 'uacrf-pill-warning'"
+                              th:text="${inv['invoiceStatus']}">OPEN</span>
+                    </td>
+                    <td class="small" th:text="${'$' + inv['subtotalUsd']}">$4000.00</td>
+                    <td class="small" th:text="${'$' + inv['meteredOverageUsd']}">$380.00</td>
+                    <td class="small fw-bold" th:text="${'$' + inv['totalUsd']}">$4380.00</td>
+                    <td class="text-nowrap">
+                        <span class="badge rounded-pill text-bg-light border text-secondary fw-semibold"
+                              th:text="${inv['erpSyncStatus']}">PENDING</span>
+                    </td>
+                    <td class="text-nowrap">
+                        <div class="d-inline-flex gap-1" th:if="${inv['invoiceStatus'] != 'PAID'}">
+                            <form th:action="@{/settings/billing/invoices/{id}/checkout(id=${inv['invoiceId']})}" method="post" class="m-0">
+                                <button type="submit" class="btn btn-sm btn-primary">Pay / Checkout</button>
+                            </form>
+                        </div>
+                        <span th:if="${inv['invoiceStatus'] == 'PAID'}" class="small text-success fw-semibold">
+                            <i class="bi bi-check2-circle me-1" aria-hidden="true"></i>Settled
+                        </span>
+                    </td>
+                </tr>
+                </tbody>
+            </table>
+        </div>
+    </div>
+
+    <!-- Metered Usage Snapshot -->
+    <div class="uacrf-card">
+        <h2 class="h5 fw-bold mb-2">Current Billing Period Usage Meters (<code>MTR-*</code>)</h2>
+        <div class="table-responsive" tabindex="0" role="region" aria-label="Metered usage events">
+            <table class="table table-sm align-middle mb-0">
+                <thead class="table-light"><tr><th>Dimension</th><th>Cloud</th><th>Quantity</th><th>Unit</th><th>Digest</th></tr></thead>
+                <tbody>
+                <tr th:if="${#lists.isEmpty(metering)}"><td colspan="5" class="small text-secondary">No metering events recorded yet.</td></tr>
+                <tr th:each="m : ${metering}">
+                    <td class="small fw-semibold font-monospace" th:text="${m['meterDimension']}"></td>
+                    <td class="small" th:text="${m['cloudProvider']}"></td>
+                    <td class="small fw-bold" th:text="${m['quantity']}"></td>
+                    <td class="small text-secondary" th:text="${m['unit']}"></td>
+                    <td class="small font-monospace text-secondary text-truncate" style="max-width: 14rem;" th:text="${m['eventDigest']}"></td>
+                </tr>
+                </tbody>
+            </table>
+        </div>
+    </div>
+</section>
+</html>

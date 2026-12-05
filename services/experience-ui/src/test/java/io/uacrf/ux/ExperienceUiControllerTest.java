@@ -341,5 +341,19 @@ class ExperienceUiControllerTest {
                 .andExpect(status().is3xxRedirection())
                 .andExpect(redirectedUrl("/settings/connections"))
                 .andExpect(flash().attributeExists("flashError"));
+
+        mockMvc.perform(get("/settings/billing"))
+                .andExpect(status().isOk())
+                .andExpect(view().name("billing"));
+
+        mockMvc.perform(post("/settings/billing/subscription")
+                        .param("skuCode", "SKU-CONTROL")
+                        .param("editionCode", "ED-CUST-CLOUD")
+                        .param("billingCycle", "ANNUAL")
+                        .param("billingEmail", "finance@acme.example")
+                        .param("autoErpSync", "true"))
+                .andExpect(status().is3xxRedirection())
+                .andExpect(redirectedUrl("/settings/billing"))
+                .andExpect(flash().attributeExists("flashSuccess"));
     }
 }

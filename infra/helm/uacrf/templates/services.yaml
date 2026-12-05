@@ -105,6 +105,24 @@ spec:
             - name: UACRF_POLICY_BUNDLE_VERSION
               value: "{{ $.Values.opa.bundleVersion }}"
             {{- end }}
+            {{- if eq $name "reporting-service" }}
+            - name: UACRF_STRIPE_LIVE_ENABLED
+              value: "{{ $.Values.billing.stripeLiveEnabled | default false }}"
+            - name: UACRF_BILLING_PUBLIC_BASE_URL
+              value: "{{ $.Values.billing.publicBaseUrl }}"
+            {{- if $.Values.billing.stripeLiveEnabled }}
+            - name: UACRF_STRIPE_API_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: {{ $.Values.billing.stripeSecretName }}
+                  key: stripe-api-key
+            - name: UACRF_STRIPE_WEBHOOK_SECRET
+              valueFrom:
+                secretKeyRef:
+                  name: {{ $.Values.billing.stripeSecretName }}
+                  key: stripe-webhook-secret
+            {{- end }}
+            {{- end }}
           readinessProbe:
             httpGet:
               path: /actuator/health

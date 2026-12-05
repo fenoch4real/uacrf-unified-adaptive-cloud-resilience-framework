@@ -120,14 +120,15 @@ Large Language Models help triage root causes quickly, **but** they can hallucin
 
 | Class | Responsibility |
 |---|---|
-| `ReportingController` | Exposes `/v1/reporting/{metering,crosswalk,finops,pilots,billing-isolation,webhooks*,engagements*,erp-export,oscal-ssp}` and `/v1/assurance-rooms*` |
+| `ReportingController` | Exposes `/v1/reporting/{metering,crosswalk,finops,pilots,billing-isolation,billing/*,webhooks*,engagements*,erp-export,oscal-ssp}` and `/v1/assurance-rooms*` |
 | `ComplianceAssuranceService` | Builds multi-framework compliance crosswalks and watermarked, expiring **Assurance Rooms** for external auditors and enterprise buyers |
+| `CommercialBillingService` | Manages self-serve subscription plans (`SKU-*`, `ED-*`), metered invoice generation from `MTR-*` dimensions, sandbox/live Stripe Checkout, constant-time HMAC-SHA256 `Stripe-Signature` webhook settlement, and SSRF-guarded ERP billing sync (`uacrf.billing.erp_synced`) |
 | `CommercialFinOpsService` | Tracks SKU usage metering (`Assess`, `Control`, `Recover`, `Evidence`), FinOps cost allocation, pilot tracking, and verifies **billing-outage isolation** (a billing glitch can never interrupt live incident recovery!) |
 | `CommercialLifecycleService` | Manages the 6-role commercial RACI workflow, engagement stage progression, ERP CSV/JSON accounting exports, and **OSCAL `1.1.2` System Security Plan (`SSP`)** generation |
 | `WebhookSubscriptionService` & `WebhookDeliveryDispatcher` | Delivers tenant-subscribed events formatted as **CloudEvents v1.0**, signed with **HMAC-SHA256**, protected by SSRF destination validation, and logged in delivery history |
 
 ### Flyway Database Schema (`reporting.*`)
-- `reporting.metering_event`, `reporting.assurance_room`, `reporting.finops_allocation`, `reporting.commercial_pilot`, `reporting.webhook_subscription`, `reporting.commercial_engagement`, `reporting.webhook_delivery_log` (+ RLS & Outbox)
+- `reporting.metering_event`, `reporting.assurance_room`, `reporting.finops_allocation`, `reporting.commercial_pilot`, `reporting.billing_subscription`, `reporting.billing_invoice`, `reporting.webhook_subscription`, `reporting.commercial_engagement`, `reporting.webhook_delivery_log` (+ RLS & Outbox)
 
 ---
 
@@ -139,11 +140,11 @@ Large Language Models help triage root causes quickly, **but** they can hallucin
 
 ### `experience-ui` (`io.uacrf.ux`)
 - **`UxSecurityConfig`**: When `uacrf.ux.security.oidc-enabled=true` (production Helm default), enforces Keycloak/corporate **OAuth2 Authorization Code + PKCE** login, rejects dev actor switcher calls (`403 OIDC_MANAGED_IDENTITY`), and applies strict referrer/frame headers.
-- **`PortalController` + `UacrfEdgeClient`**: Serves **28 HTTP GET pages** (including `/setup` non-locking 4-step Onboarding Wizard and Topbar `SANDBOX` ↔ `LIVE PRODUCTION` Environment Switcher) plus a live **Server-Sent Events (`SSE`) stream at `/events/stream`** and POST action handlers, extracting `tenantId`/`environmentId`/`actorId`/`roles` from OIDC claims and forwarding `Authorization: Bearer <token>` through `edge-gateway`.
-- **28 Thymeleaf Templates (`services/experience-ui/src/main/resources/templates/`)**:
+- **`PortalController` + `UacrfEdgeClient`**: Serves **29 HTTP GET pages** (including `/setup` non-locking 4-step Onboarding Wizard, `/settings/billing` self-serve Billing & Invoices portal, and Topbar `SANDBOX` ↔ `LIVE PRODUCTION` Environment Switcher) plus a live **Server-Sent Events (`SSE`) stream at `/events/stream`** and POST action handlers, extracting `tenantId`/`environmentId`/`actorId`/`roles` from OIDC claims and forwarding `Authorization: Bearer <token>` through `edge-gateway`.
+- **29 Thymeleaf Templates (`services/experience-ui/src/main/resources/templates/`)**:
   - **Shared Layout & Fallbacks:** `layout.html`, `milestone-placeholder.html`
   - **Operations & Topology:** `overview.html`, `setup.html`, `services.html`, `agents.html`, `ai-dependencies.html`, `journeys.html`, `journey-detail.html`, `compute.html`, `resources.html`, `dependencies.html`
   - **Assess, Control & Recover:** `assess.html`, `assess-report.html`, `evidence.html`, `control.html`, `recover.html`
   - **AI, Learning & Assurance:** `advisory.html`, `advisory-setup.html`, `orchestration.html`, `knowledge.html`, `experiments.html`, `models.html`, `assurance.html`
-  - **Administration & Integrations:** `access.html`, `connections.html`, `webhooks.html`, `admin-suite.html`
+  - **Administration & Integrations:** `access.html`, `connections.html`, `billing.html`, `webhooks.html`, `admin-suite.html`
 - **Automated Verification:** Covered by Playwright end-to-end & accessibility checks in [`infra/e2e/tests/uacrf-portal.spec.ts`](../../infra/e2e/tests/uacrf-portal.spec.ts).

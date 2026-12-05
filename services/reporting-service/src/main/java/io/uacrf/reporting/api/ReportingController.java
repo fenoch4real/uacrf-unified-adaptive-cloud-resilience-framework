@@ -1,6 +1,7 @@
 package io.uacrf.reporting.api;
 
 import io.uacrf.reporting.api.ReportingDtos.*;
+import io.uacrf.reporting.service.CommercialBillingService;
 import io.uacrf.reporting.service.CommercialFinOpsService;
 import io.uacrf.reporting.service.CommercialLifecycleService;
 import io.uacrf.reporting.service.ComplianceAssuranceService;
@@ -26,17 +27,20 @@ public class ReportingController {
     private final WebhookSubscriptionService webhookService;
     private final WebhookDeliveryDispatcher webhookDispatcher;
     private final CommercialLifecycleService lifecycleService;
+    private final CommercialBillingService billingService;
 
     public ReportingController(ComplianceAssuranceService service,
                                CommercialFinOpsService finOpsService,
                                WebhookSubscriptionService webhookService,
                                WebhookDeliveryDispatcher webhookDispatcher,
-                               CommercialLifecycleService lifecycleService) {
+                               CommercialLifecycleService lifecycleService,
+                               CommercialBillingService billingService) {
         this.service = service;
         this.finOpsService = finOpsService;
         this.webhookService = webhookService;
         this.webhookDispatcher = webhookDispatcher;
         this.lifecycleService = lifecycleService;
+        this.billingService = billingService;
     }
 
     @GetMapping("/reporting/metering")
@@ -181,6 +185,71 @@ public class ReportingController {
                 .contentType(MediaType.parseMediaType("text/csv"))
                 .header(HttpHeaders.CONTENT_DISPOSITION, "attachment; filename=\"uacrf-erp-pnl.csv\"")
                 .body(lifecycleService.exportErpCsv(tenantId, environmentId));
+    }
+
+    @GetMapping("/reporting/billing/plans")
+    public List<CommercialBillingService.PlanDefinition> listBillingPlans() {
+        return billingService.listPlans();
+    }
+
+    @GetMapping("/reporting/billing/status")
+    public Map<String, Object> billingModeStatus() {
+        return billingService.billingModeStatus();
+    }
+
+    @GetMapping("/reporting/billing/subscription")
+    public CommercialBillingService.SubscriptionDto getSubscription(
+            @RequestParam UUID tenantId, @RequestParam UUID environmentId) {
+        return billingService.getSubscription(tenantId, environmentId);
+    }
+
+    @PostMapping("/reporting/billing/subscription")
+    public CommercialBillingService.SubscriptionDto upsertSubscription(
+            @Valid @RequestBody CommercialBillingService.UpsertSubscriptionRequest request) {
+        return billingService.upsertSubscription(request);
+    }
+
+    @GetMapping("/reporting/billing/invoices")
+    public List<CommercialBillingService.InvoiceDto> listInvoices(
+            @RequestParam UUID tenantId, @RequestParam UUID environmentId) {
+        return billingService.listInvoices(tenantId, environmentId);
+    }
+
+    @PostMapping({"/reporting/billing/invoices/generate", "/reporting/billing/invoices:generate"})
+    @ResponseStatus(HttpStatus.CREATED)
+    public CommercialBillingService.InvoiceDto generateInvoice(
+            @RequestParam UUID tenantId, @RequestParam UUID environmentId) {
+        return billingService.generateInvoice(tenantId, environmentId);
+    }
+
+    @PostMapping("/reporting/billing/invoices/{invoiceId}/checkout")
+    public CommercialBillingService.InvoiceDto createCheckoutSession(
+            @PathVariable UUID invoiceId,
+            @RequestParam UUID tenantId,
+            @RequestParam UUID environmentId) {
+        return billingService.createCheckoutSession(invoiceId, tenantId, environmentId);
+    }
+
+    @PostMapping("/reporting/billing/invoices/{invoiceId}/mark-paid")
+    public CommercialBillingService.InvoiceDto markInvoicePaid(
+            @PathVariable UUID invoiceId,
+            @RequestParam UUID tenantId,
+            @RequestParam UUID environmentId,
+            @RequestParam(required = false) String paymentReference) {
+        return billingService.markInvoicePaid(invoiceId, tenantId, environmentId, paymentReference);
+    }
+
+    @PostMapping("/reporting/billing/erp-push")
+    public Map<String, Object> pushErpBillingSync(
+            @RequestParam UUID tenantId, @RequestParam UUID environmentId) {
+        return billingService.pushErpBillingSync(tenantId, environmentId);
+    }
+
+    @PostMapping("/reporting/billing/stripe-webhook")
+    public Map<String, Object> handleStripeWebhook(
+            @RequestBody String rawPayload,
+            @RequestHeader(value = "Stripe-Signature", required = false) String stripeSignature) {
+        return billingService.handleStripeWebhook(rawPayload, stripeSignature);
     }
 
     @GetMapping("/reporting/oscal-ssp")

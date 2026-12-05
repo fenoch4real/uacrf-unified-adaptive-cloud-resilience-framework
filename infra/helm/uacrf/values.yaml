@@ -36,6 +36,11 @@ mlTrainer:
   datasetBaseUri: ""
   telemetrySqlTable: "telemetry.verified_feature_window"
 
+billing:
+  stripeLiveEnabled: false
+  publicBaseUrl: "https://uacrf.example.com"
+  stripeSecretName: "uacrf-stripe-secrets"
+
 services:
   edge-gateway: { port: 8080, replicas: 2, minAvailable: 1 }
   experience-ui: { port: 8081, replicas: 2, minAvailable: 1 }

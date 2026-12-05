@@ -30,7 +30,7 @@ public class EdgeSecurityConfig {
 
         if (jwtEnabled) {
             http.authorizeHttpRequests(auth -> auth
-                    .requestMatchers("/actuator/health", "/actuator/info").permitAll()
+                    .requestMatchers("/actuator/health", "/actuator/info", "/v1/reporting/billing/stripe-webhook").permitAll()
                     .anyRequest().authenticated()
             ).oauth2ResourceServer(oauth2 -> oauth2.jwt(Customizer.withDefaults()));
         } else {

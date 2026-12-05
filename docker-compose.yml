@@ -440,6 +440,8 @@ services:
     environment:
       JAVA_TOOL_OPTIONS: "-Xms64m -Xmx192m -Djava.security.egd=file:/dev/./urandom"
       UACRF_SANDBOX_FLUSH_ENABLED: ${UACRF_SANDBOX_FLUSH_ENABLED:-true}
+      UACRF_STRIPE_LIVE_ENABLED: ${UACRF_STRIPE_LIVE_ENABLED:-false}
+      UACRF_BILLING_PUBLIC_BASE_URL: ${UACRF_BILLING_PUBLIC_BASE_URL:-http://localhost:8081}
       UACRF_REPORTING_DB_URL: jdbc:postgresql://postgres:5432/uacrf_reporting
       UACRF_DB_USER: uacrf_admin
       UACRF_DB_PASSWORD: uacrf_dev_password

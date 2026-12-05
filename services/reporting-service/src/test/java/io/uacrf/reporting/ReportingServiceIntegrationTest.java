@@ -17,7 +17,7 @@ import java.util.UUID;
 
 import static org.junit.jupiter.api.Assertions.*;
 
-@SpringBootTest
+@SpringBootTest(properties = "uacrf.billing.stripe.webhook-secret=whsec_test_secret")
 @Testcontainers
 class ReportingServiceIntegrationTest {
 
@@ -42,6 +42,9 @@ class ReportingServiceIntegrationTest {
 
     @Autowired
     private io.uacrf.reporting.service.CommercialLifecycleService lifecycleService;
+
+    @Autowired
+    private io.uacrf.reporting.service.CommercialBillingService billingService;
 
     @Autowired
     private javax.sql.DataSource dataSource;
@@ -139,5 +142,44 @@ class ReportingServiceIntegrationTest {
         assertTrue(allCrosswalk.stream().anyMatch(c -> "ISO 22301".equals(c.framework())));
         assertTrue(allCrosswalk.stream().anyMatch(c -> "GDPR / CCPA".equals(c.framework())));
         assertTrue(allCrosswalk.stream().anyMatch(c -> "NIST SSDF / SLSA".equals(c.framework())));
+    }
+
+    @Test
+    void supportsSelfServeSubscriptionsMeteredInvoicingErpSyncAndStripeHmacWebhooks() {
+        assertEquals(5, billingService.listPlans().size());
+        var seededSub = billingService.getSubscription(TENANT_ID, ENV_ID);
+        assertEquals("SKU-CONTROL", seededSub.skuCode());
+
+        var updatedSub = billingService.upsertSubscription(
+                new io.uacrf.reporting.service.CommercialBillingService.UpsertSubscriptionRequest(
+                        TENANT_ID, ENV_ID, "SKU-RECOVER", "ED-CUST-CLOUD", "ANNUAL",
+                        "ACTIVE", null, "billing@northstar-payments.example", true));
+        assertEquals("SKU-RECOVER", updatedSub.skuCode());
+        assertEquals(new java.math.BigDecimal("3500.00"), updatedSub.basePriceUsd());
+
+        var inv = billingService.generateInvoice(TENANT_ID, ENV_ID);
+        assertEquals("OPEN", inv.invoiceStatus());
+        assertTrue(inv.lineItems().size() >= 2);
+        assertTrue(inv.totalUsd().compareTo(new java.math.BigDecimal("3500.00")) > 0);
+        assertEquals("DRY_RUN_LOGGED", inv.erpSyncStatus());
+
+        var checkoutInv = billingService.createCheckoutSession(inv.invoiceId(), TENANT_ID, ENV_ID);
+        assertNotNull(checkoutInv.stripeSessionId());
+        assertTrue(checkoutInv.checkoutUrl().contains("invoiceId=" + inv.invoiceId()));
+
+        String webhookPayload = """
+                {"type":"checkout.session.completed","data":{"object":{"id":"%s","payment_intent":"pi_test_123","metadata":{"invoiceId":"%s"}}}}
+                """.formatted(checkoutInv.stripeSessionId(), inv.invoiceId());
+
+        // HMAC-SHA256 verification catches tampered signatures and accepts valid Stripe signatures
+        String validSig = io.uacrf.reporting.service.CommercialBillingService.computeStripeSignatureHeader(
+                webhookPayload, "whsec_test_secret", java.time.Instant.now().getEpochSecond());
+        ReportingDomainException badWebhook = assertThrows(ReportingDomainException.class, () ->
+                billingService.handleStripeWebhook(webhookPayload, "t=1733400000,v1=deadbeef"));
+        assertEquals("INVALID_STRIPE_SIGNATURE", badWebhook.getCode());
+
+        var settled = billingService.handleStripeWebhook(webhookPayload, validSig);
+        assertEquals(true, settled.get("settled"));
+        assertEquals("PAID", settled.get("invoiceStatus"));
     }
 }

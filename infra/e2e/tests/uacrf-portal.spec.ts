@@ -25,6 +25,7 @@ const PORTAL_ROUTES = [
   '/orchestration',
   '/setup',
   '/settings/connections',
+  '/settings/billing',
   '/settings/webhooks',
   '/settings/access',
   '/settings/roles',
@@ -114,4 +115,56 @@ test('environment switcher and /setup wizard isolate sandbox vs live production'
     page.selectOption('#envSelect', { label: 'Nonproduction Lab (SANDBOX)' })
   ]);
   await expect(page.locator('header.uacrf-topbar')).toContainText('Nonproduction Lab');
+});
+
+test('self-serve billing workflow supports plan change, metered invoice generation, sandbox checkout settlement, and ERP sync', async ({ page }) => {
+  const pageErrors: string[] = [];
+  page.on('pageerror', err => pageErrors.push(err.message));
+
+  await page.goto('/settings/billing', { waitUntil: 'domcontentloaded' });
+  await expect(page.locator('#billSku')).toBeVisible();
+  await expect(page.locator('#billEdition')).toBeVisible();
+  await expect(page.locator('#billEmail')).toBeVisible();
+
+  await page.selectOption('#billSku', 'SKU-EVIDENCE');
+  await page.selectOption('#billEdition', 'ED-CUST-CLOUD');
+  await page.fill('#billEmail', 'finance-e2e@uacrf.example');
+  await Promise.all([
+    page.waitForURL(url => url.pathname === '/settings/billing'),
+    page.click('button:has-text("Save Plan & Entitlement")')
+  ]);
+  await expect(page.locator('h2:has-text("SKU-EVIDENCE")')).toBeVisible();
+
+  await Promise.all([
+    page.waitForURL(url => url.pathname === '/settings/billing'),
+    page.click('button:has-text("Generate metered invoice")')
+  ]);
+
+  const payButton = page.locator('button:has-text("Pay / Checkout")').first();
+  await expect(payButton).toBeVisible();
+  await Promise.all([
+    page.waitForURL(url => url.pathname === '/settings/billing' && url.searchParams.has('checkoutSession')),
+    payButton.click()
+  ]);
+
+  await expect(page.locator('text=Sandbox Checkout Session Ready')).toBeVisible();
+  await Promise.all([
+    page.waitForURL(url => url.pathname === '/settings/billing'),
+    page.click('button:has-text("Complete Sandbox Payment")')
+  ]);
+  await expect(page.locator('text=PAID').first()).toBeVisible();
+
+  await Promise.all([
+    page.waitForURL(url => url.pathname === '/settings/billing'),
+    page.click('button:has-text("Push Unsynced Invoices to ERP Webhook")')
+  ]);
+
+  // Restore baseline SKU-CONTROL entitlement for clean demo state
+  await page.selectOption('#billSku', 'SKU-CONTROL');
+  await page.fill('#billEmail', 'finance@company.com');
+  await Promise.all([
+    page.waitForURL(url => url.pathname === '/settings/billing'),
+    page.click('button:has-text("Save Plan & Entitlement")')
+  ]);
+  expect(pageErrors).toEqual([]);
 });
