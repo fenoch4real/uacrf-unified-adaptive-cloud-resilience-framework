@@ -51,11 +51,9 @@ UACRF enforces one simple architectural golden rule: **Advice Is Never Authority
 
 ---
 
-## Published Research Behind UACRF
+## Publication
 
-Authored by **Oluwafemi O. Fabiyi** and **Michael M. Yeboah**, the peer-reviewed foundation paper models coupled multi-layer risk, bounded recovery authority, and non-authoritative quantitative scoring (`r(t+1)`, `S(t)`, `RCI(t)`, `ER(t)`).
-
-> **Citation:** Fabiyi, O. O., & Yeboah, M. M. (2026). [*UACRF: A Unified Adaptive Framework for Resilient AI-Cloud Systems Supporting Critical Digital Infrastructure*](https://nahdapublications.org/nid/nid/njbei.2026.0001). *NJBEI Review*, 1.0, 1–29. Published September 18, 2026. NID: `nid/njbei.2026.0001`.
+> Fabiyi, O. O., & Yeboah, M. M. (2026). [*UACRF: A Unified Adaptive Framework for Resilient AI-Cloud Systems Supporting Critical Digital Infrastructure*](https://nahdapublications.org/nid/nid/njbei.2026.0001). *NJBEI Review*, 1.0, 1–29. Published September 18, 2026. NID: `nid/njbei.2026.0001`.
 
 ---
 
