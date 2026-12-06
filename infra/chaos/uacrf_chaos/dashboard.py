@@ -91,6 +91,9 @@ DASHBOARD_HTML = """<!DOCTYPE html>
     th { text-align: left; font-size: 10px; text-transform: uppercase; letter-spacing: 0.06em; color: var(--subtle); border-bottom: 1px solid var(--border); padding: 10px; background: var(--bg); }
     td { padding: 10px; border-bottom: 1px solid #f1f5f9; }
     .mono { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 11px; }
+    button:disabled { opacity: 0.65; cursor: wait; }
+    .spinner { width: 11px; height: 11px; border-radius: 999px; border: 2px solid currentColor; border-top-color: transparent; display: inline-block; animation: uacrf-spin 0.7s linear infinite; flex-shrink: 0; }
+    @keyframes uacrf-spin { to { transform: rotate(360deg); } }
   </style>
 </head>
 <body>
@@ -125,6 +128,10 @@ DASHBOARD_HTML = """<!DOCTYPE html>
             <button id="envStageBtn" class="seg-btn" onclick="setEnvironment('nonproduction')">Staging</button>
           </div>
           <button class="btn" onclick="resetAll()">Reset Healthy</button>
+          <span id="syncPill" class="pill amber" style="display:none;align-items:center;gap:6px" aria-live="polite">
+            <span class="spinner" aria-hidden="true"></span>
+            <span id="syncText">Applying…</span>
+          </span>
         </div>
       </div>
 
@@ -349,39 +356,89 @@ DASHBOARD_HTML = """<!DOCTYPE html>
           <div class="gate-src">${g.source || ""}</div>
         </div>
       `).join("");
+      if (busyCount > 0) setControlsLocked(true);
+    }
+
+    let busyCount = 0;
+
+    function setControlsLocked(locked) {
+      document.querySelectorAll(".seg-btn, .controls-row .btn, #liveBar .btn, .case-btn, .preset-btn, .fault-btn").forEach(el => {
+        el.disabled = locked;
+      });
+    }
+
+    async function runBusy(label, fn, { lockButtons = true } = {}) {
+      const pill = document.getElementById("syncPill");
+      const text = document.getElementById("syncText");
+      busyCount += 1;
+      if (pill && text) {
+        pill.className = "pill amber";
+        text.textContent = label || "Syncing…";
+        pill.style.display = "inline-flex";
+      }
+      if (lockButtons) setControlsLocked(true);
+      try {
+        return await fn();
+      } catch (err) {
+        if (pill && text) {
+          pill.className = "pill rose";
+          text.textContent = "Sync error — check gateway";
+          pill.style.display = "inline-flex";
+          setTimeout(() => { if (busyCount === 0) pill.style.display = "none"; }, 3000);
+        }
+        throw err;
+      } finally {
+        busyCount = Math.max(0, busyCount - 1);
+        if (busyCount === 0) {
+          if (lockButtons) setControlsLocked(false);
+          if (pill && !pill.classList.contains("rose")) pill.style.display = "none";
+        }
+      }
     }
 
     async function setMode(mode) {
-      await fetch(API_BASE + "/admin/target-mode", { method: "POST", headers: {"Content-Type":"application/json"}, body: JSON.stringify({ mode }) });
-      await refreshAll(true);
+      await runBusy(mode === "live" ? "Connecting live UACRF…" : "Switching to standalone…", async () => {
+        await fetch(API_BASE + "/admin/target-mode", { method: "POST", headers: {"Content-Type":"application/json"}, body: JSON.stringify({ mode }) });
+        await refreshAll(true);
+      });
     }
     async function applyLiveUrl() {
       const liveEdgeUrl = document.getElementById("liveUrlInput").value.trim();
-      await fetch(API_BASE + "/admin/target-mode", { method: "POST", headers: {"Content-Type":"application/json"}, body: JSON.stringify({ mode: "live", liveEdgeUrl }) });
-      await refreshAll(true);
+      await runBusy("Connecting live gateway…", async () => {
+        await fetch(API_BASE + "/admin/target-mode", { method: "POST", headers: {"Content-Type":"application/json"}, body: JSON.stringify({ mode: "live", liveEdgeUrl }) });
+        await refreshAll(true);
+      });
     }
     async function setEnvironment(environmentKind) {
-      await fetch(API_BASE + "/admin/target-mode", { method: "POST", headers: {"Content-Type":"application/json"}, body: JSON.stringify({ environmentKind }) });
-      await refreshAll(true);
+      await runBusy("Switching environment…", async () => {
+        await fetch(API_BASE + "/admin/target-mode", { method: "POST", headers: {"Content-Type":"application/json"}, body: JSON.stringify({ environmentKind }) });
+        await refreshAll(true);
+      });
     }
     async function selectCase(case_study) {
-      await fetch(API_BASE + "/case-study/select", { method: "POST", headers: {"Content-Type":"application/json"}, body: JSON.stringify({ case_study }) });
-      await refreshAll(true);
+      await runBusy("Setting up case study & evaluating gates…", async () => {
+        await fetch(API_BASE + "/case-study/select", { method: "POST", headers: {"Content-Type":"application/json"}, body: JSON.stringify({ case_study }) });
+        await refreshAll(true);
+      });
     }
     async function applyPreset(id) {
       activePresetId = id;
       const p = PRESETS.find(x => x.id === id);
       if (!p) return;
-      if (p.study) {
-        await fetch(API_BASE + "/case-study/select", { method: "POST", headers: {"Content-Type":"application/json"}, body: JSON.stringify({ case_study: p.study }) });
-      }
-      await fetch(API_BASE + "/admin/faults", { method: "POST", headers: {"Content-Type":"application/json"}, body: JSON.stringify({ updates: p.patch }) });
-      await refreshAll(true);
+      await runBusy("Applying fault drill & evaluating gates…", async () => {
+        if (p.study) {
+          await fetch(API_BASE + "/case-study/select", { method: "POST", headers: {"Content-Type":"application/json"}, body: JSON.stringify({ case_study: p.study }) });
+        }
+        await fetch(API_BASE + "/admin/faults", { method: "POST", headers: {"Content-Type":"application/json"}, body: JSON.stringify({ updates: p.patch }) });
+        await refreshAll(true);
+      });
     }
     async function toggleFault(key, val) {
       activePresetId = "custom";
-      await fetch(API_BASE + "/admin/faults", { method: "POST", headers: {"Content-Type":"application/json"}, body: JSON.stringify({ updates: { [key]: val } }) });
-      await refreshAll(true);
+      await runBusy("Updating fault state…", async () => {
+        await fetch(API_BASE + "/admin/faults", { method: "POST", headers: {"Content-Type":"application/json"}, body: JSON.stringify({ updates: { [key]: val } }) });
+        await refreshAll(true);
+      });
     }
     function setSlider(key, val) {
       activePresetId = "custom";
@@ -389,20 +446,26 @@ DASHBOARD_HTML = """<!DOCTYPE html>
       if (key === "ai_drift_score") document.getElementById("driftLbl").textContent = val.toFixed(2);
       clearTimeout(sliderTimer);
       sliderTimer = setTimeout(async () => {
-        await fetch(API_BASE + "/admin/faults", { method: "POST", headers: {"Content-Type":"application/json"}, body: JSON.stringify({ updates: { [key]: val } }) });
-        await refreshAll(true);
+        await runBusy("Updating threshold & evaluating gates…", async () => {
+          await fetch(API_BASE + "/admin/faults", { method: "POST", headers: {"Content-Type":"application/json"}, body: JSON.stringify({ updates: { [key]: val } }) });
+          await refreshAll(true);
+        }, { lockButtons: false });
       }, 150);
     }
     async function resetAll() {
       activePresetId = "healthy";
-      await fetch(API_BASE + "/admin/reset", { method: "POST" });
-      await refreshAll(true);
+      await runBusy("Resetting to healthy baseline…", async () => {
+        await fetch(API_BASE + "/admin/reset", { method: "POST" });
+        await refreshAll(true);
+      });
     }
     async function runSecurityProbe(kind) {
       const box = document.getElementById("secTestLog");
-      const r = await fetch(API_BASE + "/admin/security-probe", { method: "POST", headers: {"Content-Type":"application/json"}, body: JSON.stringify({ kind }) }).then(x => x.json());
-      box.className = "sec-log";
-      box.innerHTML = `<div style="display:flex;justify-content:space-between;align-items:center;font-weight:700"><span>${r.label}</span><span class="pill rose">HTTP ${r.httpCode}</span></div><div class="mono" style="margin-top:4px;color:var(--rose)">${r.outcome} · mode=${r.mode}</div><div style="margin-top:4px;line-height:1.45">${r.detail}</div>`;
+      await runBusy("Running security probe…", async () => {
+        const r = await fetch(API_BASE + "/admin/security-probe", { method: "POST", headers: {"Content-Type":"application/json"}, body: JSON.stringify({ kind }) }).then(x => x.json());
+        box.className = "sec-log";
+        box.innerHTML = `<div style="display:flex;justify-content:space-between;align-items:center;font-weight:700"><span>${r.label}</span><span class="pill rose">HTTP ${r.httpCode}</span></div><div class="mono" style="margin-top:4px;color:var(--rose)">${r.outcome} · mode=${r.mode}</div><div style="margin-top:4px;line-height:1.45">${r.detail}</div>`;
+      });
     }
     async function loadScorecard() {
       const d = await fetch(API_BASE + "/admin/scorecard").then(r => r.json());
@@ -424,7 +487,7 @@ DASHBOARD_HTML = """<!DOCTYPE html>
         </tr>
       `).join("");
     }
-    refreshAll();
+    runBusy("Loading sandbox state…", () => refreshAll(), { lockButtons: false });
     loadScorecard();
   </script>
 </body>

@@ -16,14 +16,15 @@
                 <i class="bi bi-plus-lg" aria-hidden="true"></i>
                 <span>Add connection</span>
             </a>
-            <form th:if="${!isProductionEnv}" th:action="@{/settings/connections/sample-scenario}" method="post" class="m-0">
+            <form th:if="${!isProductionEnv}" th:action="@{/settings/connections/sample-scenario}" method="post" class="m-0"
+                  onsubmit="return beginSandboxHeaderAction(this, 'Loading sample fixture...');">
                 <button type="submit" class="btn btn-primary" title="Populate sandbox with sample multi-cloud incident data (SAMPLE_LOCAL)">
                     <i class="bi bi-cloud-download" aria-hidden="true"></i>
                     <span>Load sample fixture</span>
                 </button>
             </form>
             <form th:if="${!isProductionEnv and sandboxFlushEnabled}" th:action="@{/settings/connections/flush-sandbox}" method="post" class="m-0"
-                  onsubmit="return confirm('Flush all sample services, journeys, telemetry, and Neo4j nodes in this non-production environment? Principals and RBAC stay intact.');">
+                  onsubmit="return beginSandboxHeaderAction(this, 'Flushing sandbox data...', 'Flush all sample services, journeys, telemetry, and Neo4j nodes in this non-production environment? Principals and RBAC stay intact.');">
                 <button type="submit" class="btn btn-outline-danger">
                     <i class="bi bi-trash3" aria-hidden="true"></i>
                     <span>Flush sandbox data</span>
@@ -348,6 +349,36 @@
             document.getElementById('connInspectorAccess').textContent = row.getAttribute('data-conn-access') || 'READ_ONLY';
             document.getElementById('connInspectorNote').textContent = row.getAttribute('data-conn-note') || '';
         }
+        function beginSandboxHeaderAction(form, pendingLabel, confirmMsg) {
+            if (confirmMsg && !window.confirm(confirmMsg)) {
+                return false;
+            }
+            const bar = form.closest('.uacrf-header-actions');
+            const activeBtn = form.querySelector('button[type="submit"]');
+            if (bar) {
+                bar.querySelectorAll('button[type="submit"]').forEach(btn => {
+                    if (!btn.dataset.origHtml) {
+                        btn.dataset.origHtml = btn.innerHTML;
+                    }
+                    btn.disabled = true;
+                });
+            }
+            if (activeBtn) {
+                activeBtn.innerHTML =
+                    '<span class="spinner-border spinner-border-sm" role="status" aria-hidden="true"></span> ' +
+                    '<span>' + pendingLabel + '</span>';
+            }
+            return true;
+        }
+        window.addEventListener('pageshow', (evt) => {
+            if (!evt.persisted) return;
+            document.querySelectorAll('.uacrf-header-actions button[type="submit"]').forEach(btn => {
+                btn.disabled = false;
+                if (btn.dataset.origHtml) {
+                    btn.innerHTML = btn.dataset.origHtml;
+                }
+            });
+        });
     </script>
 </section>
 </html>
