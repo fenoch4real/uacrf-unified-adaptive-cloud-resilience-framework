@@ -385,5 +385,19 @@ class ExperienceUiControllerTest {
                 .andExpect(status().is3xxRedirection())
                 .andExpect(redirectedUrl("/settings/webhooks"))
                 .andExpect(flash().attributeExists("flashSuccess"));
+
+        when(edgeClient.postJson(org.mockito.ArgumentMatchers.eq("/v1/services"), any(), any(), any()))
+                .thenReturn(java.util.Map.of("canonicalId", "urn:uacrf:svc:inventory-api"));
+        mockMvc.perform(post("/services")
+                        .param("name", "inventory-api")
+                        .param("domain", "commerce")
+                        .param("criticality", "P1")
+                        .param("ownerId", "33333333-3333-7333-8333-333333333303")
+                        .param("canonicalId", "urn:uacrf:svc:inventory-api")
+                        .param("promoteProvider", "AWS")
+                        .param("promoteResourceIds", "urn:uacrf:cloud:aws:arn-eks-inv"))
+                .andExpect(status().is3xxRedirection())
+                .andExpect(redirectedUrl("/services"))
+                .andExpect(flash().attributeExists("flashSuccess"));
     }
 }

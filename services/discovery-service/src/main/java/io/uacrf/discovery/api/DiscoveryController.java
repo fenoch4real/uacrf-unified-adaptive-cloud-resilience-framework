@@ -73,6 +73,14 @@ public class DiscoveryController {
         return service.listDiscoveredEdges(tenantId, environmentId);
     }
 
+    @GetMapping("/discovery/service-candidates")
+    public List<DiscoveredServiceCandidateDto> listServiceCandidates(
+            @RequestParam UUID tenantId,
+            @RequestParam UUID environmentId,
+            @RequestParam(defaultValue = "true") boolean excludeRegistered) {
+        return service.listServiceCandidates(tenantId, environmentId, excludeRegistered);
+    }
+
     @PostMapping("/telemetry/sample-scenario")
     @ResponseStatus(HttpStatus.CREATED)
     public SampleScenarioResult loadSampleScenario(@Valid @RequestBody SampleScenarioRequest request) {

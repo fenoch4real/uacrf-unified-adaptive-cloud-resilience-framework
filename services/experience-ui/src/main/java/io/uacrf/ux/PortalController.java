@@ -478,8 +478,19 @@ public class PortalController {
     public String services(Model model, @ModelAttribute("tenantId") UUID tenantId,
                            @ModelAttribute("environmentId") UUID envId) {
         model.addAttribute("activeNav", "services");
-        model.addAttribute("services", edge.getList("/v1/services?tenantId=" + tenantId + "&environmentId=" + envId, Map.class));
+        var services = edge.getList("/v1/services?tenantId=" + tenantId + "&environmentId=" + envId, Map.class);
+        model.addAttribute("services", services);
         model.addAttribute("owners", edge.getList("/v1/owner-candidates?tenantId=" + tenantId + "&environmentId=" + envId, Map.class));
+        java.util.Set<String> registeredCanonicalIds = services.stream()
+                .map(s -> String.valueOf(s.getOrDefault("canonicalId", "")).trim().toLowerCase(java.util.Locale.ROOT))
+                .filter(s -> !s.isBlank())
+                .collect(java.util.stream.Collectors.toSet());
+        var candidates = edge.getList("/v1/discovery/service-candidates?tenantId=" + tenantId + "&environmentId=" + envId, Map.class)
+                .stream()
+                .filter(c -> !registeredCanonicalIds.contains(
+                        String.valueOf(c.getOrDefault("canonicalId", "")).trim().toLowerCase(java.util.Locale.ROOT)))
+                .toList();
+        model.addAttribute("serviceCandidates", candidates);
         return "services";
     }
 
@@ -492,18 +503,57 @@ public class PortalController {
                                   @RequestParam String criticality,
                                   @RequestParam UUID ownerId,
                                   @RequestParam(required = false) String description,
+                                  @RequestParam(required = false) String canonicalId,
+                                  @RequestParam(required = false) String promoteProvider,
+                                  @RequestParam(required = false) String promoteResourceIds,
+                                  @RequestHeader(value = "Referer", required = false) String referer,
                                   RedirectAttributes ra) {
         try {
-            edge.postJson("/v1/services", actorId, UUID.randomUUID().toString(), Map.of(
-                    "tenantId", tenantId, "environmentId", envId, "name", name,
-                    "domain", domain, "criticality", criticality, "ownerId", ownerId,
-                    "description", description == null ? "" : description
-            ));
-            ra.addFlashAttribute("flashSuccess", "Service registered.");
+            Map<String, Object> body = new LinkedHashMap<>();
+            body.put("tenantId", tenantId);
+            body.put("environmentId", envId);
+            body.put("name", name);
+            body.put("domain", domain);
+            body.put("criticality", criticality);
+            body.put("ownerId", ownerId);
+            body.put("description", description == null ? "" : description);
+            if (canonicalId != null && !canonicalId.isBlank()) {
+                body.put("canonicalId", canonicalId.trim().toLowerCase(java.util.Locale.ROOT));
+            }
+            var created = edge.postJson("/v1/services", actorId, UUID.randomUUID().toString(), body);
+            String resolvedCanonicalId = created != null && created.get("canonicalId") != null
+                    ? String.valueOf(created.get("canonicalId"))
+                    : (canonicalId != null ? canonicalId.trim() : "");
+            if (promoteResourceIds != null && !promoteResourceIds.isBlank() && !resolvedCanonicalId.isBlank()) {
+                String providerTag = (promoteProvider != null && !promoteProvider.isBlank())
+                        ? promoteProvider.trim().toUpperCase(java.util.Locale.ROOT) : "CLOUD";
+                for (String rawRes : promoteResourceIds.split(",")) {
+                    String resId = rawRes.trim();
+                    if (!resId.isBlank()) {
+                        try {
+                            edge.postJson("/v1/provider-aliases", actorId, null, Map.of(
+                                    "tenantId", tenantId,
+                                    "environmentId", envId,
+                                    "serviceCanonicalId", resolvedCanonicalId,
+                                    "cloudProvider", providerTag,
+                                    "providerResourceId", resId,
+                                    "confidence", 1.0,
+                                    "sourceSystem", "CATALOG_PROMOTION"
+                            ));
+                        } catch (Exception ignored) {
+                            // Best-effort alias binding (ignore 409 if already aliased)
+                        }
+                    }
+                }
+            }
+            ra.addFlashAttribute("flashSuccess",
+                    (canonicalId != null && !canonicalId.isBlank())
+                            ? "Promoted discovered cloud service [" + name + "] (" + resolvedCanonicalId + ") into Catalog."
+                            : "Service registered.");
         } catch (RestClientResponseException ex) {
             ra.addFlashAttribute("flashError", ex.getResponseBodyAsString());
         }
-        return "redirect:/services";
+        return "redirect:" + safeRedirectTarget(referer, "/services");
     }
 
     @GetMapping("/agents")
@@ -835,6 +885,8 @@ public class PortalController {
         model.addAttribute("inventoryProfiles", edge.getList("/v1/inventory/profiles", Map.class));
         model.addAttribute("streamPolicy", edge.getObjectOrEmpty(
                 "/v1/telemetry/stream-policy?tenantId=" + tenantId + "&environmentId=" + envId));
+        model.addAttribute("serviceCandidates", edge.getList(
+                "/v1/discovery/service-candidates?tenantId=" + tenantId + "&environmentId=" + envId, Map.class));
         model.addAttribute("packProvider", packProvider);
         model.addAttribute("onboardingPack", edge.getObjectOrEmpty(
                 "/v1/connections/onboarding-pack?provider=" + packProvider + "&tenantId=" + tenantId));

@@ -440,4 +440,17 @@ public final class DiscoveryDtos {
             Instant verifiedAt
     ) {
     }
+
+    public record DiscoveredServiceCandidateDto(
+            String canonicalId,
+            String suggestedName,
+            List<String> providers,
+            List<String> resourceIds,
+            int resourceCount,
+            String bindingStatus,
+            double confidence,
+            boolean ownerConfirmed,
+            Instant lastObservedAt
+    ) {
+    }
 }

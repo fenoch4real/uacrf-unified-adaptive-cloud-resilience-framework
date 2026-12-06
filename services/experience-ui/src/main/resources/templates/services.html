@@ -45,5 +45,71 @@
             </div>
         </div>
     </div>
+
+    <!-- Part A: Discovered Services Promotion Inbox (bridges S03 live cloud discovery -> S02 Catalog) -->
+    <div id="promotion-inbox" class="uacrf-card mt-4">
+        <div class="d-flex justify-content-between align-items-start flex-wrap gap-2 mb-3">
+            <div>
+                <h2 class="h5 fw-bold mb-1">Discovered in Cloud — Promotion Inbox</h2>
+                <p class="small text-secondary mb-0">
+                    Unregistered services detected via live cloud inventory or OTel telemetry (<code>SAMPLE_LOCAL</code> excluded).
+                    Confirm business owner &amp; criticality to promote directly into the governed catalog and <code>/control</code> Fleet Heatmap.
+                </p>
+            </div>
+            <span class="badge text-bg-light border" th:text="${#lists.size(serviceCandidates)} + ' pending promotion'">0 pending promotion</span>
+        </div>
+        <div class="table-responsive" tabindex="0" role="region" aria-label="Discovered cloud services inbox">
+            <table class="table table-hover align-middle mb-0">
+                <thead class="table-light">
+                <tr>
+                    <th>Suggested Service &amp; Canonical ID</th>
+                    <th>Cloud(s)</th>
+                    <th>Confidence</th>
+                    <th>Promote to Service Catalog</th>
+                </tr>
+                </thead>
+                <tbody>
+                <tr th:if="${#lists.isEmpty(serviceCandidates)}">
+                    <td colspan="4" class="text-secondary small">
+                        No unregistered cloud services waiting in the inbox. Poll AWS, GCP, Azure, or OCI under <a th:href="@{/settings/connections}">Connections</a> to discover live services.
+                    </td>
+                </tr>
+                <tr th:each="cand : ${serviceCandidates}">
+                    <td>
+                        <div class="fw-semibold" th:text="${cand['suggestedName']}">inventory-api</div>
+                        <div class="small font-monospace text-secondary" th:text="${cand['canonicalId']}">urn:uacrf:svc:inventory-api</div>
+                    </td>
+                    <td class="small">
+                        <span th:each="p : ${cand['providers']}" class="badge text-bg-light border me-1" th:text="${p}">AWS</span>
+                        <div class="text-secondary mt-1" th:text="${cand['resourceCount']} + ' resource(s)'">1 resource(s)</div>
+                    </td>
+                    <td>
+                        <span class="uacrf-pill"
+                              th:classappend="${cand['bindingStatus'] == 'CONFIRMED'} ? 'uacrf-pill-success' : 'uacrf-pill-warning'"
+                              th:text="${cand['bindingStatus'] == 'CONFIRMED'} ? 'TAG CONFIRMED' : 'HEURISTIC · REVIEW'">TAG CONFIRMED</span>
+                    </td>
+                    <td>
+                        <form th:action="@{/services}" method="post" class="d-flex flex-wrap gap-2 align-items-center">
+                            <input type="hidden" name="canonicalId" th:value="${cand['canonicalId']}">
+                            <input type="hidden" name="name" th:value="${cand['suggestedName']}">
+                            <input type="hidden" name="promoteProvider" th:value="${!#lists.isEmpty(cand['providers']) ? cand['providers'][0] : 'CLOUD'}">
+                            <input type="hidden" name="promoteResourceIds" th:value="${#strings.listJoin(cand['resourceIds'], ',')}">
+                            <input type="hidden" name="description" th:value="'Promoted from ' + ${#strings.listJoin(cand['providers'], '/')} + ' cloud discovery'">
+                            <input name="domain" aria-label="Promoted service domain" class="form-control form-control-sm" style="width: 130px;" value="cloud-workload" required>
+                            <select name="criticality" aria-label="Promoted service criticality" class="form-select form-select-sm" style="width: 85px;">
+                                <option value="P1">P1</option><option value="P0">P0</option><option value="P2">P2</option><option value="P3">P3</option>
+                            </select>
+                            <select name="ownerId" aria-label="Promoted service owner" class="form-select form-select-sm" style="width: 165px;" required>
+                                <option th:each="o : ${owners}" th:value="${o['principalId']}" th:text="${o['displayName']}"></option>
+                                <option th:if="${#lists.isEmpty(owners)}" th:value="${actorId}" th:text="${actorName}"></option>
+                            </select>
+                            <button type="submit" class="btn btn-sm btn-primary">Promote</button>
+                        </form>
+                    </td>
+                </tr>
+                </tbody>
+            </table>
+        </div>
+    </div>
 </section>
 </html>

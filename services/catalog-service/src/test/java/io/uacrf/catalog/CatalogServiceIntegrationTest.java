@@ -146,5 +146,16 @@ class CatalogServiceIntegrationTest {
         assertEquals("HEALTHCARE", boundSector.sectorCode());
         assertEquals(2, boundSector.maxAutonomyLevel());
         assertTrue(boundSector.requiresDualApproval());
+
+        // 5. Part A: Cloud discovery service promotion preserves explicit canonicalId & rejects duplicates cleanly
+        var promoted = catalogService.registerService(OWNER_ID, "svc-promo-1", new CreateServiceRequest(
+                TENANT_ID, ENV_ID, "inventory-api", "commerce", "Promoted from AWS discovery", "P1", OWNER_ID,
+                "urn:uacrf:svc:inventory-api"));
+        assertEquals("urn:uacrf:svc:inventory-api", promoted.canonicalId());
+        CatalogDomainException dupSvc = assertThrows(CatalogDomainException.class, () ->
+                catalogService.registerService(OWNER_ID, "svc-promo-2", new CreateServiceRequest(
+                        TENANT_ID, ENV_ID, "inventory-api-dup", "commerce", "Duplicate canonical ID", "P1", OWNER_ID,
+                        "urn:uacrf:svc:inventory-api")));
+        assertEquals("SERVICE_ALREADY_EXISTS", dupSvc.getCode());
     }
 }

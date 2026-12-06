@@ -663,4 +663,140 @@ public class DiscoveryIngestionService {
         long latencyMs = Math.max(1L, (System.nanoTime() - startNs) / 1_000_000L);
         return new ConnectionVerificationResult(connectionId, provider, nextStatus, allPassed, latencyMs, checks, summary, now);
     }
+
+    public List<DiscoveredServiceCandidateDto> listServiceCandidates(
+            UUID tenantId, UUID environmentId, boolean excludeRegistered) {
+        java.util.Set<String> registeredIds = new java.util.HashSet<>();
+        if (excludeRegistered && forwardDownstream) {
+            try {
+                List<?> rows = catalogClient.get()
+                        .uri("/v1/services?tenantId=" + tenantId + "&environmentId=" + environmentId)
+                        .retrieve()
+                        .body(List.class);
+                if (rows != null) {
+                    for (Object obj : rows) {
+                        if (obj instanceof Map<?, ?> row && row.get("canonicalId") != null) {
+                            String cid = row.get("canonicalId").toString().trim().toLowerCase(Locale.ROOT);
+                            registeredIds.add(cid);
+                            if (cid.startsWith("service:")) {
+                                registeredIds.add("urn:uacrf:svc:" + cid.substring("service:".length()));
+                            }
+                        }
+                    }
+                }
+            } catch (Exception ignored) {
+                // Fail-open on candidate discovery query when catalog is temporarily unreachable
+            }
+        }
+
+        class Acc {
+            final String canonicalId;
+            final java.util.Set<String> providers = new java.util.LinkedHashSet<>();
+            final java.util.Set<String> resourceIds = new java.util.LinkedHashSet<>();
+            String bindingStatus = "UNCERTAIN";
+            double confidence = 0.50;
+            boolean ownerConfirmed = false;
+            Instant lastObservedAt = Instant.EPOCH;
+
+            Acc(String canonicalId) {
+                this.canonicalId = canonicalId;
+            }
+        }
+
+        Map<String, Acc> byService = new java.util.LinkedHashMap<>();
+        for (DiscoveredEdgeDto edge : repository.listDiscoveredEdges(tenantId, environmentId)) {
+            if ("SAMPLE_LOCAL".equalsIgnoreCase(edge.telemetrySource())
+                    || !"Service".equalsIgnoreCase(edge.sourceLabel())
+                    || edge.sourceCanonicalId() == null) {
+                continue;
+            }
+            String cid = edge.sourceCanonicalId().trim().toLowerCase(Locale.ROOT);
+            if (!cid.startsWith("urn:uacrf:svc:") || registeredIds.contains(cid)) {
+                continue;
+            }
+            Acc acc = byService.computeIfAbsent(cid, Acc::new);
+            String prov = inferProviderFromEdge(edge);
+            if (prov != null) {
+                acc.providers.add(prov);
+            }
+            if (edge.targetCanonicalId() != null && !"FailureDomain".equalsIgnoreCase(edge.targetLabel())) {
+                acc.resourceIds.add(edge.targetCanonicalId());
+            }
+            if ("CONFIRMED".equalsIgnoreCase(edge.edgeState())) {
+                acc.bindingStatus = "CONFIRMED";
+                acc.confidence = Math.max(acc.confidence, 0.90);
+            }
+            if (edge.ownerConfirmed()) {
+                acc.ownerConfirmed = true;
+                acc.confidence = Math.max(acc.confidence, 1.0);
+            }
+            if (edge.lastObservedAt() != null && edge.lastObservedAt().isAfter(acc.lastObservedAt)) {
+                acc.lastObservedAt = edge.lastObservedAt();
+            }
+        }
+
+        for (ObservationDto obs : repository.listObservations(tenantId, environmentId)) {
+            if ("SAMPLE_LOCAL".equalsIgnoreCase(obs.telemetrySource()) || obs.subjectCanonicalId() == null) {
+                continue;
+            }
+            String cid = obs.subjectCanonicalId().trim().toLowerCase(Locale.ROOT);
+            if (!cid.startsWith("urn:uacrf:svc:") || registeredIds.contains(cid)) {
+                continue;
+            }
+            Acc acc = byService.computeIfAbsent(cid, Acc::new);
+            if (obs.provider() != null && !obs.provider().isBlank()) {
+                acc.providers.add(obs.provider().trim().toUpperCase(Locale.ROOT));
+            }
+            if (obs.rawReference() != null && !obs.rawReference().isBlank() && !obs.rawReference().startsWith("sample://")) {
+                acc.resourceIds.add(obs.rawReference().trim());
+            }
+            Instant seen = obs.occurredAt() != null ? obs.occurredAt() : obs.ingestedAt();
+            if (seen != null && seen.isAfter(acc.lastObservedAt)) {
+                acc.lastObservedAt = seen;
+            }
+        }
+
+        return byService.values().stream()
+                .map(acc -> {
+                    String slugName = acc.canonicalId.startsWith("urn:uacrf:svc:")
+                            ? acc.canonicalId.substring("urn:uacrf:svc:".length())
+                            : acc.canonicalId;
+                    List<String> provs = acc.providers.isEmpty() ? List.of("CLOUD") : List.copyOf(acc.providers);
+                    List<String> resources = List.copyOf(acc.resourceIds);
+                    return new DiscoveredServiceCandidateDto(
+                            acc.canonicalId,
+                            slugName,
+                            provs,
+                            resources,
+                            resources.size(),
+                            acc.bindingStatus,
+                            acc.confidence,
+                            acc.ownerConfirmed,
+                            acc.lastObservedAt.equals(Instant.EPOCH) ? null : acc.lastObservedAt
+                    );
+                })
+                .sorted(java.util.Comparator.comparingDouble(DiscoveredServiceCandidateDto::confidence).reversed()
+                        .thenComparing(java.util.Comparator.comparingInt(DiscoveredServiceCandidateDto::resourceCount).reversed())
+                        .thenComparing(DiscoveredServiceCandidateDto::suggestedName))
+                .toList();
+    }
+
+    private static String inferProviderFromEdge(DiscoveredEdgeDto edge) {
+        if (edge.observationSource() != null) {
+            String src = edge.observationSource().toUpperCase(Locale.ROOT);
+            if (src.contains("AWS")) return "AWS";
+            if (src.contains("GCP")) return "GCP";
+            if (src.contains("AZURE")) return "AZURE";
+            if (src.contains("OCI")) return "OCI";
+            if (src.contains("OTEL")) return "OTEL";
+        }
+        if (edge.targetCanonicalId() != null) {
+            String tgt = edge.targetCanonicalId().toLowerCase(Locale.ROOT);
+            if (tgt.startsWith("urn:uacrf:cloud:aws:")) return "AWS";
+            if (tgt.startsWith("urn:uacrf:cloud:gcp:")) return "GCP";
+            if (tgt.startsWith("urn:uacrf:cloud:azure:")) return "AZURE";
+            if (tgt.startsWith("urn:uacrf:cloud:oci:")) return "OCI";
+        }
+        return null;
+    }
 }

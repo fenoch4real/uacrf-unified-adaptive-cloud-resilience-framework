@@ -55,7 +55,25 @@ public class CatalogRepository {
 
     public ServiceView insertService(CreateServiceRequest req, UUID actorId, String serviceKind) {
         UUID serviceId = UUID.randomUUID();
-        String canonicalId = "service:" + req.name().toLowerCase().replaceAll("[^a-z0-9-]+", "-");
+        String canonicalId = (req.canonicalId() != null && !req.canonicalId().isBlank())
+                ? req.canonicalId().trim().toLowerCase(java.util.Locale.ROOT)
+                : "service:" + req.name().toLowerCase(java.util.Locale.ROOT).replaceAll("[^a-z0-9-]+", "-");
+        Integer dupCount = jdbc.sql("""
+                SELECT COUNT(*) FROM catalog.service
+                WHERE tenant_id = :tenantId AND environment_id = :envId
+                  AND (LOWER(canonical_id) = :canonicalId OR (domain = :domain AND LOWER(name) = :lowerName))
+                """)
+                .param("tenantId", req.tenantId())
+                .param("envId", req.environmentId())
+                .param("canonicalId", canonicalId)
+                .param("domain", req.domain())
+                .param("lowerName", req.name().trim().toLowerCase(java.util.Locale.ROOT))
+                .query(Integer.class)
+                .single();
+        if (dupCount != null && dupCount > 0) {
+            throw new CatalogDomainException(HttpStatus.CONFLICT, "SERVICE_ALREADY_EXISTS",
+                    "Service [" + req.name() + "] (" + canonicalId + ") is already registered in this environment.");
+        }
         jdbc.sql("""
                 INSERT INTO catalog.service
                   (service_id, tenant_id, environment_id, canonical_id, name, domain, description,

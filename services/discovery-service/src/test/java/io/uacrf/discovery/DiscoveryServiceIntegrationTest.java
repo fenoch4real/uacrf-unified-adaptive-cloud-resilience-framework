@@ -267,6 +267,29 @@ class DiscoveryServiceIntegrationTest {
         var verifyOk = service.verifyConnection(customerTenant, customerEnv, awsProd.connectionId());
         assertTrue(verifyOk.verified());
         assertEquals("VERIFIED_READ_ONLY", verifyOk.status());
+
+        // Part A: Live/normalized discovery surfaces unregistered service candidates while excluding SAMPLE_LOCAL
+        service.loadSampleLocalScenario(new SampleScenarioRequest(customerTenant, customerEnv, "checkout-v43"));
+        service.normalizeInventory(new io.uacrf.discovery.api.DiscoveryDtos.InventoryNormalizeRequest(
+                customerTenant, customerEnv, "AWS", "LIVE_ADAPTER", true,
+                java.util.List.of(new io.uacrf.discovery.api.DiscoveryDtos.RawCloudAssetRecord(
+                        "arn:aws:eks:us-east-1:111122223333:cluster/inventory-api",
+                        "aws::eks::cluster",
+                        "inventory-api",
+                        null,
+                        "us-east-1",
+                        "us-east-1a",
+                        "fd-aws-us-east-1",
+                        null, null, null, null, Map.of("service", "inventory-api")
+                ))
+        ));
+        var candidates = service.listServiceCandidates(customerTenant, customerEnv, false);
+        assertEquals(1, candidates.size());
+        assertEquals("urn:uacrf:svc:inventory-api", candidates.getFirst().canonicalId());
+        assertEquals("inventory-api", candidates.getFirst().suggestedName());
+        assertTrue(candidates.getFirst().providers().contains("AWS"));
+        assertEquals("CONFIRMED", candidates.getFirst().bindingStatus());
+        assertTrue(candidates.getFirst().confidence() >= 0.90);
     }
 
     @Test

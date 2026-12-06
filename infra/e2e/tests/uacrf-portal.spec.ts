@@ -238,4 +238,8 @@ test('commercial product enhancements (IaC packs, fleet matrix, invites, ChatOps
   await expect(page.locator('#whChannel')).toBeVisible();
   await expect(page.locator('#freezeProvider')).toBeVisible();
   await expect(page.locator('text=Shift-Left CI/CD & GitOps SPOF Gate')).toBeVisible();
+
+  await page.goto('/services', { waitUntil: 'domcontentloaded' });
+  await expect(page.locator('#promotion-inbox')).toBeVisible();
+  await expect(page.locator('text=Discovered in Cloud — Promotion Inbox')).toBeVisible();
 });

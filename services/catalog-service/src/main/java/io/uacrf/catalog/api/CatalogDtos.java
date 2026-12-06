@@ -23,8 +23,14 @@ public final class CatalogDtos {
             @NotBlank String domain,
             String description,
             @NotBlank String criticality,
-            @NotNull UUID ownerId
+            @NotNull UUID ownerId,
+            String canonicalId
     ) {
+        public CreateServiceRequest(
+                UUID tenantId, UUID environmentId, String name, String domain,
+                String description, String criticality, UUID ownerId) {
+            this(tenantId, environmentId, name, domain, description, criticality, ownerId, null);
+        }
     }
 
     public record ServiceView(
