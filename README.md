@@ -1,6 +1,8 @@
 # UACRF — Unified Adaptive Cloud Resilience Framework
 
 > **In One Sentence:** UACRF is an enterprise multi-cloud resilience and governance control plane that turns distributed infrastructure telemetry into **cryptographically verified truth, deterministic risk decisions, dual-approved failover, and audit-ready regulatory evidence** across **AWS, GCP, Azure, OCI, Kubernetes, and AI workloads**.
+>
+> **Open Source (`AGPL-3.0`) & Dual-Licensed:** The core UACRF platform, `OPA` guardrails, Chaos Sandbox, and Helm charts are inspectable open-source software under **GNU AGPL v3.0** for security transparency and community self-hosting. **Commercial licenses** (for Managed SaaS, dedicated enterprise deployments, SLAs, and use free of AGPL share-alike obligations) are available separately.
 
 > [!TIP]
 > **Start Exploring:** Read our plain-English [Training Curriculum](docs/training/README.md), review system design & API boundaries in the [Platform Reference](docs/Platform-reference.md), or inspect the [Javadoc & Coding Reference](docs/javadoc/README.md).
@@ -125,7 +127,8 @@ python3.12 -m venv .venv
 
 ---
 
-## License
+## License & Dual-Licensing Model
 
 Copyright (C) 2026 Oluwafemi O. Fabiyi.  
-Licensed under the **GNU Affero General Public License v3.0 (AGPL-3.0)** — see [LICENSE](LICENSE) for full terms.
+* **Open-Source Community License:** Licensed under the **GNU Affero General Public License v3.0 (`AGPL-3.0`)** — see [LICENSE](LICENSE) for full terms. Anyone may inspect, audit, modify, and self-host UACRF under `AGPL-3.0`.
+* **Commercial & Managed SaaS License:** Organizations seeking hosted multi-tenant/dedicated SaaS, custom VPC or regulated air-gapped deployments without `AGPL-3.0` share-alike/source-disclosure obligations, or commercial support and SLAs can operate under a separate **UACRF Commercial License**.
