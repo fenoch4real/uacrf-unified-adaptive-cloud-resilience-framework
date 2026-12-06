@@ -103,7 +103,19 @@ flowchart TB
 
 ---
 
-## 5. Core Non-Overridable Invariants
+## 5. How UACRF Realizes Multi-Layer, Adaptive, Closed-Loop Governance
+
+Every claim in UACRF's name—"multi-layer", "adaptive", and "closed-loop"—maps directly to concrete code paths, isolation boundaries, and intentional Human-in-the-Loop / shadow safety gates across `S01`–`S14`:
+
+| Property | Concrete Architectural Implementation | Key Services & Guardrails | Default Boundary / Opt-In Gate |
+|---|---|---|---|
+| **Multi-Layer** | Evaluates vertical dependencies simultaneously across Infrastructure, Platform, Application, Data, Security, Governance, and AI layers plus Business Journeys (`/journeys`) and 9 shared-fate correlation domains (`REGION`, `ZONE`, `CLUSTER`, `IDP`, `KMS_KEY`, `DNS`, `DATA_STORE`, `RELEASE`, `VENDOR`). | `S03` Discovery + `PiiPhiScrubber`, `S06` Neo4j (`58` labels / `55` rels), `S05` `CoreRuleEvaluator`, `S07` `PathIndependenceCertifier`, `S09` Critic Gate, `S14` OSCAL `1.1.2` | Native Cloud AI Agent rules & observability SLI importers remain tracked on the [Bucket 6 Expansion Roadmap](../traceability/REQUIREMENTS_TRACEABILITY_MATRIX.md#7-consolidated-pending-work-register-plain-english-checklist); generic workload promotion (`/services#promotion-inbox`) works today. |
+| **Closed-Loop** | Connects read-only discovery → `PiiPhiScrubber` → WORM qualification (`S04`, no synthetic fallback) → Neo4j single-writer projection + drift audit (`S06`) → 9-axis & deterministic assessment (`S07`/`S05`) → fail-closed `OPA` & two-person approval (`S10`) → recovery verification (`S11`) → `Learn -> Adapt` (`S08`) & immutable `OSCAL` proof (`S14`). | `QualificationEngine` (`422 SYNTHETIC_FALLBACK_FORBIDDEN`), `GraphDriftReconciler`, `DecisionEnvelope` (`P1`), `CrossLayerValidator` (`P6`), Temporal `1.25` | Defaults to Human-in-the-Loop **`DRY_RUN_SIMULATED`** (`PROPOSED_AWAITING_HUMAN` -> `POST /v1/recovery/executions/{id}/confirm-manual` verified live against `S05`) unless separate `NFR-SEC-003` cloud write roles are enabled. |
+| **Adaptive** | Clamps maximum automation by Critical Sector (`Levels 0–4`), invalidates stale approvals mid-incident if topology widens (`409 WIDENING`), converts lessons into two-person approved threshold/runbook/drill updates, and keeps optional ML models bounded via drift auto-demotion. | `S02` `SectorProfileService`, `S10` `MaterialGraphDeltaClassifier`, `S08` `AdaptationLifecycleService`, `MlPromotionService`, `ml-trainer` | `S08`/`S13` `QuantitativeShadowEngine` and optional `Keras 3 + Ray` models remain **`SHADOW_NON_AUTHORITATIVE`** (`ADR-002`) until live telemetry exports are wired; rules require dual human review. |
+
+---
+
+## 6. Core Non-Overridable Invariants
 
 1. **No Dual-Write:** Services commit business state and outbox records atomically in PostgreSQL; `S06` projects into Neo4j idempotently and verifies drift continuously.
 
@@ -117,7 +129,7 @@ flowchart TB
 
 ---
 
-## 6. Architecture Decisions, Diagrams & Compliance Traceability
+## 7. Architecture Decisions, Diagrams & Compliance Traceability
 
 - **Implemented Solution Class Diagrams (`CD-01`–`CD-08`):** [CLASS_DIAGRAMS.md](../diagrams/CLASS_DIAGRAMS.md)
 - **Sequence & Activity Diagrams:** [SEQUENCE_DIAGRAMS.md](../diagrams/SEQUENCE_DIAGRAMS.md) · [ACTIVITY_DIAGRAMS.md](../diagrams/ACTIVITY_DIAGRAMS.md)

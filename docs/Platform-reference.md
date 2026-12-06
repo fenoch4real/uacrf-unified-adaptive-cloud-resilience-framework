@@ -71,6 +71,8 @@ Everything in `UACRF_Technical_Approach_v1.0_rev23` (`7` Commercial Package SKUs
 ### Complete requirements rollup (103 FRs + 28 NFRs = 131 total requirements)
 
 > **Honest Snapshot:** All **`17`** Maven child modules + parent POM (`18` reactor artifacts covering `S01`–`S14`, `EDGE01`, `UX01`, and `3` shared libs), the optional Python **`ml-trainer`** sidecar (`Keras 3.15.1` + `Ray 2.60.1`), and the Light-theme Next.js **`uacrf-website`** are implemented in code. What remains is tracked transparently below and in [Section 7 of the Traceability Matrix](traceability/REQUIREMENTS_TRACEABILITY_MATRIX.md#7-consolidated-pending-work-register-plain-english-checklist).
+>
+> **Closed-Loop Readiness vs. Intentional Boundaries:** UACRF executes the full **multi-layer, adaptive, closed-loop** lifecycle today—from read-only multi-cloud discovery (`S03`), WORM evidence sealing (`S04`), single-writer Neo4j drift checks (`S06`), and `P5` 9-axis / `S05` deterministic rules, through fail-closed `OPA` & two-person approval (`S10`), Human-in-the-Loop recovery verification (`S11` `PROPOSED_AWAITING_HUMAN` → `confirm-manual` verified against live read-only `S05` telemetry), dual-reviewed `Learn -> Adapt` updates (`S08`), and 13-framework OSCAL `1.1.2` proof (`S14`). Autonomous live cluster write execution (`NFR-SEC-003`) and ML forecasting (`SHADOW_NON_AUTHORITATIVE`) remain intentionally gated off by default until operators opt in with target IAM roles and live datasets.
 
 #### Pending Work at a Glance (Outside Core Code)
 

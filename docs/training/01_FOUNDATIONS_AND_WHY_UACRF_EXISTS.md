@@ -49,6 +49,13 @@ Think of UACRF as having four non-negotiable engineering rules. Each pillar belo
 - **Novice Picture:** Nuclear launch keys and bank vaults require **two different officers** turning separate keys—and a single-use paper boarding pass is torn in half at the gate so nobody can reuse it an hour later.
 - **Engineered Reality:** No single person approves their own production recovery (`SELF_APPROVAL_FORBIDDEN`). Once approved, `S10` issues an **RS256-signed single-use authorization envelope** (`BoundedRecoveryAuthorization`) containing a cryptographic `nonce`, target cap, traffic cap, and short expiration. Once `S11` writes that `nonce` into PostgreSQL `recovery.consumed_nonce`, that token is dead forever—impossible to replay.
 
+### Putting the Four Pillars Together: One Adaptive Closed Loop
+
+Instead of acting like four disconnected tools, these pillars close into one continuous loop:
+1. **Observe & Qualify (`S03` → `S04` → `S06`):** Read-only collectors feed WORM-verified truth and drift-checked multi-layer dependency graphs (`UNKNOWN` if blind).
+2. **Assess & Decide (`S07` → `S05` → `S10`):** Shared-fate checks (`P5`), deterministic rules, Critic-checked AI triage (`P7`), and fail-closed `OPA` + two-person approvals gate every candidate change within the tenant's sector autonomy cap (`S02`).
+3. **Verify & Learn (`S11` → `S08` → `S14`):** By default, engineers execute Human-in-the-Loop `PROPOSED_AWAITING_HUMAN` plans and click **Confirm & Verify** on `/recover` against live read-only `S05` health checks (or opt into Temporal 8-layer auto-rollback with separate `NFR-SEC-003` write credentials), while dual-reviewed `Learn -> Adapt` proposals update thresholds/runbooks safely and `S14` seals OSCAL audit proof.
+
 ---
 
 ## 3. Maturity Progression & Product SKUs

@@ -38,6 +38,8 @@ Rather than bolting scripts onto disconnected monitoring alerts, UACRF connects 
 
 ![UACRF Closed-Loop Operating Model & Critical Sector Map](docs/assets/uacrf-operating-landscape.svg)
 
+> **Architectural Proof & Honest Boundaries:** See [System Overview §5](docs/architecture/SYSTEM_OVERVIEW.md#5-how-uacrf-realizes-multi-layer-adaptive-closed-loop-governance) for the module-by-module proof matrix (*Multi-Layer*, *Closed-Loop*, *Adaptive*) and the [Platform Reference](docs/Platform-reference.md) for what runs live today versus opt-in HITL and `SHADOW` ML gates.
+
 ---
 
 ## Adoption Stages & Platform Architecture
