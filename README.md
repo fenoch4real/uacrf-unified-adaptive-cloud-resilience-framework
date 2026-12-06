@@ -11,12 +11,13 @@
 
 Modern digital enterprises already invest heavily in monitoring dashboards, ticketing queues, and infrastructure automation—yet major cloud outages, failed failovers, AI incidents, and multi-week compliance audits continue to expose revenue and trust. Traditional observability tools answer *"what is each server doing right now?"*, not *"can our critical customer checkout survive a hidden dependency failure safely, and can we prove it to auditors?"*
 
-UACRF sits **above** existing cloud providers and monitoring stacks as an **out-of-band, fail-closed resilience authority** built around one non-negotiable invariant: **Advice Is Never Authority.**
+UACRF sits **above** existing cloud providers and monitoring stacks as an **out-of-band, fail-closed resilience authority**—built for both **self-serve platform teams** onboarding in minutes and **enterprise governance programs** operating across regulated multi-cloud estates—around one non-negotiable invariant: **Advice Is Never Authority.**
 
-* **Eliminate False-Green Blind Spots:** When telemetry collectors stall or networks partition, passive dashboards frequently display stale green numbers or rely on synthetic heartbeats. UACRF refuses to guess: stale, missing, or synthetic data immediately forces service status to amber **`UNKNOWN`** (`GOV-TEL-001`) rather than misrepresenting operational safety.
-* **Uncover Hidden Cross-Cloud Single Points of Failure Before Outages Strike:** Deploying primary and backup clusters across separate regions still fails if both silently share one Identity Provider (`IdP`), KMS encryption key, DNS zone, or upstream vendor. UACRF continuously maps multi-hop service and AI dependencies inside Neo4j and tests primary-to-failover separation across **nine failure correlation domains**.
-* **Enable Bounded Recovery Without Risking Rogue Automation:** Security and Risk teams rarely allow unattended bots to mutate production because scripts can misread incidents or expand blast radius mid-outage. UACRF separates read-only discovery roles (`S03`) completely from execution roles (`S11`), requires **two-person approval** (`403 SELF_APPROVAL_FORBIDDEN`), cancels stale approvals if live topology widens (`409 WIDENING`), clamps blast ceilings per industry sector via Open Policy Agent (`OPA`), and pairs every action with single-use cryptographic tokens and an **8-layer validation & rollback loop** inside durable Temporal workflows.
-* **Govern Enterprise AI & Cut Audit Prep From Weeks to Minutes:** Every protected customer AI agent and upstream LLM dependency is tracked alongside infrastructure blast radius, while internal advisory agents are guarded by prompt firewalls and a **non-majority Critic Arbiter** so blocking safety warnings are never outvoted. Every assessment and operational hold seals automatically under RFC 8785 SHA-256 + RS256 signatures and Object Lock WORM storage—exporting machine-readable **OSCAL `1.1.2`** proof across **13 regulatory standards** and watermarked **External Assurance Rooms**.
+* **Turn Unverified Green Dashboards Into Fail-Closed Operational Truth:** When telemetry collectors lag or networks partition, passive monitoring dashboards often display stale green metrics or rely on synthetic heartbeats. UACRF refuses to guess: stale, missing, or synthetic data immediately forces service status to amber **`UNKNOWN`** (`GOV-TEL-001`) so neither operators nor automation act on blind optimism.
+* **Separate AI Recommendations From Production Change Authority:** Generative AI speeds up incident triage, yet security and risk leaders cannot hand unchecked mutation rights to probabilistic models or unvetted scripts. Under **`Advice Is Never Authority` (`ADR-002`)**, advisory agents operate strictly read-only behind prompt-injection firewalls and a **non-majority Critic Arbiter** so blocking safety warnings are never outvoted—leaving deterministic Core Rules, Open Policy Agent (`OPA`), and human sign-off in control.
+* **Prove End-to-End Customer Recovery Beyond Infrastructure "200 OK":** A restarted container or cloud API `"200 OK"` does not prove that checkout, claims processing, or clinical intake actually work. UACRF enforces **two-person approval** (`403 SELF_APPROVAL_FORBIDDEN`), cancels stale approvals whenever blast radius widens mid-flight (`409 WIDENING`), defaults safely to Human-in-the-Loop verification (`PROPOSED_AWAITING_HUMAN` -> **Confirm & Verify**), and pairs opt-in Temporal automation with an **8-layer validation and automatic rollback loop**.
+* **Uncover Cross-Cloud & AI Single Points of Failure Before Outages Strike:** Deploying active-active clusters across separate regions still fails when both silently share one Identity Provider (`IdP`), KMS encryption key, DNS zone, CI pipeline, or upstream LLM endpoint. UACRF continuously maps multi-hop service and AI dependencies inside Neo4j, evaluates failover separation across **nine failure correlation domains**, and enforces Shift-Left CI/CD checks before changes reach production.
+* **Turn Multi-Week Compliance Audits Into Continuous Cryptographic Proof:** Engineering teams lose hundreds of hours gathering static screenshots every quarter while auditors still question post-outage timelines. UACRF seals every readiness check and operational hold automatically under RFC 8785 SHA-256 + RS256 signatures in immutable WORM storage—exporting machine-readable **OSCAL `1.1.2`** packages across **13 regulatory standards** alongside watermarked **External Assurance Rooms**.
 
 ---
 
@@ -120,16 +121,6 @@ cd services/ml-trainer
 python3.12 -m venv .venv
 .venv/bin/pip install -r requirements.txt && .venv/bin/pip install --no-build-isolation --no-deps -e .
 .venv/bin/pytest -v tests
-```
-
-### 6. Run Public Website & Training Guide (`uacrf-website/`, Separate Private Repo)
-The commercial website and `/guide` portal live in an independent private repository (`fenoch4real/uacrf-unified-adaptive-cloud-resilience-framework-website`, excluded via `.gitignore`):
-```bash
-git clone https://github.com/fenoch4real/uacrf-unified-adaptive-cloud-resilience-framework-website.git uacrf-website
-cd uacrf-website
-npm install
-npm run dev
-# Visit http://127.0.0.1:3000 and http://127.0.0.1:3000/guide
 ```
 
 ---

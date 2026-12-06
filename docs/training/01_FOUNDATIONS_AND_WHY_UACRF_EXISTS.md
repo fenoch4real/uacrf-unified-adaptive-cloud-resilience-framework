@@ -14,7 +14,7 @@ Imagine you run an online pharmacy or payment platform spread across **AWS**, **
 
 At 2:14 AM, orders suddenly fail. Look at what happens in typical tools:
 
-1. **Blind Monitoring Lies:** A dashboard shows green checkmarks because the metric collector died 10 minutes ago and the chart shows stale cached numbers.
+1. **Stale Dashboards Create False Confidence:** A dashboard shows green checkmarks because the metric collector died 10 minutes ago and the chart shows stale cached numbers.
 2. **Hidden Single Points of Failure:** You think you are multi-region, *until* both regions fail because they share the same DNS provider or encryption key (`KMS_KEY`).
 3. **Runaway Bots or Runaway Humans:** Either an AI bot restarts the wrong database during panic, or an overworked engineer approves their own emergency change with zero second pair of eyes.
 4. **Post-Outage Finger Pointing:** Two weeks later, regulators ask *"Who approved this failover and what did the topology look like at 2:15 AM?"*—and nobody can prove the logs weren't edited afterward.
