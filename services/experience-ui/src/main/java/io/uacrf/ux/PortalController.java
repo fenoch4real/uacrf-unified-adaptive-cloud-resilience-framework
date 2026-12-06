@@ -1383,10 +1383,13 @@ public class PortalController {
         var journeys = edge.getList("/v1/customer-journeys?tenantId=" + tenantId + "&environmentId=" + envId, Map.class);
 
         Map<String, Map<?, ?>> evalByService = new java.util.LinkedHashMap<>();
+        Map<String, Map<?, ?>> evalBySlug = new java.util.LinkedHashMap<>();
         for (Map<?, ?> ev : evals) {
             String cid = String.valueOf(ev.get("serviceCanonicalId"));
             evalByService.putIfAbsent(cid, ev);
+            evalBySlug.putIfAbsent(serviceSlugKey(cid), ev);
         }
+        Map<String, List<String>> journeyNamesByServiceId = loadJourneyNamesByServiceId(tenantId, envId, journeys);
 
         List<Map<String, Object>> fleetRows = new java.util.ArrayList<>();
         int normalCount = 0;
@@ -1394,11 +1397,19 @@ public class PortalController {
         int unknownCount = 0;
         for (Map<?, ?> svc : services) {
             String cid = String.valueOf(svc.get("canonicalId"));
-            Map<?, ?> ev = evalByService.get(cid);
+            String svcId = String.valueOf(svc.get("serviceId"));
+            Map<?, ?> ev = resolveEvaluation(cid, evalByService, evalBySlug);
             String state = ev != null && ev.get("riskState") != null ? String.valueOf(ev.get("riskState")) : "UNKNOWN";
             if ("NORMAL".equals(state)) normalCount++;
             else if ("UNKNOWN".equals(state)) unknownCount++;
             else degradedCount++;
+
+            List<String> linkedJourneys = journeyNamesByServiceId.get(svcId);
+            String resolvedJourney = (linkedJourneys != null && !linkedJourneys.isEmpty())
+                    ? String.join(", ", linkedJourneys)
+                    : (ev != null && ev.get("journeyName") != null && !String.valueOf(ev.get("journeyName")).isBlank()
+                            ? String.valueOf(ev.get("journeyName"))
+                            : "Unmapped");
 
             Map<String, Object> row = new java.util.LinkedHashMap<>();
             row.put("canonicalId", cid);
@@ -1407,14 +1418,17 @@ public class PortalController {
             row.put("criticality", svc.get("criticality") != null ? String.valueOf(svc.get("criticality")) : "P1");
             row.put("riskState", state);
             row.put("observedSliValue", ev != null && ev.get("observedSliValue") != null ? ev.get("observedSliValue") : "--");
-            row.put("journeyName", ev != null && ev.get("journeyName") != null ? String.valueOf(ev.get("journeyName")) : "Unmapped");
+            row.put("journeyName", resolvedJourney);
             row.put("ownerName", ev != null && ev.get("ownerName") != null ? String.valueOf(ev.get("ownerName")) : "Unassigned");
             fleetRows.add(row);
         }
 
         Map<?, ?> activeEval = Map.of();
-        if (selectedServiceCanonicalId != null && !selectedServiceCanonicalId.isBlank() && evalByService.containsKey(selectedServiceCanonicalId)) {
-            activeEval = evalByService.get(selectedServiceCanonicalId);
+        if (selectedServiceCanonicalId != null && !selectedServiceCanonicalId.isBlank()) {
+            Map<?, ?> matched = resolveEvaluation(selectedServiceCanonicalId, evalByService, evalBySlug);
+            if (matched != null) {
+                activeEval = matched;
+            }
         } else if (!evals.isEmpty()) {
             activeEval = evals.getFirst();
         }
@@ -1505,8 +1519,10 @@ public class PortalController {
             }
             Map<?, ?> selected = svcs.getFirst();
             if (serviceCanonicalId != null && !serviceCanonicalId.isBlank()) {
+                String targetSlug = serviceSlugKey(serviceCanonicalId);
                 for (Map<?, ?> candidate : svcs) {
-                    if (serviceCanonicalId.equals(String.valueOf(candidate.get("canonicalId")))) {
+                    String candCid = String.valueOf(candidate.get("canonicalId"));
+                    if (serviceCanonicalId.equals(candCid) || targetSlug.equals(serviceSlugKey(candCid))) {
                         selected = candidate;
                         break;
                     }
@@ -1514,20 +1530,92 @@ public class PortalController {
             }
             String canonical = String.valueOf(selected.get("canonicalId"));
             String svcName = String.valueOf(selected.get("name"));
-            String domain = selected.get("domainName") != null ? String.valueOf(selected.get("domainName")) : "Core Operations";
+            String svcId = String.valueOf(selected.get("serviceId"));
+            var journeys = edge.getList("/v1/customer-journeys?tenantId=" + tenantId + "&environmentId=" + envId, Map.class);
+            Map<String, List<String>> journeyNamesByServiceId = loadJourneyNamesByServiceId(tenantId, envId, journeys);
+            List<String> linkedJourneys = journeyNamesByServiceId.get(svcId);
+            String journeyLabel = (linkedJourneys != null && !linkedJourneys.isEmpty())
+                    ? String.join(", ", linkedJourneys)
+                    : (selected.get("domain") != null ? String.valueOf(selected.get("domain")) : "Unmapped");
             String owner = selected.get("ownerName") != null ? String.valueOf(selected.get("ownerName")) : "Platform Owner";
             var res = edge.postJson("/v1/control/evaluate", actorId, null, Map.of(
                     "tenantId", tenantId, "environmentId", envId,
                     "serviceCanonicalId", canonical,
-                    "serviceName", svcName, "journeyName", domain,
+                    "serviceName", svcName, "journeyName", journeyLabel,
                     "ownerName", owner,
                     "orderSuccessRatePct", orderSuccessRatePct
             ));
             ra.addFlashAttribute("flashSuccess", "Rule evaluation completed -> RiskState: " + res.get("riskState"));
+            return "redirect:/control?service=" + org.springframework.web.util.UriUtils.encodeQueryParam(canonical, java.nio.charset.StandardCharsets.UTF_8);
         } catch (RestClientResponseException ex) {
             ra.addFlashAttribute("flashError", ex.getResponseBodyAsString());
         }
         return "redirect:/control";
+    }
+
+    private static String serviceSlugKey(String canonicalId) {
+        if (canonicalId == null) {
+            return "";
+        }
+        String norm = canonicalId.trim().toLowerCase(java.util.Locale.ROOT);
+        if (norm.startsWith("urn:uacrf:service:")) {
+            return norm.substring("urn:uacrf:service:".length());
+        }
+        if (norm.startsWith("urn:uacrf:svc:")) {
+            return norm.substring("urn:uacrf:svc:".length());
+        }
+        if (norm.startsWith("service:")) {
+            return norm.substring("service:".length());
+        }
+        return norm;
+    }
+
+    private static Map<?, ?> resolveEvaluation(
+            String canonicalId,
+            Map<String, Map<?, ?>> evalByService,
+            Map<String, Map<?, ?>> evalBySlug) {
+        if (canonicalId == null) {
+            return null;
+        }
+        Map<?, ?> exact = evalByService.get(canonicalId);
+        if (exact != null) {
+            return exact;
+        }
+        return evalBySlug.get(serviceSlugKey(canonicalId));
+    }
+
+    private Map<String, List<String>> loadJourneyNamesByServiceId(UUID tenantId, UUID envId, List<?> journeys) {
+        Map<String, List<String>> byService = new java.util.LinkedHashMap<>();
+        if (journeys == null || journeys.isEmpty()) {
+            return byService;
+        }
+        for (Object jObj : journeys) {
+            if (!(jObj instanceof Map<?, ?> jMap) || jMap.get("journeyId") == null) {
+                continue;
+            }
+            String journeyId = String.valueOf(jMap.get("journeyId"));
+            String fallbackName = jMap.get("name") != null ? String.valueOf(jMap.get("name")) : journeyId;
+            var detail = edge.getObjectOrEmpty(
+                    "/v1/customer-journeys/" + journeyId + "?tenantId=" + tenantId + "&environmentId=" + envId);
+            String journeyName = detail.get("journey") instanceof Map<?, ?> jm && jm.get("name") != null
+                    ? String.valueOf(jm.get("name"))
+                    : fallbackName;
+            if (detail.get("capabilities") instanceof List<?> caps) {
+                for (Object capObj : caps) {
+                    if (capObj instanceof Map<?, ?> cap && cap.get("targetId") != null) {
+                        String kind = cap.get("capabilityKind") != null ? String.valueOf(cap.get("capabilityKind")) : "SERVICE";
+                        if ("SERVICE".equalsIgnoreCase(kind) || "AGENT_WORKLOAD".equalsIgnoreCase(kind)) {
+                            String targetId = String.valueOf(cap.get("targetId"));
+                            byService.computeIfAbsent(targetId, k -> new java.util.ArrayList<>());
+                            if (!byService.get(targetId).contains(journeyName)) {
+                                byService.get(targetId).add(journeyName);
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        return byService;
     }
 
     @PostMapping("/control/proposals/{proposalId}/approve")

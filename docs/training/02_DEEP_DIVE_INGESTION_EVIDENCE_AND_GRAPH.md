@@ -132,10 +132,17 @@ Suppose someone logs directly into the Neo4j browser (`:7474`) and deletes an in
 3. `S06` refuses to promote unverified edges; `S05` sees zero fresh `VERIFIED` telemetry -> returns **`RiskState = UNKNOWN`** (`GOV-TEL-001`) instead of letting the synthetic metric trick the dashboard green!
 
 ### Part B — Live UI Walkthrough (`http://127.0.0.1:8081`)
-1. Open **`/journeys`** and click through a seeded or Chaos Workbench journey (such as *Checkout*): inspect its ordered **Steps**, **Business Impact**, and **Participating Services**.
-2. Open **`/dependencies`** and inspect upstream/downstream graph relationships projected by `S06`.
-3. Open **`/evidence`** to see WORM-locked telemetry verification badges (`VERIFIED` vs `PROVISIONAL` vs `REJECTED`).
-4. Open **`/settings/connections`** to view how multi-cloud discovery (`AWS`, `GCP`, `Azure`, `OCI`, `OTel`) separates read-only polling (`S03`) from recovery execution (`S11`).
+1. **Self-Serve Org Provisioning & Cloud Connection (`/setup` & `/settings/connections`):**
+   - In `/setup`, create an isolated tenant/environment or bind your sector template, then open **`/settings/connections`**.
+   - Select your cloud provider (`AWS`, `GCP`, `AZURE`, `OCI`, or `OTEL`) in the **1-Click Read-Only Cloud Onboarding IaC Pack** panel, deploy the Terraform/CloudFormation/Bicep pack, and click **Verify** (`VERIFIED_READ_ONLY`) followed by **Poll Live Cloud**.
+2. **Promote Discovered Cloud Services (`/services#promotion-inbox`):**
+   - Live polling populates Neo4j topology (`/dependencies`) and compute placements (`/compute`) immediately, while unregistered discovered services appear in **`/services` -> `Discovered in Cloud — Promotion Inbox`** (`SAMPLE_LOCAL` fixtures excluded).
+   - Assign **Domain**, **Criticality**, and **Human Owner**, then click **Promote** to bind confirmed aliases (`1.0 CONFIRMED`) and create the governed `catalog.service` record without guessing ownership.
+3. **Map Services to Customer Journey Steps (`/journeys`):**
+   - Open **`/journeys`** -> open a journey (such as *Checkout*) -> review or reorder **Steps**, attach **Participating Services** under **Link Participating Capability** (so services show their real journey rather than **`Unmapped (link)`** in `/control`), and inspect **Business Impact**.
+4. **Verify Graph & Qualified Evidence (`/dependencies` & `/evidence`):**
+   - Open **`/dependencies`** to inspect upstream/downstream graph relationships projected by `S06`.
+   - Open **`/evidence`** to see WORM-locked telemetry verification badges (`VERIFIED` vs `PROVISIONAL` vs `REJECTED`).
 
 ---
 

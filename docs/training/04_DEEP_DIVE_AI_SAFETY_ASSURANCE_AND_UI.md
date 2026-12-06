@@ -89,9 +89,11 @@ docker compose --profile uacrf ps
 1. **Open Both Consoles Side by Side:**
    - **Chaos Workbench (`:8490`):** [http://127.0.0.1:8490/](http://127.0.0.1:8490/) *(verify indicator shows Live UACRF mode targeting `:8080`)*
    - **Operator Portal (`:8081`):** [http://127.0.0.1:8081/](http://127.0.0.1:8081/)
-2. **Load a Multi-Cloud Store:** Click **`GCP Online Boutique`** (`gcp-boutique`) or **`AWS Retail Store`** (`aws-retail`) in Chaos Workbench, then refresh **`/journeys`** and **`/services`** in `UX01` to inspect populated checkout steps, business impact, and backing services.
-3. **Trigger Fault + AI Firewall + ML Drift:**
-   - Click **`Latency / Saturation Fault`** -> Inspect **`/control`** (rule trigger) and **`/control/approvals`** (two-person approval gate).
+2. **Load a Multi-Cloud Store or Connect Real Cloud Telemetry:** Click **`GCP Online Boutique`** (`gcp-boutique`) or **`AWS Retail Store`** (`aws-retail`) in Chaos Workbench, **or** promote discovered cloud assets from **`/services#promotion-inbox`** and link each service to its step in **`/journeys`** (any unlinked service stays honestly labeled **`Unmapped (link)`** and any un-evaluated service stays **`UNKNOWN`** per `GOV-TEL-001`).
+3. **Inspect Fleet Heatmap, Trigger Fault, Firewall & CI/ChatOps Controls:**
+   - Open **`/control`** to view the **Multi-Service Fleet & Journey Portfolio Heatmap**: click **Focus** on any service row (`NORMAL`, `AT RISK`, or `UNKNOWN`) to inspect its evaluation or trigger a Core SLO evaluation (`/control/evaluate`).
+   - Click **`Latency / Saturation Fault`** in Chaos Workbench -> Inspect **`/control`** (rule trigger) and **`/control/approvals`** (two-person approval gate).
+   - Open **`/settings/access`** to issue tokenized teammate or external-auditor invites, and **`/settings/webhooks`** to test PagerDuty/Incident Freeze blocks and the **Shift-Left CI/CD SPOF Gate** ([uacrf-ci-gate.sh](../../infra/scripts/uacrf-ci-gate.sh)).
    - Click **`Prompt Injection Block`** -> Inspect **`/advisory`** (blocked attack + Critic dissent preserved).
    - Slide **`Model Drift Score`** above **`0.15`** -> Inspect **`/models`** (automatic `SHADOW` demotion).
 4. **Close the Governance Loop:** Inspect **`/knowledge`** (`Learn -> Adapt` proposal log) and **`/assurance`** (download/preview compliance crosswalk & OSCAL SSP).

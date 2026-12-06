@@ -399,5 +399,37 @@ class ExperienceUiControllerTest {
                 .andExpect(status().is3xxRedirection())
                 .andExpect(redirectedUrl("/services"))
                 .andExpect(flash().attributeExists("flashSuccess"));
+
+        // Non-hard-wired Control Fleet Heatmap lookup: prefix normalization + real catalog journey capability fallback
+        java.util.UUID retailSvcId = java.util.UUID.fromString("aaaaaaaa-1111-7111-8111-111111111101");
+        java.util.UUID cartsSvcId = java.util.UUID.fromString("aaaaaaaa-1111-7111-8111-111111111102");
+        java.util.UUID ordersSvcId = java.util.UUID.fromString("aaaaaaaa-1111-7111-8111-111111111103");
+        java.util.UUID checkoutJourneyId = java.util.UUID.fromString("bbbbbbbb-1111-7111-8111-111111111101");
+        when(edgeClient.getList(org.mockito.ArgumentMatchers.contains("/v1/services"), any())).thenReturn(List.of(
+                java.util.Map.of("serviceId", retailSvcId.toString(), "canonicalId", "service:retail-ui", "name", "retail-ui", "domain", "AWS", "criticality", "P1"),
+                java.util.Map.of("serviceId", cartsSvcId.toString(), "canonicalId", "service:carts", "name", "carts", "domain", "AWS", "criticality", "P1"),
+                java.util.Map.of("serviceId", ordersSvcId.toString(), "canonicalId", "service:orders", "name", "orders", "domain", "AWS", "criticality", "P1")
+        ));
+        when(edgeClient.getList(org.mockito.ArgumentMatchers.contains("/v1/control/evaluations"), any())).thenReturn(List.of(
+                java.util.Map.of("serviceCanonicalId", "urn:uacrf:service:retail-ui", "serviceName", "AWS Retail Store Sample App",
+                        "journeyName", "Checkout", "riskState", "NORMAL", "observedSliValue", 99.7, "ownerName", "Chaos Workbench")
+        ));
+        when(edgeClient.getList(org.mockito.ArgumentMatchers.contains("/v1/customer-journeys"), any())).thenReturn(
+                List.of(java.util.Map.of("journeyId", checkoutJourneyId.toString(), "name", "Checkout (AWS Retail Store Sample App)"))
+        );
+        when(edgeClient.getObjectOrEmpty(org.mockito.ArgumentMatchers.contains("/v1/customer-journeys/" + checkoutJourneyId)))
+                .thenReturn(java.util.Map.<String, Object>of(
+                        "journey", java.util.Map.<String, Object>of("journeyId", checkoutJourneyId.toString(), "name", "Checkout (AWS Retail Store Sample App)"),
+                        "capabilities", List.<java.util.Map<String, Object>>of(java.util.Map.of("capabilityKind", "SERVICE", "targetId", cartsSvcId.toString()))
+                ));
+
+        mockMvc.perform(get("/control").param("service", "service:carts"))
+                .andExpect(status().isOk())
+                .andExpect(view().name("control"))
+                .andExpect(model().attribute("fleetSummary", org.hamcrest.Matchers.hasEntry("normal", 1)))
+                .andExpect(model().attribute("fleetSummary", org.hamcrest.Matchers.hasEntry("unknown", 2)))
+                .andExpect(content().string(org.hamcrest.Matchers.containsString("Checkout (AWS Retail Store Sample App)")))
+                .andExpect(content().string(org.hamcrest.Matchers.containsString("Unmapped (link)")))
+                .andExpect(content().string(org.hamcrest.Matchers.containsString("No Control Evaluation in This Environment Yet")));
     }
 }
