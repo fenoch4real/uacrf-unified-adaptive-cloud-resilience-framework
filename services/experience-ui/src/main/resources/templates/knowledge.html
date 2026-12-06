@@ -143,7 +143,10 @@
         <div class="d-flex justify-content-between align-items-center mb-3 flex-wrap gap-2">
             <div>
                 <h2 class="h5 fw-bold mb-0">Academic Paper Section 10.5 Quantitative Shadow Model &amp; Ablations</h2>
-                <div class="small text-secondary" th:text="${benchmarks['citation']}"></div>
+                <div class="small text-secondary">
+                    <span th:text="${benchmarks['citation']}"></span>
+                    <span> · Fixed-parameter Section 10.5 paper ablation simulator (<code>SHADOW_NON_AUTHORITATIVE</code> — not live tenant telemetry).</span>
+                </div>
             </div>
             <span class="badge text-bg-dark font-monospace"
                   th:if="${benchmarks['sampleShadowState'] != null}"
