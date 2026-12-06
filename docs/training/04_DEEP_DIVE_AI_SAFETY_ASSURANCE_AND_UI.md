@@ -55,7 +55,7 @@ flowchart LR
 
 ## 3. Metering, Commercial Lifecycle, Webhooks & OSCAL (`S14`)
 
-**Code:** `services/reporting-service` (`:8093`) · **Schema:** `reporting.*` · **UI:** `/assurance`, `/webhooks`, `/admin-suite`
+**Code:** `services/reporting-service` (`:8093`) · **Schema:** `reporting.*` · **UI:** `/assurance`, `/settings/webhooks`, `/settings/billing`, `/settings/admin-suite`
 
 | Feature | Implementation Class & Route | Plain-English Benefit |
 |---|---|---|
