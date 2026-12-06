@@ -92,6 +92,16 @@ public final class RecoveryDtos {
     ) {
     }
 
+    public record ConfirmManualRecoveryRequest(
+            @NotNull UUID tenantId,
+            @NotNull UUID environmentId,
+            @NotBlank String confirmedBy,
+            @NotBlank String outcome,
+            String observedHealthSummary,
+            String verificationNotes
+    ) {
+    }
+
     public record RecoveryExecutionDto(
             UUID executionId,
             UUID tenantId,
@@ -108,7 +118,34 @@ public final class RecoveryDtos {
             boolean compensated,
             String executedBy,
             Instant startedAt,
-            Instant completedAt
+            Instant completedAt,
+            String executionMode,
+            String hitlStatus,
+            String hitlConfirmedBy,
+            Instant hitlConfirmedAt,
+            String hitlVerificationNotes
     ) {
+        public RecoveryExecutionDto(
+                UUID executionId,
+                UUID tenantId,
+                UUID environmentId,
+                UUID authorizationId,
+                String nonce,
+                String serviceCanonicalId,
+                String actionType,
+                String adapterKey,
+                String targetVersion,
+                String workflowState,
+                String adapterOutput,
+                List<ValidationStepResult> validationSteps,
+                boolean compensated,
+                String executedBy,
+                Instant startedAt,
+                Instant completedAt) {
+            this(executionId, tenantId, environmentId, authorizationId, nonce, serviceCanonicalId,
+                    actionType, adapterKey, targetVersion, workflowState, adapterOutput, validationSteps,
+                    compensated, executedBy, startedAt, completedAt,
+                    "DRY_RUN_SIMULATED", "PROPOSED_AWAITING_HUMAN", null, null, null);
+        }
     }
 }

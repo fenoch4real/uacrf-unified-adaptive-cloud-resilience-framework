@@ -1,39 +1,53 @@
 # UACRF — Unified Adaptive Cloud Resilience Framework
 
-> **In One Sentence:** UACRF is a multi-cloud resilience control plane that turns scattered cloud telemetry into **verified maps, deterministic risk rules, two-person recovery approvals, and tamper-proof audit evidence**—spanning `AWS`, `GCP`, `Azure`, `OCI`, `Kubernetes`, and protected `AI` agents.
+> **In One Sentence:** UACRF is an enterprise multi-cloud resilience and governance control plane that turns distributed infrastructure telemetry into **cryptographically verified truth, deterministic risk decisions, dual-approved failover, and audit-ready regulatory evidence** across **AWS, GCP, Azure, OCI, Kubernetes, and AI workloads**.
 
 > [!TIP]
-> **New to UACRF?** Start with our plain-English [Training Curriculum](docs/training/README.md), browse every class and table in the [Javadoc & Coding Reference](docs/javadoc/README.md), or inspect live progress in the [Platform Reference](docs/Platform-reference.md).
+> **Start Exploring:** Read our plain-English [Training Curriculum](docs/training/README.md), review system design & API boundaries in the [Platform Reference](docs/Platform-reference.md), or inspect the [Javadoc & Coding Reference](docs/javadoc/README.md).
 
 ---
 
-## Why UACRF Exists (The Real-World Problem)
+## Executive Overview & Business Value
 
-Modern enterprise systems run across multiple cloud providers, microservices, third-party APIs, and AI agents. When something goes wrong at 2:00 AM, standard tools break down in five predictable ways:
+Modern digital enterprises already invest heavily in monitoring dashboards, ticketing queues, and infrastructure automation—yet major cloud outages, failed failovers, AI incidents, and multi-week compliance audits continue to expose revenue and trust. Traditional observability tools answer *"what is each server doing right now?"*, not *"can our critical customer checkout survive a hidden dependency failure safely, and can we prove it to auditors?"*
 
-1. **Blind Monitoring Lies:** Infrastructure charts track isolated CPU or pod metrics without showing *which customer journeys* are failing—or quietly show "green" when collectors stop reporting.
-2. **Advice Gets Confused with Authority:** Teams and AI copilots often treat an unverified runbook or LLM summary as proof of readiness, triggering blind rollbacks that widen the outage.
-3. **"200 OK" Doesn't Mean Customers Recovered:** A cloud provider can acknowledge a failover while logins, feature freshness, or checkout transactions are still broken.
-4. **Hidden Single Points of Failure:** Primary and backup regions frequently collapse together because they secretly share the same Identity Provider (`IdP`), `KMS` encryption key, `DNS` provider, or third-party vendor.
-5. **Painful Post-Outage Audits:** After an incident, proving to regulators (*SOC 2, ISO 27001/22301/42001, EU DORA, PCI DSS, HIPAA, FedRAMP*) who approved what—and that logs weren't edited—is slow and error-prone.
+UACRF sits **above** existing cloud providers and monitoring stacks as an **out-of-band, fail-closed resilience authority** built around one non-negotiable invariant: **Advice Is Never Authority.**
+
+* **Eliminate False-Green Blind Spots:** When telemetry collectors stall or networks partition, passive dashboards frequently display stale green numbers or rely on synthetic heartbeats. UACRF refuses to guess: stale, missing, or synthetic data immediately forces service status to amber **`UNKNOWN`** (`GOV-TEL-001`) rather than misrepresenting operational safety.
+* **Uncover Hidden Cross-Cloud Single Points of Failure Before Outages Strike:** Deploying primary and backup clusters across separate regions still fails if both silently share one Identity Provider (`IdP`), KMS encryption key, DNS zone, or upstream vendor. UACRF continuously maps multi-hop service and AI dependencies inside Neo4j and tests primary-to-failover separation across **nine failure correlation domains**.
+* **Enable Bounded Recovery Without Risking Rogue Automation:** Security and Risk teams rarely allow unattended bots to mutate production because scripts can misread incidents or expand blast radius mid-outage. UACRF separates read-only discovery roles (`S03`) completely from execution roles (`S11`), requires **two-person approval** (`403 SELF_APPROVAL_FORBIDDEN`), cancels stale approvals if live topology widens (`409 WIDENING`), clamps blast ceilings per industry sector via Open Policy Agent (`OPA`), and pairs every action with single-use cryptographic tokens and an **8-layer validation & rollback loop** inside durable Temporal workflows.
+* **Govern Enterprise AI & Cut Audit Prep From Weeks to Minutes:** Every protected customer AI agent and upstream LLM dependency is tracked alongside infrastructure blast radius, while internal advisory agents are guarded by prompt firewalls and a **non-majority Critic Arbiter** so blocking safety warnings are never outvoted. Every assessment and operational hold seals automatically under RFC 8785 SHA-256 + RS256 signatures and Object Lock WORM storage—exporting machine-readable **OSCAL `1.1.2`** proof across **13 regulatory standards** and watermarked **External Assurance Rooms**.
 
 ---
 
-## How UACRF Solves It
+## How UACRF Operates End to End
 
-UACRF enforces one simple architectural golden rule: **Advice Is Never Authority.**
+Rather than bolting scripts onto disconnected monitoring alerts, UACRF connects resilience, execution governance, and regulatory proof inside one **multi-layer, adaptive, closed-loop** lifecycle:
 
-- **Polyglot System of Record (`ADR-001`):** **PostgreSQL `17`** (with `FORCE ROW LEVEL SECURITY` and Transactional Outbox) owns tenants, approvals, rules, and single-use nonces; **Neo4j `5.26`** (`S06` sole writer) holds the `58`-node / `55`-relationship dependency map; **WORM Object Storage** locks immutable evidence; **Open Policy Agent (`OPA`)** enforces declarative guardrails; and **Temporal `1.25`** coordinates crash-proof recovery sagas.
-- **Fail-Closed Qualification (`S04`, `P4`):** Missing or stale telemetry forces risk states to stay **`UNKNOWN`**—synthetic documentation, runbooks, or LLM summaries are rejected (`422 SYNTHETIC_FALLBACK_FORBIDDEN`).
-- **Path Independence & Sealed Proof (`S07`, `P1`, `P5`):** Verifies failover separation across `9` shared-fate dimensions (`REGION`, `ZONE`, `CLUSTER`, `IDP`, `KMS_KEY`, `DNS`, `DATA_STORE`, `RELEASE`, `VENDOR`) and seals assessments as canonical **RFC 8785 SHA-256 + RS256 JWS `DecisionEnvelope`s** with replay tamper detection.
-- **Two-Person Control, Graph Delta & 8-Layer Recovery (`S05`, `S10`, `S11`, `P2`, `P3`, `P6`):** No single person approves their own high-risk action (`SELF_APPROVAL_FORBIDDEN`). Right before execution, `S10` checks that blast radius hasn't widened (`P2`), issues a single-use RS256 authorization token (`P3`), and `S11` validates **all 8 layers** (`Infra -> Platform -> App -> Data -> Security -> AI -> SLO -> Synthetic Customer Journey Probe`)—rolling back automatically (`compensate()`) if any layer fails.
-- **Safe AI Advisors + Optional Keras 3 & Ray Pipeline (`S08`, `S09`, `ml-trainer`, `P7`):** Customer-facing AI workloads undergo 6 empirical checks (`S04`). Internal Advisory AI agents (`S09`) run behind SSRF/PII firewalls and a permutation-invariant **Dissent Arbiter (`P7`)** that never suppresses blocking Critic warnings. An optional toggle-gated Python **`Keras 3.15+` + `Ray 2.60+` (`Data`, `Tune`, `Train`, `Serve`)** sidecar (`services/ml-trainer`, off by default) can train and serve `SHADOW` anomaly forecasters gated by `S08` Model Cards and automatic drift demotion (`FR-ADP-002`).
-- **Practical Sector Profiles, Dual-Approved `Learn → Adapt` & 13-Framework Crosswalks (`S02`, `S08`, `S14`):** Pre-configured baselines (`SectorProfileService`) map **5 critical sectors** (`Financial Services`, `Healthcare`, `Government`, `Telecommunications`, `Energy & Industrial`) to governed-autonomy ceilings (`Levels 0–4`) and **13 regulatory standards** (`ComplianceAssuranceService`), while `AdaptationLifecycleService` closes post-incident learning into dual-approved threshold, runbook, or drill updates.
-- **Editorial Web Portal & Product Console (`uacrf-website` & `UX01`):** Includes both the customer-facing Light-theme showcase, `/guide` training & chaos sandbox playbook, plain-English 2-axis readiness check (`uacrf-website/` on `:3000`) and the protected operational portal (`services/experience-ui` on `:8081` behind `EDGE01`).
+1. **Tenant Isolation & Industry Guardrails (`S01`, `S02`):** Organizations provision strictly isolated `SANDBOX` and `LIVE PRODUCTION` environments backed by PostgreSQL `17` `FORCE ROW LEVEL SECURITY` and lock one of **five Critical Sector profiles** (`Financial Services`, `Healthcare`, `Government`, `Telecommunications`, `Energy & Industrial`, or `General Enterprise`), clamping maximum automation autonomy to industry risk tolerances (`Levels 0–4`).
+2. **Read-Only Discovery, PII Redaction & Customer Journey Mapping (`S03` → `S02`):** Least-privilege read-only connectors (`AWS`, `GCP`, `Azure`, `OCI`, and `OpenTelemetry`) scan live workloads while scrubbing sensitive PII/PHI prior to disk persistence (`PiiPhiScrubber`). Newly discovered workloads pause inside the **Promotion Inbox** (`/services#promotion-inbox`) until human owners confirm criticality and link services directly to business workflows (`/journeys`).
+3. **WORM Evidence Qualification & Single-Writer Graph Governance (`S04` → `S06`):** `QualificationEngine` (`Patent 4`) rejects synthetic fallbacks (`422 SYNTHETIC_FALLBACK_FORBIDDEN`), expires stale batches cleanly, and seals authentic payloads in WORM Object Lock storage. `graph-service` acts as the sole Neo4j `5.26` writer (`58` labels / `55` relationships) while `GraphDriftReconciler` detects any unauthorized out-of-band graph edits (`DRIFTED` vs. `PROJECTED`).
+4. **9-Axis Assessment, Deterministic Rules & Sealed Proof (`S07`, `S05`, `P1`, `P5`):** `PathIndependenceCertifier` audits failover routes across `REGION`, `ZONE`, `CLUSTER`, `IDP`, `KMS_KEY`, `DNS`, `DATA_STORE`, `RELEASE`, and `VENDOR`, sealing dossiers as tamper-evident RFC 8785 RS256 `DecisionEnvelope`s (`P1`). Meanwhile, `CoreRuleEvaluator` drives the `/control` Fleet Heatmap across Infrastructure, Platform, Application, Data, Security, Governance, and AI layers deterministically.
+5. **Fail-Closed Policy Gate, Human-in-the-Loop Recovery & Temporal Rollback (`S10` → `S11`, `P2`, `P3`, `P6`):** `OPA` evaluates `policies/baseline.rego` fail-closed (returning `422` if unreachable), enforces two-person custody (`/control/approvals`), invalidates widened graphs (`409 WIDENING`), and issues single-use authorizations (`P3`). By default (`DRY_RUN_SIMULATED`), `S11` records a scoped **Human-in-the-Loop recovery proposal (`PROPOSED_AWAITING_HUMAN`)** that an engineer executes manually and confirms back on `/recover` (`confirm-manual`) alongside live read-only `S05` health checks; when separate live credentials and tenant toggles are enabled, `S11` orchestrates Temporal `1.25` crash-proof sagas validated across all **8 stack layers** (`CrossLayerValidator`) before finalizing.
+6. **Dissent-Preserving AI, Dual-Reviewed Learning & Continuous Compliance (`S09`, `S08`, `ml-trainer`, `S14`, `P7`):** Internal multi-agent triage preserves blocking Critic dissent (`DeterministicArbiter`), post-incident lessons close into two-person approved `POLICY_THRESHOLD`, `RUNBOOK`, or `FAULT_DRILL` improvements (`AdaptationLifecycleService`), optional `Keras 3` + `Ray` sidecars remain toggle-gated behind `SHADOW` drift guards (`MlPromotionService`), and `reporting-service` delivers 13-framework OSCAL crosswalks alongside billing-isolated FinOps (`S14`).
 
-### End-to-End Closed-Loop & Critical Sector Architecture
+### Closed-Loop Operating Model & Critical Sector Architecture
 
 ![UACRF Closed-Loop Operating Model & Critical Sector Map](docs/assets/uacrf-operating-landscape.svg)
+
+---
+
+## Commercial Rollout & Deployment Footprint
+
+UACRF aligns technical capability directly to enterprise adoption stages so teams prove value **without Day-1 production write access**:
+
+| Adoption Stage | Typical Packaging | Operational Outcome Delivered |
+|---|---|---|
+| **Stage 1 · Read-Only Visibility** | `SKU-ASSESS` + `SKU-SERVICES` | Zero-write read-only scan of one critical customer journey, 9-axis `P5` shared-fate exposure audit, and RS256 sealed baseline report (`P1`). |
+| **Stage 2 · 24/7 Control & Continuous Proof** | `SKU-CONTROL` + `SKU-EVIDENCE` | Real-time fail-closed `UNKNOWN` detection, `/control` Fleet Heatmap, `OPA` gating, 13-framework OSCAL `1.1.2` crosswalks, and watermarked Assurance Rooms. |
+| **Stage 3 · Bounded Recovery & Learning** | `SKU-RECOVER` + `SKU-ADAPTIVE` | Two-person recovery approvals with `409 WIDENING` protection, Temporal auto-rollback, `Learn → Adapt` governance, and guarded `SHADOW` ML forecasting. |
+
+The platform spans **14 core Java `25` microservices**, **PostgreSQL `17`** (schema-per-service + `FORCE ROW LEVEL SECURITY` + Transactional Outbox), **Neo4j `5.26`**, **Kafka / Redpanda**, **MinIO / Cloud Object Lock WORM**, **Keycloak `26`**, **Open Policy Agent `1.0`**, **Temporal `1.25`**, **OpenTelemetry Collector**, an operational Thymeleaf portal (`services/experience-ui` behind `EDGE01`), an interactive **Chaos Sandbox Workbench** (`infra/chaos` for non-prod evaluation), an optional **Python `Keras 3 + Ray`** ML sidecar (`services/ml-trainer`, off by default), and a separate customer-facing showcase & guide (`uacrf-website/`).
 
 ---
 

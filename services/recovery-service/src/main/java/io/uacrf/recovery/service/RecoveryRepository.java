@@ -11,6 +11,7 @@ import java.sql.Timestamp;
 import java.time.Instant;
 import java.util.Arrays;
 import java.util.List;
+import java.util.Optional;
 import java.util.UUID;
 
 @Repository
@@ -121,14 +122,18 @@ public class RecoveryRepository {
                     execution_id, tenant_id, environment_id, authorization_id, nonce,
                     service_canonical_id, action_type, adapter_key, target_version,
                     workflow_state, adapter_output, validation_steps_json, compensated,
-                    executed_by, started_at, completed_at
-                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?::jsonb, ?, ?, ?, ?)
+                    executed_by, started_at, completed_at,
+                    execution_mode, hitl_status, hitl_confirmed_by, hitl_confirmed_at, hitl_verification_notes
+                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?::jsonb, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                 """,
                 dto.executionId(), dto.tenantId(), dto.environmentId(), dto.authorizationId(),
                 dto.nonce(), dto.serviceCanonicalId(), dto.actionType(), dto.adapterKey(),
                 dto.targetVersion(), dto.workflowState(), dto.adapterOutput(),
                 CanonicalJson.toJson(dto.validationSteps()), dto.compensated(), dto.executedBy(),
-                Timestamp.from(dto.startedAt()), Timestamp.from(dto.completedAt()));
+                Timestamp.from(dto.startedAt()), Timestamp.from(dto.completedAt()),
+                dto.executionMode(), dto.hitlStatus(), dto.hitlConfirmedBy(),
+                dto.hitlConfirmedAt() != null ? Timestamp.from(dto.hitlConfirmedAt()) : null,
+                dto.hitlVerificationNotes());
         return dto;
     }
 
@@ -137,12 +142,47 @@ public class RecoveryRepository {
                 SELECT execution_id, tenant_id, environment_id, authorization_id, nonce,
                        service_canonical_id, action_type, adapter_key, target_version,
                        workflow_state, adapter_output, validation_steps_json::text AS validation_steps_json,
-                       compensated, executed_by, started_at, completed_at
+                       compensated, executed_by, started_at, completed_at,
+                       execution_mode, hitl_status, hitl_confirmed_by, hitl_confirmed_at, hitl_verification_notes
                 FROM recovery.recovery_execution
                 WHERE tenant_id = ? AND environment_id = ?
                 ORDER BY started_at DESC
                 LIMIT 20
                 """, this::mapExecution, tenantId, environmentId);
+    }
+
+    public Optional<RecoveryExecutionDto> findExecution(UUID executionId, UUID tenantId, UUID environmentId) {
+        List<RecoveryExecutionDto> rows = jdbc.query("""
+                SELECT execution_id, tenant_id, environment_id, authorization_id, nonce,
+                       service_canonical_id, action_type, adapter_key, target_version,
+                       workflow_state, adapter_output, validation_steps_json::text AS validation_steps_json,
+                       compensated, executed_by, started_at, completed_at,
+                       execution_mode, hitl_status, hitl_confirmed_by, hitl_confirmed_at, hitl_verification_notes
+                FROM recovery.recovery_execution
+                WHERE execution_id = ? AND tenant_id = ? AND environment_id = ?
+                """, this::mapExecution, executionId, tenantId, environmentId);
+        return rows.stream().findFirst();
+    }
+
+    public RecoveryExecutionDto confirmManualExecution(
+            UUID executionId,
+            UUID tenantId,
+            UUID environmentId,
+            String hitlStatus,
+            String confirmedBy,
+            Instant confirmedAt,
+            String verificationNotes) {
+        jdbc.update("""
+                UPDATE recovery.recovery_execution
+                SET hitl_status = ?,
+                    hitl_confirmed_by = ?,
+                    hitl_confirmed_at = ?,
+                    hitl_verification_notes = ?
+                WHERE execution_id = ? AND tenant_id = ? AND environment_id = ?
+                """,
+                hitlStatus, confirmedBy, Timestamp.from(confirmedAt), verificationNotes,
+                executionId, tenantId, environmentId);
+        return findExecution(executionId, tenantId, environmentId).orElseThrow();
     }
 
     public void insertOutbox(UUID tenantId, UUID environmentId, String eventType, String aggregateType,
@@ -156,6 +196,8 @@ public class RecoveryRepository {
 
     private RecoveryExecutionDto mapExecution(ResultSet rs, int rowNum) throws SQLException {
         ValidationStepResult[] steps = CanonicalJson.fromJson(rs.getString("validation_steps_json"), ValidationStepResult[].class);
+        Timestamp completedTs = rs.getTimestamp("completed_at");
+        Timestamp hitlTs = rs.getTimestamp("hitl_confirmed_at");
         return new RecoveryExecutionDto(
                 rs.getObject("execution_id", UUID.class),
                 rs.getObject("tenant_id", UUID.class),
@@ -172,7 +214,12 @@ public class RecoveryRepository {
                 rs.getBoolean("compensated"),
                 rs.getString("executed_by"),
                 rs.getTimestamp("started_at").toInstant(),
-                rs.getTimestamp("completed_at").toInstant()
+                completedTs != null ? completedTs.toInstant() : rs.getTimestamp("started_at").toInstant(),
+                rs.getString("execution_mode"),
+                rs.getString("hitl_status"),
+                rs.getString("hitl_confirmed_by"),
+                hitlTs != null ? hitlTs.toInstant() : null,
+                rs.getString("hitl_verification_notes")
         );
     }
 }

@@ -1719,6 +1719,61 @@ public class PortalController {
         return "redirect:/recover";
     }
 
+    @PostMapping("/recover/executions/{executionId}/confirm")
+    public String confirmManualExecution(@PathVariable UUID executionId,
+                                         @ModelAttribute("tenantId") UUID tenantId,
+                                         @ModelAttribute("environmentId") UUID envId,
+                                         @ModelAttribute("actorId") UUID actorId,
+                                         @ModelAttribute("actorName") String actorName,
+                                         @RequestParam(required = false) String serviceCanonicalId,
+                                         @RequestParam String outcome,
+                                         @RequestParam(required = false) String verificationNotes,
+                                         RedirectAttributes ra) {
+        try {
+            String observedHealthSummary = resolveReadOnlyHealthSummary(tenantId, envId, serviceCanonicalId);
+            Map<String, Object> body = new LinkedHashMap<>();
+            body.put("tenantId", tenantId);
+            body.put("environmentId", envId);
+            body.put("confirmedBy", actorName);
+            body.put("outcome", outcome);
+            body.put("observedHealthSummary", observedHealthSummary);
+            body.put("verificationNotes", verificationNotes != null ? verificationNotes : "");
+            var res = edge.postJson("/v1/recovery/executions/" + executionId + "/confirm-manual", actorId, null, body);
+            ra.addFlashAttribute("flashSuccess",
+                    "HITL status recorded: " + res.getOrDefault("hitlStatus", outcome)
+                            + " (" + observedHealthSummary + ").");
+        } catch (RestClientResponseException ex) {
+            ra.addFlashAttribute("flashError", ex.getResponseBodyAsString());
+        }
+        return "redirect:/recover";
+    }
+
+    private String resolveReadOnlyHealthSummary(UUID tenantId, UUID envId, String serviceCanonicalId) {
+        var evals = edge.getList("/v1/control/evaluations?tenantId=" + tenantId + "&environmentId=" + envId, Map.class);
+        if (evals == null || evals.isEmpty()) {
+            return "No S05 read-only evaluation recorded yet (RiskState=UNKNOWN)";
+        }
+        String targetSlug = serviceSlugKey(serviceCanonicalId);
+        Map<?, ?> match = null;
+        for (Object obj : evals) {
+            if (obj instanceof Map<?, ?> m) {
+                String cid = m.get("serviceCanonicalId") != null ? String.valueOf(m.get("serviceCanonicalId")) : "";
+                if ((serviceCanonicalId != null && serviceCanonicalId.equals(cid))
+                        || (!targetSlug.isEmpty() && targetSlug.equals(serviceSlugKey(cid)))) {
+                    match = m;
+                    break;
+                }
+            }
+        }
+        if (match == null) {
+            return "Service un-evaluated in S05 (RiskState=UNKNOWN — poll read-only connections if needed)";
+        }
+        Object risk = match.get("riskState");
+        Object sli = match.get("observedSliValue");
+        return "S05 RiskState=" + (risk != null ? risk : "UNKNOWN")
+                + (sli != null ? ", observedSli=" + sli : "");
+    }
+
     @GetMapping("/knowledge")
     public String knowledge(Model model,
                             @ModelAttribute("tenantId") UUID tenantId,

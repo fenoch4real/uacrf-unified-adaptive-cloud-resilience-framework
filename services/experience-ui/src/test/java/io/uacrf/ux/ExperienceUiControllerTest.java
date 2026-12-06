@@ -184,6 +184,19 @@ class ExperienceUiControllerTest {
                 .andExpect(redirectedUrl("/recover"))
                 .andExpect(flash().attributeExists("flashSuccess"));
 
+        when(edgeClient.getList(eq("/v1/control/evaluations?tenantId=11111111-1111-7111-8111-111111111111&environmentId=22222222-2222-7222-8222-222222222222"), eq(java.util.Map.class)))
+                .thenReturn(java.util.List.of(java.util.Map.of("serviceCanonicalId", "urn:uacrf:svc:checkout", "riskState", "NORMAL", "observedSliValue", "99.7%")));
+        when(edgeClient.postJson(eq("/v1/recovery/executions/bbbb1111-1111-7111-8111-111111111101/confirm-manual"), any(), any(), any()))
+                .thenReturn(java.util.Map.of("hitlStatus", "HUMAN_CONFIRMED_VERIFIED"));
+
+        mockMvc.perform(post("/recover/executions/bbbb1111-1111-7111-8111-111111111101/confirm")
+                        .param("serviceCanonicalId", "urn:uacrf:svc:checkout")
+                        .param("outcome", "EXECUTED_AND_VERIFIED")
+                        .param("verificationNotes", "Executed rollback in AWS console"))
+                .andExpect(status().is3xxRedirection())
+                .andExpect(redirectedUrl("/recover"))
+                .andExpect(flash().attributeExists("flashSuccess"));
+
         when(edgeClient.postJson(eq("/v1/advisory/runs"), any(), any(), any()))
                 .thenReturn(java.util.Map.of("producerRole", "Evidence assistant (GOOGLE_VERTEX)"));
 

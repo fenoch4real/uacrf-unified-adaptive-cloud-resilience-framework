@@ -100,7 +100,7 @@ Look at everything protecting production inside `recovery-service`:
 |---|---|---|
 | **Global/Tenant Kill Switch** | `recovery.kill_switch_state` checked before any step | Lets on-call halt *all* automated recovery in one click (`/v1/recovery/kill-switch`) |
 | **Nonce Burn (No Replay)** | `INSERT INTO recovery.consumed_nonce` | Guarantees a `BoundedRecoveryAuthorization` JWS works **at most once** |
-| **Dual-Gated Live Mode** | `liveModeEnabled` + `NFR-SEC-003` scoped credentials | Defaults safely to **`DRY_RUN_SIMULATED`** (`recovery.live_execution_policy`). Read-only discovery keys can *never* trigger cloud mutations! |
+| **Dual-Gated Live Mode & HITL Confirm** | `liveModeEnabled` + `NFR-SEC-003` + `/recover` `confirm-manual` | Defaults safely to **`DRY_RUN_SIMULATED`** (`PROPOSED_AWAITING_HUMAN`): emits an audited action plan for human execution without write credentials, then confirms via **Confirm & Verify** against live read-only `S05` health (`HUMAN_CONFIRMED_VERIFIED`). |
 | **Temporal Durable Saga** | `RecoveryWorkflowImpl` + `RecoveryActivitiesImpl` | If a Kubernetes pod crashes mid-failover, Temporal resumes the exact workflow state rather than leaving half-broken infrastructure |
 | **Cloud Adapter SPI** | `CloudComputeScalingAdapter`, `CloudTrafficFailoverAdapter`, `KubernetesLocalRollbackAdapter`, `{Aws,Azure,Gcp,Oci}LiveRecoveryGateway` | Keeps action execution tightly bounded to `targetCanonicalIds`, `maximumTargets`, and `maximumTrafficPercentage` |
 | **8-Layer Validation + Auto-Undo** | `CrossLayerValidator` (**Patent 6**) | Verifies **all 8 layers**: `Infra -> Platform -> App -> Data -> Security -> AI -> SLO -> Synthetic Customer Journey Probe`. If *any* layer fails after failover, Temporal automatically triggers `compensate()` rollback! |
@@ -112,7 +112,7 @@ Look at everything protecting production inside `recovery-service`:
 1. Open **`http://127.0.0.1:8490/`** -> Select **`Azure AKS Store Demo`** (`azure-store`).
 2. Click **`4. Mid-Approval Graph Widening (409)`** to simulate a new dependency attaching mid-review, then check **`http://127.0.0.1:8081/control`** and **`/control/approvals`**.
 3. Open **`http://127.0.0.1:8081/assess`** and compare primary vs. failover path independence checks across `IDP`, `KMS_KEY`, `DNS`, and `REGION`.
-4. Open **`http://127.0.0.1:8081/recover`** and inspect the kill switch banner and Temporal execution ledger.
+4. Open **`http://127.0.0.1:8081/recover`** and inspect the kill switch banner, proposed HITL dry-run recovery plans (`PROPOSED_AWAITING_HUMAN`), and **Confirm & Verify** audit history.
 
 ---
 

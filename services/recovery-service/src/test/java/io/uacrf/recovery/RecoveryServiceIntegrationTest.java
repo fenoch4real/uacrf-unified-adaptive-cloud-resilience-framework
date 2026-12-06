@@ -2,6 +2,7 @@ package io.uacrf.recovery;
 
 import io.uacrf.contracts.authority.BoundedRecoveryAuthorization;
 import io.uacrf.recovery.api.RecoveryDomainException;
+import io.uacrf.recovery.api.RecoveryDtos.ConfirmManualRecoveryRequest;
 import io.uacrf.recovery.api.RecoveryDtos.ExecuteRecoveryRequest;
 import io.uacrf.recovery.api.RecoveryDtos.UpdateKillSwitchRequest;
 import io.uacrf.recovery.api.RecoveryDtos.UpdateLiveExecutionPolicyRequest;
@@ -56,7 +57,7 @@ class RecoveryServiceIntegrationTest {
                 )));
         assertEquals("TARGET_SUBSTITUTION_FORBIDDEN", targetEx.getCode());
 
-        // 2. Valid execution passes 8-layer P6 validation DAG -> SUCCEEDED
+        // 2. Valid execution in DRY_RUN_SIMULATED passes preview 8-layer P6 validation DAG -> SUCCEEDED + PROPOSED_AWAITING_HUMAN
         var auth1 = validAuth("nonce-exec-1");
         var succeeded = service.executeRecovery(new ExecuteRecoveryRequest(
                 TENANT_ID, ENV_ID, auth1,
@@ -65,6 +66,30 @@ class RecoveryServiceIntegrationTest {
         assertEquals("SUCCEEDED", succeeded.workflowState());
         assertFalse(succeeded.compensated());
         assertEquals(8, succeeded.validationSteps().size());
+        assertEquals("DRY_RUN_SIMULATED", succeeded.executionMode());
+        assertEquals("PROPOSED_AWAITING_HUMAN", succeeded.hitlStatus());
+        assertTrue(succeeded.validationSteps().getFirst().detail().startsWith("[PROPOSED HITL DRY-RUN PREVIEW]"));
+
+        // 2b. Operator executes manually in cloud & records Human-in-the-Loop confirmation + read-only verification
+        var confirmed = service.confirmManualExecution(
+                succeeded.executionId(),
+                new ConfirmManualRecoveryRequest(
+                        TENANT_ID, ENV_ID, "Aisha Patel", "EXECUTED_AND_VERIFIED",
+                        "ControlMatrix=NORMAL (Checkout 99.7% SLO verified)",
+                        "Applied bounded rollback in AWS console and re-polled S03/S05."
+                )
+        );
+        assertEquals("HUMAN_CONFIRMED_VERIFIED", confirmed.hitlStatus());
+        assertEquals("Aisha Patel", confirmed.hitlConfirmedBy());
+        assertNotNull(confirmed.hitlConfirmedAt());
+        assertTrue(confirmed.hitlVerificationNotes().contains("[Read-Only Verification] ControlMatrix=NORMAL"));
+
+        RecoveryDomainException alreadyFinalizedEx = assertThrows(RecoveryDomainException.class, () ->
+                service.confirmManualExecution(
+                        succeeded.executionId(),
+                        new ConfirmManualRecoveryRequest(TENANT_ID, ENV_ID, "Maya Chen", "ROLLED_BACK_MANUALLY", null, null)
+                ));
+        assertEquals("EXECUTION_ALREADY_FINALIZED", alreadyFinalizedEx.getCode());
 
         // 3. Replaying same nonce is blocked
         RecoveryDomainException replayEx = assertThrows(RecoveryDomainException.class, () ->

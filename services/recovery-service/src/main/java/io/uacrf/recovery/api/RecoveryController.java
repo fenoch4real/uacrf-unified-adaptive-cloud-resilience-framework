@@ -47,4 +47,10 @@ public class RecoveryController {
     public RecoveryExecutionDto execute(@Valid @RequestBody ExecuteRecoveryRequest request) {
         return service.executeRecovery(request);
     }
+
+    @PostMapping("/executions/{executionId}/confirm-manual")
+    public RecoveryExecutionDto confirmManual(@PathVariable UUID executionId,
+                                              @Valid @RequestBody ConfirmManualRecoveryRequest request) {
+        return service.confirmManualExecution(executionId, request);
+    }
 }

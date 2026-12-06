@@ -139,7 +139,7 @@ public class RecoveryOrchestrationService {
 
         Instant startedAt = Instant.now();
         var actionResult = adapter.execute(auth, req.requestedTargetCanonicalId(), req.requestedTargetVersion(), liveExecution);
-        var validation = validator.validateExecution(req.simulateProbeFailure());
+        var validation = validator.validateExecution(req.simulateProbeFailure(), !liveExecution);
 
         boolean compensated = false;
         String finalState = "SUCCEEDED";
@@ -152,15 +152,71 @@ public class RecoveryOrchestrationService {
             summary = summary + " | " + compResult.summary();
         }
 
+        String executionMode = liveExecution ? "LIVE_MUTATION_ENABLED" : "DRY_RUN_SIMULATED";
+        String hitlStatus;
+        if (!validation.passed()) {
+            hitlStatus = compensated ? "COMPENSATED_AUTO" : "ESCALATED";
+        } else if (liveExecution) {
+            hitlStatus = "LIVE_EXECUTED";
+        } else {
+            hitlStatus = "PROPOSED_AWAITING_HUMAN";
+        }
+
         RecoveryExecutionDto exec = new RecoveryExecutionDto(
                 UUID.randomUUID(), req.tenantId(), req.environmentId(), UUID.fromString(auth.authorizationId()),
                 auth.nonce(), req.requestedTargetCanonicalId(), auth.actionType(), req.adapterKey(),
                 req.requestedTargetVersion(), finalState, summary, validation.steps(), compensated,
-                req.executedBy(), startedAt, Instant.now()
+                req.executedBy(), startedAt, Instant.now(),
+                executionMode, hitlStatus, null, null, null
         );
         repository.insertExecution(exec);
         repository.insertOutbox(req.tenantId(), req.environmentId(), "recovery.execution." + finalState.toLowerCase(),
                 "RecoveryExecution", exec.executionId().toString(), UUID.randomUUID(), CanonicalJson.toJson(exec));
         return exec;
+    }
+
+    @Transactional
+    public RecoveryExecutionDto confirmManualExecution(UUID executionId, ConfirmManualRecoveryRequest req) {
+        RecoveryExecutionDto existing = repository.findExecution(executionId, req.tenantId(), req.environmentId())
+                .orElseThrow(() -> new RecoveryDomainException(HttpStatus.NOT_FOUND, "EXECUTION_NOT_FOUND",
+                        "Recovery execution [" + executionId + "] not found in tenant/environment scope."));
+
+        if ("HUMAN_CONFIRMED_VERIFIED".equals(existing.hitlStatus())
+                || "HUMAN_ROLLED_BACK".equals(existing.hitlStatus())
+                || "LIVE_EXECUTED".equals(existing.hitlStatus())) {
+            throw new RecoveryDomainException(HttpStatus.CONFLICT, "EXECUTION_ALREADY_FINALIZED",
+                    "Recovery execution [" + executionId + "] is already finalized with hitlStatus=" + existing.hitlStatus() + ".");
+        }
+
+        String normalizedOutcome = req.outcome().trim().toUpperCase(java.util.Locale.ROOT);
+        String nextHitlStatus = switch (normalizedOutcome) {
+            case "EXECUTED_AND_VERIFIED" -> "HUMAN_CONFIRMED_VERIFIED";
+            case "EXECUTED_DEGRADED" -> "HUMAN_CONFIRMED_DEGRADED";
+            case "ROLLED_BACK_MANUALLY" -> "HUMAN_ROLLED_BACK";
+            default -> throw new RecoveryDomainException(HttpStatus.BAD_REQUEST, "INVALID_HITL_OUTCOME",
+                    "outcome must be EXECUTED_AND_VERIFIED, EXECUTED_DEGRADED, or ROLLED_BACK_MANUALLY.");
+        };
+
+        StringBuilder notes = new StringBuilder();
+        if (req.observedHealthSummary() != null && !req.observedHealthSummary().isBlank()) {
+            notes.append("[Read-Only Verification] ").append(req.observedHealthSummary().trim());
+        }
+        if (req.verificationNotes() != null && !req.verificationNotes().isBlank()) {
+            if (!notes.isEmpty()) {
+                notes.append(" | ");
+            }
+            notes.append(req.verificationNotes().trim());
+        }
+        String finalNotes = notes.isEmpty()
+                ? "Operator recorded outcome=" + normalizedOutcome
+                : notes.toString();
+
+        RecoveryExecutionDto updated = repository.confirmManualExecution(
+                executionId, req.tenantId(), req.environmentId(),
+                nextHitlStatus, req.confirmedBy().trim(), Instant.now(), finalNotes
+        );
+        repository.insertOutbox(req.tenantId(), req.environmentId(), "recovery.hitl.confirmed",
+                "RecoveryExecution", executionId.toString(), UUID.randomUUID(), CanonicalJson.toJson(updated));
+        return updated;
     }
 }

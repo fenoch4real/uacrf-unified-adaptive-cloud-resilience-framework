@@ -4,8 +4,8 @@
 <section>
     <div class="d-flex justify-content-between align-items-start flex-wrap gap-2 mb-4">
         <div>
-            <h1 class="h3 fw-bold mb-1">Bounded Recovery &amp; 8-Layer Validation</h1>
-            <p class="text-secondary mb-0">Executes signed single-use recovery tokens across allowlisted adapters and validates all 8 stack layers before finalizing.</p>
+            <h1 class="h3 fw-bold mb-1">Bounded Recovery &amp; Human-in-the-Loop Verification</h1>
+            <p class="text-secondary mb-0">Issues signed single-use bounded recovery plans. By default (<code>DRY_RUN_SIMULATED</code>), actions remain proposed for human execution in your cloud console and confirmed back here with read-only S05 verification.</p>
         </div>
         <form th:action="@{/recover/kill-switch}" method="post" class="d-flex align-items-center gap-2">
             <span class="uacrf-pill"
@@ -23,10 +23,10 @@
     <div class="uacrf-card mb-4">
         <div class="d-flex justify-content-between align-items-center flex-wrap gap-3">
             <div>
-                <h2 class="h5 fw-bold mb-1">Live Cloud Execution Gate (Disabled by Default)</h2>
+                <h2 class="h5 fw-bold mb-1">Human-in-the-Loop Proposal vs. Live Cloud Execution Gate</h2>
                 <p class="text-secondary small mb-0">
-                    When disabled (default), the Recovery Orchestrator runs all policy, single-use token, and 8-layer probe gates in <code>DRY_RUN_SIMULATED</code> mode without mutating cloud servers.
-                    Live cloud calls require both this toggle ON <strong>and</strong> server-side <code>UACRF_RECOVERY_LIVE_ENABLED=true</code> with isolated write credentials (strictly separate from read-only discovery).
+                    When disabled (default), <code>DRY_RUN_SIMULATED</code> enforces all OPA, two-person, <code>409 WIDENING</code>, and single-use token gates to produce a <strong>Proposed Recovery Plan</strong> without mutating cloud infrastructure—an operator applies the change manually and confirms below against read-only <code>S05</code> telemetry.
+                    Autonomous live cloud calls additionally require server-side <code>UACRF_RECOVERY_LIVE_ENABLED=true</code> and isolated write credentials (strictly separate from <code>S03</code> read-only discovery).
                 </p>
             </div>
             <form th:action="@{/recover/live-mode}" method="post" class="d-flex align-items-center gap-2">
@@ -41,23 +41,53 @@
     </div>
 
     <div class="uacrf-card mb-4">
-        <h2 class="h5 fw-bold mb-3">Execution history &amp; compensation status</h2>
+        <h2 class="h5 fw-bold mb-3">Execution history, proposed runbook plan &amp; HITL confirmation</h2>
         <table class="table table-hover align-middle mb-0">
-            <thead class="table-light"><tr><th>Execution ID</th><th>Service</th><th>Action</th><th>Adapter</th><th>Workflow State</th><th>Compensated</th><th>8 Layers Verified</th></tr></thead>
+            <thead class="table-light"><tr><th>Service &amp; Proposed Action</th><th>Mode / State</th><th>HITL Confirmation Status</th><th>8-Layer Checks</th><th>Human-in-the-Loop Action</th></tr></thead>
             <tbody>
-            <tr th:if="${#lists.isEmpty(executions)}"><td colspan="7" class="small text-secondary">No recovery executions yet. Approve and authorize a proposal in Control first.</td></tr>
+            <tr th:if="${#lists.isEmpty(executions)}"><td colspan="5" class="small text-secondary">No recovery executions yet. Approve and authorize a proposal in Control first.</td></tr>
             <tr th:each="e : ${executions}">
-                <td class="small font-monospace" th:text="${e['executionId']}"></td>
-                <td class="small fw-semibold" th:text="${e['serviceCanonicalId']}"></td>
-                <td class="small" th:text="${e['actionType'] + ' -> ' + e['targetVersion']}"></td>
-                <td class="small" th:text="${e['adapterKey']}"></td>
+                <td>
+                    <div class="small fw-semibold" th:text="${e['serviceCanonicalId']}"></div>
+                    <div class="small text-secondary" th:text="${e['actionType'] + ' -> ' + e['targetVersion'] + ' (' + e['adapterKey'] + ')'}"></div>
+                    <div class="small font-monospace text-muted mt-1" th:text="${e['adapterOutput']}"></div>
+                </td>
                 <td>
                     <span class="uacrf-pill"
                           th:classappend="${e['workflowState'] == 'SUCCEEDED'} ? 'uacrf-pill-success' : 'uacrf-pill-warning'"
                           th:text="${e['workflowState']}"></span>
+                    <div class="small text-secondary mt-1" th:text="${e['executionMode'] != null ? e['executionMode'] : 'DRY_RUN_SIMULATED'}"></div>
                 </td>
-                <td class="small" th:text="${e['compensated'] ? 'Yes (Bounded Compensation)' : 'No'}"></td>
-                <td class="small" th:text="${#lists.size(e['validationSteps']) + ' layers checked'}"></td>
+                <td>
+                    <span class="uacrf-pill"
+                          th:classappend="${e['hitlStatus'] == 'HUMAN_CONFIRMED_VERIFIED' or e['hitlStatus'] == 'LIVE_EXECUTED'} ? 'uacrf-pill-success' : (${e['hitlStatus'] == 'PROPOSED_AWAITING_HUMAN'} ? 'uacrf-pill-warning' : 'uacrf-pill-danger')"
+                          th:text="${e['hitlStatus'] != null ? e['hitlStatus'] : 'PROPOSED_AWAITING_HUMAN'}"></span>
+                    <div class="small text-secondary mt-1" th:if="${e['hitlConfirmedBy'] != null}"
+                         th:text="${'Confirmed by ' + e['hitlConfirmedBy']}"></div>
+                    <div class="small text-muted" th:if="${e['hitlVerificationNotes'] != null}"
+                         th:text="${e['hitlVerificationNotes']}"></div>
+                </td>
+                <td class="small">
+                    <span th:text="${#lists.size(e['validationSteps']) + ' layers checked'}"></span>
+                    <div class="text-secondary" th:text="${e['compensated'] ? 'Compensated' : 'No rollback'}"></div>
+                </td>
+                <td>
+                    <form th:if="${e['hitlStatus'] == null or e['hitlStatus'] == 'PROPOSED_AWAITING_HUMAN' or e['hitlStatus'] == 'HUMAN_CONFIRMED_DEGRADED'}"
+                          th:action="@{'/recover/executions/' + ${e['executionId']} + '/confirm'}" method="post" class="d-flex flex-column gap-1">
+                        <input type="hidden" name="serviceCanonicalId" th:value="${e['serviceCanonicalId']}">
+                        <input type="text" name="verificationNotes" class="form-control form-control-sm" placeholder="Optional change/ticket note">
+                        <div class="d-flex gap-1">
+                            <button type="submit" name="outcome" value="EXECUTED_AND_VERIFIED" class="btn btn-sm btn-success">
+                                Confirm &amp; Verify
+                            </button>
+                            <button type="submit" name="outcome" value="ROLLED_BACK_MANUALLY" class="btn btn-sm btn-outline-danger">
+                                Rolled Back
+                            </button>
+                        </div>
+                    </form>
+                    <span th:if="${e['hitlStatus'] == 'HUMAN_CONFIRMED_VERIFIED' or e['hitlStatus'] == 'HUMAN_ROLLED_BACK' or e['hitlStatus'] == 'LIVE_EXECUTED' or e['hitlStatus'] == 'COMPENSATED_AUTO'}"
+                          class="small text-secondary">Finalized</span>
+                </td>
             </tr>
             </tbody>
         </table>
