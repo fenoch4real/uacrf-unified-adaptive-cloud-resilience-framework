@@ -4,6 +4,7 @@ import io.uacrf.advisory.api.AdvisoryDomainException;
 import io.uacrf.advisory.api.AdvisoryDtos.AgentProposalInput;
 import io.uacrf.advisory.api.AdvisoryDtos.ReviewFindingRequest;
 import io.uacrf.advisory.api.AdvisoryDtos.RunAdvisoryRequest;
+import io.uacrf.advisory.service.AdvisoryContextGroundingService;
 import io.uacrf.advisory.service.AdvisoryAgentService;
 import io.uacrf.advisory.service.EnterpriseLlmGateway;
 import io.uacrf.advisory.service.OrchestrationRunService;
@@ -11,6 +12,9 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.testcontainers.service.connection.ServiceConnection;
+import org.springframework.http.MediaType;
+import org.springframework.test.web.client.MockRestServiceServer;
+import org.springframework.web.client.RestClient;
 import org.testcontainers.containers.PostgreSQLContainer;
 import org.testcontainers.junit.jupiter.Container;
 import org.testcontainers.junit.jupiter.Testcontainers;
@@ -41,6 +45,9 @@ class AdvisoryServiceIntegrationTest {
 
     @Autowired
     private OrchestrationRunService orchestrationService;
+
+    @Autowired
+    private AdvisoryContextGroundingService groundingService;
 
     @Test
     void blocksPromptInjectionPreservesCriticDissentAndArbitratesDeterministicallyAcrossPermutations() {
@@ -117,5 +124,89 @@ class AdvisoryServiceIntegrationTest {
                 orchestrationService.recordStepCheckpoint(resumed.runId(),
                         new OrchestrationRunService.StepCheckpointRequest(50, 2, Map.of("step", 2))));
         assertEquals("RUN_FENCED", fencedEx.getCode());
+    }
+
+    @Test
+    void groundsLiveCitationsAndRunsThreeRoleCoordinatedPipeline() {
+        RestClient.Builder evB = RestClient.builder().baseUrl("http://evidence.local");
+        RestClient.Builder grB = RestClient.builder().baseUrl("http://graph.local");
+        RestClient.Builder asB = RestClient.builder().baseUrl("http://assessment.local");
+        RestClient.Builder kbB = RestClient.builder().baseUrl("http://knowledge.local");
+
+        MockRestServiceServer evSrv = MockRestServiceServer.bindTo(evB).build();
+        MockRestServiceServer grSrv = MockRestServiceServer.bindTo(grB).build();
+        MockRestServiceServer asSrv = MockRestServiceServer.bindTo(asB).build();
+        MockRestServiceServer kbSrv = MockRestServiceServer.bindTo(kbB).build();
+
+        String pkgJson = """
+                [{"packageId":"aaaaaaaa-1111-7111-8111-111111111111","serviceName":"checkout-api",
+                  "recoveryReadiness":"PARTIAL","availableCount":1,"totalRequiredCount":2,
+                  "items":[{"itemKey":"http-probe","qualificationState":"QUALIFIED"},
+                           {"itemKey":"synthetic-missing-probe","qualificationState":"DISQUALIFIED"}]}]
+                """;
+        String revJson = """
+                {"revisionDigest":"rev-live-2026-12"}
+                """;
+        String depJson = """
+                {"revisionDigest":"rev-live-2026-12","edges":[
+                  {"sourceCanonicalId":"urn:uacrf:svc:checkout-api","relationshipType":"USES_KEY","targetCanonicalId":"urn:uacrf:aws:kms:shared","ownerConfirmed":true}
+                ]}
+                """;
+        String assessJson = """
+                [{"assessmentId":"bbbbbbbb-2222-7222-8222-222222222222","journeyName":"Global Checkout",
+                  "conclusionStatus":"WARNING","conclusionHeadline":"Shared KMS key detected",
+                  "limitationsText":"","pathCertifications":[
+                    {"serviceCanonicalId":"urn:uacrf:svc:checkout-api","certificationStatus":"NOT_INDEPENDENT","sharedDomains":["KMS_KEY"]}
+                  ]}]
+                """;
+        String kbJson = """
+                [{"docCode":"RUN-CHECKOUT-09","docKind":"Runbook","title":"Failover checkout-api safely","status":"APPROVED"}]
+                """;
+
+        evSrv.expect(r -> r.getURI().getPath().equals("/v1/evidence/packages"))
+                .andRespond(org.springframework.test.web.client.response.MockRestResponseCreators.withSuccess(pkgJson, MediaType.APPLICATION_JSON));
+        grSrv.expect(r -> r.getURI().getPath().equals("/v1/graph/revisions/current"))
+                .andRespond(org.springframework.test.web.client.response.MockRestResponseCreators.withSuccess(revJson, MediaType.APPLICATION_JSON));
+        grSrv.expect(r -> r.getURI().getPath().equals("/v1/graph/dependencies"))
+                .andRespond(org.springframework.test.web.client.response.MockRestResponseCreators.withSuccess(depJson, MediaType.APPLICATION_JSON));
+        asSrv.expect(r -> r.getURI().getPath().equals("/v1/assessments"))
+                .andRespond(org.springframework.test.web.client.response.MockRestResponseCreators.withSuccess(assessJson, MediaType.APPLICATION_JSON));
+        kbSrv.expect(r -> r.getURI().getPath().equals("/v1/knowledge/articles"))
+                .andRespond(org.springframework.test.web.client.response.MockRestResponseCreators.withSuccess(kbJson, MediaType.APPLICATION_JSON));
+
+        RestClient failClient = RestClient.builder().baseUrl("http://127.0.0.1:1").build();
+        try {
+            groundingService.setClientsForTesting(evB.build(), grB.build(), asB.build(), kbB.build());
+
+            var coordinated = service.runCoordinatedPipeline(new RunAdvisoryRequest(
+                    TENANT_ID, ENV_ID, "AR-COORD-01", "GR-1044",
+                    "Evaluate checkout-api failover readiness", "Daniel Reed"
+            ));
+
+            assertEquals("rev-live-2026-12", coordinated.contextRef());
+            assertTrue(coordinated.citations().stream().anyMatch(c -> "RUN-CHECKOUT-09".equals(c.docCode())));
+            assertTrue(coordinated.citations().stream().anyMatch(c -> c.docCode().startsWith("EVD-")));
+            assertTrue(coordinated.criticDissentHeadline().contains("SPOF"));
+            assertNotNull(coordinated.coordinatedDetail());
+            assertNotNull(coordinated.coordinatedDetail().orchestrationRunId());
+            assertEquals(3, coordinated.coordinatedDetail().roleProposals().size());
+            assertEquals(3, coordinated.coordinatedDetail().roleOutputs().size());
+            assertTrue(coordinated.coordinatedDetail().arbitrationOutcome().humanReviewRequired());
+            assertTrue(coordinated.coordinatedDetail().arbitrationOutcome().preservedDissentAgentIds().contains("adversarial-critic-agent"));
+
+            var run = orchestrationService.getRun(coordinated.coordinatedDetail().orchestrationRunId());
+            assertEquals("COMPLETED", run.status());
+            assertEquals(3, run.stepsUsed());
+
+            // Verify persistence roundtrip through PostgreSQL
+            var reloaded = service.listFindings(TENANT_ID, ENV_ID).stream()
+                    .filter(f -> f.findingId().equals(coordinated.findingId()))
+                    .findFirst().orElseThrow();
+            assertNotNull(reloaded.coordinatedDetail());
+            assertEquals(3, reloaded.coordinatedDetail().roleOutputs().size());
+            assertEquals(4, reloaded.coordinatedDetail().grounding().liveSourcesReachable());
+        } finally {
+            groundingService.setClientsForTesting(failClient, failClient, failClient, failClient);
+        }
     }
 }

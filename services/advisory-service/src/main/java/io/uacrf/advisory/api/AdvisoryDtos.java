@@ -19,6 +19,37 @@ public final class AdvisoryDtos {
                                     int maxTokenBudget, int tokensUsed) {
     }
 
+    public record GroundedContextSummaryDto(
+            int liveSourcesReachable,
+            String graphRevision,
+            List<String> qualifiedItems,
+            List<String> empiricalGaps,
+            List<String> dependencyPaths,
+            List<String> spofFindings,
+            List<CitationDto> citations
+    ) {
+    }
+
+    public record RoleStepSummaryDto(
+            String role,
+            String agentId,
+            String actionRecommendation,
+            double confidence,
+            boolean hasBlockingDissent,
+            String summary,
+            String stepCheckpointSha256
+    ) {
+    }
+
+    public record CoordinatedRunDetailDto(
+            UUID orchestrationRunId,
+            List<AgentProposalInput> roleProposals,
+            List<RoleStepSummaryDto> roleOutputs,
+            ArbitratedOutcome arbitrationOutcome,
+            GroundedContextSummaryDto grounding
+    ) {
+    }
+
     public record AdvisoryFindingDto(
             UUID findingId, UUID tenantId, UUID environmentId,
             String caseCode, String contextRef, String producerRole,
@@ -26,8 +57,22 @@ public final class AdvisoryDtos {
             List<CitationDto> citations,
             String criticDissentHeadline, String criticDissentBody,
             String criticSeverity, String criticStatus,
-            String humanReviewer, String reviewDecision, Instant updatedAt
+            String humanReviewer, String reviewDecision, Instant updatedAt,
+            CoordinatedRunDetailDto coordinatedDetail
     ) {
+        public AdvisoryFindingDto(
+                UUID findingId, UUID tenantId, UUID environmentId,
+                String caseCode, String contextRef, String producerRole,
+                String modelVersion, String promptVersion, String headline, String findingBody,
+                List<CitationDto> citations,
+                String criticDissentHeadline, String criticDissentBody,
+                String criticSeverity, String criticStatus,
+                String humanReviewer, String reviewDecision, Instant updatedAt) {
+            this(findingId, tenantId, environmentId, caseCode, contextRef, producerRole,
+                    modelVersion, promptVersion, headline, findingBody, citations,
+                    criticDissentHeadline, criticDissentBody, criticSeverity, criticStatus,
+                    humanReviewer, reviewDecision, updatedAt, null);
+        }
     }
 
     public record RunAdvisoryRequest(

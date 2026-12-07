@@ -102,14 +102,15 @@ Large Language Models help triage root causes quickly, **but** they can hallucin
 
 | Class | Responsibility |
 |---|---|
-| `AdvisoryController` | Exposes `/v1/advisory/*` and `/v1/orchestration-runs*` |
-| `EnterpriseLlmGateway` | Connects safely to 5 modes (`DETERMINISTIC`, `OPENAI`, `AMAZON_BEDROCK`, `AZURE_OPENAI`, `GOOGLE_VERTEX`, `OCI_GENAI`) with outbound **SSRF URL checks** and **PII prompt scrubbing**. Explicitly non-authoritative |
+| `AdvisoryController` | Exposes `/v1/advisory/*` (including `/v1/advisory/runs/coordinated`) and `/v1/orchestration-runs*` |
+| `AdvisoryContextGroundingService` | Queries live read-only feeds across `S04` Evidence, `S06` Graph, `S07` Assessment SPOFs, and `S08` Knowledge Articles (short timeout with explicit `ADR-002` offline fallback) |
+| `EnterpriseLlmGateway` | Connects safely to 6 modes (`DETERMINISTIC`, `OPENAI`, `AMAZON_BEDROCK`, `AZURE_OPENAI`, `GOOGLE_VERTEX`, `OCI_GENAI`) with role-specific bounded synthesis, outbound **SSRF URL checks**, and **PII prompt scrubbing**. Explicitly non-authoritative |
 | `GcpVertexCredentialResolver` | Resolves scoped GCP Vertex AI credentials cleanly for `GOOGLE_VERTEX` advisory calls |
 | `DeterministicArbiter` | **Patent 7:** **Permutation-invariant, non-majority arbitrator.** Produces identical rankings regardless of the order agent outputs arrive, and **never silences a blocking Critic dissent** under simple majority vote |
-| `AdvisoryAgentService` & `OrchestrationRunService` | Coordinates triage agent personas (diagnostic, recovery recommender, critic) and records every orchestration run and event step for regression auditing |
+| `AdvisoryAgentService` & `OrchestrationRunService` | Runs both single-turn grounded drafts and bounded 3-role coordinated runs (`EVIDENCE_READER -> RECOVERY_PLANNER -> ADVERSARIAL_CRITIC`), logging step SHA-256 checkpoints and completion ledgers |
 
 ### Flyway Database Schema (`advisory.*`)
-- `advisory.advisory_config`, `advisory.advisory_finding`, `advisory.orchestration_run`, `advisory.orchestration_event` (+ RLS & Outbox)
+- `advisory.advisory_config`, `advisory.advisory_finding` (extended in `V4__coordinated_multi_agent_runs.sql` with `orchestration_run_id` and coordinated JSONB outputs), `advisory.orchestration_run`, `advisory.orchestration_event` (+ RLS & Outbox)
 
 ---
 

@@ -256,8 +256,12 @@ flowchart TD
     InjectScan -- "Yes" --> BlockInj["Block 422 PROMPT_INJECTION_BLOCKED"]
     InjectScan -- "No" --> Budget{"tokensUsed + est <= maxTokenBudget?"}
     Budget -- "No" --> BlockBudget["Reject 429 BUDGET_EXHAUSTED"]
-    Budget -- "Yes" --> Draft["Generate Source-Backed Draft + Blocking Critic Dissent"]
-    Draft --> Arb["P7 DeterministicArbiter Sorts Proposals Canonically"]
+    Budget -- "Yes" --> Ground["AdvisoryContextGroundingService Reads Live S04/S06/S07/S08 Feeds"]
+    Ground --> Mode{"Coordinated 3-Role Pipeline or Single-Turn?"}
+    Mode -- "Single-Turn" --> Draft["Synthesize Grounded Draft + Live Citations + Critic Gaps"]
+    Mode -- "3-Role Pipeline" --> Roles["Admit 3-Step Ledger -> EVIDENCE_READER -> RECOVERY_PLANNER -> ADVERSARIAL_CRITIC"]
+    Roles --> Arb["P7 DeterministicArbiter Sorts Proposals Canonically"]
+    Draft --> Human
     Arb --> Preserve["Preserve All Dissenting Agent IDs (suppressedAnyDissent = false)"]
     Preserve --> Human["Human Reviews Draft (REJECT / KEEP / EDIT)"]
     Human --> GuardNote["Draft edits never clear dissent or qualify missing probes"]
@@ -267,7 +271,7 @@ flowchart TD
 
     classDef advisoryStyle fill:#eff6ff,stroke:#2563eb,color:#1e3a8a,stroke-width:1.5px;
     classDef denyStyle fill:#fef2f2,stroke:#dc2626,color:#991b1b,stroke-width:1.5px;
-    class Enabled,Arb,Preserve,GuardNote advisoryStyle;
+    class Enabled,Ground,Mode,Roles,Arb,Preserve,GuardNote advisoryStyle;
     class FallbackCore,BlockInj,BlockBudget,Draft,Human denyStyle;
 ```
 

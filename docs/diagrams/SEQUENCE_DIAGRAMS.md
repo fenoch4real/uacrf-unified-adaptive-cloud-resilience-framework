@@ -304,30 +304,39 @@ sequenceDiagram
 
 ---
 
-## SD-08: Solution-Specific Agent Advisors (`S09`), Prompt-Injection Firewall & `P7` Arbitration
-*Illustrates prompt-injection filtering, token budget caps, PII scrubbing across OpenAI/Bedrock/Azure/Vertex/OCI LLMs, and permutation-invariant Critic dissent preservation.*
+## SD-08: Solution-Specific Agent Advisors (`S09`), Live Context Grounding, 3-Role Pipeline & `P7` Arbitration
+*Illustrates prompt-injection filtering, token budget caps, read-only grounding (`S04`/`S06`/`S07`/`S08`), bounded 3-role checkpointed execution (`EVIDENCE_READER -> RECOVERY_PLANNER -> ADVERSARIAL_CRITIC`), PII scrubbing, and permutation-invariant Critic dissent preservation.*
 
 ```mermaid
 %%{init: {'theme': 'base', 'themeVariables': {'background': '#ffffff', 'fontFamily': '"SF Pro Text", -apple-system, BlinkMacSystemFont, "Inter", "Segoe UI", Roboto, sans-serif', 'fontSize': '13px', 'primaryColor': '#ffffff', 'primaryTextColor': '#0f172a', 'primaryBorderColor': '#cbd5e1', 'lineColor': '#64748b', 'secondaryColor': '#eff6ff', 'secondaryBorderColor': '#2563eb', 'tertiaryColor': '#f8fafc', 'tertiaryBorderColor': '#cbd5e1', 'clusterBkg': '#f8fafc', 'clusterBorder': '#cbd5e1', 'edgeLabelBackground': '#ffffff', 'actorBkg': '#ffffff', 'actorBorder': '#059669', 'actorTextColor': '#0f172a', 'activationBkgColor': '#ecfdf5', 'activationBorderColor': '#059669', 'signalColor': '#334155', 'signalTextColor': '#0f172a', 'noteBkgColor': '#fffbeb', 'noteBorderColor': '#d97706', 'noteTextColor': '#78350f', 'labelBoxBkgColor': '#eff6ff', 'labelBoxBorderColor': '#bfdbfe', 'labelTextColor': '#1e3a8a', 'loopTextColor': '#065f46', 'classText': '#0f172a'}, 'flowchart': {'curve': 'basis', 'nodeSpacing': 40, 'rankSpacing': 48, 'padding': 16, 'htmlLabels': true}, 'sequence': {'mirrorActors': false, 'actorMargin': 44, 'messageMargin': 32, 'boxMargin': 10, 'noteMargin': 12}}}%%
 sequenceDiagram
     actor Reviewer as Human Reviewer (Daniel)
     participant UX as UX01 Advisory UI
-    participant S09 as S09 Advisory Service (:8092)
+    participant S09 as S09 AdvisoryService (:8092)
+    participant GND as S04/S06/S07/S08 Read Feeds
+    participant LED as OrchestrationRunService
+    participant LLM as EnterpriseLlmGateway
     participant ARB as DeterministicArbiter (P7)
-    participant S08 as S08 Knowledge (:8091)
 
-    Reviewer->>UX: Trigger bounded advisory run on case AR-104
-    UX->>S09: POST /v1/advisory/runs
-    S09->>S09: Verify Advisory Kill Switch + Token Budget + Injection Patterns
+    Reviewer->>UX: Trigger Single-Turn (/advisory/runs) or 3-Role Pipeline (/advisory/runs/coordinated)
+    UX->>S09: POST /v1/advisory/runs or /v1/advisory/runs/coordinated
+    S09->>S09: Verify Advisory Kill Switch + Injection Firewall + Token Budget
 
     alt Advisory disabled OR prompt injection matched OR budget exhausted
         S09-->>UX: 409 ADVISORY_DISABLED / 422 PROMPT_INJECTION_BLOCKED / 429 BUDGET_EXHAUSTED
-    else Clean bounded query
-        S09->>S08: Retrieve approved citations (OPS-2210, ARCH-1187)
-        S09->>S09: Attach Critic Dissent (BLOCKING_CONCERN / UNRESOLVED)
+    else Clean bounded request
+        S09->>GND: Read-only GET /packages, /dependencies, /assessments, /articles (400ms/1200ms timeout)
+        GND-->>S09: GroundedContextSummaryDto (or safe offline ADR-002 fallback)
+        opt Coordinated 3-Role Pipeline (/v1/advisory/runs/coordinated)
+            S09->>LED: admitRun(maxSteps=3, bounded tokens/cost)
+            S09->>LLM: Step 1 EVIDENCE_READER -> checkpoint SHA-256
+            S09->>LLM: Step 2 RECOVERY_PLANNER -> checkpoint SHA-256
+            S09->>LLM: Step 3 ADVERSARIAL_CRITIC (blockingDissent on gaps/SPOFs/offline feeds) -> checkpoint SHA-256
+            S09->>LED: completeRun(runId)
+        end
         S09->>ARB: arbitrate(canonically sorted proposals)
         ARB-->>S09: Permutation-invariant outcome (humanReviewRequired=true, suppressedAnyDissent=false)
-        S09-->>UX: AdvisoryFindingDto + Blocking Critic Dissent
+        S09-->>UX: AdvisoryFindingDto (live citations + V4 coordinatedDetail + Critic Dissent)
     end
 
     Reviewer->>S09: POST /v1/advisory/findings/{id}/review (KEEP_FOR_REVIEW / EDIT_DRAFT / REJECT_DRAFT)

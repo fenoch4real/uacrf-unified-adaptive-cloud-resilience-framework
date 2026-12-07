@@ -419,6 +419,11 @@ services:
     environment:
       JAVA_TOOL_OPTIONS: "-Xms64m -Xmx192m -Djava.security.egd=file:/dev/./urandom"
       UACRF_SANDBOX_FLUSH_ENABLED: ${UACRF_SANDBOX_FLUSH_ENABLED:-true}
+      UACRF_ADVISORY_GROUNDING_ENABLED: "true"
+      UACRF_EVIDENCE_URL: http://evidence-service:8085
+      UACRF_GRAPH_URL: http://graph-service:8086
+      UACRF_ASSESSMENT_URL: http://assessment-service:8087
+      UACRF_KNOWLEDGE_URL: http://knowledge-service:8091
       UACRF_ADVISORY_DB_URL: jdbc:postgresql://postgres:5432/uacrf_advisory
       UACRF_DB_USER: uacrf_admin
       UACRF_DB_PASSWORD: uacrf_dev_password

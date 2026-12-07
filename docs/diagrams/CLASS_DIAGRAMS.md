@@ -420,8 +420,15 @@ classDiagram
     class AdvisoryAgentService {
         -DeterministicArbiter arbiter
         -EnterpriseLlmGateway llmGateway
+        -AdvisoryContextGroundingService groundingService
+        -OrchestrationRunService orchestrationService
         +runAdvisory(req) AdvisoryFindingDto
+        +runCoordinatedPipeline(req) AdvisoryFindingDto
         +reviewFinding(id, req) List
+    }
+    class AdvisoryContextGroundingService {
+        +gather(tenantId, envId, contextRef, queryPrompt) GroundedContextSummaryDto
+        +formatPromptAppendix(summary) String
     }
     class DeterministicArbiter {
         +arbitrate(proposals) ArbitratedOutcome
@@ -430,10 +437,13 @@ classDiagram
         -GcpVertexCredentialResolver vertexResolver
         +scrubOutboundPrompt(prompt) String
         +synthesize(queryPrompt, contextRef) SynthesisOutcome
+        +synthesizeWithContext(queryPrompt, contextRef, grounding) SynthesisOutcome
+        +synthesizeRole(roleName, queryPrompt, grounding) SynthesisOutcome
     }
     class OrchestrationRunService {
         +admitRun(req) OrchestrationRunDto
         +recordStepCheckpoint(runId, req) OrchestrationRunDto
+        +completeRun(runId, summary) OrchestrationRunDto
     }
     class ComplianceAssuranceService {
         +getComplianceCrosswalk(framework) List
@@ -460,6 +470,8 @@ classDiagram
     MlTrainingOrchestrationService --> MlPromotionService
     AdvisoryAgentService --> DeterministicArbiter
     AdvisoryAgentService --> EnterpriseLlmGateway
+    AdvisoryAgentService --> AdvisoryContextGroundingService
+    AdvisoryAgentService --> OrchestrationRunService
     PortalController --> UacrfEdgeClient
     UacrfEdgeClient ..> EdgeProxyController
     EdgeSecurityConfig ..> EdgeProxyController

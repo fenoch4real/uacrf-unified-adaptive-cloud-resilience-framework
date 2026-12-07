@@ -1889,9 +1889,13 @@ public class PortalController {
                                       @RequestParam(defaultValue = "CASE-SANDBOX-01") String caseCode,
                                       @RequestParam(defaultValue = "GR-1044") String contextRef,
                                       @RequestParam String queryPrompt,
+                                      @RequestParam(defaultValue = "single") String mode,
                                       RedirectAttributes ra) {
         try {
-            var created = edge.postJson("/v1/advisory/runs", actorId, UUID.randomUUID().toString(), Map.of(
+            String endpoint = "coordinated".equalsIgnoreCase(mode)
+                    ? "/v1/advisory/runs/coordinated"
+                    : "/v1/advisory/runs";
+            var created = edge.postJson(endpoint, actorId, UUID.randomUUID().toString(), Map.of(
                     "tenantId", tenantId,
                     "environmentId", envId,
                     "caseCode", caseCode,

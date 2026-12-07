@@ -145,6 +145,14 @@ public class OrchestrationRunService {
     }
 
     @Transactional
+    public OrchestrationRunDto completeRun(UUID runId, String summary) {
+        OrchestrationRunDto run = getRun(runId);
+        jdbc.update("UPDATE advisory.orchestration_run SET status = 'COMPLETED' WHERE run_id = ?", runId);
+        appendEvent(runId, run.tenantId(), run.environmentId(), "RUN_COMPLETED", true, summary);
+        return getRun(runId);
+    }
+
+    @Transactional
     public OrchestrationRunDto resumeFromCheckpoint(UUID parentRunId, ResumeRunRequest req) {
         OrchestrationRunDto parent = getRun(parentRunId);
         if (parent.checkpointSha256() == null || !parent.checkpointSha256().equals(req.expectedCheckpointSha256())) {

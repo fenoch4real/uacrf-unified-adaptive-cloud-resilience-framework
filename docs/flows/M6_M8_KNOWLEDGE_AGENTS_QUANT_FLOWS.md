@@ -10,19 +10,20 @@ sequenceDiagram
     actor Human as Human Reviewer (Daniel)
     participant UX as UX01 Advisory View
     participant S09 as S09 Agent Advisors (P7)
-    participant CRIT as Critic Advisor
+    participant GND as S04/S06/S07/S08 Grounding
+    participant CRIT as 3-Role Coordinator & Critic
     participant ARB as DeterministicArbiter
-    participant S08 as S08/S12 Knowledge & Learning
 
-    Human->>UX: Request advisory run on case AR-104
-    UX->>S09: POST /v1/advisory/runs
+    Human->>UX: Request advisory run or 3-role coordinated pipeline on case
+    UX->>S09: POST /v1/advisory/runs or /v1/advisory/runs/coordinated
     S09->>S09: Scan Prompt Injection + Budget + Kill Switch
-    S09->>S08: Cite approved OPS-2210 & ARCH-1187
-    S09->>CRIT: Generate adversarial counter-check
-    CRIT-->>S09: Blocking Dissent (UNRESOLVED / BLOCKING_CONCERN)
+    S09->>GND: Query live evidence packages, Neo4j graph, P5 SPOFs & approved KB articles
+    GND-->>S09: Grounded citations, empirical gaps & SPOF list (or safe ADR-002 fallback)
+    S09->>CRIT: Run EVIDENCE_READER -> RECOVERY_PLANNER -> ADVERSARIAL_CRITIC checkpoints
+    CRIT-->>S09: Proposals + Blocking Dissent (UNRESOLVED / BLOCKING_CONCERN)
     S09->>ARB: Arbitrate canonically sorted agent proposals (order-invariant)
-    ARB-->>UX: Draft finding + Preserved Critic Dissent (Human review required)
-    Note over UX,S08: Accepting draft NEVER closes learning items or qualifies probes
+    ARB-->>UX: Draft finding + Preserved Critic Dissent + P7 Digest (Human review required)
+    Note over UX,ARB: Accepting draft NEVER closes learning items or qualifies probes
 ```
 
 ## 2. Optional Toggle-Gated Keras 3 + Ray (`Data / Tune / Train / Serve`) & Drift Demotion (`S08` + `ml-trainer`)

@@ -207,6 +207,18 @@ class ExperienceUiControllerTest {
                 .andExpect(status().is3xxRedirection())
                 .andExpect(redirectedUrl("/advisory"))
                 .andExpect(flash().attributeExists("flashSuccess"));
+
+        when(edgeClient.postJson(eq("/v1/advisory/runs/coordinated"), any(), any(), any()))
+                .thenReturn(java.util.Map.of("producerRole", "Coordinated 3-Role Pipeline (DETERMINISTIC_GROUNDED)"));
+
+        mockMvc.perform(post("/advisory/runs")
+                        .param("caseCode", "AR-COORD-01")
+                        .param("contextRef", "GR-1044")
+                        .param("mode", "coordinated")
+                        .param("queryPrompt", "Run coordinated SPOF readiness evaluation"))
+                .andExpect(status().is3xxRedirection())
+                .andExpect(redirectedUrl("/advisory"))
+                .andExpect(flash().attributeExists("flashSuccess"));
     }
 
     @Test

@@ -14,6 +14,12 @@ spring:
 
 uacrf:
   advisory:
+    grounding:
+      enabled: ${UACRF_ADVISORY_GROUNDING_ENABLED:true}
+      evidence-url: ${UACRF_EVIDENCE_URL:http://localhost:8085}
+      graph-url: ${UACRF_GRAPH_URL:http://localhost:8086}
+      assessment-url: ${UACRF_ASSESSMENT_URL:http://localhost:8087}
+      knowledge-url: ${UACRF_KNOWLEDGE_URL:http://localhost:8091}
     llm:
       enabled: ${UACRF_LLM_ENABLED:false}
       # Select provider: DETERMINISTIC | OPENAI | AMAZON_BEDROCK | AZURE_OPENAI | GOOGLE_VERTEX | OCI_GENAI

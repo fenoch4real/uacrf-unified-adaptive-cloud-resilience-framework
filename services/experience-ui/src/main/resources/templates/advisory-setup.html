@@ -94,7 +94,10 @@
                         <label for="setupPrompt" class="form-label small fw-semibold mb-1">Advisory question</label>
                         <textarea id="setupPrompt" name="queryPrompt" rows="3" class="form-control form-control-sm" required>Assess rollback v42 compatibility and identify missing Place Order verification probes.</textarea>
                     </div>
-                    <button type="submit" class="btn btn-sm btn-primary mt-1">Start Advisory Run</button>
+                    <div class="d-grid gap-2 mt-1">
+                        <button type="submit" name="mode" value="coordinated" class="btn btn-sm btn-primary">Start 3-Role Coordinated Run</button>
+                        <button type="submit" name="mode" value="single" class="btn btn-sm btn-outline-primary">Start Single-Turn Draft</button>
+                    </div>
                 </form>
             </div>
         </div>

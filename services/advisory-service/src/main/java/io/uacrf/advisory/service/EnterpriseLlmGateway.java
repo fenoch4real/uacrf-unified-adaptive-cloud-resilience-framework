@@ -181,6 +181,68 @@ public class EnterpriseLlmGateway {
     }
 
     public SynthesisOutcome synthesize(String queryPrompt, String contextRef) {
+        return synthesizeWithSystemPrompt(SYSTEM_BOUNDARY_PROMPT, queryPrompt, contextRef, "DETERMINISTIC_GROUNDED");
+    }
+
+    public SynthesisOutcome synthesizeWithContext(String queryPrompt, String contextRef,
+                                                  io.uacrf.advisory.api.AdvisoryDtos.GroundedContextSummaryDto grounding) {
+        String enrichedContext = contextRef
+                + " | liveSources=" + grounding.liveSourcesReachable()
+                + ", qualified=" + grounding.qualifiedItems().size()
+                + ", gaps=" + grounding.empiricalGaps().size()
+                + ", spofs=" + grounding.spofFindings().size();
+        SynthesisOutcome out = synthesizeWithSystemPrompt(SYSTEM_BOUNDARY_PROMPT, queryPrompt, enrichedContext, "DETERMINISTIC_GROUNDED");
+        if (out.engine().startsWith("DETERMINISTIC")) {
+            String body = grounding.liveSourcesReachable() > 0
+                    ? "Grounded draft over " + grounding.liveSourcesReachable() + " live UACRF services (graphRevision="
+                    + grounding.graphRevision() + "): " + grounding.qualifiedItems().size()
+                    + " qualified probes, " + grounding.empiricalGaps().size() + " empirical gaps, "
+                    + grounding.spofFindings().size() + " P5 SPOFs detected."
+                    : out.body();
+            return new SynthesisOutcome(out.engine(), out.title(), body);
+        }
+        return out;
+    }
+
+    public SynthesisOutcome synthesizeRole(String roleName, String queryPrompt,
+                                           io.uacrf.advisory.api.AdvisoryDtos.GroundedContextSummaryDto grounding) {
+        String safePrompt = scrubOutboundPrompt(queryPrompt);
+        String roleInstruction = switch (roleName) {
+            case "EVIDENCE_READER" -> SYSTEM_BOUNDARY_PROMPT
+                    + " Act strictly as Evidence Reader: summarize verified QUALIFIED probes vs missing telemetry.";
+            case "RECOVERY_PLANNER" -> SYSTEM_BOUNDARY_PROMPT
+                    + " Act strictly as Recovery Planner: rank bounded candidate actions within graph dependencies and P5 SPOF constraints.";
+            default -> SYSTEM_BOUNDARY_PROMPT
+                    + " Act strictly as Adversarial Critic: highlight unverified probes, shared-fate SPOFs, and blockers to blind execution.";
+        };
+        String roleContext = "role=" + roleName
+                + "; graphRevision=" + grounding.graphRevision()
+                + "; qualified=" + grounding.qualifiedItems()
+                + "; gaps=" + grounding.empiricalGaps()
+                + "; spofs=" + grounding.spofFindings();
+        SynthesisOutcome raw = synthesizeWithSystemPrompt(roleInstruction, safePrompt, roleContext, "DETERMINISTIC_GROUNDED");
+        if (!raw.engine().startsWith("DETERMINISTIC") && !raw.engine().endsWith("_FALLBACK")) {
+            return raw;
+        }
+        String groundedBody = switch (roleName) {
+            case "EVIDENCE_READER" -> grounding.liveSourcesReachable() > 0
+                    ? "Evidence Reader verified " + grounding.qualifiedItems().size() + " QUALIFIED probes across graphRevision="
+                    + grounding.graphRevision() + " with " + grounding.citations().size() + " grounded citations."
+                    : "Evidence Reader found 0 reachable live feeds; no synthetic probes substituted per ADR-002.";
+            case "RECOVERY_PLANNER" -> !grounding.dependencyPaths().isEmpty() || !grounding.spofFindings().isEmpty()
+                    ? "Recovery Planner mapped " + grounding.dependencyPaths().size()
+                    + " dependency path(s) and flagged " + grounding.spofFindings().size()
+                    + " P5 SPOF constraint(s); candidate steps remain OPA + dual-approval gated."
+                    : "Recovery Planner queued bounded pre-checks against " + grounding.graphRevision() + " pending live topology edges.";
+            default -> (!grounding.empiricalGaps().isEmpty() || !grounding.spofFindings().isEmpty() || grounding.liveSourcesReachable() == 0)
+                    ? "Adversarial Critic BLOCKS blind execution: gaps=" + grounding.empiricalGaps()
+                    + "; spofs=" + grounding.spofFindings()
+                    : "Adversarial Critic requires explicit human sign-off on recovery verification bounds.";
+        };
+        return new SynthesisOutcome(raw.engine(), roleName + ": " + safePrompt, groundedBody);
+    }
+
+    private SynthesisOutcome synthesizeWithSystemPrompt(String systemPrompt, String queryPrompt, String contextRef, String fallbackMode) {
         String safePrompt = scrubOutboundPrompt(queryPrompt);
         if (!externalEnabled || "DETERMINISTIC".equals(activeProvider)) {
             return deterministicOutcome(safePrompt, contextRef);
@@ -212,7 +274,7 @@ public class EnterpriseLlmGateway {
                 spec.header("Authorization", "Bearer " + authToken);
             }
             @SuppressWarnings("unchecked")
-            Map<String, Object> response = spec.body(buildProviderPayload(profile.provider(), safePrompt, contextRef))
+            Map<String, Object> response = spec.body(buildProviderPayloadWithSystem(systemPrompt, profile.provider(), safePrompt, contextRef))
                     .retrieve()
                     .body(Map.class);
             String summary = extractResponseText(profile.provider(), response, safePrompt);
@@ -220,6 +282,39 @@ public class EnterpriseLlmGateway {
         } catch (Exception ex) {
             return fallbackOutcome(profile.provider(), safePrompt, ex);
         }
+    }
+
+    private Map<String, Object> buildProviderPayloadWithSystem(String systemPrompt, String providerKey, String safePrompt, String contextRef) {
+        if (SYSTEM_BOUNDARY_PROMPT.equals(systemPrompt)) {
+            return buildProviderPayload(providerKey, safePrompt, contextRef);
+        }
+        LlmProviderProfile profile = getProfile(providerKey);
+        String userContent = safePrompt + " [context=" + contextRef + "]";
+        return switch (profile.provider()) {
+            case "AMAZON_BEDROCK" -> Map.of(
+                    "system", List.of(Map.of("text", systemPrompt)),
+                    "messages", List.of(Map.of("role", "user", "content", List.of(Map.of("text", userContent))))
+            );
+            case "GOOGLE_VERTEX" -> Map.of(
+                    "systemInstruction", Map.of("parts", List.of(Map.of("text", systemPrompt))),
+                    "contents", List.of(Map.of("role", "user", "parts", List.of(Map.of("text", userContent))))
+            );
+            case "OCI_GENAI" -> Map.of(
+                    "compartmentId", profile.metadata().getOrDefault("compartmentOcid", ""),
+                    "servingMode", Map.of("servingType", "ON_DEMAND", "modelId", profile.model()),
+                    "chatRequest", Map.of("apiFormat", "GENERIC", "messages", List.of(
+                            Map.of("role", "SYSTEM", "content", List.of(Map.of("type", "TEXT", "text", systemPrompt))),
+                            Map.of("role", "USER", "content", List.of(Map.of("type", "TEXT", "text", userContent)))
+                    ))
+            );
+            default -> Map.of(
+                    "model", profile.model(),
+                    "messages", List.of(
+                            Map.of("role", "system", "content", systemPrompt),
+                            Map.of("role", "user", "content", userContent)
+                    )
+            );
+        };
     }
 
     private SynthesisOutcome deterministicOutcome(String safePrompt, String contextRef) {

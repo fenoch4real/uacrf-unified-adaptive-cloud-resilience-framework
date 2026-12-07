@@ -60,7 +60,12 @@ public class AdvisoryRepository {
                 SELECT finding_id, tenant_id, environment_id, case_code, context_ref, producer_role,
                        model_version, prompt_version, headline, finding_body, citations_json::text AS citations_json,
                        critic_dissent_headline, critic_dissent_body, critic_severity, critic_status,
-                       human_reviewer, review_decision, updated_at
+                       human_reviewer, review_decision, updated_at,
+                       orchestration_run_id,
+                       arbitration_outcome_json::text AS arbitration_outcome_json,
+                       role_proposals_json::text AS role_proposals_json,
+                       role_outputs_json::text AS role_outputs_json,
+                       grounding_summary_json::text AS grounding_summary_json
                 FROM advisory.advisory_finding
                 WHERE tenant_id = ? AND environment_id = ?
                 ORDER BY updated_at DESC
@@ -68,19 +73,26 @@ public class AdvisoryRepository {
     }
 
     public AdvisoryFindingDto insertFinding(AdvisoryFindingDto dto) {
+        CoordinatedRunDetailDto detail = dto.coordinatedDetail();
         jdbc.update("""
                 INSERT INTO advisory.advisory_finding (
                     finding_id, tenant_id, environment_id, case_code, context_ref, producer_role,
                     model_version, prompt_version, headline, finding_body, citations_json,
                     critic_dissent_headline, critic_dissent_body, critic_severity, critic_status,
-                    human_reviewer, review_decision, updated_at
-                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?::jsonb, ?, ?, ?, ?, ?, ?, ?)
+                    human_reviewer, review_decision, updated_at,
+                    orchestration_run_id, arbitration_outcome_json, role_proposals_json, role_outputs_json, grounding_summary_json
+                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?::jsonb, ?, ?, ?, ?, ?, ?, ?, ?, ?::jsonb, ?::jsonb, ?::jsonb, ?::jsonb)
                 """,
                 dto.findingId(), dto.tenantId(), dto.environmentId(), dto.caseCode(), dto.contextRef(),
                 dto.producerRole(), dto.modelVersion(), dto.promptVersion(), dto.headline(),
                 dto.findingBody(), CanonicalJson.toJson(dto.citations()), dto.criticDissentHeadline(),
                 dto.criticDissentBody(), dto.criticSeverity(), dto.criticStatus(),
-                dto.humanReviewer(), dto.reviewDecision(), Timestamp.from(dto.updatedAt()));
+                dto.humanReviewer(), dto.reviewDecision(), Timestamp.from(dto.updatedAt()),
+                detail != null ? detail.orchestrationRunId() : null,
+                detail != null && detail.arbitrationOutcome() != null ? CanonicalJson.toJson(detail.arbitrationOutcome()) : null,
+                detail != null && detail.roleProposals() != null ? CanonicalJson.toJson(detail.roleProposals()) : null,
+                detail != null && detail.roleOutputs() != null ? CanonicalJson.toJson(detail.roleOutputs()) : null,
+                detail != null && detail.grounding() != null ? CanonicalJson.toJson(detail.grounding()) : null);
         return dto;
     }
 
@@ -110,6 +122,27 @@ public class AdvisoryRepository {
 
     private AdvisoryFindingDto mapFinding(ResultSet rs, int rowNum) throws SQLException {
         CitationDto[] citations = CanonicalJson.fromJson(rs.getString("citations_json"), CitationDto[].class);
+        UUID runId = rs.getObject("orchestration_run_id", UUID.class);
+        String arbJson = rs.getString("arbitration_outcome_json");
+        String propJson = rs.getString("role_proposals_json");
+        String outJson = rs.getString("role_outputs_json");
+        String groundJson = rs.getString("grounding_summary_json");
+
+        CoordinatedRunDetailDto detail = null;
+        if (runId != null || arbJson != null || groundJson != null) {
+            ArbitratedOutcome arb = arbJson != null ? CanonicalJson.fromJson(arbJson, ArbitratedOutcome.class) : null;
+            AgentProposalInput[] props = propJson != null ? CanonicalJson.fromJson(propJson, AgentProposalInput[].class) : null;
+            RoleStepSummaryDto[] outs = outJson != null ? CanonicalJson.fromJson(outJson, RoleStepSummaryDto[].class) : null;
+            GroundedContextSummaryDto grounding = groundJson != null ? CanonicalJson.fromJson(groundJson, GroundedContextSummaryDto.class) : null;
+            detail = new CoordinatedRunDetailDto(
+                    runId,
+                    props != null ? Arrays.asList(props) : List.of(),
+                    outs != null ? Arrays.asList(outs) : List.of(),
+                    arb,
+                    grounding
+            );
+        }
+
         return new AdvisoryFindingDto(
                 rs.getObject("finding_id", UUID.class),
                 rs.getObject("tenant_id", UUID.class),
@@ -128,7 +161,8 @@ public class AdvisoryRepository {
                 rs.getString("critic_status"),
                 rs.getString("human_reviewer"),
                 rs.getString("review_decision"),
-                rs.getTimestamp("updated_at").toInstant()
+                rs.getTimestamp("updated_at").toInstant(),
+                detail
         );
     }
 }

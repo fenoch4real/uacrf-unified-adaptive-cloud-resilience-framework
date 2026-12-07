@@ -18,11 +18,13 @@ Under naive majority voting (`2 vs 1`), the Critic loses and gets silenced.
 
 `S09` prevents both security leaks and AI groupthink:
 
-1. **Six-Mode Sandboxed Gateway (`EnterpriseLlmGateway`):** Supports `DETERMINISTIC` (offline CI/test mode), `OPENAI`, `AMAZON_BEDROCK`, `AZURE_OPENAI`, `GOOGLE_VERTEX` (via `GcpVertexCredentialResolver`), and `OCI_GENAI`. Every outbound call runs **PII prompt scrubbing** and **SSRF endpoint checks** first, while adversarial prompt injection attempts trigger an immediate `422` firewall block.
-2. **Permutation-Invariant Dissent Arbiter (`DeterministicArbiter` — Patent 7):**
+1. **Live Context Grounding (`AdvisoryContextGroundingService`):** Before drafting, `S09` pulls live read-only context across **S04 Evidence** (`/v1/evidence/packages`), **S06 Graph** (pinned revision + edges), **S07 Assessment** (`P5` `NOT_INDEPENDENT` SPOFs), and **S08 Knowledge** (approved runbooks), failing safe per `ADR-002` whenever any feed is unreachable.
+2. **Bounded 3-Role Coordinator Pipeline (`POST /v1/advisory/runs/coordinated`):** Runs a fixed, non-looping fan-out (**`EVIDENCE_READER`** -> **`RECOVERY_PLANNER`** -> **`ADVERSARIAL_CRITIC`**) backed by SHA-256 step checkpoints in `OrchestrationRunService` (`V4` persistence on `advisory.advisory_finding`).
+3. **Six-Mode Sandboxed Gateway (`EnterpriseLlmGateway`):** Supports `DETERMINISTIC` (offline CI/test mode), `OPENAI`, `AMAZON_BEDROCK`, `AZURE_OPENAI`, `GOOGLE_VERTEX` (via `GcpVertexCredentialResolver`), and `OCI_GENAI`. Every outbound call runs **PII prompt scrubbing** and **SSRF endpoint checks** first, while adversarial prompt injection attempts trigger an immediate `422` firewall block.
+4. **Permutation-Invariant Dissent Arbiter (`DeterministicArbiter` — Patent 7):**
    - Ranks recommendations deterministically so shuffling agent reply order never changes outcomes.
    - **Never uses blind majority vote to delete a Critic block**—blocking Critic dissent stays surfaced prominently in `advisory.advisory_finding` and the UI (`/advisory`)!
-3. **Full Orchestration Ledger (`OrchestrationRunService`):** Records prompts, tool steps, and decisions into `advisory.orchestration_run` and `advisory.orchestration_event` (`/orchestration`) so engineering teams can replay and audit AI reasoning later.
+5. **Full Orchestration Ledger (`OrchestrationRunService`):** Records prompts, tool steps, and decisions into `advisory.orchestration_run` and `advisory.orchestration_event` (`/orchestration`) so engineering teams can replay and audit AI reasoning later.
 
 ---
 

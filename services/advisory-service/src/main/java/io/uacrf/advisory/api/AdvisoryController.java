@@ -59,6 +59,11 @@ public class AdvisoryController {
         return service.runAdvisory(request);
     }
 
+    @PostMapping("/v1/advisory/runs/coordinated")
+    public AdvisoryFindingDto runCoordinatedPipeline(@Valid @RequestBody RunAdvisoryRequest request) {
+        return service.runCoordinatedPipeline(request);
+    }
+
     @PostMapping("/v1/advisory/findings/{findingId}/review")
     public List<AdvisoryFindingDto> reviewFinding(@PathVariable UUID findingId,
                                                   @Valid @RequestBody ReviewFindingRequest request) {
