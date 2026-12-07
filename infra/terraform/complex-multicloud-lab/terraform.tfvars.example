@@ -1,0 +1,34 @@
+# Copy to terraform.tfvars and enable the clouds whose credentials you want to exercise.
+lab_prefix     = "uacrf-lab"
+environment    = "sandbox"
+sector_profile = "FINANCE"
+external_id    = "uacrf-lab-ext-2026"
+
+# Enable any combination of the 4 hyperscalers:
+enable_aws   = true
+enable_gcp   = false
+enable_azure = false
+enable_oci   = false
+
+# Heavy Enterprise Mode (adds EKS / GKE Autopilot / AKS + Cloud SQL; costs more & takes ~20m)
+enable_kubernetes_and_db = false
+
+# AWS Regions (Primary + DR)
+aws_primary_region   = "us-east-1"
+aws_secondary_region = "us-west-2"
+
+# GCP (Required when enable_gcp = true)
+gcp_project_id       = ""
+gcp_primary_region   = "us-central1"
+gcp_secondary_region = "us-east1"
+
+# Azure (Required when enable_azure = true)
+azure_subscription_id    = ""
+azure_primary_location   = "eastus2"
+azure_secondary_location = "westus2"
+
+# OCI (Required when enable_oci = true)
+oci_tenancy_ocid     = ""
+oci_compartment_ocid = ""
+oci_region           = "us-ashburn-1"
+oci_secondary_region = "us-phoenix-1"
