@@ -16,6 +16,8 @@ def test_interactive_workbench_ui_and_scorecard_routes() -> None:
     home = client.get("/")
     assert home.status_code == 200
     assert "UACRF Chaos Sandbox Workbench" in home.text
+    assert "if (lockCount > 0) setControlsLocked(true)" in home.text
+    assert "if (busyCount > 0) setControlsLocked(true)" not in home.text
 
     score = client.get("/admin/scorecard")
     assert score.status_code == 200

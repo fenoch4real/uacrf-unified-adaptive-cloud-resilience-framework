@@ -357,10 +357,11 @@ DASHBOARD_HTML = """<!DOCTYPE html>
           <div class="gate-src">${g.source || ""}</div>
         </div>
       `).join("");
-      if (busyCount > 0) setControlsLocked(true);
+      if (lockCount > 0) setControlsLocked(true);
     }
 
     let busyCount = 0;
+    let lockCount = 0;
 
     function setControlsLocked(locked) {
       document.querySelectorAll(".seg-btn, .controls-row .btn, #liveBar .btn, .case-btn, .preset-btn, .fault-btn").forEach(el => {
@@ -372,12 +373,15 @@ DASHBOARD_HTML = """<!DOCTYPE html>
       const pill = document.getElementById("syncPill");
       const text = document.getElementById("syncText");
       busyCount += 1;
+      if (lockButtons) {
+        lockCount += 1;
+        setControlsLocked(true);
+      }
       if (pill && text) {
         pill.className = "pill amber";
         text.textContent = label || "Syncing…";
         pill.style.display = "inline-flex";
       }
-      if (lockButtons) setControlsLocked(true);
       try {
         return await fn();
       } catch (err) {
@@ -390,9 +394,14 @@ DASHBOARD_HTML = """<!DOCTYPE html>
         throw err;
       } finally {
         busyCount = Math.max(0, busyCount - 1);
-        if (busyCount === 0) {
-          if (lockButtons) setControlsLocked(false);
-          if (pill && !pill.classList.contains("rose")) pill.style.display = "none";
+        if (lockButtons) {
+          lockCount = Math.max(0, lockCount - 1);
+        }
+        if (lockCount === 0) {
+          setControlsLocked(false);
+        }
+        if (busyCount === 0 && pill && !pill.classList.contains("rose")) {
+          pill.style.display = "none";
         }
       }
     }
