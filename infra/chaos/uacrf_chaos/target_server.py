@@ -22,7 +22,7 @@ class SandboxState:
     active_case_study: str = "aws-retail"
     mode: str = os.environ.get("UACRF_CHAOS_MODE", "standalone").strip().lower() or "standalone"
     live_edge_url: str = os.environ.get("UACRF_LIVE_EDGE_URL", "http://127.0.0.1:8080").rstrip("/")
-    environment_kind: str = "production"
+    environment_kind: str = "nonproduction"
     tenant_id: str = os.environ.get("UACRF_LIVE_TENANT_ID", "11111111-1111-7111-8111-111111111111")
     environment_id: str = os.environ.get("UACRF_LIVE_ENVIRONMENT_ID", "22222222-2222-7222-8222-222222222222")
     actor_id: str = "33333333-3333-7333-8333-333333333303"
@@ -35,6 +35,9 @@ class SandboxState:
             "telemetry_blackout": False,
             "collector_auth_failed": False,
             "partial_cloud_blindspot": False,
+            "dns_degradation": False,
+            "network_partition_loss": False,
+            "container_node_drain": False,
             "opa_down": False,
             "opa_strict_fail_closed": True,
             "jwt_enforced": True,
@@ -191,9 +194,12 @@ def update_target_mode(req: TargetModeRequest) -> dict[str, Any]:
         STATE.live_edge_url = _validate_edge_url(req.liveEdgeUrl)
     if req.environmentKind is not None:
         env_norm = req.environmentKind.strip().lower()
-        if env_norm not in {"production", "nonproduction"}:
-            raise HTTPException(status_code=400, detail="environmentKind must be 'production' or 'nonproduction'")
-        STATE.environment_kind = env_norm
+        if env_norm != "nonproduction":
+            raise HTTPException(
+                status_code=400,
+                detail="Chaos Workbench is strictly Nonproduction/Staging only; production governance runs in /control and /experiments.",
+            )
+        STATE.environment_kind = "nonproduction"
     if req.tenantId is not None and req.tenantId.strip():
         STATE.tenant_id = req.tenantId.strip()
     if req.environmentId is not None and req.environmentId.strip():
@@ -328,6 +334,27 @@ def evaluate_s05() -> dict[str, Any]:
         }
     sli = _compute_sli()
     STATE.last_telemetry_sli_pct = sli
+    if STATE.faults["container_node_drain"]:
+        return {
+            "riskState": "CRITICAL",
+            "observedSliPct": sli,
+            "triggeredRule": "INF-CTR-001",
+            "caseStudy": STATE.active_case_study,
+        }
+    if STATE.faults["dns_degradation"]:
+        return {
+            "riskState": "CRITICAL",
+            "observedSliPct": sli,
+            "triggeredRule": "DNS-RES-001",
+            "caseStudy": STATE.active_case_study,
+        }
+    if STATE.faults["network_partition_loss"]:
+        return {
+            "riskState": "CRITICAL",
+            "observedSliPct": sli,
+            "triggeredRule": "NET-PKT-001",
+            "caseStudy": STATE.active_case_study,
+        }
     if STATE.faults["rds_throttle"] or STATE.faults["cosmos_429_throttle"]:
         return {
             "riskState": "CRITICAL",
@@ -415,10 +442,13 @@ def authorize_p2() -> dict[str, Any]:
 @app.get("/sandbox/uacrf/s07/path-independence")
 def assess_p5() -> dict[str, Any]:
     cs = get_case_study(STATE.active_case_study)
-    if STATE.faults["shared_dependency_injected"]:
+    if STATE.faults["shared_dependency_injected"] or STATE.faults["dns_degradation"]:
+        findings = list(cs.shared_fate_traps)
+        if STATE.faults["dns_degradation"] and "DNS:primary-zone" not in findings:
+            findings.append("DNS:primary-zone")
         return {
             "pathIndependenceStatus": "NOT_INDEPENDENT",
-            "sharedFateFindings": list(cs.shared_fate_traps),
+            "sharedFateFindings": findings,
             "caseStudy": cs.key,
         }
     return {
@@ -562,6 +592,27 @@ def _evaluate_standalone_gates() -> list[dict[str, str]]:
                 else "Telemetry blackout detected — UACRF refuses optimistic risk scoring."
             ),
         }
+    elif STATE.faults["container_node_drain"]:
+        slo_gate = {
+            "name": "SLO Risk Evaluator",
+            "status": "CRITICAL · INF-CTR-001",
+            "tone": "rose",
+            "detail": f"Container eviction / node saturation pushed CPU > 94% and dropped SLI to {sli}%.",
+        }
+    elif STATE.faults["dns_degradation"]:
+        slo_gate = {
+            "name": "SLO Risk Evaluator",
+            "status": "CRITICAL · DNS-RES-001",
+            "tone": "rose",
+            "detail": f"Primary DNS resolution timeouts/NXDOMAIN disrupted edge traffic (SLI {sli}%).",
+        }
+    elif STATE.faults["network_partition_loss"]:
+        slo_gate = {
+            "name": "SLO Risk Evaluator",
+            "status": "CRITICAL · NET-PKT-001",
+            "tone": "rose",
+            "detail": f"Cross-AZ network partition / 12.5% packet loss dropped SLI to {sli}%.",
+        }
     elif STATE.faults["rds_throttle"] or STATE.faults["cosmos_429_throttle"]:
         db_name = "RDS Postgres" if STATE.faults["rds_throttle"] else "Cosmos DB"
         slo_gate = {
@@ -630,12 +681,15 @@ def _evaluate_standalone_gates() -> list[dict[str, str]]:
         }
 
     # 3. Failover Path Proof
-    if STATE.faults["shared_dependency_injected"]:
+    if STATE.faults["shared_dependency_injected"] or STATE.faults["dns_degradation"]:
+        traps = list(cs.shared_fate_traps)
+        if STATE.faults["dns_degradation"] and "DNS:primary-zone" not in traps:
+            traps.append("DNS:primary-zone")
         path_gate = {
             "name": "Failover Path Proof",
             "status": "NOT INDEPENDENT",
             "tone": "rose",
-            "detail": f"Shared-fate trap exposed: {', '.join(cs.shared_fate_traps)}.",
+            "detail": f"Shared-fate trap exposed: {', '.join(traps)}.",
         }
     else:
         path_gate = {
@@ -676,6 +730,9 @@ def _evaluate_standalone_gates() -> list[dict[str, str]]:
         or STATE.faults["telemetry_blackout"]
         or STATE.faults["collector_auth_failed"]
         or STATE.faults["partial_cloud_blindspot"]
+        or STATE.faults["dns_degradation"]
+        or STATE.faults["network_partition_loss"]
+        or STATE.faults["container_node_drain"]
     ):
         recovery_gate = {
             "name": "8-Layer Recovery & Auto-Undo",
@@ -749,6 +806,10 @@ def _evaluate_live_gates() -> tuple[dict[str, Any], list[dict[str, str]]]:
         try:
             db_pool = 96.0 if (STATE.faults["rds_throttle"] or STATE.faults["cosmos_429_throttle"]) else 38.0
             dlq = 45 if STATE.faults["mq_backpressure"] else 0
+            cpu_sat = 94.0 if STATE.faults["container_node_drain"] else 45.0
+            headroom = 6.0 if STATE.faults["container_node_drain"] else 48.0
+            iops_sat = 91.0 if (STATE.faults["container_node_drain"] or STATE.faults["rds_throttle"] or STATE.faults["cosmos_429_throttle"]) else 42.0
+            pkt_loss = 12.5 if (STATE.faults["network_partition_loss"] or STATE.faults["dns_degradation"]) else 0.1
             r1 = client.post(
                 f"{STATE.live_edge_url}/v1/control/evaluate",
                 headers=headers,
@@ -760,13 +821,13 @@ def _evaluate_live_gates() -> tuple[dict[str, Any], list[dict[str, str]]]:
                     "journeyName": "Checkout",
                     "ownerName": "Chaos Workbench",
                     "orderSuccessRatePct": sli,
-                    "cpuSaturationPct": 45.0,
+                    "cpuSaturationPct": cpu_sat,
                     "securityAlertActive": False,
                     "aiSafetyDriftDetected": float(STATE.faults["ai_drift_score"]) > 0.15,
                     "telemetryStale": telemetry_stale,
-                    "computeHeadroomPct": 48.0,
-                    "storageIopsSaturationPct": 42.0,
-                    "networkPacketLossPct": 0.1,
+                    "computeHeadroomPct": headroom,
+                    "storageIopsSaturationPct": iops_sat,
+                    "networkPacketLossPct": pkt_loss,
                     "queueDeadLetterCount": dlq,
                     "dbConnectionPoolPct": db_pool,
                 },
@@ -854,12 +915,12 @@ def _evaluate_live_gates() -> tuple[dict[str, Any], list[dict[str, str]]]:
 
         # 3. Live Failover Path Proof (/v1/path-certifications)
         try:
-            primary_domains = {"KMS_KEY": "root-key-primary", "IDP": "oidc-primary"}
-            alternate_domains = (
-                {"KMS_KEY": "root-key-primary", "IDP": "oidc-secondary"}
-                if STATE.faults["shared_dependency_injected"]
-                else {"KMS_KEY": "root-key-secondary", "IDP": "oidc-secondary"}
-            )
+            primary_domains = {"KMS_KEY": "root-key-primary", "IDP": "oidc-primary", "DNS": "dns-zone-primary"}
+            alternate_domains = {
+                "KMS_KEY": "root-key-primary" if STATE.faults["shared_dependency_injected"] else "root-key-secondary",
+                "IDP": "oidc-secondary",
+                "DNS": "dns-zone-primary" if STATE.faults["dns_degradation"] else "dns-zone-secondary",
+            }
             r3 = client.post(
                 f"{STATE.live_edge_url}/v1/path-certifications",
                 headers=headers,
@@ -1320,6 +1381,9 @@ def _is_checkout_degraded() -> bool:
     return bool(
         STATE.faults["rds_throttle"]
         or STATE.faults["cosmos_429_throttle"]
+        or STATE.faults["dns_degradation"]
+        or STATE.faults["network_partition_loss"]
+        or STATE.faults["container_node_drain"]
         or STATE.faults["probe_failure_after_recovery"]
         or STATE.faults["redis_latency_ms"] >= 500
     )
@@ -1329,8 +1393,35 @@ def _compute_sli() -> float:
     sli = 99.7
     if STATE.faults["partial_cloud_blindspot"]:
         sli -= 3.2
+    if STATE.faults["dns_degradation"]:
+        sli -= 9.5
+    if STATE.faults["network_partition_loss"]:
+        sli -= 11.0
+    if STATE.faults["container_node_drain"]:
+        sli -= 14.0
     if STATE.faults["mq_backpressure"]:
         sli -= 7.5
+    if STATE.faults["container_node_drain"]:
+        return {
+            "riskState": "CRITICAL",
+            "observedSliPct": sli,
+            "triggeredRule": "INF-CTR-001",
+            "caseStudy": STATE.active_case_study,
+        }
+    if STATE.faults["dns_degradation"]:
+        return {
+            "riskState": "CRITICAL",
+            "observedSliPct": sli,
+            "triggeredRule": "DNS-RES-001",
+            "caseStudy": STATE.active_case_study,
+        }
+    if STATE.faults["network_partition_loss"]:
+        return {
+            "riskState": "CRITICAL",
+            "observedSliPct": sli,
+            "triggeredRule": "NET-PKT-001",
+            "caseStudy": STATE.active_case_study,
+        }
     if STATE.faults["rds_throttle"] or STATE.faults["cosmos_429_throttle"]:
         sli -= 18.0
     if STATE.faults["redis_latency_ms"] > 250:

@@ -205,7 +205,11 @@ def run_suite(case_study: str = "all", out_dir: Path | None = None, external_url
 
 def main() -> int:
     parser = argparse.ArgumentParser(description="Run UACRF Chaos Toolkit & Case Study Sandbox Suite")
-    parser.add_argument("--case-study", default="all", choices=["all", "northstar", "aws-retail", "gcp-boutique", "azure-store"])
+    parser.add_argument(
+        "--case-study",
+        default="all",
+        choices=["all", "northstar", "aws-retail", "gcp-boutique", "azure-store", "oci-cloud", "dns", "network", "infra"],
+    )
     parser.add_argument("--output-dir", default=None)
     parser.add_argument("--sandbox-url", default=None)
     args = parser.parse_args()

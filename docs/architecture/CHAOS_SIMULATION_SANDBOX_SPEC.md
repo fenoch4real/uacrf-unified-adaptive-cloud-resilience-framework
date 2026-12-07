@@ -19,9 +19,9 @@ To make every case study runnable immediately on a single laptop **and** usable 
    - Runs automatically via an embedded FastAPI server in `run_sandbox.py --case-study all`, or via `docker compose -f infra/chaos/docker-compose.chaos.yml up -d` and `--sandbox-url http://127.0.0.1:8490`.
 
 2. **Mode 2 — Interactive Chaos Workbench UI (`GET /` on `:8490` & Live UACRF Toggle):**
-   - Served directly at `http://127.0.0.1:8490/`, allowing operators to switch cleanly across both axes (**Target Mode:** **Standalone State**, **`auto`**, or **Live UACRF Instance** via `UACRF_LIVE_EDGE_URL`, e.g., `http://edge-gateway:8080` or `http://127.0.0.1:8080`; **Environment Target:** **Production** vs **Staging / Nonproduction**) with a dynamic 4-combination guide matrix explaining exact gate and mutation behavior for each pairing. *(The public marketing preview in `uacrf-website`'s `/guide` `ChaosSandboxSimulator` intentionally runs strictly as a safe in-browser simulation without live Docker `edge-gateway` wiring.)*
-   - In **Live UACRF Instance** mode, `/admin/workbench-state` fetches real cloud connectors (`GET /v1/connections`) and discovered services (`GET /v1/services`) so operators can bind drills directly to live discovered services (`targetServiceCanonicalId`) as well as simulated connectivity faults (`collector_auth_failed`, `partial_cloud_blindspot`). Evaluations, proposals, path certifications, kill-switch status, and advisory findings (`POST /v1/control/evaluate`, `POST /v1/policy/proposals`, `POST /v1/path-certifications`, `GET /v1/recovery/kill-switch`, `GET/POST /v1/advisory/*`) flow natively into the Operator Portal (`:8081/control`, `/control/approvals`, `/advisory`).
-   - Instant unapproved fault toggles, latency/AI-drift sliders, and security probes intentionally live in `:8490` rather than `/control` (fail-closed evaluation + OPA approval queue) or `/experiments` (governed resilience test planning with `<= 25%` blast-radius cap).
+   - Served directly at `http://127.0.0.1:8490/` and locked strictly to **`Nonproduction / Staging Only`** (`environmentKind="nonproduction"`, rejecting `production` targeting with `HTTP 400`). Operators can switch between **Standalone State** (`in-memory` UACRF rules) and **Live UACRF Instance** (`edge-gateway :8080` targeting `Nonproduction Lab`), inspect connected cloud adapters (`GET /v1/connections`), override with non-simulator external services (`GET /v1/services`), and test multi-layer faults (**DNS resolution**, **cross-AZ network packet loss / Toxiproxy**, **container/node compute saturation**, **connector auth/blindspots**, and **OPA/P2/P5/P6/P7/MLT01**). *(The public marketing preview in `uacrf-website`'s `/guide` `ChaosSandboxSimulator` intentionally runs strictly as a safe in-browser simulation without live Docker `edge-gateway` wiring.)*
+   - In **Live UACRF Instance** mode, `/admin/workbench-state` and `/admin/security-probe` evaluate simulated faults against live UACRF APIs (`POST /v1/control/evaluate`, `POST /v1/policy/proposals`, `POST /v1/path-certifications`, `GET /v1/recovery/kill-switch`, `GET/POST /v1/advisory/*`) so resulting evaluations, proposals, and advisory findings appear natively inside the UACRF Operator Portal (`:8081/control`, `/control/approvals`, `/advisory`).
+   - Instant unapproved fault toggles, DNS/network/container drills, latency/AI-drift sliders, and security probes intentionally live in `:8490` rather than `/control` (fail-closed evaluation + OPA approval queue) or `/experiments` (governed resilience test planning with `<= 25%` blast-radius cap).
 
 3. **Mode 3 — Upstream Reference Cluster Overlay (`--sandbox-url` / `UACRF_CHAOS_SANDBOX_URL`):**
    - Optional overlays under `infra/chaos/case-studies/<cloud>/` for targeting deployed upstream instances of:
@@ -73,10 +73,12 @@ infra/chaos/
 │   ├── 07-s09-prompt-injection-and-ml-drift.json
 │   ├── 08-cs-aws-retail-rds-and-mq-backpressure.json
 │   ├── 09-cs-gcp-boutique-redis-and-ai-drift.json
-│   └── 10-cs-azure-aks-cosmos-throttle-and-p2-delta.json
+│   ├── 10-cs-azure-aks-cosmos-throttle-and-p2-delta.json
+│   ├── 11-dns-and-network-partition-failover.json
+│   └── 12-container-and-infra-saturation-drill.json
 ├── run_sandbox.py                         # Runs Chaos Toolkit experiments, validates journals, exports HTML/MD/JSON scorecard
 └── tests/
-    └── test_chaos_sandbox.py              # Offline automated verification of all 10 Chaos Toolkit experiments
+    └── test_chaos_sandbox.py              # Offline automated verification of all 12 Chaos Toolkit experiments & nonprod guard
 ```
 
 ---

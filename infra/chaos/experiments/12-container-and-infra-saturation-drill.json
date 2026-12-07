@@ -1,0 +1,110 @@
+{
+  "version": "1.0.0",
+  "title": "Nonproduction Container Eviction & Infrastructure Compute Saturation Drill",
+  "description": "Simulates pod eviction and node CPU/IOPS exhaustion in nonproduction infrastructure and proves UACRF escalates to CRITICAL INF-CTR-001 and resets cleanly.",
+  "tags": [
+    "uacrf",
+    "aws-retail",
+    "infra",
+    "containers"
+  ],
+  "steady-state-hypothesis": {
+    "title": "UACRF sandbox baseline is healthy and NORMAL",
+    "probes": [
+      {
+        "type": "probe",
+        "name": "sandbox-up",
+        "tolerance": true,
+        "provider": {
+          "type": "python",
+          "module": "uacrf_chaos.probes",
+          "func": "probe_sandbox_health",
+          "arguments": {
+            "expected_status": "UP"
+          }
+        }
+      },
+      {
+        "type": "probe",
+        "name": "s05-normal-state",
+        "tolerance": true,
+        "provider": {
+          "type": "python",
+          "module": "uacrf_chaos.probes",
+          "func": "probe_objectives_risk_state",
+          "arguments": {
+            "expected_risk_state": "NORMAL"
+          }
+        }
+      }
+    ]
+  },
+  "method": [
+    {
+      "type": "action",
+      "name": "select-aws-retail-cluster",
+      "provider": {
+        "type": "python",
+        "module": "uacrf_chaos.actions",
+        "func": "select_case_study",
+        "arguments": {
+          "case_study": "aws-retail"
+        }
+      }
+    },
+    {
+      "type": "action",
+      "name": "inject-container-and-node-drain",
+      "provider": {
+        "type": "python",
+        "module": "uacrf_chaos.actions",
+        "func": "inject_infra_container_fault",
+        "arguments": {
+          "active": true,
+          "environment_kind": "nonproduction"
+        }
+      }
+    },
+    {
+      "type": "probe",
+      "name": "verify-checkout-503-during-node-drain",
+      "provider": {
+        "type": "python",
+        "module": "uacrf_chaos.probes",
+        "func": "probe_checkout_degraded"
+      }
+    },
+    {
+      "type": "probe",
+      "name": "verify-s05-infra-critical",
+      "provider": {
+        "type": "python",
+        "module": "uacrf_chaos.probes",
+        "func": "probe_objectives_risk_state",
+        "arguments": {
+          "expected_risk_state": "CRITICAL"
+        }
+      }
+    },
+    {
+      "type": "action",
+      "name": "restore-steady-state",
+      "provider": {
+        "type": "python",
+        "module": "uacrf_chaos.actions",
+        "func": "reset_sandbox"
+      }
+    }
+  ],
+  "rollbacks": [
+    {
+      "type": "action",
+      "name": "reset-sandbox-faults",
+      "provider": {
+        "type": "python",
+        "module": "uacrf_chaos.actions",
+        "func": "reset_sandbox"
+      }
+    }
+  ]
+}

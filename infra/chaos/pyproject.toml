@@ -19,6 +19,12 @@ dependencies = [
 dev = [
     "pytest>=8.3.0",
 ]
+infra = [
+    "chaostoolkit-kubernetes>=0.34.0",
+    "chaostoolkit-aws>=0.26.0",
+    "chaostoolkit-google-cloud-platform>=0.15.0",
+    "chaostoolkit-azure>=0.14.0",
+]
 
 [tool.pytest.ini_options]
 pythonpath = ["."]

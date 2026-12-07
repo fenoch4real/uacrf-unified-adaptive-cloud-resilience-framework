@@ -38,9 +38,8 @@ DASHBOARD_HTML = """<!DOCTYPE html>
     .combo-panel { margin-top: 14px; background: #fff; border: 1px solid var(--border); border-radius: 16px; padding: 14px 16px; }
     .combo-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; }
     .combo-active { font-size: 12px; color: var(--muted); line-height: 1.45; margin: 6px 0 0; }
-    .combo-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; margin-top: 10px; }
-    @media (max-width: 960px) { .combo-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
-    @media (max-width: 600px) { .combo-grid { grid-template-columns: 1fr; } }
+    .combo-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; margin-top: 10px; }
+    @media (max-width: 720px) { .combo-grid { grid-template-columns: 1fr; } }
     .combo-item { border: 1px solid var(--border); background: var(--bg); border-radius: 12px; padding: 10px 11px; }
     .combo-item.active { border-color: var(--emerald); background: var(--emerald-bg); }
     .combo-title { font-size: 11px; font-weight: 700; color: var(--text); display: flex; align-items: center; justify-content: space-between; gap: 6px; }
@@ -134,10 +133,7 @@ DASHBOARD_HTML = """<!DOCTYPE html>
             <button id="modeStandaloneBtn" class="seg-btn active-green" onclick="setMode('standalone')">Standalone State</button>
             <button id="modeLiveBtn" class="seg-btn" onclick="setMode('live')">Live UACRF Instance</button>
           </div>
-          <div class="seg" title="Environment Lane">
-            <button id="envProdBtn" class="seg-btn active" onclick="setEnvironment('production')">Production</button>
-            <button id="envStageBtn" class="seg-btn" onclick="setEnvironment('nonproduction')">Staging</button>
-          </div>
+          <span class="pill emerald" title="Chaos drills are strictly locked out of Production">Nonproduction / Staging Only</span>
           <button class="btn" onclick="resetAll()">Reset Healthy</button>
           <span id="syncPill" class="pill amber" style="display:none;align-items:center;gap:6px" aria-live="polite">
             <span class="spinner" aria-hidden="true"></span>
@@ -176,11 +172,11 @@ DASHBOARD_HTML = """<!DOCTYPE html>
 
       <div class="combo-panel">
         <div class="combo-head">
-          <span class="card-title">How Backend Mode &amp; Environment Lane Work Together</span>
-          <span id="activeComboPill" class="pill emerald">Standalone × Production</span>
+          <span class="card-title">How Backend Mode Works (Nonproduction / Staging Sandbox)</span>
+          <span id="activeComboPill" class="pill emerald">Standalone · Nonproduction</span>
         </div>
         <p id="activeComboDesc" class="combo-active">
-          <strong>Production</strong> and <strong>Staging</strong> apply to both <strong>Standalone State</strong> and <strong>Live UACRF Instance</strong>: Standalone evaluates deterministic UACRF rules in-memory, while Live UACRF sends real HTTP calls to Edge Gateway (<code>:8080</code>) and OPA (<code>:8181</code>).
+          All chaos drills run strictly in <strong>Nonproduction / Staging</strong> (<code>environmentKind=nonproduction</code>) so live Production accounts are never targeted. Use <strong>/control</strong> or <strong>/experiments</strong> in the portal for governed Production approvals.
         </p>
         <div class="combo-grid" id="comboGrid"></div>
       </div>
@@ -294,23 +290,28 @@ DASHBOARD_HTML = """<!DOCTYPE html>
     if (dl) dl.setAttribute("href", API_BASE + "/docs");
 
     const FAULT_DEFS = [
-      { key: "telemetry_blackout", label: "Telemetry Blackout" },
-      { key: "collector_auth_failed", label: "Connector Auth Fail" },
-      { key: "partial_cloud_blindspot", label: "Multi-Cloud Blindspot" },
-      { key: "opa_down", label: "OPA Policy Outage" },
-      { key: "rds_throttle", label: "RDS Write Throttle" },
-      { key: "cosmos_429_throttle", label: "Cosmos DB 429" },
-      { key: "mq_backpressure", label: "Queue Backpressure" },
-      { key: "shared_dependency_injected", label: "Shared-Fate Trap" },
-      { key: "graph_widened", label: "Mid-Approval Delta" },
-      { key: "probe_failure_after_recovery", label: "Journey Probe Fail" }
+      { key: "telemetry_blackout", label: "Telemetry Blackout (Tel)" },
+      { key: "collector_auth_failed", label: "Connector Auth Fail (Cloud)" },
+      { key: "partial_cloud_blindspot", label: "Multi-Cloud Blindspot (Cloud)" },
+      { key: "dns_degradation", label: "DNS Resolution Fail (DNS)" },
+      { key: "network_partition_loss", label: "Packet Loss / Partition (Net)" },
+      { key: "container_node_drain", label: "Container / Node Drain (Infra)" },
+      { key: "opa_down", label: "OPA Policy Outage (Gov)" },
+      { key: "rds_throttle", label: "RDS Write Throttle (DB)" },
+      { key: "cosmos_429_throttle", label: "Cosmos DB 429 (DB)" },
+      { key: "mq_backpressure", label: "Queue Backpressure (MQ)" },
+      { key: "shared_dependency_injected", label: "Shared-Fate Trap (P5)" },
+      { key: "graph_widened", label: "Mid-Approval Delta (P2)" },
+      { key: "probe_failure_after_recovery", label: "Journey Probe Fail (P6)" }
     ];
 
-    const BASE_HEALTHY = { telemetry_blackout:false, collector_auth_failed:false, partial_cloud_blindspot:false, opa_down:false, rds_throttle:false, cosmos_429_throttle:false, mq_backpressure:false, shared_dependency_injected:false, graph_widened:false, probe_failure_after_recovery:false, redis_latency_ms:32, ai_drift_score:0.04 };
+    const BASE_HEALTHY = { telemetry_blackout:false, collector_auth_failed:false, partial_cloud_blindspot:false, dns_degradation:false, network_partition_loss:false, container_node_drain:false, opa_down:false, rds_throttle:false, cosmos_429_throttle:false, mq_backpressure:false, shared_dependency_injected:false, graph_widened:false, probe_failure_after_recovery:false, redis_latency_ms:32, ai_drift_score:0.04 };
     const PRESETS = [
       { id: "healthy", label: "Healthy Baseline", study: null, patch: { ...BASE_HEALTHY } },
       { id: "blackout", label: "Telemetry Blackout", study: "northstar", patch: { ...BASE_HEALTHY, telemetry_blackout:true } },
       { id: "conn-auth", label: "Connector Auth Expired", study: "northstar", patch: { ...BASE_HEALTHY, collector_auth_failed:true } },
+      { id: "dns-net", label: "DNS + Cross-AZ Packet Loss", study: "northstar", patch: { ...BASE_HEALTHY, dns_degradation:true, network_partition_loss:true } },
+      { id: "infra-drain", label: "Pod Eviction & CPU Saturation", study: "aws-retail", patch: { ...BASE_HEALTHY, container_node_drain:true } },
       { id: "opa-down", label: "OPA Gate Outage", study: "northstar", patch: { ...BASE_HEALTHY, opa_down:true } },
       { id: "aws-trap", label: "AWS RDS Throttle + Shared Fate", study: "aws-retail", patch: { ...BASE_HEALTHY, rds_throttle:true, shared_dependency_injected:true } },
       { id: "gcp-drift", label: "GCP Redis Slowdown + AI Drift", study: "gcp-boutique", patch: { ...BASE_HEALTHY, redis_latency_ms:640, ai_drift_score:0.28 } },
@@ -328,12 +329,10 @@ DASHBOARD_HTML = """<!DOCTYPE html>
       const faults = state.faults || {};
       const activeStudy = state.caseStudies.find(c => c.key === state.activeCaseStudy) || state.caseStudies[0];
 
-      // Mode & Environment controls
+      // Mode controls (Nonproduction / Staging only)
       const isLive = state.mode === "live";
       document.getElementById("modeStandaloneBtn").className = "seg-btn " + (!isLive ? "active-green" : "");
       document.getElementById("modeLiveBtn").className = "seg-btn " + (isLive ? "active-green" : "");
-      document.getElementById("envProdBtn").className = "seg-btn " + (state.environmentKind === "production" ? "active" : "");
-      document.getElementById("envStageBtn").className = "seg-btn " + (state.environmentKind !== "production" ? "active" : "");
 
       document.getElementById("liveBar").style.display = isLive ? "flex" : "none";
       document.getElementById("connectivityPanel").style.display = isLive ? "block" : "none";
@@ -373,41 +372,26 @@ DASHBOARD_HTML = """<!DOCTYPE html>
       document.getElementById("topModeBadge").textContent = isLive ? (liveOk ? `Live UACRF · ${state.liveEdgeUrl}` : "Live UACRF · Offline") : "Standalone Simulator :8490";
       document.getElementById("engineTag").textContent = isLive ? `Live Control Plane (${state.liveEdgeUrl})` : "Zero-Trust Fail-Closed Engine";
 
-      const isProd = state.environmentKind === "production";
       const comboDefs = [
         {
-          id: "standalone-production",
-          active: !isLive && isProd,
-          title: "Standalone × Production",
-          tag: "Sim + Strict Approval",
-          desc: "No live services needed. In-memory UACRF rules apply; OPA simulates APPROVAL REQUIRED (two-person sign-off required)."
-        },
-        {
           id: "standalone-nonproduction",
-          active: !isLive && !isProd,
-          title: "Standalone × Staging",
-          tag: "Sim + Auto-Safe",
-          desc: "No live services needed. Simulated Staging lane returns PREAUTHORIZED for healthy, reversible, low-blast-radius changes."
-        },
-        {
-          id: "live-production",
-          active: isLive && isProd,
-          title: "Live UACRF × Production",
-          tag: "Real APIs + Dual Custody",
-          desc: "Hits live S05/S07/S10/S11/S09 (:8080). OPA enforces APPROVAL_REQUIRED; triggers an independent second approver before JWS minting."
+          active: !isLive,
+          title: "Standalone State · Nonproduction",
+          tag: "Sim + Multi-Layer Faults",
+          desc: "Zero external dependencies. Evaluates DNS, network packet loss, container saturation, connector auth, OPA, P2/P5/P6, and AI drift in-memory."
         },
         {
           id: "live-nonproduction",
-          active: isLive && !isProd,
-          title: "Live UACRF × Staging",
-          tag: "Real APIs + Preauthorized",
-          desc: "Hits live S05/S07/S10/S11/S09 (:8080) with environmentKind=nonproduction so healthy reversible steps resolve to PREAUTHORIZED."
+          active: isLive,
+          title: "Live UACRF Instance · Nonproduction Lab",
+          tag: "Real APIs + Staging Clouds",
+          desc: "Connects to Edge Gateway (:8080) for Nonproduction Lab (production=false), syncing live cloud connections/services & writing real evaluations to /control. Never targets Production."
         }
       ];
       const activeCombo = comboDefs.find(c => c.active) || comboDefs[0];
       document.getElementById("activeComboPill").className = "pill " + (isLive ? (liveOk ? "emerald" : "amber") : "emerald");
       document.getElementById("activeComboPill").textContent = activeCombo.title;
-      document.getElementById("activeComboDesc").innerHTML = `<strong>Active: ${activeCombo.title}</strong> — ${activeCombo.desc} (Production &amp; Staging apply cleanly to both Standalone and Live UACRF modes.)`;
+      document.getElementById("activeComboDesc").innerHTML = `<strong>Active: ${activeCombo.title}</strong> — ${activeCombo.desc}`;
       document.getElementById("comboGrid").innerHTML = comboDefs.map(c => `
         <div class="combo-item ${c.active ? 'active' : ''}">
           <div class="combo-title"><span>${c.title}</span><span class="pill ${c.active ? 'emerald' : 'blue'}">${c.tag}</span></div>
@@ -531,12 +515,6 @@ DASHBOARD_HTML = """<!DOCTYPE html>
       const liveEdgeUrl = document.getElementById("liveUrlInput").value.trim();
       await runBusy("Connecting live gateway…", async () => {
         await fetch(API_BASE + "/admin/target-mode", { method: "POST", headers: {"Content-Type":"application/json"}, body: JSON.stringify({ mode: "live", liveEdgeUrl }) });
-        await refreshAll(true);
-      });
-    }
-    async function setEnvironment(environmentKind) {
-      await runBusy("Switching environment…", async () => {
-        await fetch(API_BASE + "/admin/target-mode", { method: "POST", headers: {"Content-Type":"application/json"}, body: JSON.stringify({ environmentKind }) });
         await refreshAll(true);
       });
     }

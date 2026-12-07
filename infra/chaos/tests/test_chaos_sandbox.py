@@ -6,6 +6,7 @@ import pytest
 from fastapi.testclient import TestClient
 
 from run_sandbox import run_suite
+from uacrf_chaos.actions import inject_dns_fault
 from uacrf_chaos.probes import ensure_safe_target
 from uacrf_chaos.profiles import CASE_STUDIES, get_case_study
 from uacrf_chaos.target_server import _is_simulator_catalog_service, app
@@ -36,6 +37,13 @@ def test_interactive_workbench_ui_and_scorecard_routes() -> None:
 
     bad_mode = client.post("/admin/target-mode", json={"mode": "invalid"})
     assert bad_mode.status_code == 400
+
+    blocked_prod = client.post("/admin/target-mode", json={"environmentKind": "production"})
+    assert blocked_prod.status_code == 400
+    assert "Nonproduction/Staging only" in blocked_prod.json()["detail"]
+
+    with pytest.raises(ValueError, match="NONPROD_ONLY_GUARD"):
+        inject_dns_fault(active=True, environment_kind="production")
 
     live_mode = client.post("/admin/target-mode", json={"mode": "live", "liveEdgeUrl": "http://127.0.0.1:8080"})
     assert live_mode.status_code == 200
@@ -104,10 +112,10 @@ def test_case_study_profiles_and_unsafe_host_guard() -> None:
         ensure_safe_target("https://prod-customer-api.example.com")
 
 
-def test_all_10_chaos_toolkit_experiments_execute_and_pass(tmp_path) -> None:
+def test_all_12_chaos_toolkit_experiments_execute_and_pass(tmp_path) -> None:
     summary = run_suite(case_study="all", out_dir=tmp_path)
-    assert summary["totalExperiments"] == 10
-    assert summary["passedExperiments"] == 10
+    assert summary["totalExperiments"] == 12
+    assert summary["passedExperiments"] == 12
     assert summary["failedExperiments"] == 0
     assert summary["overallPassed"] is True
 
@@ -122,4 +130,4 @@ def test_all_10_chaos_toolkit_experiments_execute_and_pass(tmp_path) -> None:
     assert (tmp_path / "scorecard.html").exists()
 
     parsed = json.loads((tmp_path / "scorecard.json").read_text(encoding="utf-8"))
-    assert len(parsed["results"]) == 10
+    assert len(parsed["results"]) == 12
