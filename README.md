@@ -92,7 +92,8 @@ docker compose --profile uacrf up -d --build
 ```
 - **UACRF Edge Gateway:** `http://127.0.0.1:8080/actuator/health`
 - **UACRF Operator Portal (`Control`, `Approvals`, `Assess`, `Advisory`, `Recover`):** `http://127.0.0.1:8081`
-- **Interactive Chaos Sandbox Workbench (`Standalone` ↔ `Live UACRF :8080`):** `http://127.0.0.1:8490`
+- **Interactive Chaos Sandbox Workbench (`Nonproduction / Staging Only` · `Standalone` ↔ `Live UACRF :8080`):** `http://127.0.0.1:8490`
+  *(Supports DNS, network packet loss, container/compute saturation, cloud connector auth/blindspot drills across Northstar, AWS, GCP, Azure, and OCI case studies plus live Nonproduction Lab connections; Production chaos targeting is disabled by design.)*
 
 *(Optional — enable the separate Python Keras 3 + Ray ML Trainer container as well:)*
 ```bash
@@ -111,7 +112,7 @@ docker run --rm \
   maven:3.9-eclipse-temurin-25 mvn -B verify
 ```
 
-### 4. Run Automated Chaos Toolkit Suite (`infra/chaos/`)
+### 4. Run Automated Chaos Toolkit Suite (`12` Nonproduction Experiments · `infra/chaos/`)
 ```bash
 python3 -m venv infra/chaos/.venv
 infra/chaos/.venv/bin/pip install -r infra/chaos/requirements.txt

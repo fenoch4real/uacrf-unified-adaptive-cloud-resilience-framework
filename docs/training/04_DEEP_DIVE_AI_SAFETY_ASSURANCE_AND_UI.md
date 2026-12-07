@@ -112,7 +112,7 @@ docker compose --profile uacrf ps
    docker run --rm -v "$(pwd)":/workspace -w /workspace \
      maven:3.9-eclipse-temurin-25 mvn -B -pl libs/uacrf-contracts,libs/uacrf-crypto test
    ```
-3. **Run All 10 Chaos Toolkit Multi-Cloud Experiments & Generate Executive Scorecard:**
+3. **Run All 12 Chaos Toolkit Multi-Layer Experiments *(Nonproduction Only)* & Generate Executive Scorecard:**
    ```bash
    python3 -m venv infra/chaos/.venv
    infra/chaos/.venv/bin/pip install -r infra/chaos/requirements.txt

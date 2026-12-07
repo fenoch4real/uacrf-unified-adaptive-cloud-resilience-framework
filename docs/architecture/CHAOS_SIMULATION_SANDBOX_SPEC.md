@@ -1,6 +1,6 @@
 # UACRF Chaos & Multi-Cloud Simulation Sandbox Design Specification (`infra/chaos/`)
 
-> **Purpose:** Provide a reproducible, safety-bounded **Chaos Toolkit (`chaostoolkit`) + Toxiproxy** simulation sandbox to prove **every core UACRF capability (`S01`–`S14`, `OPA`, `Keycloak OIDC`, `ml-trainer`, `P1`–`P7`)** under induced real faults—plus **four full shopping/commerce case studies** covering both UACRF's baseline **Northstar Checkout** workload and canonical open-source reference architectures from **AWS**, **Google Cloud**, and **Microsoft Azure**.
+> **Purpose:** Provide a reproducible, strictly nonproduction/staging **Chaos Toolkit (`chaostoolkit`) + Toxiproxy** simulation workbench proving **every core UACRF capability (`S01`–`S14`, `OPA`, `Keycloak OIDC`, `ml-trainer`, `P1`–`P7`)** across DNS, network, container/infrastructure, and cloud-connectivity faults—plus **five reference cloud case studies** (**Northstar Checkout**, **AWS**, **Google Cloud**, **Microsoft Azure**, and **Oracle Cloud Infrastructure**) alongside live non-production connected services.
 
 ---
 
@@ -85,6 +85,7 @@ infra/chaos/
 
 ## 5. Safety Guardrails & Scorecard Output
 
-- **Fail-Closed Blast Radius:** Every Chaos Toolkit JSON file declares mandatory `rollbacks` that automatically delete all Toxiproxy toxics, unpause any paused dev containers, and reset temporary simulator flags even if an experiment aborts mid-run.
-- **No Unintended Production Mutations:** Targets only sandbox URIs (`127.0.0.1` / `uacrf-chaos` network) and checks a required safety header/marker (`UACRF_CHAOS_ALLOWED_HOSTS`) before sending any fault action.
-- **Executive Resilience Scorecard:** `run_sandbox.py` outputs a concise **Markdown + JSON + light-theme HTML Scorecard** (`infra/chaos/artifacts/scorecard.{md,json,html}`) capturing steady-state pass/fail, time-to-detect, policy gate verdict, recovery/compensation proof, and `S14` compliance control IDs (`DORA`, `SOC 2`, `ISO 22301`).
+- **Strict Nonproduction / Staging Lock (`NONPROD_ONLY_GUARD`):** Both `:8490` UI controls (`POST /admin/target-mode` rejects `"production"` with `HTTP 400`) and layered chaos actions in `actions.py` enforce `environmentKind == "nonproduction"`. Governed Production assessments and approvals run strictly in the Operator Portal (`/control`, `/experiments`).
+- **Fail-Closed Blast Radius:** Every Chaos Toolkit JSON file declares mandatory `rollbacks` that automatically delete all Toxiproxy toxics (`chaos_latency`, `chaos_blackout`, `chaos_network_loss`, `chaos_dns_timeout`), restore fault flags, and reset simulator state even if an experiment aborts mid-run.
+- **No Unintended Production Mutations:** Targets only sandbox URIs (`127.0.0.1` / `uacrf-chaos` network), filters auto-seeded simulator catalog rows out of the **Connected Service Override** dropdown, checks `UACRF_CHAOS_ALLOWED_HOSTS` before sending any fault action, and keeps Kubernetes/cloud Chaos Toolkit drivers (`pyproject.toml` `infra` extra) optional and separate from UACRF's read-only `S03` discovery credentials.
+- **Executive Resilience Scorecard:** `run_sandbox.py` outputs a concise **Markdown + JSON + light-theme HTML Scorecard** (`infra/chaos/artifacts/scorecard.{md,json,html}`) capturing steady-state pass/fail across all 12 experiments, time-to-detect, policy gate verdict, recovery/compensation proof, and `S14` compliance control IDs (`DORA`, `SOC 2`, `ISO 22301`).
