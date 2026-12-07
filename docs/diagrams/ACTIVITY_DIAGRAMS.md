@@ -1,6 +1,6 @@
 # UACRF Activity Diagrams (Step-by-Step Decision Branches)
 
-> **How to Read This Guide:** Activity diagrams work like **safety checklists or flowcharts**. Follow the arrows from top to bottom to see every yes/no rule, safety cutoff, and automatic undo branch inside UACRF.
+> **How to Read This Guide:** Activity diagrams work like **safety checklists or flowcharts**. All 15 diagrams use compact horizontal (`LR`) lanes so every yes/no rule, safety cutoff, HTTP guard, and automatic compensation branch fits cleanly in view.
 
 ### Table of Contents
 | ID | Decision Workflow | Services |
@@ -27,32 +27,29 @@
 *Walks through the complete loop from telemetry arriving to verified learning closure after an incident.*
 
 ```mermaid
-%%{init: {'theme': 'base', 'themeVariables': {'background': '#ffffff', 'fontFamily': '"SF Pro Text", -apple-system, BlinkMacSystemFont, "Inter", "Segoe UI", Roboto, sans-serif', 'fontSize': '13px', 'primaryColor': '#ffffff', 'primaryTextColor': '#0f172a', 'primaryBorderColor': '#cbd5e1', 'lineColor': '#64748b', 'secondaryColor': '#eff6ff', 'secondaryBorderColor': '#2563eb', 'tertiaryColor': '#f8fafc', 'tertiaryBorderColor': '#cbd5e1', 'clusterBkg': '#f8fafc', 'clusterBorder': '#cbd5e1', 'edgeLabelBackground': '#ffffff', 'actorBkg': '#ffffff', 'actorBorder': '#059669', 'actorTextColor': '#0f172a', 'activationBkgColor': '#ecfdf5', 'activationBorderColor': '#059669', 'signalColor': '#334155', 'signalTextColor': '#0f172a', 'noteBkgColor': '#fffbeb', 'noteBorderColor': '#d97706', 'noteTextColor': '#78350f', 'labelBoxBkgColor': '#eff6ff', 'labelBoxBorderColor': '#bfdbfe', 'labelTextColor': '#1e3a8a', 'loopTextColor': '#065f46', 'classText': '#0f172a'}, 'flowchart': {'curve': 'basis', 'nodeSpacing': 40, 'rankSpacing': 48, 'padding': 16, 'htmlLabels': true}, 'sequence': {'mirrorActors': false, 'actorMargin': 44, 'messageMargin': 32, 'boxMargin': 10, 'noteMargin': 12}}}%%
-flowchart TD
-    Start([Ingest Telemetry & Topology]) --> Mode{"Telemetry Provenance?"}
-    Mode -- "LIVE_ADAPTER" --> CollectLive["Collect AWS / GCP / Azure / OCI / OTel"]
-    Mode -- "SAMPLE_LOCAL" --> CollectSample["Generate SAMPLE_ONLY Lab Scenario"]
-    CollectLive --> Project["S06 Validate 58 Labels / 55 Rels & Project to Neo4j"]
-    CollectSample --> Project
-    Project --> Qualify["S04 Evidence Qualification Engine"]
-    Qualify --> Assess["S07 Journey Assessment & P5 Path Independence"]
-    Assess --> Control["S05 Continuous Core Rule Engine"]
-    Control --> Risk{"RiskState"}
-    Risk -- "NORMAL / UNKNOWN" --> Monitor["Continue Monitoring & Flag Gaps"]
-    Risk -- "ELEVATED / CRITICAL" --> Proposal["S10 Create Reversible Recovery Proposal & Evaluate OPA"]
-    Proposal --> Approval{"Independent Approval & P2 Delta Safe?"}
-    Approval -- "No" --> Hold["Block Execution & Require Re-review"]
-    Approval -- "Yes" --> Exec["S11 P3 Bounded Adapter Execution + P6 8-Layer Validation"]
-    Exec --> Valid{"Mandatory Probes Passed?"}
-    Valid -- "Yes" --> Learn["S12 Learning Closure Verified + Seal P1 Envelope"]
-    Valid -- "No" --> Comp["Execute Bounded Compensation -> COMPENSATED"]
+%%{init: {'theme': 'base', 'themeVariables': {'background': '#ffffff', 'fontFamily': '"SF Pro Text", -apple-system, BlinkMacSystemFont, "Inter", "Segoe UI", Roboto, sans-serif', 'fontSize': '12px', 'primaryColor': '#ffffff', 'primaryTextColor': '#0f172a', 'primaryBorderColor': '#cbd5e1', 'lineColor': '#64748b', 'secondaryColor': '#eff6ff', 'secondaryBorderColor': '#2563eb', 'tertiaryColor': '#f8fafc', 'tertiaryBorderColor': '#cbd5e1', 'clusterBkg': '#f8fafc', 'clusterBorder': '#cbd5e1', 'edgeLabelBackground': '#ffffff', 'classText': '#0f172a'}, 'flowchart': {'curve': 'basis', 'nodeSpacing': 22, 'rankSpacing': 30, 'padding': 10, 'htmlLabels': true}}}%%
+flowchart LR
+    Start(["Ingest Telemetry\n& Topology"]) --> Mode{"Provenance?"}
+    Mode -- "LIVE_ADAPTER" --> CollectLive["Collect AWS/GCP/\nAzure/OCI/OTel"]
+    Mode -- "SAMPLE_LOCAL" --> CollectSample["Generate SAMPLE_ONLY\nLab Scenario"]
+    CollectLive & CollectSample --> Project["S06 Validate 58/55\n& Neo4j MERGE"]
+    Project --> AssessChain["S04 Qualify -> S07 P5 Path\n-> S05 Core Control Rules"]
+    AssessChain --> Risk{"RiskState"}
+    Risk -- "NORMAL / UNKNOWN" --> Monitor["Monitor & Flag Gaps"]
+    Risk -- "ELEVATED / CRITICAL" --> Proposal["S10 Reversible Plan\n+ OPA Gate"]
+    Proposal --> Approval{"2-Person OK &\nP2 Delta Safe?"}
+    Approval -- "No" --> Hold["Block Execution &\nRequire Re-Review"]
+    Approval -- "Yes" --> Exec["S11 P3 Adapter +\nP6 8-Layer DAG"]
+    Exec --> Valid{"Mandatory\nProbes OK?"}
+    Valid -- "Yes" --> Learn["S12 Learning Closure\n+ Seal P1 Envelope"]
+    Valid -- "No" --> Comp["Bounded Compensation\n-> COMPENSATED"]
 
     classDef coreStyle fill:#ecfdf5,stroke:#059669,color:#064e3b,stroke-width:1.5px;
     classDef advisoryStyle fill:#eff6ff,stroke:#2563eb,color:#1e3a8a,stroke-width:1.5px;
     classDef triggerStyle fill:#fffbeb,stroke:#d97706,color:#78350f,stroke-width:1.5px;
     classDef denyStyle fill:#fef2f2,stroke:#dc2626,color:#991b1b,stroke-width:1.5px;
     classDef storageStyle fill:#f8fafc,stroke:#475569,color:#0f172a,stroke-width:1.5px;
-    class Qualify,Assess,Control,Proposal,Approval coreStyle;
+    class AssessChain,Proposal,Approval coreStyle;
     class Exec,Learn advisoryStyle;
     class CollectSample triggerStyle;
     class Hold,Comp denyStyle;
@@ -61,58 +58,51 @@ flowchart TD
 
 ---
 
-## AD-02: Deterministic Evidence Qualification & `No-Synthetic-Fallback` Activity (`S04`)
+## `AD-02`: Deterministic Evidence Qualification & `No-Synthetic-Fallback` Activity (`S04`)
 *Illustrates how `S04` rejects documentation or LLM summaries as proof of operational readiness, locks empirical evidence into WORM storage, and leaves gaps explicitly `UNKNOWN`.*
 
 ```mermaid
-%%{init: {'theme': 'base', 'themeVariables': {'background': '#ffffff', 'fontFamily': '"SF Pro Text", -apple-system, BlinkMacSystemFont, "Inter", "Segoe UI", Roboto, sans-serif', 'fontSize': '13px', 'primaryColor': '#ffffff', 'primaryTextColor': '#0f172a', 'primaryBorderColor': '#cbd5e1', 'lineColor': '#64748b', 'secondaryColor': '#eff6ff', 'secondaryBorderColor': '#2563eb', 'tertiaryColor': '#f8fafc', 'tertiaryBorderColor': '#cbd5e1', 'clusterBkg': '#f8fafc', 'clusterBorder': '#cbd5e1', 'edgeLabelBackground': '#ffffff', 'actorBkg': '#ffffff', 'actorBorder': '#059669', 'actorTextColor': '#0f172a', 'activationBkgColor': '#ecfdf5', 'activationBorderColor': '#059669', 'signalColor': '#334155', 'signalTextColor': '#0f172a', 'noteBkgColor': '#fffbeb', 'noteBorderColor': '#d97706', 'noteTextColor': '#78350f', 'labelBoxBkgColor': '#eff6ff', 'labelBoxBorderColor': '#bfdbfe', 'labelTextColor': '#1e3a8a', 'loopTextColor': '#065f46', 'classText': '#0f172a'}, 'flowchart': {'curve': 'basis', 'nodeSpacing': 40, 'rankSpacing': 48, 'padding': 16, 'htmlLabels': true}, 'sequence': {'mirrorActors': false, 'actorMargin': 44, 'messageMargin': 32, 'boxMargin': 10, 'noteMargin': 12}}}%%
-flowchart TD
-    Submit([Submit Evidence Item]) --> KindCheck{"sourceKind is KNOWLEDGE_DOC, ADVISORY_DRAFT, RUNBOOK, or LLM_SUMMARY?"}
-    KindCheck -- "Yes" --> Reject["Reject 422 SYNTHETIC_FALLBACK_FORBIDDEN"]
-    Reject --> KeepUnknown["Keep Missing Probe UNKNOWN & Package MISSING_REQUIRED"]
-    KindCheck -- "No" --> RevCheck{"Matches Active graphRevision?"}
-    RevCheck -- "No" --> Stale["Mark DISQUALIFIED / STALE"]
-    RevCheck -- "Yes" --> TtlCheck{"ttlSeconds > 0?"}
-    TtlCheck -- "No" --> Expired["Mark DISQUALIFIED / EXPIRED"]
-    TtlCheck -- "Yes" --> Canonical["Compute RFC 8785 Canonical SHA-256 Digest"]
-    Canonical --> Worm["Persist WORM Object Blob (worm_locked = true)"]
-    Worm --> UpdateItem["Mark Item QUALIFIED / CURRENT"]
-    UpdateItem --> AllDone{"All Required Items QUALIFIED?"}
-    AllDone -- "Yes" --> Complete["Package COMPLETENESS = COMPLETE / READINESS = QUALIFIED"]
-    AllDone -- "No" --> Partial["Package Remains MISSING_REQUIRED / READINESS = UNKNOWN"]
+%%{init: {'theme': 'base', 'themeVariables': {'background': '#ffffff', 'fontFamily': '"SF Pro Text", -apple-system, BlinkMacSystemFont, "Inter", "Segoe UI", Roboto, sans-serif', 'fontSize': '12px', 'primaryColor': '#ffffff', 'primaryTextColor': '#0f172a', 'primaryBorderColor': '#cbd5e1', 'lineColor': '#64748b', 'secondaryColor': '#eff6ff', 'secondaryBorderColor': '#2563eb', 'tertiaryColor': '#f8fafc', 'tertiaryBorderColor': '#cbd5e1', 'clusterBkg': '#f8fafc', 'clusterBorder': '#cbd5e1', 'edgeLabelBackground': '#ffffff', 'classText': '#0f172a'}, 'flowchart': {'curve': 'basis', 'nodeSpacing': 22, 'rankSpacing': 30, 'padding': 10, 'htmlLabels': true}}}%%
+flowchart LR
+    Submit(["Submit Evidence Item"]) --> KindCheck{"KNOWLEDGE_DOC,\nADVISORY_DRAFT, RUNBOOK,\nor LLM_SUMMARY?"}
+    KindCheck -- "Yes" --> Reject["422 SYNTHETIC_\nFALLBACK_FORBIDDEN\n(Probe stays UNKNOWN)"]
+    KindCheck -- "No" --> RevCheck{"Matches Active\ngraphRevision?"}
+    RevCheck -- "No" --> Stale["DISQUALIFIED /\nSTALE"]
+    RevCheck -- "Yes" --> TtlCheck{"ttlSeconds\n> 0?"}
+    TtlCheck -- "No" --> Expired["DISQUALIFIED /\nEXPIRED"]
+    TtlCheck -- "Yes" --> Canonical["RFC 8785 SHA-256 Digest\n-> WORM Blob (worm_locked=true)"]
+    Canonical --> AllDone{"Item QUALIFIED:\nAll Required Done?"}
+    AllDone -- "Yes" --> Complete["COMPLETENESS=COMPLETE\nREADINESS=QUALIFIED"]
+    AllDone -- "No" --> Partial["MISSING_REQUIRED\nREADINESS=UNKNOWN"]
 
     classDef coreStyle fill:#ecfdf5,stroke:#059669,color:#064e3b,stroke-width:1.5px;
     classDef advisoryStyle fill:#eff6ff,stroke:#2563eb,color:#1e3a8a,stroke-width:1.5px;
     classDef denyStyle fill:#fef2f2,stroke:#dc2626,color:#991b1b,stroke-width:1.5px;
     classDef storageStyle fill:#f8fafc,stroke:#475569,color:#0f172a,stroke-width:1.5px;
-    class UpdateItem,AllDone,Complete coreStyle;
+    class AllDone,Complete coreStyle;
     class KindCheck advisoryStyle;
-    class Reject,KeepUnknown,Stale,Expired,Partial denyStyle;
-    class Worm storageStyle;
+    class Reject,Stale,Expired,Partial denyStyle;
+    class Canonical storageStyle;
 ```
 
 ---
 
-## AD-03: Neo4j 58-Label Ontology Validation & Dependency Inspection (`S06`)
+## `AD-03`: Neo4j 58-Label Ontology Validation & Dependency Inspection (`S06`)
 *Shows schema enforcement on every Neo4j write (`58` labels, `55` relationships, prohibited-key blocking) and how `UNCERTAIN` dependencies display dashed without implying causation.*
 
 ```mermaid
-%%{init: {'theme': 'base', 'themeVariables': {'background': '#ffffff', 'fontFamily': '"SF Pro Text", -apple-system, BlinkMacSystemFont, "Inter", "Segoe UI", Roboto, sans-serif', 'fontSize': '13px', 'primaryColor': '#ffffff', 'primaryTextColor': '#0f172a', 'primaryBorderColor': '#cbd5e1', 'lineColor': '#64748b', 'secondaryColor': '#eff6ff', 'secondaryBorderColor': '#2563eb', 'tertiaryColor': '#f8fafc', 'tertiaryBorderColor': '#cbd5e1', 'clusterBkg': '#f8fafc', 'clusterBorder': '#cbd5e1', 'edgeLabelBackground': '#ffffff', 'actorBkg': '#ffffff', 'actorBorder': '#059669', 'actorTextColor': '#0f172a', 'activationBkgColor': '#ecfdf5', 'activationBorderColor': '#059669', 'signalColor': '#334155', 'signalTextColor': '#0f172a', 'noteBkgColor': '#fffbeb', 'noteBorderColor': '#d97706', 'noteTextColor': '#78350f', 'labelBoxBkgColor': '#eff6ff', 'labelBoxBorderColor': '#bfdbfe', 'labelTextColor': '#1e3a8a', 'loopTextColor': '#065f46', 'classText': '#0f172a'}, 'flowchart': {'curve': 'basis', 'nodeSpacing': 40, 'rankSpacing': 48, 'padding': 16, 'htmlLabels': true}, 'sequence': {'mirrorActors': false, 'actorMargin': 44, 'messageMargin': 32, 'boxMargin': 10, 'noteMargin': 12}}}%%
-flowchart TD
-    Ingest([Receive Topology Batch]) --> Loop{"Validate Each Edge"}
-    Loop --> LabelCheck{"Source & Target in 58 Canonical NodeLabels?"}
-    LabelCheck -- "No" --> Deny422["Fail Fast 422 ONTOLOGY_VIOLATION"]
-    LabelCheck -- "Yes" --> RelCheck{"Relationship in 55 Canonical Types?"}
-    RelCheck -- "No" --> Deny422
-    RelCheck -- "Yes" --> PropCheck{"Any Prohibited Property Keys?"}
+%%{init: {'theme': 'base', 'themeVariables': {'background': '#ffffff', 'fontFamily': '"SF Pro Text", -apple-system, BlinkMacSystemFont, "Inter", "Segoe UI", Roboto, sans-serif', 'fontSize': '12px', 'primaryColor': '#ffffff', 'primaryTextColor': '#0f172a', 'primaryBorderColor': '#cbd5e1', 'lineColor': '#64748b', 'secondaryColor': '#eff6ff', 'secondaryBorderColor': '#2563eb', 'tertiaryColor': '#f8fafc', 'tertiaryBorderColor': '#cbd5e1', 'clusterBkg': '#f8fafc', 'clusterBorder': '#cbd5e1', 'edgeLabelBackground': '#ffffff', 'classText': '#0f172a'}, 'flowchart': {'curve': 'basis', 'nodeSpacing': 22, 'rankSpacing': 30, 'padding': 10, 'htmlLabels': true}}}%%
+flowchart LR
+    Ingest(["Topology Batch"]) --> Loop{"58 NodeLabels &\n55 RelTypes Valid?"}
+    Loop -- "No" --> Deny422["Fail Fast 422\nONTOLOGY_VIOLATION"]
+    Loop -- "Yes" --> PropCheck{"Prohibited Keys\nPresent?"}
     PropCheck -- "Yes" --> Deny422
-    PropCheck -- "No" --> Persist["Dual-Write Postgres + Neo4j MERGE & Publish SHA-256 Revision"]
-    Persist --> QueryUI["UX01 Cytoscape Bounded BFS (depth 1..3)"]
-    QueryUI --> Toggle{"Show uncertain links?"}
-    Toggle -- "True" --> Dashed["Render CONFIRMED Solid + UNCERTAIN Dashed"]
-    Toggle -- "False" --> Solid["Render CONFIRMED Only"]
-    Dashed --> Notice["Show Mandatory Non-Causation Disclaimer"]
-    Solid --> Notice
+    PropCheck -- "No" --> Persist["PG + Neo4j MERGE\n+ SHA-256 Revision"]
+    Persist --> QueryUI["UX01 Cytoscape\nBFS (depth 1..3)"]
+    QueryUI --> Toggle{"Show\nuncertain links?"}
+    Toggle -- "True" --> Dashed["CONFIRMED Solid +\nUNCERTAIN Dashed"]
+    Toggle -- "False" --> Solid["CONFIRMED Only"]
+    Dashed & Solid --> Notice["Mandatory Non-Causation\nDisclaimer"]
 
     classDef coreStyle fill:#ecfdf5,stroke:#059669,color:#064e3b,stroke-width:1.5px;
     classDef advisoryStyle fill:#eff6ff,stroke:#2563eb,color:#1e3a8a,stroke-width:1.5px;
@@ -126,56 +116,62 @@ flowchart TD
 
 ---
 
-## AD-04: Correlation-Domain Path Certification (`P5`) & Report Issuance (`S07`)
+## `AD-04`: Correlation-Domain Path Certification (`P5`) & Report Issuance (`S07`)
 *Checks whether primary and alternate failover paths share hidden single points of failure (`REGION`, `IDP`, `KMS_KEY`, `DNS`, `DATA_STORE`) and enforces dual independent human sign-off.*
 
 ```mermaid
-%%{init: {'theme': 'base', 'themeVariables': {'background': '#ffffff', 'fontFamily': '"SF Pro Text", -apple-system, BlinkMacSystemFont, "Inter", "Segoe UI", Roboto, sans-serif', 'fontSize': '13px', 'primaryColor': '#ffffff', 'primaryTextColor': '#0f172a', 'primaryBorderColor': '#cbd5e1', 'lineColor': '#64748b', 'secondaryColor': '#eff6ff', 'secondaryBorderColor': '#2563eb', 'tertiaryColor': '#f8fafc', 'tertiaryBorderColor': '#cbd5e1', 'clusterBkg': '#f8fafc', 'clusterBorder': '#cbd5e1', 'edgeLabelBackground': '#ffffff', 'actorBkg': '#ffffff', 'actorBorder': '#059669', 'actorTextColor': '#0f172a', 'activationBkgColor': '#ecfdf5', 'activationBorderColor': '#059669', 'signalColor': '#334155', 'signalTextColor': '#0f172a', 'noteBkgColor': '#fffbeb', 'noteBorderColor': '#d97706', 'noteTextColor': '#78350f', 'labelBoxBkgColor': '#eff6ff', 'labelBoxBorderColor': '#bfdbfe', 'labelTextColor': '#1e3a8a', 'loopTextColor': '#065f46', 'classText': '#0f172a'}, 'flowchart': {'curve': 'basis', 'nodeSpacing': 40, 'rankSpacing': 48, 'padding': 16, 'htmlLabels': true}, 'sequence': {'mirrorActors': false, 'actorMargin': 44, 'messageMargin': 32, 'boxMargin': 10, 'noteMargin': 12}}}%%
-flowchart TD
-    PathStart([Inspect Primary vs Alternate Path Domains]) --> Empty{"Either Domain Map Empty?"}
-    Empty -- "Yes" --> UnknownPath["Status = UNKNOWN"]
-    Empty -- "No" --> Compare["Intersect REGION, ZONE, CLUSTER, IDP, KMS_KEY, DNS, DATA_STORE, VENDOR"]
-    Compare --> Disjoint{"Zero Shared Domains?"}
-    Disjoint -- "Yes" --> Cert["Status = CERTIFIED"]
-    Disjoint -- "No" --> Critical{"Shared IDP, KMS_KEY, REGION, DNS, or DATA_STORE?"}
-    Critical -- "Yes" --> NotIndep["Status = NOT_INDEPENDENT + Witness Paths"]
-    Critical -- "No" --> CondCert["Status = CONDITIONALLY_CERTIFIED"]
+%%{init: {'theme': 'base', 'themeVariables': {'background': '#ffffff', 'fontFamily': '"SF Pro Text", -apple-system, BlinkMacSystemFont, "Inter", "Segoe UI", Roboto, sans-serif', 'fontSize': '12px', 'primaryColor': '#ffffff', 'primaryTextColor': '#0f172a', 'primaryBorderColor': '#cbd5e1', 'lineColor': '#64748b', 'secondaryColor': '#eff6ff', 'secondaryBorderColor': '#2563eb', 'tertiaryColor': '#f8fafc', 'tertiaryBorderColor': '#cbd5e1', 'clusterBkg': '#f8fafc', 'clusterBorder': '#cbd5e1', 'edgeLabelBackground': '#ffffff', 'classText': '#0f172a'}, 'flowchart': {'curve': 'basis', 'nodeSpacing': 22, 'rankSpacing': 30, 'padding': 10, 'htmlLabels': true}}}%%
+flowchart LR
+    subgraph P5["Lane 1 · P5 Path Independence"]
+        PathStart(["Primary vs Alt\nPath Domains"]) --> Empty{"Either\nEmpty?"}
+        Empty -- "Yes" --> UnknownPath["UNKNOWN"]
+        Empty -- "No" --> Compare["Intersect 9 Domains\n(REGION..VENDOR)"]
+        Compare --> Disjoint{"Zero\nOverlap?"}
+        Disjoint -- "Yes" --> Cert["CERTIFIED"]
+        Disjoint -- "No" --> Critical{"Shared IDP/KMS/\nREGION/DNS/DB?"}
+        Critical -- "Yes" --> NotIndep["NOT_INDEPENDENT\n+ Witness Paths"]
+        Critical -- "No" --> CondCert["CONDITIONALLY_\nCERTIFIED"]
+    end
 
-    ReportStart([Independent Assessment Review]) --> Distinct{"Reviewer != Assessor AND Reviewer != Service Owner?"}
-    Distinct -- "No" --> Forbid["Reject 403 SELF_REVIEW_FORBIDDEN"]
-    Distinct -- "Yes" --> Both{"Technical & Independent Reviews APPROVED?"}
-    Both -- "Yes" --> Issue["Mark Report ISSUED & Allow P1 RS256 Envelope Seal"]
-    Both -- "No" --> Draft["Keep Report DRAFT_REVIEW_REQUIRED"]
+    subgraph RPT["Lane 2 · Independent Report Review"]
+        ReportStart(["Review Assessment"]) --> Distinct{"Reviewer != Assessor\nAND != Owner?"}
+        Distinct -- "No" --> Forbid["403 SELF_REVIEW_\nFORBIDDEN"]
+        Distinct -- "Yes" --> Both{"Tech & Indep\nAPPROVED?"}
+        Both -- "Yes" --> Issue["ISSUED +\nP1 RS256 Envelope"]
+        Both -- "No" --> Draft["DRAFT_REVIEW_\nREQUIRED"]
+    end
 
     classDef coreStyle fill:#ecfdf5,stroke:#059669,color:#064e3b,stroke-width:1.5px;
     classDef denyStyle fill:#fef2f2,stroke:#dc2626,color:#991b1b,stroke-width:1.5px;
     classDef storageStyle fill:#f8fafc,stroke:#475569,color:#0f172a,stroke-width:1.5px;
     class Cert,CondCert,Distinct,Both,Issue coreStyle;
-    class UnknownPath,Forbid denyStyle;
+    class UnknownPath,Forbid,NotIndep denyStyle;
     class Compare,Critical storageStyle;
 ```
 
 ---
 
-## AD-05: Continuous Core Control Rule Evaluation State Machine (`S05`)
+## `AD-05`: Continuous Core Control Rule Evaluation State Machine (`S05`)
 *Transitions service risk state cleanly across `UNKNOWN`, `CRITICAL`, `ELEVATED`, `GUARDED`, and `NORMAL` using multi-layer telemetry thresholds without failing open when data is stale.*
 
 ```mermaid
-%%{init: {'theme': 'base', 'themeVariables': {'background': '#ffffff', 'fontFamily': '"SF Pro Text", -apple-system, BlinkMacSystemFont, "Inter", "Segoe UI", Roboto, sans-serif', 'fontSize': '13px', 'primaryColor': '#ffffff', 'primaryTextColor': '#0f172a', 'primaryBorderColor': '#cbd5e1', 'lineColor': '#64748b', 'secondaryColor': '#eff6ff', 'secondaryBorderColor': '#2563eb', 'tertiaryColor': '#f8fafc', 'tertiaryBorderColor': '#cbd5e1', 'clusterBkg': '#f8fafc', 'clusterBorder': '#cbd5e1', 'edgeLabelBackground': '#ffffff', 'actorBkg': '#ffffff', 'actorBorder': '#059669', 'actorTextColor': '#0f172a', 'activationBkgColor': '#ecfdf5', 'activationBorderColor': '#059669', 'signalColor': '#334155', 'signalTextColor': '#0f172a', 'noteBkgColor': '#fffbeb', 'noteBorderColor': '#d97706', 'noteTextColor': '#78350f', 'labelBoxBkgColor': '#eff6ff', 'labelBoxBorderColor': '#bfdbfe', 'labelTextColor': '#1e3a8a', 'loopTextColor': '#065f46', 'classText': '#0f172a'}, 'flowchart': {'curve': 'basis', 'nodeSpacing': 40, 'rankSpacing': 48, 'padding': 16, 'htmlLabels': true}, 'sequence': {'mirrorActors': false, 'actorMargin': 44, 'messageMargin': 32, 'boxMargin': 10, 'noteMargin': 12}}}%%
-flowchart TD
-    Eval([Evaluate Service Signals]) --> Telemetry{"Telemetry Fresh & SLI Present?"}
-    Telemetry -- "No" --> StateUnknown["RiskState = UNKNOWN (Never Fail Open to NORMAL)"]
-    Telemetry -- "Yes" --> Sec{"Security Alert Active OR SLI < 75%?"}
-    Sec -- "Yes" --> StateCrit["RiskState = CRITICAL (SEC-AUTH-001 / APP-ERR-002)"]
-    Sec -- "No" --> Elev{"SLI < 95% OR CPU > 85% OR AI Drift Flagged?"}
-    Elev -- "Yes" --> StateElev["RiskState = ELEVATED (APP-ERR-001 / INF-SAT-001 / AI-SAF-001)"]
-    Elev -- "No" --> Guard{"SLI < 99.5% Target?"}
-    Guard -- "Yes" --> StateGuard["RiskState = GUARDED (APP-SLO-003)"]
-    Guard -- "No" --> StateNorm["RiskState = NORMAL"]
+%%{init: {'theme': 'base', 'themeVariables': {'background': '#ffffff', 'fontFamily': '"SF Pro Text", -apple-system, BlinkMacSystemFont, "Inter", "Segoe UI", Roboto, sans-serif', 'fontSize': '12px', 'primaryColor': '#ffffff', 'primaryTextColor': '#0f172a', 'primaryBorderColor': '#cbd5e1', 'lineColor': '#64748b', 'secondaryColor': '#eff6ff', 'secondaryBorderColor': '#2563eb', 'tertiaryColor': '#f8fafc', 'tertiaryBorderColor': '#cbd5e1', 'clusterBkg': '#f8fafc', 'clusterBorder': '#cbd5e1', 'edgeLabelBackground': '#ffffff', 'classText': '#0f172a'}, 'flowchart': {'curve': 'basis', 'nodeSpacing': 22, 'rankSpacing': 30, 'padding': 10, 'htmlLabels': true}}}%%
+flowchart LR
+    Eval(["Evaluate Signals"]) --> Telemetry{"Fresh &\nSLI Present?"}
+    Telemetry -- "No" --> StateUnknown["UNKNOWN\n(Fail-Closed)"]
+    Telemetry -- "Yes" --> Sec{"Security Alert OR\nSLI < 75%?"}
+    Sec -- "Yes" --> StateCrit["CRITICAL\n(SEC-AUTH-001 /\nAPP-ERR-002)"]
+    Sec -- "No" --> Elev{"SLI < 95% OR\nCPU > 85% OR AI Drift?"}
+    Elev -- "Yes" --> StateElev["ELEVATED\n(APP-ERR-001 /\nINF-SAT-001 / AI-SAF-001)"]
+    Elev -- "No" --> Guard{"SLI <\n99.5%?"}
+    Guard -- "Yes" --> StateGuard["GUARDED\n(APP-SLO-003)"]
+    Guard -- "No" --> StateNorm["NORMAL"]
 
+    classDef coreStyle fill:#ecfdf5,stroke:#059669,color:#064e3b,stroke-width:1.5px;
     classDef advisoryStyle fill:#eff6ff,stroke:#2563eb,color:#1e3a8a,stroke-width:1.5px;
     classDef triggerStyle fill:#fffbeb,stroke:#d97706,color:#78350f,stroke-width:1.5px;
     classDef denyStyle fill:#fef2f2,stroke:#dc2626,color:#991b1b,stroke-width:1.5px;
+    class StateNorm coreStyle;
     class Elev advisoryStyle;
     class Sec triggerStyle;
     class StateUnknown,StateCrit denyStyle;
@@ -183,118 +179,112 @@ flowchart TD
 
 ---
 
-## AD-06: Pre-Execution `MaterialGraphDelta` (`P2`) & Bounded Recovery Activity (`S10`, `S11`)
-*Verifies kill switches, live topology deltas, token bounds, and single-use nonces prior to execution, then runs the 8-layer P6 validation DAG with automatic rollback compensation on probe failure.*
+## `AD-06`: Pre-Execution `MaterialGraphDelta` (`P2`) & Bounded Recovery Activity (`S10`, `S11`)
+*Verifies kill switches, live topology deltas, token bounds, and single-use nonces prior to execution, then runs the 8-layer P6 validation DAG against live `S05`/`S04`/synthetic HTTP probe feeds with automatic rollback compensation.*
 
 ```mermaid
-%%{init: {'theme': 'base', 'themeVariables': {'background': '#ffffff', 'fontFamily': '"SF Pro Text", -apple-system, BlinkMacSystemFont, "Inter", "Segoe UI", Roboto, sans-serif', 'fontSize': '13px', 'primaryColor': '#ffffff', 'primaryTextColor': '#0f172a', 'primaryBorderColor': '#cbd5e1', 'lineColor': '#64748b', 'secondaryColor': '#eff6ff', 'secondaryBorderColor': '#2563eb', 'tertiaryColor': '#f8fafc', 'tertiaryBorderColor': '#cbd5e1', 'clusterBkg': '#f8fafc', 'clusterBorder': '#cbd5e1', 'edgeLabelBackground': '#ffffff', 'actorBkg': '#ffffff', 'actorBorder': '#059669', 'actorTextColor': '#0f172a', 'activationBkgColor': '#ecfdf5', 'activationBorderColor': '#059669', 'signalColor': '#334155', 'signalTextColor': '#0f172a', 'noteBkgColor': '#fffbeb', 'noteBorderColor': '#d97706', 'noteTextColor': '#78350f', 'labelBoxBkgColor': '#eff6ff', 'labelBoxBorderColor': '#bfdbfe', 'labelTextColor': '#1e3a8a', 'loopTextColor': '#065f46', 'classText': '#0f172a'}, 'flowchart': {'curve': 'basis', 'nodeSpacing': 40, 'rankSpacing': 48, 'padding': 16, 'htmlLabels': true}, 'sequence': {'mirrorActors': false, 'actorMargin': 44, 'messageMargin': 32, 'boxMargin': 10, 'noteMargin': 12}}}%%
-flowchart TD
-    Req([Authorize & Execute Approved Proposal]) --> Kill{"Kill Switch Active?"}
-    Kill -- "Yes" --> AbortKS["Block 409 KILL_SWITCH_ACTIVE"]
-    Kill -- "No" --> Classify["P2 MaterialGraphDeltaClassifier"]
-    Classify --> Delta{"Delta Classification"}
-    Delta -- "WIDENING / TARGET_CHANGING / FALLBACK_CHANGING / INDETERMINATE" --> Inval["Abort 409 MATERIAL_GRAPH_DELTA_INVALIDATED"]
-    Delta -- "IMMATERIAL / NARROWING" --> Bounds{"P3 Signature, Expiry, Audience, Target Allowlist Valid?"}
-    Bounds -- "No" --> Block403["Reject 403 TARGET_SUBSTITUTION / AUDIENCE_MISMATCH"]
-    Bounds -- "Yes" --> Nonce{"Atomic Single-Use Nonce Insert Succeeded?"}
-    Nonce -- "No" --> BlockReplay["Reject 409 NONCE_REPLAY_DETECTED"]
-    Nonce -- "Yes" --> RunAdapter["Run ProviderActionAdapter (e.g. KubernetesLocalRollbackAdapter)"]
-    RunAdapter --> DAG["Run P6 8-Layer Validation DAG (S05 Eval + S04 Evidence + Synthetic Probe URL)"]
-    DAG --> Mandatory{"All Mandatory Layers Passed?"}
-    Mandatory -- "Yes" --> Done["Workflow State = SUCCEEDED"]
-    Mandatory -- "No" --> Compensate["Run adapter.compensate(previousVersion / compPlanId) -> COMPENSATED"]
+%%{init: {'theme': 'base', 'themeVariables': {'background': '#ffffff', 'fontFamily': '"SF Pro Text", -apple-system, BlinkMacSystemFont, "Inter", "Segoe UI", Roboto, sans-serif', 'fontSize': '12px', 'primaryColor': '#ffffff', 'primaryTextColor': '#0f172a', 'primaryBorderColor': '#cbd5e1', 'lineColor': '#64748b', 'secondaryColor': '#eff6ff', 'secondaryBorderColor': '#2563eb', 'tertiaryColor': '#f8fafc', 'tertiaryBorderColor': '#cbd5e1', 'clusterBkg': '#f8fafc', 'clusterBorder': '#cbd5e1', 'edgeLabelBackground': '#ffffff', 'classText': '#0f172a'}, 'flowchart': {'curve': 'basis', 'nodeSpacing': 22, 'rankSpacing': 30, 'padding': 10, 'htmlLabels': true}}}%%
+flowchart LR
+    Req(["Execute Approved\nProposal"]) --> Kill{"Kill Switch?"}
+    Kill -- "Yes" --> AbortKS["409 KILL_\nSWITCH_ACTIVE"]
+    Kill -- "No" --> Classify{"P2 Graph\nDelta Safe?"}
+    Classify -- "WIDENING /\nINDETERMINATE" --> Inval["409 MATERIAL_GRAPH_\nDELTA_INVALIDATED"]
+    Classify -- "IMMATERIAL /\nNARROWING" --> Bounds{"P3 Signature,\nAllowlist & Nonce OK?"}
+    Bounds -- "Bad Scope" --> Block403["403 TARGET /\nAUDIENCE_MISMATCH"]
+    Bounds -- "Replay" --> BlockReplay["409 NONCE_\nREPLAY_DETECTED"]
+    Bounds -- "Valid" --> RunAdapter["Run ProviderActionAdapter\n(targetVersion)"]
+    RunAdapter --> DAG["P6 8-Layer DAG\n(S05 + S04 + Synthetic Probe)"]
+    DAG --> Mandatory{"All Mandatory\nPassed?"}
+    Mandatory -- "Yes" --> Done["SUCCEEDED"]
+    Mandatory -- "No" --> Compensate["adapter.compensate(\npreviousVersion / compPlanId)\n-> COMPENSATED"]
 
     classDef coreStyle fill:#ecfdf5,stroke:#059669,color:#064e3b,stroke-width:1.5px;
     classDef advisoryStyle fill:#eff6ff,stroke:#2563eb,color:#1e3a8a,stroke-width:1.5px;
     classDef denyStyle fill:#fef2f2,stroke:#dc2626,color:#991b1b,stroke-width:1.5px;
-    class Classify,Bounds,Nonce,DAG,Done coreStyle;
+    class Classify,Bounds,DAG,Done coreStyle;
     class RunAdapter advisoryStyle;
     class AbortKS,Inval,Block403,BlockReplay,Compensate denyStyle;
 ```
 
 ---
 
-## AD-07: Controlled Experiment Guardrails & Learning Closure Activity (`S12`, `S13`)
-*Runs bounded fault injection inside nonproduction guardrails, automatically aborts if SLOs breach thresholds, and prevents post-incident learning items from closing without verified remediation artifacts.*
+## `AD-07`: Controlled Experiment Guardrails & Learning Closure Activity (`S12`, `S13`)
+*Records caller-supplied telemetry or live chaos experiment runs inside nonproduction guardrails, automatically aborts if SLOs breach thresholds, and prevents post-incident learning items from closing without verified remediation artifacts.*
 
 ```mermaid
-%%{init: {'theme': 'base', 'themeVariables': {'background': '#ffffff', 'fontFamily': '"SF Pro Text", -apple-system, BlinkMacSystemFont, "Inter", "Segoe UI", Roboto, sans-serif', 'fontSize': '13px', 'primaryColor': '#ffffff', 'primaryTextColor': '#0f172a', 'primaryBorderColor': '#cbd5e1', 'lineColor': '#64748b', 'secondaryColor': '#eff6ff', 'secondaryBorderColor': '#2563eb', 'tertiaryColor': '#f8fafc', 'tertiaryBorderColor': '#cbd5e1', 'clusterBkg': '#f8fafc', 'clusterBorder': '#cbd5e1', 'edgeLabelBackground': '#ffffff', 'actorBkg': '#ffffff', 'actorBorder': '#059669', 'actorTextColor': '#0f172a', 'activationBkgColor': '#ecfdf5', 'activationBorderColor': '#059669', 'signalColor': '#334155', 'signalTextColor': '#0f172a', 'noteBkgColor': '#fffbeb', 'noteBorderColor': '#d97706', 'noteTextColor': '#78350f', 'labelBoxBkgColor': '#eff6ff', 'labelBoxBorderColor': '#bfdbfe', 'labelTextColor': '#1e3a8a', 'loopTextColor': '#065f46', 'classText': '#0f172a'}, 'flowchart': {'curve': 'basis', 'nodeSpacing': 40, 'rankSpacing': 48, 'padding': 16, 'htmlLabels': true}, 'sequence': {'mirrorActors': false, 'actorMargin': 44, 'messageMargin': 32, 'boxMargin': 10, 'noteMargin': 12}}}%%
-flowchart TD
-    Exp([Start Controlled Fault Experiment]) --> Cap["Enforce maxBlastRadius & abortSloThreshold"]
-    Cap --> Inject["Record Caller-Supplied Telemetry (infra/chaos for live injection)"]
-    Inject --> CheckSlo{"observedSli < abortSloThreshold?"}
-    CheckSlo -- "Yes" --> Abort["Auto-Abort: ABORTED_BY_GUARDRAIL"]
-    CheckSlo -- "No" --> Complete["Complete Safely: COMPLETED"]
-    Complete --> Learning["Create Post-Incident LearningItem (S12)"]
-    Abort --> Learning
-    Learning --> CloseAttempt["Attempt to Close LearningItem"]
-    CloseAttempt --> HasDigest{"Verified Rule / Runbook / Test SHA-256 Provided?"}
-    HasDigest -- "No" --> BlockClose["Block Closure 409 VERIFICATION_REQUIRED (FR-LRN-002)"]
-    HasDigest -- "Yes" --> Closed["Mark LearningItem CLOSED + Emit Outbox Event"]
+%%{init: {'theme': 'base', 'themeVariables': {'background': '#ffffff', 'fontFamily': '"SF Pro Text", -apple-system, BlinkMacSystemFont, "Inter", "Segoe UI", Roboto, sans-serif', 'fontSize': '12px', 'primaryColor': '#ffffff', 'primaryTextColor': '#0f172a', 'primaryBorderColor': '#cbd5e1', 'lineColor': '#64748b', 'secondaryColor': '#eff6ff', 'secondaryBorderColor': '#2563eb', 'tertiaryColor': '#f8fafc', 'tertiaryBorderColor': '#cbd5e1', 'clusterBkg': '#f8fafc', 'clusterBorder': '#cbd5e1', 'edgeLabelBackground': '#ffffff', 'classText': '#0f172a'}, 'flowchart': {'curve': 'basis', 'nodeSpacing': 22, 'rankSpacing': 30, 'padding': 10, 'htmlLabels': true}}}%%
+flowchart LR
+    Exp(["Start Experiment"]) --> Cap["Enforce maxBlastRadius\n& abortSloThreshold"]
+    Cap --> Inject["Record [Caller-Supplied Telemetry]\n(infra/chaos for live injection)"]
+    Inject --> CheckSlo{"observedSli <\nabortSloThreshold?"}
+    CheckSlo -- "Yes" --> Abort["ABORTED_BY_GUARDRAIL"]
+    CheckSlo -- "No" --> Complete["COMPLETED + Link\nLearningItem (S12)"]
+    Abort --> Complete
+    Complete --> HasDigest{"Verified Rule /\nRunbook SHA-256?"}
+    HasDigest -- "No" --> BlockClose["409 VERIFICATION_\nREQUIRED (FR-LRN-002)"]
+    HasDigest -- "Yes" --> Closed["CLOSED +\nOutbox Event"]
 
     classDef coreStyle fill:#ecfdf5,stroke:#059669,color:#064e3b,stroke-width:1.5px;
     classDef advisoryStyle fill:#eff6ff,stroke:#2563eb,color:#1e3a8a,stroke-width:1.5px;
     classDef triggerStyle fill:#fffbeb,stroke:#d97706,color:#78350f,stroke-width:1.5px;
     classDef denyStyle fill:#fef2f2,stroke:#dc2626,color:#991b1b,stroke-width:1.5px;
     class Complete,HasDigest coreStyle;
-    class Learning,CloseAttempt,Closed advisoryStyle;
+    class Closed advisoryStyle;
     class Inject triggerStyle;
-    class Cap,CheckSlo,Abort,BlockClose denyStyle;
+    class Abort,BlockClose denyStyle;
 ```
 
 ---
 
-## AD-08: Solution-Specific Agent Advisors (`S09`) & Quantitative Shadow Isolation
+## `AD-08`: Solution-Specific Agent Advisors (`S09`) & Quantitative Shadow Isolation
 *Demonstrates how AI advisors obey kill switches, prompt-injection firewalls, token caps, and blocking Critic dissent arbitration alongside the non-authoritative Section 10.5 quantitative shadow benchmark.*
 
 ```mermaid
-%%{init: {'theme': 'base', 'themeVariables': {'background': '#ffffff', 'fontFamily': '"SF Pro Text", -apple-system, BlinkMacSystemFont, "Inter", "Segoe UI", Roboto, sans-serif', 'fontSize': '13px', 'primaryColor': '#ffffff', 'primaryTextColor': '#0f172a', 'primaryBorderColor': '#cbd5e1', 'lineColor': '#64748b', 'secondaryColor': '#eff6ff', 'secondaryBorderColor': '#2563eb', 'tertiaryColor': '#f8fafc', 'tertiaryBorderColor': '#cbd5e1', 'clusterBkg': '#f8fafc', 'clusterBorder': '#cbd5e1', 'edgeLabelBackground': '#ffffff', 'actorBkg': '#ffffff', 'actorBorder': '#059669', 'actorTextColor': '#0f172a', 'activationBkgColor': '#ecfdf5', 'activationBorderColor': '#059669', 'signalColor': '#334155', 'signalTextColor': '#0f172a', 'noteBkgColor': '#fffbeb', 'noteBorderColor': '#d97706', 'noteTextColor': '#78350f', 'labelBoxBkgColor': '#eff6ff', 'labelBoxBorderColor': '#bfdbfe', 'labelTextColor': '#1e3a8a', 'loopTextColor': '#065f46', 'classText': '#0f172a'}, 'flowchart': {'curve': 'basis', 'nodeSpacing': 40, 'rankSpacing': 48, 'padding': 16, 'htmlLabels': true}, 'sequence': {'mirrorActors': false, 'actorMargin': 44, 'messageMargin': 32, 'boxMargin': 10, 'noteMargin': 12}}}%%
-flowchart TD
-    AdvStart([Request Core Agent Assistance]) --> Enabled{"Advisory Kill Switch Enabled?"}
-    Enabled -- "No" --> FallbackCore["Return 409 ADVISORY_DISABLED (Human Core Flow Continues)"]
-    Enabled -- "Yes" --> InjectScan{"Matches Prompt Injection Pattern?"}
-    InjectScan -- "Yes" --> BlockInj["Block 422 PROMPT_INJECTION_BLOCKED"]
-    InjectScan -- "No" --> Budget{"tokensUsed + est <= maxTokenBudget?"}
-    Budget -- "No" --> BlockBudget["Reject 429 BUDGET_EXHAUSTED"]
-    Budget -- "Yes" --> Ground["AdvisoryContextGroundingService Reads Live S04/S06/S07/S08 Feeds"]
-    Ground --> Mode{"Coordinated 3-Role Pipeline or Single-Turn?"}
-    Mode -- "Single-Turn" --> Draft["Synthesize Grounded Draft + Live Citations + Critic Gaps"]
-    Mode -- "3-Role Pipeline" --> Roles["Admit 3-Step Ledger -> EVIDENCE_READER -> RECOVERY_PLANNER -> ADVERSARIAL_CRITIC"]
-    Roles --> Arb["P7 DeterministicArbiter Sorts Proposals Canonically"]
-    Draft --> Human
-    Arb --> Preserve["Preserve All Dissenting Agent IDs (suppressedAnyDissent = false)"]
-    Preserve --> Human["Human Reviews Draft (REJECT / KEEP / EDIT)"]
-    Human --> GuardNote["Draft edits never clear dissent or qualify missing probes"]
+%%{init: {'theme': 'base', 'themeVariables': {'background': '#ffffff', 'fontFamily': '"SF Pro Text", -apple-system, BlinkMacSystemFont, "Inter", "Segoe UI", Roboto, sans-serif', 'fontSize': '12px', 'primaryColor': '#ffffff', 'primaryTextColor': '#0f172a', 'primaryBorderColor': '#cbd5e1', 'lineColor': '#64748b', 'secondaryColor': '#eff6ff', 'secondaryBorderColor': '#2563eb', 'tertiaryColor': '#f8fafc', 'tertiaryBorderColor': '#cbd5e1', 'clusterBkg': '#f8fafc', 'clusterBorder': '#cbd5e1', 'edgeLabelBackground': '#ffffff', 'classText': '#0f172a'}, 'flowchart': {'curve': 'basis', 'nodeSpacing': 22, 'rankSpacing': 30, 'padding': 10, 'htmlLabels': true}}}%%
+flowchart LR
+    subgraph ADV["Lane 1 · S09 Advisory Agents"]
+        AdvStart(["Request Core\nAI Assistance"]) --> Gates{"Kill Switch ON,\nClean Prompt &\nBudget OK?"}
+        Gates -- "Kill Off" --> FallbackCore["409 ADVISORY_\nDISABLED"]
+        Gates -- "Injection" --> BlockInj["422 PROMPT_\nINJECTION_BLOCKED"]
+        Gates -- "Over Cap" --> BlockBudget["429 BUDGET_\nEXHAUSTED"]
+        Gates -- "Pass" --> Ground["GroundingService\nReads S04/S06/S07/S08"]
+        Ground --> Mode{"Mode?"}
+        Mode -- "Single-Turn" --> Draft["Grounded Draft +\nCritic Gaps"]
+        Mode -- "3-Role Pipeline" --> Roles["EVIDENCE_READER ->\nPLANNER -> CRITIC (V4)"]
+        Roles --> Arb["P7 DeterministicArbiter\nPreserves All Dissent"]
+        Draft & Arb --> Human["Human Review Only\n(Never Clears Dissent)"]
+    end
 
-    QuantStart([Paper Section 10.5 Quantitative Shadow Model]) --> Compute["Compute r(t+1), systemicRisk S(t), RCI(t), EffectiveResilience ER(t)"]
-    Compute --> ShadowTag["Publish as SHADOW_NON_AUTHORITATIVE (Never overrides Core Safety Gates)"]
+    subgraph QUANT["Lane 2 · S13 Quantitative Shadow"]
+        QuantStart(["Sec 10.5 Shadow"]) --> Compute["Compute r(t+1), S(t),\nRCI(t), ER(t)"]
+        Compute --> ShadowTag["SHADOW_NON_\nAUTHORITATIVE"]
+    end
 
     classDef advisoryStyle fill:#eff6ff,stroke:#2563eb,color:#1e3a8a,stroke-width:1.5px;
     classDef denyStyle fill:#fef2f2,stroke:#dc2626,color:#991b1b,stroke-width:1.5px;
-    class Enabled,Ground,Mode,Roles,Arb,Preserve,GuardNote advisoryStyle;
-    class FallbackCore,BlockInj,BlockBudget,Draft,Human denyStyle;
+    class Gates,Ground,Mode,Roles,Arb,Compute,ShadowTag advisoryStyle;
+    class FallbackCore,BlockInj,BlockBudget,Human denyStyle;
 ```
-
 
 ---
 
 ## Enterprise & Regulatory Compliance Activity Diagrams (`Phase E1–E4 Scope`)
 
-## AD-09: PII/PHI/PAN Scrubbing, Data Residency Routing & WORM Retention (`REG-GDPR`, `REG-HIPAA`)
+## `AD-09`: PII/PHI/PAN Scrubbing, Data Residency Routing & WORM Retention (`REG-GDPR`, `REG-HIPAA`)
 *Enforces regional residency matching, pre-storage redaction of sensitive personal/payment data, Neo4j prohibited-key checks, and immutable cloud Object Lock retention.*
 
 ```mermaid
-%%{init: {'theme': 'base', 'themeVariables': {'background': '#ffffff', 'fontFamily': '"SF Pro Text", -apple-system, BlinkMacSystemFont, "Inter", "Segoe UI", Roboto, sans-serif', 'fontSize': '13px', 'primaryColor': '#ffffff', 'primaryTextColor': '#0f172a', 'primaryBorderColor': '#cbd5e1', 'lineColor': '#64748b', 'secondaryColor': '#eff6ff', 'secondaryBorderColor': '#2563eb', 'tertiaryColor': '#f8fafc', 'tertiaryBorderColor': '#cbd5e1', 'clusterBkg': '#f8fafc', 'clusterBorder': '#cbd5e1', 'edgeLabelBackground': '#ffffff', 'actorBkg': '#ffffff', 'actorBorder': '#059669', 'actorTextColor': '#0f172a', 'activationBkgColor': '#ecfdf5', 'activationBorderColor': '#059669', 'signalColor': '#334155', 'signalTextColor': '#0f172a', 'noteBkgColor': '#fffbeb', 'noteBorderColor': '#d97706', 'noteTextColor': '#78350f', 'labelBoxBkgColor': '#eff6ff', 'labelBoxBorderColor': '#bfdbfe', 'labelTextColor': '#1e3a8a', 'loopTextColor': '#065f46', 'classText': '#0f172a'}, 'flowchart': {'curve': 'basis', 'nodeSpacing': 40, 'rankSpacing': 48, 'padding': 16, 'htmlLabels': true}, 'sequence': {'mirrorActors': false, 'actorMargin': 44, 'messageMargin': 32, 'boxMargin': 10, 'noteMargin': 12}}}%%
-flowchart TD
-    Ingest([Raw Telemetry or Trace Span Received]) --> RegionCheck{"Matches Tenant Residency Region?"}
-    RegionCheck -- "No" --> DropCross["Reject Cross-Region Egress (GDPR Residency)"]
-    RegionCheck -- "Yes" --> Scrub["Run PII / PHI / PAN / Secret Scrubber"]
-    Scrub --> GraphGuard{"Any Prohibited Key Remaining?"}
-    GraphGuard -- "Yes" --> BlockGraph["Block Neo4j Write + Log Violation"]
-    GraphGuard -- "No" --> StoreS3["Write Payload to In-Region S3 Object Lock (WORM)"]
-    StoreS3 --> EraseCheck{"GDPR Deletion Request?"}
-    EraseCheck -- "Yes" --> CryptoShred["Destroy Tenant KMS Data Key (Crypto-Shredding)"]
-    EraseCheck -- "No" --> Retain["Retain Immutable Audit Window"]
+%%{init: {'theme': 'base', 'themeVariables': {'background': '#ffffff', 'fontFamily': '"SF Pro Text", -apple-system, BlinkMacSystemFont, "Inter", "Segoe UI", Roboto, sans-serif', 'fontSize': '12px', 'primaryColor': '#ffffff', 'primaryTextColor': '#0f172a', 'primaryBorderColor': '#cbd5e1', 'lineColor': '#64748b', 'secondaryColor': '#eff6ff', 'secondaryBorderColor': '#2563eb', 'tertiaryColor': '#f8fafc', 'tertiaryBorderColor': '#cbd5e1', 'clusterBkg': '#f8fafc', 'clusterBorder': '#cbd5e1', 'edgeLabelBackground': '#ffffff', 'classText': '#0f172a'}, 'flowchart': {'curve': 'basis', 'nodeSpacing': 22, 'rankSpacing': 30, 'padding': 10, 'htmlLabels': true}}}%%
+flowchart LR
+    Ingest(["Raw Telemetry /\nTrace Span"]) --> RegionCheck{"Matches Tenant\nResidency?"}
+    RegionCheck -- "No" --> DropCross["Reject Cross-Region\nEgress (GDPR)"]
+    RegionCheck -- "Yes" --> Scrub["PII / PHI / PAN /\nSecret Scrubber"]
+    Scrub --> GraphGuard{"Prohibited Key\nRemaining?"}
+    GraphGuard -- "Yes" --> BlockGraph["Block Neo4j Write\n+ Log Violation"]
+    GraphGuard -- "No" --> StoreS3["In-Region WORM\nObject Lock"]
+    StoreS3 --> EraseCheck{"GDPR\nErasure?"}
+    EraseCheck -- "Yes" --> CryptoShred["Destroy Tenant KMS\nKey (Crypto-Shred)"]
+    EraseCheck -- "No" --> Retain["Retain Immutable\nAudit Window"]
 
     classDef denyStyle fill:#fef2f2,stroke:#dc2626,color:#991b1b,stroke-width:1.5px;
     classDef storageStyle fill:#f8fafc,stroke:#475569,color:#0f172a,stroke-width:1.5px;
@@ -304,22 +294,24 @@ flowchart TD
 
 ---
 
-## AD-10: Scheduled Neo4j Anti-Tamper Drift Reconciliation Activity (`FR-GPH-007`)
+## `AD-10`: Scheduled Neo4j Anti-Tamper Drift Reconciliation Activity (`FR-GPH-007`)
 *Continuously compares live Neo4j subgraph checksums against authoritative PostgreSQL revisions, halting automated recovery whenever unauthorized graph drift is detected.*
 
 ```mermaid
-%%{init: {'theme': 'base', 'themeVariables': {'background': '#ffffff', 'fontFamily': '"SF Pro Text", -apple-system, BlinkMacSystemFont, "Inter", "Segoe UI", Roboto, sans-serif', 'fontSize': '13px', 'primaryColor': '#ffffff', 'primaryTextColor': '#0f172a', 'primaryBorderColor': '#cbd5e1', 'lineColor': '#64748b', 'secondaryColor': '#eff6ff', 'secondaryBorderColor': '#2563eb', 'tertiaryColor': '#f8fafc', 'tertiaryBorderColor': '#cbd5e1', 'clusterBkg': '#f8fafc', 'clusterBorder': '#cbd5e1', 'edgeLabelBackground': '#ffffff', 'actorBkg': '#ffffff', 'actorBorder': '#059669', 'actorTextColor': '#0f172a', 'activationBkgColor': '#ecfdf5', 'activationBorderColor': '#059669', 'signalColor': '#334155', 'signalTextColor': '#0f172a', 'noteBkgColor': '#fffbeb', 'noteBorderColor': '#d97706', 'noteTextColor': '#78350f', 'labelBoxBkgColor': '#eff6ff', 'labelBoxBorderColor': '#bfdbfe', 'labelTextColor': '#1e3a8a', 'loopTextColor': '#065f46', 'classText': '#0f172a'}, 'flowchart': {'curve': 'basis', 'nodeSpacing': 40, 'rankSpacing': 48, 'padding': 16, 'htmlLabels': true}, 'sequence': {'mirrorActors': false, 'actorMargin': 44, 'messageMargin': 32, 'boxMargin': 10, 'noteMargin': 12}}}%%
-flowchart TD
-    Cron([Scheduled Reconciliation Tick in S06]) --> LoadPG["Load Active Subgraph Manifest Digest from PostgreSQL"]
-    LoadPG --> QueryNeo["Query Live Node & Edge Digest from Neo4j Cluster"]
-    QueryNeo --> Compare{"Digests Match?"}
-    Compare -- "Yes" --> Projected["Mark Revision State = PROJECTED"]
-    Compare -- "No" --> Drifted["Mark Revision State = DRIFTED & Emit Security Alert"]
-    Drifted --> Freeze["Block P2 Graph Delta Approval & S11 Executions Until Re-Reconciled"]
+%%{init: {'theme': 'base', 'themeVariables': {'background': '#ffffff', 'fontFamily': '"SF Pro Text", -apple-system, BlinkMacSystemFont, "Inter", "Segoe UI", Roboto, sans-serif', 'fontSize': '12px', 'primaryColor': '#ffffff', 'primaryTextColor': '#0f172a', 'primaryBorderColor': '#cbd5e1', 'lineColor': '#64748b', 'secondaryColor': '#eff6ff', 'secondaryBorderColor': '#2563eb', 'tertiaryColor': '#f8fafc', 'tertiaryBorderColor': '#cbd5e1', 'clusterBkg': '#f8fafc', 'clusterBorder': '#cbd5e1', 'edgeLabelBackground': '#ffffff', 'classText': '#0f172a'}, 'flowchart': {'curve': 'basis', 'nodeSpacing': 22, 'rankSpacing': 30, 'padding': 10, 'htmlLabels': true}}}%%
+flowchart LR
+    Cron(["S06 Reconciliation\nTick"]) --> LoadPG["Load Active PG\nSubgraph Digest"]
+    LoadPG --> QueryNeo["Query Live Neo4j\nNode/Edge Digest"]
+    QueryNeo --> Compare{"Digests\nMatch?"}
+    Compare -- "Yes" --> Projected["Revision =\nPROJECTED"]
+    Compare -- "No" --> Drifted["Revision = DRIFTED\n+ Security Alert"]
+    Drifted --> Freeze["Block P2 Approvals &\nS11 Execution Until Synced"]
 
+    classDef coreStyle fill:#ecfdf5,stroke:#059669,color:#064e3b,stroke-width:1.5px;
     classDef triggerStyle fill:#fffbeb,stroke:#d97706,color:#78350f,stroke-width:1.5px;
     classDef denyStyle fill:#fef2f2,stroke:#dc2626,color:#991b1b,stroke-width:1.5px;
     classDef storageStyle fill:#f8fafc,stroke:#475569,color:#0f172a,stroke-width:1.5px;
+    class Projected coreStyle;
     class Drifted triggerStyle;
     class Freeze denyStyle;
     class LoadPG,QueryNeo storageStyle;
@@ -327,41 +319,42 @@ flowchart TD
 
 ---
 
-## AD-11: CI/CD Supply-Chain Security & SSDF / SLSA Gate Activity (`REG-SSDF`, `REG-FEDRAMP`)
+## `AD-11`: CI/CD Supply-Chain Security & SSDF / SLSA Gate Activity (`REG-SSDF`, `REG-FEDRAMP`)
 *Enforces automated secret scanning, CodeQL SAST, CycloneDX SBOM generation, Trivy vulnerability checks, and Cosign provenance attestation on every build.*
 
 ```mermaid
-%%{init: {'theme': 'base', 'themeVariables': {'background': '#ffffff', 'fontFamily': '"SF Pro Text", -apple-system, BlinkMacSystemFont, "Inter", "Segoe UI", Roboto, sans-serif', 'fontSize': '13px', 'primaryColor': '#ffffff', 'primaryTextColor': '#0f172a', 'primaryBorderColor': '#cbd5e1', 'lineColor': '#64748b', 'secondaryColor': '#eff6ff', 'secondaryBorderColor': '#2563eb', 'tertiaryColor': '#f8fafc', 'tertiaryBorderColor': '#cbd5e1', 'clusterBkg': '#f8fafc', 'clusterBorder': '#cbd5e1', 'edgeLabelBackground': '#ffffff', 'actorBkg': '#ffffff', 'actorBorder': '#059669', 'actorTextColor': '#0f172a', 'activationBkgColor': '#ecfdf5', 'activationBorderColor': '#059669', 'signalColor': '#334155', 'signalTextColor': '#0f172a', 'noteBkgColor': '#fffbeb', 'noteBorderColor': '#d97706', 'noteTextColor': '#78350f', 'labelBoxBkgColor': '#eff6ff', 'labelBoxBorderColor': '#bfdbfe', 'labelTextColor': '#1e3a8a', 'loopTextColor': '#065f46', 'classText': '#0f172a'}, 'flowchart': {'curve': 'basis', 'nodeSpacing': 40, 'rankSpacing': 48, 'padding': 16, 'htmlLabels': true}, 'sequence': {'mirrorActors': false, 'actorMargin': 44, 'messageMargin': 32, 'boxMargin': 10, 'noteMargin': 12}}}%%
-flowchart TD
-    Push([Commit / PR to main]) --> Tests["Run Maven Reactor + PG17 & Neo4j 5.26 Testcontainers"]
-    Tests --> Secrets["Run Gitleaks Secret Scan"]
-    Secrets --> SAST["Run CodeQL Static Analysis"]
-    SAST --> SBOM["Generate CycloneDX SBOM & Run Trivy Container CVE Scan"]
-    SBOM --> HighCVE{"Critical or High Unpatched CVE Found?"}
-    HighCVE -- "Yes" --> FailBuild["Block Pipeline & Open Remediation Ticket"]
-    HighCVE -- "No" --> Cosign["Sign Container Image Digest with Cosign & Push Provenance"]
+%%{init: {'theme': 'base', 'themeVariables': {'background': '#ffffff', 'fontFamily': '"SF Pro Text", -apple-system, BlinkMacSystemFont, "Inter", "Segoe UI", Roboto, sans-serif', 'fontSize': '12px', 'primaryColor': '#ffffff', 'primaryTextColor': '#0f172a', 'primaryBorderColor': '#cbd5e1', 'lineColor': '#64748b', 'secondaryColor': '#eff6ff', 'secondaryBorderColor': '#2563eb', 'tertiaryColor': '#f8fafc', 'tertiaryBorderColor': '#cbd5e1', 'clusterBkg': '#f8fafc', 'clusterBorder': '#cbd5e1', 'edgeLabelBackground': '#ffffff', 'classText': '#0f172a'}, 'flowchart': {'curve': 'basis', 'nodeSpacing': 22, 'rankSpacing': 30, 'padding': 10, 'htmlLabels': true}}}%%
+flowchart LR
+    Push(["Commit / PR\nto main"]) --> Tests["Maven + PG17 &\nNeo4j 5.26 Tests"]
+    Tests --> Scans["Gitleaks Secrets +\nCodeQL SAST"]
+    Scans --> SBOM["CycloneDX SBOM +\nTrivy CVE Scan"]
+    SBOM --> HighCVE{"Critical/High\nCVE Found?"}
+    HighCVE -- "Yes" --> FailBuild["Block Pipeline &\nRemediation Ticket"]
+    HighCVE -- "No" --> Cosign["Cosign Image Sign\n+ Push Provenance"]
 
+    classDef coreStyle fill:#ecfdf5,stroke:#059669,color:#064e3b,stroke-width:1.5px;
     classDef denyStyle fill:#fef2f2,stroke:#dc2626,color:#991b1b,stroke-width:1.5px;
     classDef storageStyle fill:#f8fafc,stroke:#475569,color:#0f172a,stroke-width:1.5px;
+    class Cosign coreStyle;
     class HighCVE,FailBuild denyStyle;
-    class Tests storageStyle;
+    class Tests,Scans storageStyle;
 ```
 
 ---
 
-## AD-12: Multi-Framework Common Control Crosswalk & External Assurance Room Activity (`S14`)
+## `AD-12`: Multi-Framework Common Control Crosswalk & External Assurance Room Activity (`S14`)
 *Assembles cryptographically verified evidence across UACRF services, discloses any missing items explicitly, and publishes time-bound watermarked auditor bundles.*
 
 ```mermaid
-%%{init: {'theme': 'base', 'themeVariables': {'background': '#ffffff', 'fontFamily': '"SF Pro Text", -apple-system, BlinkMacSystemFont, "Inter", "Segoe UI", Roboto, sans-serif', 'fontSize': '13px', 'primaryColor': '#ffffff', 'primaryTextColor': '#0f172a', 'primaryBorderColor': '#cbd5e1', 'lineColor': '#64748b', 'secondaryColor': '#eff6ff', 'secondaryBorderColor': '#2563eb', 'tertiaryColor': '#f8fafc', 'tertiaryBorderColor': '#cbd5e1', 'clusterBkg': '#f8fafc', 'clusterBorder': '#cbd5e1', 'edgeLabelBackground': '#ffffff', 'actorBkg': '#ffffff', 'actorBorder': '#059669', 'actorTextColor': '#0f172a', 'activationBkgColor': '#ecfdf5', 'activationBorderColor': '#059669', 'signalColor': '#334155', 'signalTextColor': '#0f172a', 'noteBkgColor': '#fffbeb', 'noteBorderColor': '#d97706', 'noteTextColor': '#78350f', 'labelBoxBkgColor': '#eff6ff', 'labelBoxBorderColor': '#bfdbfe', 'labelTextColor': '#1e3a8a', 'loopTextColor': '#065f46', 'classText': '#0f172a'}, 'flowchart': {'curve': 'basis', 'nodeSpacing': 40, 'rankSpacing': 48, 'padding': 16, 'htmlLabels': true}, 'sequence': {'mirrorActors': false, 'actorMargin': 44, 'messageMargin': 32, 'boxMargin': 10, 'noteMargin': 12}}}%%
-flowchart TD
-    Request([Generate Customer / Auditor Compliance Pack]) --> Select["Select Crosswalk (SOC 2 / ISO 27001 / DORA / ISO 42001 / HIPAA / FedRAMP)"]
-    Select --> Gather["Collect Immutable Artifacts from S01, S04, S07 (P1), S09 (P7), S12, CI SSDF"]
-    Gather --> Verify{"All Mandatory Signatures & Freshness Valid?"}
-    Verify -- "No" --> Disclose["Include Explicit Missing-Control Disclosures (No Synthetic Fallback)"]
-    Verify -- "Yes" --> Watermark["Bind Read-Only Watermarked Time-Limited Assurance Room"]
+%%{init: {'theme': 'base', 'themeVariables': {'background': '#ffffff', 'fontFamily': '"SF Pro Text", -apple-system, BlinkMacSystemFont, "Inter", "Segoe UI", Roboto, sans-serif', 'fontSize': '12px', 'primaryColor': '#ffffff', 'primaryTextColor': '#0f172a', 'primaryBorderColor': '#cbd5e1', 'lineColor': '#64748b', 'secondaryColor': '#eff6ff', 'secondaryBorderColor': '#2563eb', 'tertiaryColor': '#f8fafc', 'tertiaryBorderColor': '#cbd5e1', 'clusterBkg': '#f8fafc', 'clusterBorder': '#cbd5e1', 'edgeLabelBackground': '#ffffff', 'classText': '#0f172a'}, 'flowchart': {'curve': 'basis', 'nodeSpacing': 22, 'rankSpacing': 30, 'padding': 10, 'htmlLabels': true}}}%%
+flowchart LR
+    Request(["Generate\nCompliance Pack"]) --> Select["Select Crosswalk\n(SOC2/ISO/DORA/HIPAA/FedRAMP)"]
+    Select --> Gather["Collect Artifacts\n(S01/S04/S07/S09/S12/SSDF)"]
+    Gather --> Verify{"All Signatures &\nFreshness OK?"}
+    Verify -- "No" --> Disclose["Explicit Missing-Control\nDisclosures (No Synthetic)"]
+    Verify -- "Yes" --> Watermark["Bind Read-Only Watermarked\nTime-Bound Assurance Room"]
     Disclose --> Watermark
-    Watermark --> AuditLog["Record Immutable Auditor Access Trail"]
+    Watermark --> AuditLog["Record Immutable\nAuditor Access Log"]
 
     classDef coreStyle fill:#ecfdf5,stroke:#059669,color:#064e3b,stroke-width:1.5px;
     classDef advisoryStyle fill:#eff6ff,stroke:#2563eb,color:#1e3a8a,stroke-width:1.5px;
@@ -369,34 +362,27 @@ flowchart TD
     class Select,Gather,Watermark,AuditLog advisoryStyle;
 ```
 
-
 ---
 
-## AD-13: Four-Cloud Provider Onboarding, Workload Identity & Cross-Cloud Recovery Selection (`GCP`, `AWS`, `Azure`, `OCI`)
+## `AD-13`: Four-Cloud Provider Onboarding, Workload Identity & Cross-Cloud Recovery Selection (`GCP`, `AWS`, `Azure`, `OCI`)
 *Binds read-only federated identities across GCP, AWS, Azure, and OCI, monitors connector freshness, and validates failover independence across shared IdP, DNS, and KMS domains.*
 
 ```mermaid
-%%{init: {'theme': 'base', 'themeVariables': {'background': '#ffffff', 'fontFamily': '"SF Pro Text", -apple-system, BlinkMacSystemFont, "Inter", "Segoe UI", Roboto, sans-serif', 'fontSize': '13px', 'primaryColor': '#ffffff', 'primaryTextColor': '#0f172a', 'primaryBorderColor': '#cbd5e1', 'lineColor': '#64748b', 'secondaryColor': '#eff6ff', 'secondaryBorderColor': '#2563eb', 'tertiaryColor': '#f8fafc', 'tertiaryBorderColor': '#cbd5e1', 'clusterBkg': '#f8fafc', 'clusterBorder': '#cbd5e1', 'edgeLabelBackground': '#ffffff', 'actorBkg': '#ffffff', 'actorBorder': '#059669', 'actorTextColor': '#0f172a', 'activationBkgColor': '#ecfdf5', 'activationBorderColor': '#059669', 'signalColor': '#334155', 'signalTextColor': '#0f172a', 'noteBkgColor': '#fffbeb', 'noteBorderColor': '#d97706', 'noteTextColor': '#78350f', 'labelBoxBkgColor': '#eff6ff', 'labelBoxBorderColor': '#bfdbfe', 'labelTextColor': '#1e3a8a', 'loopTextColor': '#065f46', 'classText': '#0f172a'}, 'flowchart': {'curve': 'basis', 'nodeSpacing': 40, 'rankSpacing': 48, 'padding': 16, 'htmlLabels': true}, 'sequence': {'mirrorActors': false, 'actorMargin': 44, 'messageMargin': 32, 'boxMargin': 10, 'noteMargin': 12}}}%%
-flowchart TD
-    Connect([Register Cloud Provider Connection in S03]) --> Provider{"Select Provider"}
-    Provider -- "GCP" --> BindGCP["Bind Read-Only GCP Service Account & Asset Inventory API"]
-    Provider -- "AWS" --> BindAWS["Bind Cross-Account Read-Only IAM Role (Config / CloudWatch)"]
-    Provider -- "Azure" --> BindAZ["Bind Read-Only Entra Managed Identity (Resource Graph / Monitor)"]
-    Provider -- "OCI" --> BindOCI["Bind Read-Only OCI IAM Dynamic Group / Policy (Search / APM / Cloud Guard)"]
-
-    BindGCP & BindAWS & BindAZ & BindOCI --> Health{"Collection Fresh & Healthy?"}
-    Health -- "No" --> Delayed["Flag Connector ATTENTION_NEEDED (Keep Missing Probes UNKNOWN)"]
-    Health -- "Yes" --> Graph["Project Nodes & Correlation Domains to Neo4j (58 Labels)"]
-    Graph --> PathCheck["Evaluate P5 Primary vs Alternate Cloud Recovery Path"]
-    PathCheck --> SharedDom{"Alternate Cloud Shares IdP, DNS, or KMS Domain?"}
-    SharedDom -- "Yes" --> NotIndep["Classify NOT_INDEPENDENT (Require Mitigation Plan)"]
-    SharedDom -- "No" --> Certified["Certify Cross-Cloud Failover (e.g. GCP <-> AWS <-> OCI <-> Azure)"]
+%%{init: {'theme': 'base', 'themeVariables': {'background': '#ffffff', 'fontFamily': '"SF Pro Text", -apple-system, BlinkMacSystemFont, "Inter", "Segoe UI", Roboto, sans-serif', 'fontSize': '12px', 'primaryColor': '#ffffff', 'primaryTextColor': '#0f172a', 'primaryBorderColor': '#cbd5e1', 'lineColor': '#64748b', 'secondaryColor': '#eff6ff', 'secondaryBorderColor': '#2563eb', 'tertiaryColor': '#f8fafc', 'tertiaryBorderColor': '#cbd5e1', 'clusterBkg': '#f8fafc', 'clusterBorder': '#cbd5e1', 'edgeLabelBackground': '#ffffff', 'classText': '#0f172a'}, 'flowchart': {'curve': 'basis', 'nodeSpacing': 22, 'rankSpacing': 30, 'padding': 10, 'htmlLabels': true}}}%%
+flowchart LR
+    Connect(["Register Provider\nin S03"]) --> Bind["Bind Read-Only Auth\n(GCP SA / AWS IAM Role /\nAzure Managed ID / OCI Dynamic Grp)"]
+    Bind --> Health{"Collection\nFresh?"}
+    Health -- "No" --> Delayed["ATTENTION_NEEDED\n(Probes stay UNKNOWN)"]
+    Health -- "Yes" --> Graph["Project Nodes & Domains\n(Neo4j 58 Labels)"]
+    Graph --> SharedDom{"Alt Cloud Shares\nIdP, DNS, or KMS?"}
+    SharedDom -- "Yes" --> NotIndep["NOT_INDEPENDENT\n(Mitigation Needed)"]
+    SharedDom -- "No" --> Certified["Certify Cross-Cloud\nFailover Independence"]
 
     classDef coreStyle fill:#ecfdf5,stroke:#059669,color:#064e3b,stroke-width:1.5px;
     classDef denyStyle fill:#fef2f2,stroke:#dc2626,color:#991b1b,stroke-width:1.5px;
     classDef storageStyle fill:#f8fafc,stroke:#475569,color:#0f172a,stroke-width:1.5px;
-    class PathCheck,Certified coreStyle;
-    class Delayed denyStyle;
+    class Certified coreStyle;
+    class Delayed,NotIndep denyStyle;
     class Graph,SharedDom storageStyle;
 ```
 
@@ -406,26 +392,25 @@ flowchart TD
 *Shows why customer ML training never surprises production: both toggles must be ON, synthetic training datasets are blocked, trained models start in `SHADOW`, promotion requires passing Brier/fairness/drift thresholds plus a second human approver, and live drift automatically demotes models back to `SHADOW`.*
 
 ```mermaid
-%%{init: {'theme': 'base', 'themeVariables': {'background': '#ffffff', 'fontFamily': '"SF Pro Text", -apple-system, BlinkMacSystemFont, "Inter", "Segoe UI", Roboto, sans-serif', 'fontSize': '13px', 'primaryColor': '#ffffff', 'primaryTextColor': '#0f172a', 'primaryBorderColor': '#cbd5e1', 'lineColor': '#64748b', 'secondaryColor': '#eff6ff', 'secondaryBorderColor': '#2563eb', 'tertiaryColor': '#f8fafc', 'tertiaryBorderColor': '#cbd5e1', 'clusterBkg': '#f8fafc', 'clusterBorder': '#cbd5e1', 'edgeLabelBackground': '#ffffff', 'actorBkg': '#ffffff', 'actorBorder': '#059669', 'actorTextColor': '#0f172a', 'activationBkgColor': '#ecfdf5', 'activationBorderColor': '#059669', 'signalColor': '#334155', 'signalTextColor': '#0f172a', 'noteBkgColor': '#fffbeb', 'noteBorderColor': '#d97706', 'noteTextColor': '#78350f', 'labelBoxBkgColor': '#eff6ff', 'labelBoxBorderColor': '#bfdbfe', 'labelTextColor': '#1e3a8a', 'loopTextColor': '#065f46', 'classText': '#0f172a'}, 'flowchart': {'curve': 'basis', 'nodeSpacing': 40, 'rankSpacing': 48, 'padding': 16, 'htmlLabels': true}, 'sequence': {'mirrorActors': false, 'actorMargin': 44, 'messageMargin': 32, 'boxMargin': 10, 'noteMargin': 12}}}%%
-flowchart TD
-    StartML([Submit Keras 3 + Ray Training Job]) --> GateCheck{"Server Flag ON AND Tenant Toggle ON?"}
-    GateCheck -- "No" --> FailClosed403["Reject 403 ML_TRAINING_DISABLED"]
-    GateCheck -- "Yes" --> DataCheck{"Non-Synthetic Dataset Reference?"}
-    DataCheck -- "No" --> Reject422["Reject 422 SYNTHETIC_FALLBACK_FORBIDDEN"]
-    DataCheck -- "Yes" --> Pipeline["Run Ray Data -> Ray Tune -> Ray Train (Keras 3) -> Ray Serve"]
-    Pipeline --> ShadowCard["Register ModelCard in SHADOW Stage (No Production Power)"]
-    ShadowCard --> PromoteReq{"Request Promotion to BOUNDED_AUTOMATION?"}
-    PromoteReq -- "Reviewer == Owner" --> DenySelf["Reject 403 SELF_APPROVAL_FORBIDDEN"]
-    PromoteReq -- "Brier > 0.12 or Fairness > 0.05 or Drift > 0.15" --> FailGate["Reject 409 PROMOTION_GATE_FAILED (Keep SHADOW)"]
-    PromoteReq -- "All Metrics Clean + Distinct Approver" --> Promoted["Stage = BOUNDED_AUTOMATION (Policy-Gated)"]
-    Promoted --> DriftTick{"Live Drift Check > 0.15?"}
-    DriftTick -- "Yes" --> AutoDemote["Auto-Demote Back to SHADOW + Fall Back to S05 Rules"]
-    DriftTick -- "No" --> Promoted
+%%{init: {'theme': 'base', 'themeVariables': {'background': '#ffffff', 'fontFamily': '"SF Pro Text", -apple-system, BlinkMacSystemFont, "Inter", "Segoe UI", Roboto, sans-serif', 'fontSize': '12px', 'primaryColor': '#ffffff', 'primaryTextColor': '#0f172a', 'primaryBorderColor': '#cbd5e1', 'lineColor': '#64748b', 'secondaryColor': '#eff6ff', 'secondaryBorderColor': '#2563eb', 'tertiaryColor': '#f8fafc', 'tertiaryBorderColor': '#cbd5e1', 'clusterBkg': '#f8fafc', 'clusterBorder': '#cbd5e1', 'edgeLabelBackground': '#ffffff', 'classText': '#0f172a'}, 'flowchart': {'curve': 'basis', 'nodeSpacing': 22, 'rankSpacing': 30, 'padding': 10, 'htmlLabels': true}}}%%
+flowchart LR
+    StartML(["Submit Keras 3 +\nRay Job"]) --> GateCheck{"Server Flag ON &\nTenant Toggle ON?"}
+    GateCheck -- "No" --> FailClosed403["403 ML_TRAINING_\nDISABLED"]
+    GateCheck -- "Yes" --> DataCheck{"Non-Synthetic &\nLive Data OK?"}
+    DataCheck -- "No" --> Reject422["422 SYNTHETIC /\nLIVE_DATASET_REQUIRED"]
+    DataCheck -- "Yes" --> Pipeline["Ray Data -> Ray Tune ->\nRay Train (Keras 3) -> Ray Serve"]
+    Pipeline --> ShadowCard["ModelCard Created\nStage = SHADOW"]
+    ShadowCard --> PromoteReq{"Distinct Approver &\nBrier<=0.12, Fair<=0.05,\nDrift<=0.15?"}
+    PromoteReq -- "Self-Approval" --> DenySelf["403 SELF_APPROVAL_\nFORBIDDEN"]
+    PromoteReq -- "Metric Fail" --> FailGate["409 PROMOTION_\nGATE_FAILED"]
+    PromoteReq -- "Clean" --> Promoted["BOUNDED_AUTOMATION\n(Policy-Gated)"]
+    Promoted --> DriftTick{"Live Drift\n> 0.15?"}
+    DriftTick -- "Yes" --> AutoDemote["Auto-Demote -> SHADOW\n+ S05 Rule Fallback"]
 
     classDef coreStyle fill:#ecfdf5,stroke:#059669,color:#064e3b,stroke-width:1.5px;
     classDef advisoryStyle fill:#eff6ff,stroke:#2563eb,color:#1e3a8a,stroke-width:1.5px;
     classDef denyStyle fill:#fef2f2,stroke:#dc2626,color:#991b1b,stroke-width:1.5px;
-    class ShadowCard,AutoDemote coreStyle;
+    class ShadowCard,Promoted,AutoDemote coreStyle;
     class Pipeline advisoryStyle;
     class FailClosed403,Reject422,DenySelf,FailGate denyStyle;
 ```
@@ -436,24 +421,26 @@ flowchart TD
 *Shows how sector autonomy ceilings (`Levels 0-4`) enforce mandatory dual approval on high-impact operations, and how post-incident adaptations (`POLICY_THRESHOLD`, `RUNBOOK`, `FAULT_DRILL`) require separation of duties (`reviewer != proposer`).*
 
 ```mermaid
-%%{init: {'theme': 'base', 'themeVariables': {'background': '#ffffff', 'fontFamily': '"SF Pro Text", -apple-system, BlinkMacSystemFont, "Inter", "Segoe UI", Roboto, sans-serif', 'fontSize': '13px', 'primaryColor': '#ffffff', 'primaryTextColor': '#0f172a', 'primaryBorderColor': '#cbd5e1', 'lineColor': '#64748b', 'secondaryColor': '#eff6ff', 'secondaryBorderColor': '#2563eb', 'tertiaryColor': '#f8fafc', 'tertiaryBorderColor': '#cbd5e1', 'clusterBkg': '#f8fafc', 'clusterBorder': '#cbd5e1', 'edgeLabelBackground': '#ffffff', 'actorBkg': '#ffffff', 'actorBorder': '#059669', 'actorTextColor': '#0f172a', 'activationBkgColor': '#ecfdf5', 'activationBorderColor': '#059669', 'signalColor': '#334155', 'signalTextColor': '#0f172a', 'noteBkgColor': '#fffbeb', 'noteBorderColor': '#d97706', 'noteTextColor': '#78350f', 'labelBoxBkgColor': '#eff6ff', 'labelBoxBorderColor': '#bfdbfe', 'labelTextColor': '#1e3a8a', 'loopTextColor': '#065f46', 'classText': '#0f172a'}, 'flowchart': {'curve': 'basis', 'nodeSpacing': 40, 'rankSpacing': 48, 'padding': 16, 'htmlLabels': true}, 'sequence': {'mirrorActors': false, 'actorMargin': 44, 'messageMargin': 32, 'boxMargin': 10, 'noteMargin': 12}}}%%
-flowchart TD
-    Bind(["Admin Opens UX01 /settings/admin-suite"]) --> SectorPick{"Select Sector Profile\n(Finance · Healthcare · Gov · Telecom · Energy)"}
-    SectorPick --> LevelCheck{"maxAutonomyLevel >= 3 AND !requiresDualApproval?"}
-    LevelCheck -- "Yes" --> Block400["Reject 400 DUAL_APPROVAL_REQUIRED"]
-    LevelCheck -- "No" --> SaveSector["Persist tenant_sector_profile (PostgreSQL RLS)"]
-    SaveSector --> AdaptStart(["Propose Adaptation on UX01 /knowledge"])
-    AdaptStart --> ValidType{"Artifact Type in\nPOLICY_THRESHOLD | RUNBOOK | FAULT_DRILL?"}
-    ValidType -- "No" --> BlockType["Reject 400 INVALID_ARTIFACT_TYPE"]
-    ValidType -- "Yes" --> Proposed["Insert adaptation_proposal (Status = PROPOSED)"]
-    Proposed --> Review{"Reviewer == Proposer?"}
-    Review -- "Yes" --> DenySelf["Reject 403 SELF_APPROVAL_FORBIDDEN"]
-    Review -- "No" --> Decided["Mark APPROVED / REJECTED + Emit Outbox Event"]
+%%{init: {'theme': 'base', 'themeVariables': {'background': '#ffffff', 'fontFamily': '"SF Pro Text", -apple-system, BlinkMacSystemFont, "Inter", "Segoe UI", Roboto, sans-serif', 'fontSize': '12px', 'primaryColor': '#ffffff', 'primaryTextColor': '#0f172a', 'primaryBorderColor': '#cbd5e1', 'lineColor': '#64748b', 'secondaryColor': '#eff6ff', 'secondaryBorderColor': '#2563eb', 'tertiaryColor': '#f8fafc', 'tertiaryBorderColor': '#cbd5e1', 'clusterBkg': '#f8fafc', 'clusterBorder': '#cbd5e1', 'edgeLabelBackground': '#ffffff', 'classText': '#0f172a'}, 'flowchart': {'curve': 'basis', 'nodeSpacing': 22, 'rankSpacing': 30, 'padding': 10, 'htmlLabels': true}}}%%
+flowchart LR
+    subgraph SEC["Lane 1 · Sector Ceiling Binding (S02)"]
+        Bind(["Admin Select Sector\n(Fin/Health/Gov/Tel/En)"]) --> LevelCheck{"Level >= 3 &\n!dualApproval?"}
+        LevelCheck -- "Yes" --> Block400["400 DUAL_APPROVAL_\nREQUIRED"]
+        LevelCheck -- "No" --> SaveSector["Persist tenant_\nsector_profile (RLS)"]
+    end
+
+    subgraph ADP["Lane 2 · Closed-Loop Adaptation (S08)"]
+        AdaptStart(["Propose Adaptation\non UX01 /knowledge"]) --> ValidType{"POLICY_THRESHOLD /\nRUNBOOK / FAULT_DRILL?"}
+        ValidType -- "No" --> BlockType["400 INVALID_\nARTIFACT_TYPE"]
+        ValidType -- "Yes" --> Proposed["Insert PROPOSED ->\nReviewer != Proposer?"]
+        Proposed -- "No" --> DenySelf["403 SELF_APPROVAL_\nFORBIDDEN"]
+        Proposed -- "Yes" --> Decided["APPROVED / REJECTED\n+ Outbox Event"]
+    end
 
     classDef gateStyle fill:#fffbeb,stroke:#d97706,color:#78350f;
     classDef errStyle fill:#fff1f2,stroke:#e11d48,color:#881337;
     classDef okStyle fill:#ecfdf5,stroke:#059669,color:#064e3b;
-    class SectorPick,LevelCheck,ValidType,Review gateStyle;
+    class LevelCheck,ValidType,Proposed gateStyle;
     class Block400,BlockType,DenySelf errStyle;
-    class SaveSector,Proposed,Decided okStyle;
+    class SaveSector,Decided okStyle;
 ```
