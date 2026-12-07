@@ -35,6 +35,16 @@ DASHBOARD_HTML = """<!DOCTYPE html>
     .btn:hover { background: #f1f5f9; }
     .live-bar { margin-top: 14px; background: #fff; border: 1px solid var(--border); border-radius: 16px; padding: 12px 16px; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; }
     .live-bar input { border: 1px solid var(--border); border-radius: 10px; padding: 6px 10px; font-size: 12px; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; width: 250px; color: var(--text); }
+    .combo-panel { margin-top: 14px; background: #fff; border: 1px solid var(--border); border-radius: 16px; padding: 14px 16px; }
+    .combo-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; }
+    .combo-active { font-size: 12px; color: var(--muted); line-height: 1.45; margin: 6px 0 0; }
+    .combo-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; margin-top: 10px; }
+    @media (max-width: 960px) { .combo-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+    @media (max-width: 600px) { .combo-grid { grid-template-columns: 1fr; } }
+    .combo-item { border: 1px solid var(--border); background: var(--bg); border-radius: 12px; padding: 10px 11px; }
+    .combo-item.active { border-color: var(--emerald); background: var(--emerald-bg); }
+    .combo-title { font-size: 11px; font-weight: 700; color: var(--text); display: flex; align-items: center; justify-content: space-between; gap: 6px; }
+    .combo-desc { font-size: 11px; color: var(--muted); line-height: 1.4; margin-top: 4px; }
     .sec-label { display: flex; align-items: center; justify-content: space-between; gap: 8px; font-size: 11px; font-weight: 700; letter-spacing: 0.12em; text-transform: uppercase; color: var(--subtle); margin-top: 22px; }
     .cases { display: grid; grid-template-columns: repeat(4, minmax(0,1fr)); gap: 12px; margin-top: 10px; }
     @media (max-width: 960px) { .cases { grid-template-columns: repeat(2, minmax(0,1fr)); } }
@@ -142,6 +152,17 @@ DASHBOARD_HTML = """<!DOCTYPE html>
           <button class="btn" onclick="applyLiveUrl()">Connect</button>
         </div>
         <span id="liveConnBadge" class="pill amber">Checking Gateway...</span>
+      </div>
+
+      <div class="combo-panel">
+        <div class="combo-head">
+          <span class="card-title">How Backend Mode &amp; Environment Lane Work Together</span>
+          <span id="activeComboPill" class="pill emerald">Standalone × Production</span>
+        </div>
+        <p id="activeComboDesc" class="combo-active">
+          <strong>Production</strong> and <strong>Staging</strong> apply to both <strong>Standalone State</strong> and <strong>Live UACRF Instance</strong>: Standalone evaluates deterministic UACRF rules in-memory, while Live UACRF sends real HTTP calls to Edge Gateway (<code>:8080</code>) and OPA (<code>:8181</code>).
+        </p>
+        <div class="combo-grid" id="comboGrid"></div>
       </div>
 
       <div class="sec-label">
@@ -299,6 +320,48 @@ DASHBOARD_HTML = """<!DOCTYPE html>
       document.getElementById("topModeBadge").className = "pill " + (isLive ? (liveOk ? "emerald" : "rose") : "emerald");
       document.getElementById("topModeBadge").textContent = isLive ? (liveOk ? `Live UACRF · ${state.liveEdgeUrl}` : "Live UACRF · Offline") : "Standalone Simulator :8490";
       document.getElementById("engineTag").textContent = isLive ? `Live Control Plane (${state.liveEdgeUrl})` : "Zero-Trust Fail-Closed Engine";
+
+      const isProd = state.environmentKind === "production";
+      const comboDefs = [
+        {
+          id: "standalone-production",
+          active: !isLive && isProd,
+          title: "Standalone × Production",
+          tag: "Sim + Strict Approval",
+          desc: "No live services needed. In-memory UACRF rules apply; OPA simulates APPROVAL REQUIRED (two-person sign-off required)."
+        },
+        {
+          id: "standalone-nonproduction",
+          active: !isLive && !isProd,
+          title: "Standalone × Staging",
+          tag: "Sim + Auto-Safe",
+          desc: "No live services needed. Simulated Staging lane returns PREAUTHORIZED for healthy, reversible, low-blast-radius changes."
+        },
+        {
+          id: "live-production",
+          active: isLive && isProd,
+          title: "Live UACRF × Production",
+          tag: "Real APIs + Dual Custody",
+          desc: "Hits live S05/S07/S10/S11/S09 (:8080). OPA enforces APPROVAL_REQUIRED; triggers an independent second approver before JWS minting."
+        },
+        {
+          id: "live-nonproduction",
+          active: isLive && !isProd,
+          title: "Live UACRF × Staging",
+          tag: "Real APIs + Preauthorized",
+          desc: "Hits live S05/S07/S10/S11/S09 (:8080) with environmentKind=nonproduction so healthy reversible steps resolve to PREAUTHORIZED."
+        }
+      ];
+      const activeCombo = comboDefs.find(c => c.active) || comboDefs[0];
+      document.getElementById("activeComboPill").className = "pill " + (isLive ? (liveOk ? "emerald" : "amber") : "emerald");
+      document.getElementById("activeComboPill").textContent = activeCombo.title;
+      document.getElementById("activeComboDesc").innerHTML = `<strong>Active: ${activeCombo.title}</strong> — ${activeCombo.desc} (Production &amp; Staging apply cleanly to both Standalone and Live UACRF modes.)`;
+      document.getElementById("comboGrid").innerHTML = comboDefs.map(c => `
+        <div class="combo-item ${c.active ? 'active' : ''}">
+          <div class="combo-title"><span>${c.title}</span><span class="pill ${c.active ? 'emerald' : 'blue'}">${c.tag}</span></div>
+          <div class="combo-desc">${c.desc}</div>
+        </div>
+      `).join("");
 
       // Case studies
       document.getElementById("complianceLine").textContent = "Compliance: " + (activeStudy.complianceTags || []).join(" · ");
