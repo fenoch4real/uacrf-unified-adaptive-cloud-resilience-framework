@@ -20,7 +20,7 @@ To make every case study runnable immediately on a single laptop **and** usable 
 
 2. **Mode 2 — Interactive Chaos Workbench UI (`GET /` on `:8490` & Live UACRF Toggle):**
    - Served directly at `http://127.0.0.1:8490/`, allowing operators to switch cleanly across both axes (**Target Mode:** **Standalone State**, **`auto`**, or **Live UACRF Instance** via `UACRF_LIVE_EDGE_URL`, e.g., `http://edge-gateway:8080` or `http://127.0.0.1:8080`; **Environment Target:** **Production** vs **Staging / Nonproduction**) with a dynamic 4-combination guide matrix explaining exact gate and mutation behavior for each pairing. *(The public marketing preview in `uacrf-website`'s `/guide` `ChaosSandboxSimulator` intentionally runs strictly as a safe in-browser simulation without live Docker `edge-gateway` wiring.)*
-   - In **Live UACRF Instance** mode, `/admin/workbench-state` and `/admin/security-probe` evaluate simulated faults against live UACRF APIs (`POST /v1/control/evaluate`, `POST /v1/policy/proposals`, `POST /v1/path-certifications`, `GET /v1/recovery/kill-switch`, `GET/POST /v1/advisory/*`) so resulting evaluations, proposals, and advisory findings appear natively inside the UACRF Operator Portal (`:8081/control`, `/control/approvals`, `/advisory`).
+   - In **Live UACRF Instance** mode, `/admin/workbench-state` fetches real cloud connectors (`GET /v1/connections`) and discovered services (`GET /v1/services`) so operators can bind drills directly to live discovered services (`targetServiceCanonicalId`) as well as simulated connectivity faults (`collector_auth_failed`, `partial_cloud_blindspot`). Evaluations, proposals, path certifications, kill-switch status, and advisory findings (`POST /v1/control/evaluate`, `POST /v1/policy/proposals`, `POST /v1/path-certifications`, `GET /v1/recovery/kill-switch`, `GET/POST /v1/advisory/*`) flow natively into the Operator Portal (`:8081/control`, `/control/approvals`, `/advisory`).
    - Instant unapproved fault toggles, latency/AI-drift sliders, and security probes intentionally live in `:8490` rather than `/control` (fail-closed evaluation + OPA approval queue) or `/experiments` (governed resilience test planning with `<= 25%` blast-radius cap).
 
 3. **Mode 3 — Upstream Reference Cluster Overlay (`--sandbox-url` / `UACRF_CHAOS_SANDBOX_URL`):**
@@ -32,14 +32,15 @@ To make every case study runnable immediately on a single laptop **and** usable 
 
 ---
 
-## 3. Four Supported Case Studies
+## 3. Five Supported Reference Case Studies (+ Live Discovered Targets)
 
 | Case Study | Reference Architecture | Simulated Stack & Dependencies | Highlighted UACRF Proof Points |
 |---|---|---|---|
-| **0. Northstar Checkout *(Default)*** | UACRF Canonical Reference (`rev23`) | `checkout-svc`, `payment-api`, shared `idp-auth`, `kms-key`, `dns-primary` | Full `F01`–`F14` safety baseline (`UNKNOWN` on blackout, `OPA` strict fail-closed, Keycloak JWT tamper block, `P2`/`P3`/`P5`/`P6`/`P7`) |
+| **0. Northstar Checkout *(Default)*** | UACRF Canonical Reference (`rev23`) | `checkout-svc`, `payment-api`, shared `idp-auth`, `kms-key`, `dns-primary` | Full `F01`–`F14` safety baseline (`UNKNOWN` on blackout / connector auth failure, `OPA` strict fail-closed, Keycloak JWT tamper block, `P2`/`P3`/`P5`/`P6`/`P7`) |
 | **1. AWS Retail Store** | `aws-containers/retail-store-sample-app` | `ui` → `checkout` → `orders` (`RDS Postgres`) + `carts` (`DynamoDB`) + `rabbitmq` + `catalog` (`MySQL`) | `RDS`/connection pool saturation via Toxiproxy, `RabbitMQ` DLQ backlog (`PLT-QUE-001`), `P5` shared KMS/AZ coupling detection across failover path, `S11` rollback + `P6` checkout journey probe |
 | **2. GCP Online Boutique** | `GoogleCloudPlatform/microservices-demo` | `frontend` → `checkoutservice` → `cartservice` (`Redis`) + `paymentservice` + `currencyservice` + `recommendationservice` (`AI`) | `Redis` cart latency spike, `AI` recommendation subgroup drift (`S04` 6-aspect check + `S08` Model Card drift auto-demotion), `P7` Critic dissent when AI advisor downplays risk |
 | **3. Azure AKS Store Demo** | `Azure-Samples/aks-store-demo` | `store-front` → `order-service` → `azure-service-bus` → `makeline-service` (`Cosmos DB`) + `product-service` (`Azure OpenAI`) | `Cosmos DB` 429 RU throttling, `Service Bus` queue stall, PII scrubbing on order telemetry (`S03`), mid-approval graph fan-out triggering `P2` `409 MATERIAL_GRAPH_DELTA_INVALIDATED`, `S12` `Learn -> Adapt` proposal closure |
+| **4. OCI Enterprise Cloud Native** | `oracle-samples/oci-cloud-native-sandbox` | `oke-api-gateway`, `oci-orders-svc`, `oci-payment-adapter`, `oci-vault-kms`, `adb-autonomous-tx`, `oci-streaming-oss` | OCI Vault KMS & `us-sanjose-1` region shared-fate checks (`P5`), multi-cloud blindspot (`PROVISIONAL` connector sync), and OKE failover path validation |
 
 ---
 

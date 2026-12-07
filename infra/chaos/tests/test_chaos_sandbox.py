@@ -59,9 +59,38 @@ def test_interactive_workbench_ui_and_scorecard_routes() -> None:
     assert coordinated.json()["httpCode"] == 200
     assert coordinated.json()["outcome"] == "CRITIC_DISSENT_PRESERVED"
 
+    target_bind = client.post(
+        "/admin/target-mode",
+        json={"targetServiceCanonicalId": "urn:uacrf:svc:checkout", "targetServiceName": "Checkout Live"},
+    )
+    assert target_bind.status_code == 200
+    assert target_bind.json()["targetServiceCanonicalId"] == "urn:uacrf:svc:checkout"
+    assert client.get("/admin/workbench-state").json()["resolvedTargetCanonicalId"] == "urn:uacrf:svc:checkout"
+
+    conn_auth = client.post("/admin/faults", json={"updates": {"collector_auth_failed": True}})
+    assert conn_auth.status_code == 200
+    s05_auth = client.get("/sandbox/uacrf/s05/evaluate")
+    assert s05_auth.status_code == 200
+    assert s05_auth.json()["riskState"] == "UNKNOWN"
+    assert s05_auth.json()["triggeredRule"] == "CONN-AUTH-001"
+    client.post("/admin/reset")
+
+    blindspot = client.post("/admin/faults", json={"updates": {"partial_cloud_blindspot": True}})
+    assert blindspot.status_code == 200
+    s05_blind = client.get("/sandbox/uacrf/s05/evaluate")
+    assert s05_blind.status_code == 200
+    assert s05_blind.json()["riskState"] == "ELEVATED"
+    assert s05_blind.json()["triggeredRule"] == "CONN-BLIND-001"
+    client.post("/admin/reset")
+
+    oci_select = client.post("/case-study/select", json={"case_study": "oci-cloud"})
+    assert oci_select.status_code == 200
+    assert client.get("/admin/workbench-state").json()["targetServiceCanonicalId"] is None
+    client.post("/admin/reset")
+
 
 def test_case_study_profiles_and_unsafe_host_guard() -> None:
-    assert set(CASE_STUDIES.keys()) == {"northstar", "aws-retail", "gcp-boutique", "azure-store"}
+    assert set(CASE_STUDIES.keys()) == {"northstar", "aws-retail", "gcp-boutique", "azure-store", "oci-cloud"}
     for key in CASE_STUDIES:
         profile = get_case_study(key)
         assert len(profile.services) >= 3

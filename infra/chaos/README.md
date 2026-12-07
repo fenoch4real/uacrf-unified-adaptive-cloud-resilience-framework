@@ -1,11 +1,12 @@
 # UACRF Chaos Toolkit & Multi-Cloud Case Study Simulation Sandbox (`infra/chaos/`)
 
-Executes **10 reproducible Chaos Toolkit (`chaostoolkit`) experiments** and provides an **Interactive Visual Workbench** (`http://127.0.0.1:8490/`) proving UACRF's deterministic safety guarantees (`F01`–`F14`, `P1`–`P7`, `OPA` strict fail-closed, `Keycloak` JWT/OIDC enforcement, `ml-trainer` drift auto-demotion) across **4 commerce case studies**:
+Executes **10 reproducible Chaos Toolkit (`chaostoolkit`) experiments** and provides an **Interactive Visual Workbench** (`http://127.0.0.1:8490/`) proving UACRF's deterministic safety guarantees (`F01`–`F14`, `P1`–`P7`, `OPA` strict fail-closed, `Keycloak` JWT/OIDC enforcement, `ml-trainer` drift auto-demotion) across **5 cloud reference case studies** plus live connected `/services`:
 
 1. **Northstar Checkout (`northstar`)** — UACRF baseline architecture
 2. **AWS Retail Store (`aws-retail`)** — [`aws-containers/retail-store-sample-app`](case-studies/aws-retail-store/README.md)
 3. **Google Cloud Online Boutique (`gcp-boutique`)** — [`GoogleCloudPlatform/microservices-demo`](case-studies/gcp-online-boutique/README.md)
 4. **Azure AKS Store Demo (`azure-store`)** — [`Azure-Samples/aks-store-demo`](case-studies/azure-aks-store/README.md)
+5. **OCI Enterprise Cloud Native (`oci-cloud`)** — Oracle Cloud Infrastructure (`OKE`, `Autonomous DB`, `OCI Vault KMS`)
 
 ## Quickstart 1 · Interactive Visual Workbench (`Standalone` ↔ `Live UACRF`)
 
@@ -23,8 +24,8 @@ Open **`http://127.0.0.1:8490/`** to:
   - **Target Mode:** **Standalone State** (zero-dependency Python simulator) vs **Live UACRF Instance** (`edge-gateway :8080`).
   - **Environment Target:** **Production (`production=true`)** (strict approval gates, quorum/token safeguards) vs **Staging / Nonproduction (`production=false`)** (sandbox simulation, sample fixtures, safe drill iteration).
   - The workbench renders an interactive 4-cell **Mode × Environment Combination Guide** explaining exact behavior for each pairing.
-- Pick any of the 4 multi-cloud case studies, run 7 one-click fault drills, adjust Redis latency / AI drift sliders, or test Spoofed Auth and Prompt Injection blocks.
-- In **Live UACRF Instance** mode, fault drills submit real evaluations, policy proposals, failover path certifications, and advisory findings into UACRF — inspect them live inside the Operator Portal at `http://127.0.0.1:8081/control`, `/control/approvals`, and `/advisory`.
+- Pick any of the 5 cloud case studies (`Northstar`, `AWS`, `GCP`, `Azure`, `OCI`), run 9 one-click fault & connectivity drills (including **Connector Auth Expired** and **OCI Vault + Multi-Cloud Blindspot**), adjust Redis latency / AI drift sliders, or test Spoofed Auth and Prompt Injection blocks.
+- In **Live UACRF Instance** mode, the **Live Cloud Connections & Discovered Target Service** panel syncs real connectors (`/v1/connections`) and discovered services (`/v1/services`), letting you bind drills directly to any live discovered service while fault drills submit real evaluations, policy proposals, failover path certifications, and advisory findings into UACRF (`/control`, `/control/approvals`, and `/advisory`).
 - **Separation from Operator Portal (`/control` & `/experiments`):** Instant fault toggles, latency/drift sliders, and red-team security probes stay isolated inside the Chaos Workbench (`:8490`) so `/control` remains strictly fail-closed and `/experiments` manages approval-gated resilience tests (`<= 25%` blast-radius cap).
 
 ## Quickstart 2 · Run All 10 Chaos Toolkit Experiments (CLI & Scorecard)

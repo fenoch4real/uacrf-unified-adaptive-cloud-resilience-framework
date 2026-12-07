@@ -46,9 +46,10 @@ DASHBOARD_HTML = """<!DOCTYPE html>
     .combo-title { font-size: 11px; font-weight: 700; color: var(--text); display: flex; align-items: center; justify-content: space-between; gap: 6px; }
     .combo-desc { font-size: 11px; color: var(--muted); line-height: 1.4; margin-top: 4px; }
     .sec-label { display: flex; align-items: center; justify-content: space-between; gap: 8px; font-size: 11px; font-weight: 700; letter-spacing: 0.12em; text-transform: uppercase; color: var(--subtle); margin-top: 22px; }
-    .cases { display: grid; grid-template-columns: repeat(4, minmax(0,1fr)); gap: 12px; margin-top: 10px; }
-    @media (max-width: 960px) { .cases { grid-template-columns: repeat(2, minmax(0,1fr)); } }
-    @media (max-width: 600px) { .cases { grid-template-columns: 1fr; } }
+    .cases { display: grid; grid-template-columns: repeat(5, minmax(0,1fr)); gap: 12px; margin-top: 10px; }
+    @media (max-width: 1100px) { .cases { grid-template-columns: repeat(3, minmax(0,1fr)); } }
+    @media (max-width: 720px) { .cases { grid-template-columns: repeat(2, minmax(0,1fr)); } }
+    @media (max-width: 520px) { .cases { grid-template-columns: 1fr; } }
     .case-btn { border: 1px solid var(--border); background: #fff; border-radius: 16px; padding: 14px; text-align: left; cursor: pointer; transition: 0.12s; }
     .case-btn:hover { border-color: #94a3b8; }
     .case-btn.active { border-color: var(--emerald); box-shadow: 0 0 0 2px rgba(4,120,87,0.14); }
@@ -152,6 +153,23 @@ DASHBOARD_HTML = """<!DOCTYPE html>
           <button class="btn" onclick="applyLiveUrl()">Connect</button>
         </div>
         <span id="liveConnBadge" class="pill amber">Checking Gateway...</span>
+      </div>
+
+      <div id="connectivityPanel" class="combo-panel" style="display:none">
+        <div class="combo-head">
+          <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">
+            <span class="card-title">Live Cloud Connections &amp; Discovered Target Service</span>
+            <span id="connCountPill" class="pill blue">0 cloud connections</span>
+          </div>
+          <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">
+            <label for="targetServiceSelect" style="font-size:11px;font-weight:700;color:var(--muted)">Drill Target:</label>
+            <select id="targetServiceSelect" onchange="setTargetService(this.value)" style="border:1px solid var(--border);border-radius:10px;padding:5px 10px;font-size:11px;color:var(--text);background:#fff;max-width:300px">
+              <option value="">-- Case Study Default Target --</option>
+            </select>
+            <a class="btn portal-deep" data-path="/settings/connections" href="http://127.0.0.1:8081/settings/connections" target="_top">Manage Connections</a>
+          </div>
+        </div>
+        <div id="connBadgesRow" style="display:flex;flex-wrap:wrap;gap:6px;margin-top:8px;font-size:11px;color:var(--muted)"></div>
       </div>
 
       <div class="combo-panel">
@@ -275,6 +293,8 @@ DASHBOARD_HTML = """<!DOCTYPE html>
 
     const FAULT_DEFS = [
       { key: "telemetry_blackout", label: "Telemetry Blackout" },
+      { key: "collector_auth_failed", label: "Connector Auth Fail" },
+      { key: "partial_cloud_blindspot", label: "Multi-Cloud Blindspot" },
       { key: "opa_down", label: "OPA Policy Outage" },
       { key: "rds_throttle", label: "RDS Write Throttle" },
       { key: "cosmos_429_throttle", label: "Cosmos DB 429" },
@@ -284,14 +304,17 @@ DASHBOARD_HTML = """<!DOCTYPE html>
       { key: "probe_failure_after_recovery", label: "Journey Probe Fail" }
     ];
 
+    const BASE_HEALTHY = { telemetry_blackout:false, collector_auth_failed:false, partial_cloud_blindspot:false, opa_down:false, rds_throttle:false, cosmos_429_throttle:false, mq_backpressure:false, shared_dependency_injected:false, graph_widened:false, probe_failure_after_recovery:false, redis_latency_ms:32, ai_drift_score:0.04 };
     const PRESETS = [
-      { id: "healthy", label: "Healthy Baseline", study: null, patch: { telemetry_blackout:false, opa_down:false, rds_throttle:false, cosmos_429_throttle:false, mq_backpressure:false, shared_dependency_injected:false, graph_widened:false, probe_failure_after_recovery:false, redis_latency_ms:32, ai_drift_score:0.04 } },
-      { id: "blackout", label: "Telemetry Blackout", study: "northstar", patch: { telemetry_blackout:true, opa_down:false, rds_throttle:false, cosmos_429_throttle:false, mq_backpressure:false, shared_dependency_injected:false, graph_widened:false, probe_failure_after_recovery:false, redis_latency_ms:32, ai_drift_score:0.04 } },
-      { id: "opa-down", label: "OPA Gate Outage", study: "northstar", patch: { telemetry_blackout:false, opa_down:true, rds_throttle:false, cosmos_429_throttle:false, mq_backpressure:false, shared_dependency_injected:false, graph_widened:false, probe_failure_after_recovery:false, redis_latency_ms:32, ai_drift_score:0.04 } },
-      { id: "aws-trap", label: "AWS RDS Throttle + Shared Fate", study: "aws-retail", patch: { telemetry_blackout:false, opa_down:false, rds_throttle:true, cosmos_429_throttle:false, mq_backpressure:false, shared_dependency_injected:true, graph_widened:false, probe_failure_after_recovery:false, redis_latency_ms:32, ai_drift_score:0.04 } },
-      { id: "gcp-drift", label: "GCP Redis Slowdown + AI Drift", study: "gcp-boutique", patch: { telemetry_blackout:false, opa_down:false, rds_throttle:false, cosmos_429_throttle:false, mq_backpressure:false, shared_dependency_injected:false, graph_widened:false, probe_failure_after_recovery:false, redis_latency_ms:640, ai_drift_score:0.28 } },
-      { id: "azure-delta", label: "Azure Cosmos 429 + Scope Delta", study: "azure-store", patch: { telemetry_blackout:false, opa_down:false, rds_throttle:false, cosmos_429_throttle:true, mq_backpressure:false, shared_dependency_injected:false, graph_widened:true, probe_failure_after_recovery:false, redis_latency_ms:32, ai_drift_score:0.04 } },
-      { id: "auto-undo", label: "Post-Recovery Probe Failure", study: "northstar", patch: { telemetry_blackout:false, opa_down:false, rds_throttle:false, cosmos_429_throttle:false, mq_backpressure:false, shared_dependency_injected:false, graph_widened:false, probe_failure_after_recovery:true, redis_latency_ms:32, ai_drift_score:0.04 } }
+      { id: "healthy", label: "Healthy Baseline", study: null, patch: { ...BASE_HEALTHY } },
+      { id: "blackout", label: "Telemetry Blackout", study: "northstar", patch: { ...BASE_HEALTHY, telemetry_blackout:true } },
+      { id: "conn-auth", label: "Connector Auth Expired", study: "northstar", patch: { ...BASE_HEALTHY, collector_auth_failed:true } },
+      { id: "opa-down", label: "OPA Gate Outage", study: "northstar", patch: { ...BASE_HEALTHY, opa_down:true } },
+      { id: "aws-trap", label: "AWS RDS Throttle + Shared Fate", study: "aws-retail", patch: { ...BASE_HEALTHY, rds_throttle:true, shared_dependency_injected:true } },
+      { id: "gcp-drift", label: "GCP Redis Slowdown + AI Drift", study: "gcp-boutique", patch: { ...BASE_HEALTHY, redis_latency_ms:640, ai_drift_score:0.28 } },
+      { id: "azure-delta", label: "Azure Cosmos 429 + Scope Delta", study: "azure-store", patch: { ...BASE_HEALTHY, cosmos_429_throttle:true, graph_widened:true } },
+      { id: "oci-blindspot", label: "OCI Vault + Multi-Cloud Blindspot", study: "oci-cloud", patch: { ...BASE_HEALTHY, partial_cloud_blindspot:true, shared_dependency_injected:true } },
+      { id: "auto-undo", label: "Post-Recovery Probe Failure", study: "northstar", patch: { ...BASE_HEALTHY, probe_failure_after_recovery:true } }
     ];
 
     let activePresetId = "healthy";
@@ -311,7 +334,26 @@ DASHBOARD_HTML = """<!DOCTYPE html>
       document.getElementById("envStageBtn").className = "seg-btn " + (state.environmentKind !== "production" ? "active" : "");
 
       document.getElementById("liveBar").style.display = isLive ? "flex" : "none";
+      document.getElementById("connectivityPanel").style.display = isLive ? "block" : "none";
       document.getElementById("portalLinksBar").style.display = isLive ? "flex" : "none";
+      if (isLive) {
+        const conns = state.liveConnections || [];
+        const svcs = state.liveServices || [];
+        document.getElementById("connCountPill").textContent = conns.length
+          ? `${conns.length} cloud connection${conns.length === 1 ? "" : "s"} · ${svcs.length} services`
+          : `SAMPLE_LOCAL / offline (${svcs.length} services)`;
+        document.getElementById("connCountPill").className = "pill " + (conns.length ? "emerald" : "blue");
+        document.getElementById("connBadgesRow").innerHTML = conns.length
+          ? conns.map(c => `<span class="pill ${c.status === 'CONNECTED' ? 'emerald' : 'amber'}">${c.provider || 'CLOUD'} · ${c.connectionName || c.status}</span>`).join("")
+          : `<span>No external cloud accounts registered yet in <code>Nonproduction Lab</code> (offline <code>SAMPLE_LOCAL</code> fixtures and case-study drills remain active; add live AWS/GCP/Azure/OCI connectors via <strong>Manage Connections</strong>).</span>`;
+        const sel = document.getElementById("targetServiceSelect");
+        const curTarget = state.targetServiceCanonicalId || "";
+        const opts = ['<option value="">-- Case Study Default Target --</option>'].concat(
+          svcs.map(s => `<option value="${s.canonicalId}" data-name="${(s.name || '').replace(/"/g, '&quot;')}">${s.name} (${s.domain} · ${s.canonicalId})</option>`)
+        );
+        sel.innerHTML = opts.join("");
+        sel.value = curTarget;
+      }
       document.getElementById("liveUrlInput").value = state.liveEdgeUrl || "http://127.0.0.1:8080";
       const liveOk = !!(state.liveGateway && state.liveGateway.reachable);
       document.getElementById("liveConnBadge").className = "pill " + (liveOk ? "emerald" : "rose");
@@ -485,6 +527,15 @@ DASHBOARD_HTML = """<!DOCTYPE html>
     async function setEnvironment(environmentKind) {
       await runBusy("Switching environment…", async () => {
         await fetch(API_BASE + "/admin/target-mode", { method: "POST", headers: {"Content-Type":"application/json"}, body: JSON.stringify({ environmentKind }) });
+        await refreshAll(true);
+      });
+    }
+    async function setTargetService(targetServiceCanonicalId) {
+      const sel = document.getElementById("targetServiceSelect");
+      const opt = sel && sel.selectedOptions && sel.selectedOptions[0];
+      const targetServiceName = opt ? (opt.getAttribute("data-name") || "") : "";
+      await runBusy("Binding drill target to live service…", async () => {
+        await fetch(API_BASE + "/admin/target-mode", { method: "POST", headers: {"Content-Type":"application/json"}, body: JSON.stringify({ targetServiceCanonicalId, targetServiceName }) });
         await refreshAll(true);
       });
     }

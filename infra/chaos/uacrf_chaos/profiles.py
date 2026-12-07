@@ -75,6 +75,18 @@ CASE_STUDIES: dict[str, CaseStudyProfile] = {
         primary_slo_target_pct=99.9,
         default_sector="TELECOMMUNICATIONS",
     ),
+    "oci-cloud": CaseStudyProfile(
+        key="oci-cloud",
+        title="OCI Enterprise Cloud Native",
+        reference_repo="oracle-samples/oci-cloud-native-sandbox",
+        cloud_provider="OCI",
+        services=("oke-api-gateway", "oci-orders-svc", "oci-payment-adapter", "oci-vault-kms"),
+        data_stores=("adb-autonomous-tx", "oci-streaming-oss", "oci-object-storage"),
+        shared_fate_traps=("KMS_KEY:ocid1.key.oc1.phx.master", "REGION:us-sanjose-1"),
+        compliance_tags=("DORA", "SOC2", "ISO27001", "FEDRAMP"),
+        primary_slo_target_pct=99.95,
+        default_sector="FINANCIAL_SERVICES",
+    ),
 }
 
 
