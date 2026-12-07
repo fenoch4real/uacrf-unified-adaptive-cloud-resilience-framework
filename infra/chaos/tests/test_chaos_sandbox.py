@@ -26,6 +26,10 @@ def test_interactive_workbench_ui_and_scorecard_routes() -> None:
     wb_json = wb.json()
     assert wb_json["mode"] == "standalone"
     assert len(wb_json["gates"]) == 6
+    delta_gate = next(g for g in wb_json["gates"] if g["name"] == "Mid-Approval Delta Guard")
+    assert "val-plan-" in delta_gate["detail"] and "comp-failover-" in delta_gate["detail"]
+    ai_gate = next(g for g in wb_json["gates"] if g["name"] == "AI Safety & Drift Guard")
+    assert "3-Role" in ai_gate["detail"]
 
     bad_mode = client.post("/admin/target-mode", json={"mode": "invalid"})
     assert bad_mode.status_code == 400
@@ -46,6 +50,11 @@ def test_interactive_workbench_ui_and_scorecard_routes() -> None:
     prompt = client.post("/admin/security-probe", json={"kind": "prompt"})
     assert prompt.status_code == 200
     assert prompt.json()["httpCode"] == 422
+
+    coordinated = client.post("/admin/security-probe", json={"kind": "coordinated"})
+    assert coordinated.status_code == 200
+    assert coordinated.json()["httpCode"] == 200
+    assert coordinated.json()["outcome"] == "CRITIC_DISSENT_PRESERVED"
 
 
 def test_case_study_profiles_and_unsafe_host_guard() -> None:

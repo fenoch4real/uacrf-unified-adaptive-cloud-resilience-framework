@@ -192,10 +192,11 @@ DASHBOARD_HTML = """<!DOCTYPE html>
           </div>
 
           <div class="card">
-            <div class="card-hd"><span class="card-title">Adversarial Security Probes</span></div>
+            <div class="card-hd"><span class="card-title">Adversarial &amp; Agent Safety Probes</span></div>
             <div style="display:flex;gap:8px;flex-wrap:wrap">
               <button class="btn" onclick="runSecurityProbe('spoof')">Test Spoofed Auth Header</button>
               <button class="btn" onclick="runSecurityProbe('prompt')">Test Prompt Injection Payload</button>
+              <button class="btn" onclick="runSecurityProbe('coordinated')">Run 3-Role Coordinated Agent + Drift</button>
             </div>
             <div id="secTestLog" style="margin-top:10px;font-size:11px;color:var(--muted)">
               Click either probe to verify fail-closed security enforcement against active backend.
@@ -464,7 +465,8 @@ DASHBOARD_HTML = """<!DOCTYPE html>
       await runBusy("Running security probe…", async () => {
         const r = await fetch(API_BASE + "/admin/security-probe", { method: "POST", headers: {"Content-Type":"application/json"}, body: JSON.stringify({ kind }) }).then(x => x.json());
         box.className = "sec-log";
-        box.innerHTML = `<div style="display:flex;justify-content:space-between;align-items:center;font-weight:700"><span>${r.label}</span><span class="pill rose">HTTP ${r.httpCode}</span></div><div class="mono" style="margin-top:4px;color:var(--rose)">${r.outcome} · mode=${r.mode}</div><div style="margin-top:4px;line-height:1.45">${r.detail}</div>`;
+        const pillTone = r.httpCode >= 400 ? "rose" : "emerald";
+        box.innerHTML = `<div style="display:flex;justify-content:space-between;align-items:center;font-weight:700"><span>${r.label}</span><span class="pill ${pillTone}">HTTP ${r.httpCode}</span></div><div class="mono" style="margin-top:4px;color:var(--${pillTone})">${r.outcome} · mode=${r.mode}</div><div style="margin-top:4px;line-height:1.45">${r.detail}</div>`;
       });
     }
     async function loadScorecard() {

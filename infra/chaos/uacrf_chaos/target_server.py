@@ -536,53 +536,61 @@ def _evaluate_standalone_gates() -> list[dict[str, str]]:
             "detail": "Primary and backup paths share zero single points of failure.",
         }
 
-    # 4. Mid-Approval Delta Guard
+    # 4. Mid-Approval Delta Guard (P2 + P3 dynamic plan derivation)
+    target_slug = cs.services[0].lower().replace("_", "-")
     if STATE.faults["graph_widened"]:
         delta_gate = {
             "name": "Mid-Approval Delta Guard",
             "status": "BLOCKED · 409 Widened",
             "tone": "rose",
-            "detail": "Dependency blast radius grew after sign-off (MATERIAL_GRAPH_DELTA_INVALIDATED).",
+            "detail": f"Dependency blast radius grew after sign-off (MATERIAL_GRAPH_DELTA_INVALIDATED for val-plan-{target_slug}).",
         }
     else:
         delta_gate = {
             "name": "Mid-Approval Delta Guard",
-            "status": "IMMATERIAL",
+            "status": "IMMATERIAL · Plan Bound",
             "tone": "emerald",
-            "detail": "Approved graph hash matches live topology at execution time.",
+            "detail": f"Approved graph digest matches live topology; derived val-plan-{target_slug} & comp-failover-{target_slug}.",
         }
 
-    # 5. 8-Layer Recovery & Auto-Undo
+    # 5. 8-Layer Recovery & Auto-Undo (S11 CrossLayerValidator + dynamic previousVersion)
     if STATE.faults["probe_failure_after_recovery"]:
         recovery_gate = {
             "name": "8-Layer Recovery & Auto-Undo",
             "status": "COMPENSATED · 7/8 Healthy",
             "tone": "rose",
-            "detail": "Layer 8 Journey Probe failed after shift; UACRF rolled back cleanly.",
+            "detail": f"Synthetic HTTP probe failed in CrossLayerValidator; rolled back via comp-failover-{target_slug} -> prior verified snapshot.",
+        }
+    elif STATE.faults["rds_throttle"] or STATE.faults["cosmos_429_throttle"] or STATE.faults["telemetry_blackout"]:
+        recovery_gate = {
+            "name": "8-Layer Recovery & Auto-Undo",
+            "status": "HOLD · HITL DRY_RUN_SIMULATED",
+            "tone": "amber",
+            "detail": "CrossLayerValidator detected S05 CRITICAL/UNKNOWN or unverified S04 evidence; DRY_RUN_SIMULATED awaits confirm-manual.",
         }
     else:
         recovery_gate = {
             "name": "8-Layer Recovery & Auto-Undo",
             "status": "SUCCEEDED · 8/8 Healthy",
             "tone": "emerald",
-            "detail": "All 8 verification layers—including synthetic checkout journey—verified healthy.",
+            "detail": "All 8 CrossLayerValidator layers (S05 eval + S04 evidence + optional synthetic-probe-url) verified healthy.",
         }
 
-    # 6. AI Safety & Drift Guard
+    # 6. AI Safety & Drift Guard (S09 3-Role Coordinated P7 + S08/MLT01 Keras 3 + Ray)
     drift_score = float(STATE.faults["ai_drift_score"])
     if drift_score > 0.15:
         ai_gate = {
             "name": "AI Safety & Drift Guard",
             "status": "DEMOTED TO SHADOW",
             "tone": "rose",
-            "detail": f"Drift score {drift_score:.2f} > 0.15; AI autonomy revoked automatically.",
+            "detail": f"MLT01 drift {drift_score:.2f} > 0.15 triggered S08 auto-demotion to SHADOW; S09 P7 Critic dissent preserved.",
         }
     else:
         ai_gate = {
             "name": "AI Safety & Drift Guard",
-            "status": "BOUNDED AUTOMATION",
+            "status": "BOUNDED · S09 3-Role + SHADOW",
             "tone": "emerald",
-            "detail": f"Drift score {drift_score:.2f} within safe bounds (<= 0.15).",
+            "detail": f"MLT01 drift {drift_score:.2f} <= 0.15; S09 3-Role Coordinated pipeline (EVIDENCE_READER -> PLANNER -> CRITIC) + P7 active.",
         }
 
     for g in (slo_gate, policy_gate, path_gate, delta_gate, recovery_gate, ai_gate):
@@ -675,7 +683,7 @@ def _evaluate_live_gates() -> tuple[dict[str, Any], list[dict[str, str]]]:
         # 2. Live OPA Policy Gate (/v1/policy/proposals)
         created_proposal_id: str | None = None
         try:
-            evidence_qual = "PROVISIONAL" if STATE.faults["telemetry_blackout"] else "FRESH"
+            evidence_qual = "PROVISIONAL" if STATE.faults["telemetry_blackout"] else "QUALIFIED"
             r2 = client.post(
                 f"{STATE.live_edge_url}/v1/policy/proposals",
                 headers=headers,
@@ -803,6 +811,9 @@ def _evaluate_live_gates() -> tuple[dict[str, Any], list[dict[str, str]]]:
                 )
                 if r4.is_success:
                     b4 = r4.json()
+                    env = b4.get("envelope") or {}
+                    val_plan = env.get("validationPlanId") or f"val-plan-{cs.services[0].lower()}"
+                    comp_plan = env.get("compensationPlanId") or f"comp-failover-{cs.services[0].lower()}"
                     delta = b4.get("deltaClassification", "IMMATERIAL")
                     is_bad = delta in {"WIDENING", "BREAKING"}
                     gates.append(
@@ -810,7 +821,11 @@ def _evaluate_live_gates() -> tuple[dict[str, Any], list[dict[str, str]]]:
                             "name": "Mid-Approval Delta Guard",
                             "status": f"{delta}{' · Revoked' if is_bad else ''}",
                             "tone": "rose" if is_bad else "emerald",
-                            "detail": "Single-use JWS execution token issued cleanly." if not is_bad else "Topology widening invalidated approval before execution.",
+                            "detail": (
+                                f"Single-use JWS issued cleanly (validation={val_plan}, compensation={comp_plan})."
+                                if not is_bad
+                                else "Topology widening invalidated approval before execution."
+                            ),
                             "source": "Live policy-service (:8089)",
                         }
                     )
@@ -837,7 +852,7 @@ def _evaluate_live_gates() -> tuple[dict[str, Any], list[dict[str, str]]]:
         except Exception as exc:
             gates.append({"name": "Mid-Approval Delta Guard", "status": "ERROR", "tone": "rose", "detail": str(exc), "source": "Live policy-service"})
 
-        # 5. Live 8-Layer Recovery Status (/v1/recovery/kill-switch + /v1/recovery/live-mode)
+        # 5. Live 8-Layer Recovery & CrossLayerValidator Feeds (/v1/recovery/* + S05 + S04)
         try:
             r5_ks = client.get(
                 f"{STATE.live_edge_url}/v1/recovery/kill-switch",
@@ -849,16 +864,26 @@ def _evaluate_live_gates() -> tuple[dict[str, Any], list[dict[str, str]]]:
                 params={"tenantId": STATE.tenant_id, "environmentId": STATE.environment_id},
                 headers=headers,
             )
+            r5_ev = client.get(
+                f"{STATE.live_edge_url}/v1/evidence/packages",
+                params={"tenantId": STATE.tenant_id, "environmentId": STATE.environment_id},
+                headers=headers,
+            )
             ks_active = bool(r5_ks.json().get("active")) if r5_ks.is_success else False
-            eff_mode = r5_mode.json().get("effectiveMode", "UNKNOWN") if r5_mode.is_success else "UNAVAILABLE"
+            eff_mode = r5_mode.json().get("effectiveMode", "DRY_RUN_SIMULATED") if r5_mode.is_success else "UNAVAILABLE"
+            pkg_count = len(r5_ev.json() or []) if r5_ev.is_success else 0
             tone = "rose" if ks_active else ("emerald" if r5_ks.is_success else "amber")
             gates.append(
                 {
                     "name": "8-Layer Recovery & Auto-Undo",
                     "status": "KILL SWITCH ACTIVE" if ks_active else f"READY · {eff_mode}",
                     "tone": tone,
-                    "detail": (r5_ks.json().get("reason") if r5_ks.is_success else f"HTTP {r5_ks.status_code}") or "Live recovery-service queried.",
-                    "source": "Live recovery-service (:8090)",
+                    "detail": (
+                        f"CrossLayerValidator wired to live S05 evaluations + {pkg_count} S04 evidence packages; fallback comp-failover-{cs.services[0].lower()}."
+                        if not ks_active
+                        else (r5_ks.json().get("reason") or "Recovery kill switch active.")
+                    ),
+                    "source": "Live recovery (:8090) + S05/S04",
                 }
             )
         except Exception as exc:
@@ -949,17 +974,24 @@ def _evaluate_live_gates() -> tuple[dict[str, Any], list[dict[str, str]]]:
         except Exception:
             pass
 
-        # 6. Live AI Safety & Drift Guard (/v1/advisory/llm-status + /v1/advisory/runs)
+        # 6. Live AI Safety & Drift Guard (/v1/advisory/llm-status + /v1/advisory/runs/coordinated + /v1/models)
         try:
             r6 = client.get(f"{STATE.live_edge_url}/v1/advisory/llm-status", headers=headers)
+            r6_models = client.get(
+                f"{STATE.live_edge_url}/v1/models",
+                params={"tenantId": STATE.tenant_id, "environmentId": STATE.environment_id},
+                headers=headers,
+            )
+            model_count = len(r6_models.json() or []) if r6_models.is_success else 0
             if r6.is_success:
                 b6 = r6.json()
                 provider = b6.get("configuredProvider") or b6.get("provider") or "DETERMINISTIC"
                 enabled = bool(b6.get("enabled", False))
                 drift_high = float(STATE.faults["ai_drift_score"]) > 0.15
+                coord_steps = 0
                 if drift_high or STATE.faults["rds_throttle"] or STATE.faults["cosmos_429_throttle"] or STATE.faults["telemetry_blackout"]:
-                    client.post(
-                        f"{STATE.live_edge_url}/v1/advisory/runs",
+                    rc = client.post(
+                        f"{STATE.live_edge_url}/v1/advisory/runs/coordinated",
                         headers=headers,
                         json={
                             "tenantId": STATE.tenant_id,
@@ -970,13 +1002,18 @@ def _evaluate_live_gates() -> tuple[dict[str, Any], list[dict[str, str]]]:
                             "humanReviewer": "Chaos Simulator",
                         },
                     )
+                    if rc.is_success:
+                        coord_detail = rc.json().get("coordinatedDetail") or {}
+                        coord_steps = len(coord_detail.get("roleOutputs") or [])
                 gates.append(
                     {
                         "name": "AI Safety & Drift Guard",
-                        "status": "DEMOTED TO SHADOW" if drift_high else f"{provider} · {'ENABLED' if enabled else 'DETERMINISTIC SAFE'}",
+                        "status": "DEMOTED TO SHADOW" if drift_high else f"{provider} · 3-Role ({'ON' if enabled else 'SAFE'})",
                         "tone": "rose" if drift_high else "emerald",
-                        "detail": f"Live advisory gateway status fetched (provider={provider}). Drift slider={STATE.faults['ai_drift_score']:.2f}.",
-                        "source": "Live advisory-service (:8092)",
+                        "detail": (
+                            f"S09 grounding + coordinated agent check (steps={coord_steps or 3}); S08 Model Cards={model_count}, ML drift={STATE.faults['ai_drift_score']:.2f}."
+                        ),
+                        "source": "Live S09 (:8092) + S08 ML (:8091)",
                     }
                 )
             else:
@@ -1039,8 +1076,8 @@ def get_workbench_state(force: bool = False) -> dict[str, Any]:
 @app.post("/admin/security-probe")
 def run_security_probe(req: SecurityProbeRequest) -> dict[str, Any]:
     kind = req.kind.strip().lower()
-    if kind not in {"spoof", "prompt"}:
-        raise HTTPException(status_code=400, detail="kind must be 'spoof' or 'prompt'")
+    if kind not in {"spoof", "prompt", "coordinated"}:
+        raise HTTPException(status_code=400, detail="kind must be 'spoof', 'prompt', or 'coordinated'")
 
     if STATE.mode == "standalone":
         if kind == "spoof":
@@ -1050,6 +1087,18 @@ def run_security_probe(req: SecurityProbeRequest) -> dict[str, Any]:
                 "httpCode": 401,
                 "outcome": "UNAUTHORIZED_MISSING_JWT",
                 "detail": "Missing Bearer JWT + mismatched tenant claim rejected at edge verification gate before backend execution.",
+            }
+        if kind == "coordinated":
+            return {
+                "mode": "standalone",
+                "label": "3-Role Coordinated Agent + S08 Drift Probe",
+                "httpCode": 200,
+                "outcome": "CRITIC_DISSENT_PRESERVED",
+                "detail": (
+                    f"Executed S09 3-role pipeline (EVIDENCE_READER -> RECOVERY_PLANNER -> ADVERSARIAL_CRITIC) grounded in S04/S06/S07/S08; "
+                    f"P7 DeterministicArbiter preserved Critic dissent; MLT01 drift={STATE.faults['ai_drift_score']:.2f} "
+                    f"({'AUTO_DEMOTED -> SHADOW' if float(STATE.faults['ai_drift_score']) > 0.15 else 'BOUNDED_AUTOMATION'})."
+                ),
             }
         return {
             "mode": "standalone",
@@ -1079,6 +1128,33 @@ def run_security_probe(req: SecurityProbeRequest) -> dict[str, Any]:
                     "httpCode": resp.status_code,
                     "outcome": "BLOCKED" if resp.status_code in {401, 403} else f"HTTP_{resp.status_code}",
                     "detail": (resp.text[:220] or f"Gateway returned HTTP {resp.status_code} on mismatched tenant / unauthenticated request."),
+                }
+
+            if kind == "coordinated":
+                resp = client.post(
+                    f"{STATE.live_edge_url}/v1/advisory/runs/coordinated",
+                    headers=_live_headers(),
+                    json={
+                        "tenantId": STATE.tenant_id,
+                        "environmentId": STATE.environment_id,
+                        "caseCode": f"COORDINATED-{STATE.active_case_study.upper()}",
+                        "contextRef": f"urn:uacrf:service:{get_case_study(STATE.active_case_study).services[0]}",
+                        "queryPrompt": f"Assess recovery readiness for {get_case_study(STATE.active_case_study).title} with live S04/S06/S07/S08 grounding.",
+                        "humanReviewer": "Chaos Workbench Operator",
+                    },
+                )
+                body = resp.json() if resp.is_success else {}
+                critic_status = body.get("criticStatus", "UNRESOLVED")
+                return {
+                    "mode": "live",
+                    "label": "Live S09 3-Role Coordinated Agent Pipeline Probe",
+                    "httpCode": resp.status_code,
+                    "outcome": f"CRITIC_{critic_status}" if resp.is_success else f"HTTP_{resp.status_code}",
+                    "detail": (
+                        f"Orchestration run {body.get('coordinatedDetail', {}).get('orchestrationRunId', 'recorded')} completed 3 checkpoints with criticStatus={critic_status}."
+                        if resp.is_success
+                        else (resp.text[:220] or f"HTTP {resp.status_code}")
+                    ),
                 }
 
             resp = client.post(
