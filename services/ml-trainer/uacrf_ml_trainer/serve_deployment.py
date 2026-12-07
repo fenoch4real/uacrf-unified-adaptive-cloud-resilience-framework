@@ -1,6 +1,9 @@
 from __future__ import annotations
 
 import os
+
+os.environ.setdefault("RAY_AUTH_MODE", "disabled")
+
 from typing import Any
 
 import numpy as np

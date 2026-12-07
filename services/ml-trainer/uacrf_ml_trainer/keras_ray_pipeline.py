@@ -163,13 +163,14 @@ def run_distributed_keras_ray_training(
       4. Keras 3 (`keras>=3.15.1` multi-backend neural forecaster)
       5. Ray Serve (`ResilienceShadowPredictorDeployment` serving live SHADOW predictions)
     """
+    os.makedirs(artifact_dir, exist_ok=True)
+    os.environ.setdefault("RAY_AUTH_MODE", "disabled")
+
     import ray
     from ray import train as ray_train
     from ray.train import ScalingConfig
     from ray.train.torch import TorchTrainer
 
-    os.makedirs(artifact_dir, exist_ok=True)
-    os.environ.setdefault("RAY_AUTH_MODE", "disabled")
     pkg_parent = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
     raw_windows = load_telemetry_windows(
