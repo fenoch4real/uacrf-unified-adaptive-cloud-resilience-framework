@@ -103,6 +103,55 @@ flowchart TB
 
 ---
 
+## 4b. AI Agents (`S09`, `AWL`) & ML (`S08` + `MLT01`) Boundary Architecture (`ADR-002`)
+
+UACRF cleanly separates **three distinct AI/ML concerns** so intelligence accelerates triage without ever acquiring production actuation power:
+
+```mermaid
+%%{init: {'theme': 'base', 'themeVariables': {'background': '#ffffff', 'fontFamily': '"SF Pro Text", -apple-system, BlinkMacSystemFont, "Inter", "Segoe UI", Roboto, sans-serif', 'fontSize': '13px', 'primaryColor': '#ffffff', 'primaryTextColor': '#0f172a', 'primaryBorderColor': '#cbd5e1', 'lineColor': '#64748b', 'secondaryColor': '#eff6ff', 'secondaryBorderColor': '#2563eb', 'tertiaryColor': '#f8fafc', 'tertiaryBorderColor': '#cbd5e1', 'clusterBkg': '#f8fafc', 'clusterBorder': '#cbd5e1', 'edgeLabelBackground': '#ffffff', 'actorBkg': '#ffffff', 'actorBorder': '#059669', 'actorTextColor': '#0f172a', 'activationBkgColor': '#ecfdf5', 'activationBorderColor': '#059669', 'signalColor': '#334155', 'signalTextColor': '#0f172a', 'noteBkgColor': '#fffbeb', 'noteBorderColor': '#d97706', 'noteTextColor': '#78350f', 'labelBoxBkgColor': '#eff6ff', 'labelBoxBorderColor': '#bfdbfe', 'labelTextColor': '#1e3a8a', 'loopTextColor': '#065f46', 'classText': '#0f172a'}, 'flowchart': {'curve': 'basis', 'nodeSpacing': 40, 'rankSpacing': 48, 'padding': 16, 'htmlLabels': true}, 'sequence': {'mirrorActors': false, 'actorMargin': 44, 'messageMargin': 32, 'boxMargin': 10, 'noteMargin': 12}}}%%
+flowchart LR
+    subgraph AWL["1. Customer AI Agent Workloads (AWL)"]
+        AWL_REG["S02 Catalog + S06 Agent Edges\n+ S04 6-Aspect Evidence + S05 AI Rules"]
+    end
+
+    subgraph S09B["2. Solution-Specific Advisory Agents (S09 :8092)"]
+        GND["AdvisoryContextGroundingService\nRead-Only S04/S06/S07/S08"]
+        MODES["Single-Turn (/runs)\nOR 3-Role Coordinated (/runs/coordinated)\nEVIDENCE_READER -> PLANNER -> CRITIC"]
+        LLM["EnterpriseLlmGateway (6 Modes)\nSSRF Check + PII Scrubbing"]
+        ARB["P7 DeterministicArbiter\nOrder-Invariant · Critic Dissent Preserved"]
+        LED["OrchestrationRunService (V3/V4)\nSHA-256 Step Checkpoints"]
+        GND --> MODES --> LLM --> ARB
+        MODES --> LED
+    end
+
+    subgraph MLB["3. Toggle-Gated Predictive ML (S08 :8091 + MLT01 :8094)"]
+        MGT["MlTrainingOrchestrationService\nDual Gate: Server Flag + Tenant Toggle"]
+        LOAD["ml-trainer features.py\nParquet (s3/gs/file) or SQL (psycopg/sqlite)\n422 LIVE_DATASET_REQUIRED Guard"]
+        RAY["Keras 3 (torch/jax/tf) +\nRay Data -> Tune -> Train -> Serve"]
+        MC["MlPromotionService (V3/V5)\nBrier<=0.12 · Fairness<=0.05 · Drift<=0.15\nAuto-Demote >0.15 -> SHADOW"]
+        QUANT["S13 QuantitativeShadowEngine\nSec 10.5 SHADOW_NON_AUTHORITATIVE"]
+        MGT -->|"POST /v1/train"| LOAD --> RAY --> MC
+    end
+
+    DET["Deterministic Core Authority\nS05 CoreRuleEvaluator + S10 OPA + S11 Temporal"]
+
+    ARB -.->|"Human Draft Only (Never Actuates)"| DET
+    MC -.->|"SHADOW Scores Only (Policy-Gated)"| DET
+    QUANT -.->|"Benchmark Math Only"| DET
+    DET -->|"Governs Customer AI Agents"| AWL_REG
+
+    classDef coreStyle fill:#ecfdf5,stroke:#059669,color:#064e3b,stroke-width:1.5px;
+    classDef advisoryStyle fill:#eff6ff,stroke:#2563eb,color:#1e3a8a,stroke-width:1.5px;
+    classDef gateStyle fill:#fffbeb,stroke:#d97706,color:#78350f,stroke-width:1.5px;
+    class DET,AWL_REG coreStyle;
+    class GND,MODES,LLM,ARB,LED,RAY,QUANT advisoryStyle;
+    class MGT,LOAD,MC gateStyle;
+```
+
+- **Fail-Closed Separation:** Even with coordinated agents (`S09`) or promoted `BOUNDED_AUTOMATION` models (`S08`), neither subsystem can bypass `S04` empirical evidence qualification (`422 SYNTHETIC_FALLBACK_FORBIDDEN`), `S05` deterministic rules (`GOV-TEL-001`), `S10` OPA Rego & two-person approval, or `S11` Temporal/P6 verification (`ADR-002`).
+
+---
+
 ## 5. How UACRF Realizes Multi-Layer, Adaptive, Closed-Loop Governance
 
 Every claim in UACRF's name—"multi-layer", "adaptive", and "closed-loop"—maps directly to concrete code paths, isolation boundaries, and intentional Human-in-the-Loop / shadow safety gates across `S01`–`S14`:

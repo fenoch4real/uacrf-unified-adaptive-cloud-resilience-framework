@@ -40,12 +40,13 @@ sequenceDiagram
     Operator->>UX: Enable tenant toggle & submit Ray + Keras job
     UX->>S08: POST /v1/models/training-jobs
     S08->>S08: Verify BOTH server flag AND tenant toggle ON (else 403)
-    S08->>MLT: POST /v1/train (non-synthetic dataset ref)
+    S08->>MLT: POST /v1/train (non-synthetic dataset ref -> Parquet / SQL loader)
     MLT->>RAY: Ray Data split -> Ray Tune HPO -> Ray Train Keras 3 -> Ray Serve SHADOW
     RAY-->>MLT: Calibration Brier, Fairness Gap, Drift Score + .keras checkpoint
     MLT-->>S08: Return SHADOW candidate metrics
     S08->>S08: Register ModelCard (promotion_stage = SHADOW)
-    Note over Operator,S08: Later, if POST /v1/models/{id}/drift-check sees drift > 0.15, stage reverts to SHADOW automatically
+    Operator->>UX: POST /v1/models/{id}/promote (distinct reviewer + Brier<=0.12, Fairness<=0.05, Drift<=0.15)
+    Note over Operator,S08: Synthetic/unconfigured live data fails 422; live drift > 0.15 auto-demotes BOUNDED_AUTOMATION -> SHADOW
 ```
 
 ## 3. Critical Sector Profiles & Closed-Loop `Learn -> Adapt` Proposal Flow (`S02` + `S08`)

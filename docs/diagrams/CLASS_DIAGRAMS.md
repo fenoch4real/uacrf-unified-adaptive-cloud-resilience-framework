@@ -422,6 +422,12 @@ classDiagram
         +computeShadowState(...) QuantitativeSnapshot
         +runSection105Benchmark() PaperBenchmarkReport
     }
+    class AdvisoryController {
+        +runAdvisory(req) AdvisoryFindingDto
+        +runCoordinatedPipeline(req) AdvisoryFindingDto
+        +reviewFinding(id, req) List
+        +listOrchestrationRuns(tenantId, envId) List
+    }
     class AdvisoryAgentService {
         -DeterministicArbiter arbiter
         -EnterpriseLlmGateway llmGateway
@@ -437,6 +443,9 @@ classDiagram
     }
     class DeterministicArbiter {
         +arbitrate(proposals) ArbitratedOutcome
+    }
+    class GcpVertexCredentialResolver {
+        +resolveAccessToken(...) String
     }
     class EnterpriseLlmGateway {
         -GcpVertexCredentialResolver vertexResolver
@@ -482,8 +491,12 @@ classDiagram
     }
 
     MlTrainingOrchestrationService --> MlPromotionService
+    MlTrainingOrchestrationService ..> FastApiSidecarApp : HTTP POST /v1/train & /v1/predict (CD-07)
+    AdvisoryController --> AdvisoryAgentService
+    AdvisoryController --> OrchestrationRunService
     AdvisoryAgentService --> DeterministicArbiter
     AdvisoryAgentService --> EnterpriseLlmGateway
+    EnterpriseLlmGateway --> GcpVertexCredentialResolver
     AdvisoryAgentService --> AdvisoryContextGroundingService
     AdvisoryAgentService --> OrchestrationRunService
     PortalController --> UacrfEdgeClient
@@ -520,9 +533,20 @@ classDiagram
         +String keras_backend
         +String ray_address
         +int default_num_workers
+        +int max_workers
+        +String artifact_dir
+        +boolean require_live_dataset
+        +String dataset_base_uri
+        +String telemetry_db_url
+        +String telemetry_sql_table
         +from_env() TrainerSettings
+        +validate_dataset_ref(dataset_ref) void
     }
     class FeaturesAndMetrics {
+        +Tuple FEATURE_COLUMNS
+        +load_telemetry_windows(...) Map
+        +_load_parquet_windows(uri_or_path) Map
+        +_load_sql_windows(dsn, table, tenant, env) Map
         +prepare_telemetry_windows(...) Map
         +compute_empirical_metrics(...) Map
         +dataset_sha256(...) String

@@ -518,19 +518,27 @@ sequenceDiagram
 
     alt Either toggle is OFF
         S08-->>UX: 403 ML_TRAINING_DISABLED (Fail-closed safe default)
-    else Both toggles ON & non-synthetic dataset
+    else Both toggles ON
         S08->>MLT: POST /v1/train (Keras backend, Ray workers, dataset_ref)
-        MLT->>RAY: 1. Ray Data map_batches + train_test_split
-        MLT->>RAY: 2. Ray Tune search ("learning_rate", "hidden_units")
-        MLT->>RAY: 3. Ray Train + Keras 3 fit on get_dataset_shard("train")
-        MLT->>RAY: 4. Ray Serve deploy ResilienceShadowPredictorDeployment
-        RAY-->>MLT: calibration_brier, fairness_gap, drift_score + .keras URI
-        MLT-->>S08: Return SHADOW candidate metrics
-        S08->>S08: Register ModelCard (promotion_stage = SHADOW)
-        S08-->>UX: Show job COMPLETED & SHADOW Model Card
+        MLT->>MLT: validate_dataset_ref + load_telemetry_windows (Parquet s3/gs/file or SQL psycopg/sqlite3)
+        alt UACRF_ML_REQUIRE_LIVE_DATASET=true on non-live ref or synthetic marker
+            MLT-->>S08: 422 LIVE_DATASET_REQUIRED / SYNTHETIC_FALLBACK_FORBIDDEN
+            S08-->>UX: 422 Rejected (Zero synthetic model training)
+        else Valid live or dev feature window loaded
+            MLT->>RAY: 1. Ray Data map_batches + train_test_split
+            MLT->>RAY: 2. Ray Tune search ("learning_rate", "hidden_units")
+            MLT->>RAY: 3. Ray Train + Keras 3 fit on get_dataset_shard("train")
+            MLT->>RAY: 4. Ray Serve deploy ResilienceShadowPredictorDeployment
+            RAY-->>MLT: calibration_brier, fairness_gap, drift_score + .keras URI
+            MLT-->>S08: Return SHADOW candidate metrics
+            S08->>S08: Register ModelCard (promotion_stage = SHADOW)
+            S08-->>UX: Show job COMPLETED & SHADOW Model Card
+        end
     end
 
-    Note over Operator,S08: Anytime observed drift > 0.15, POST /v1/models/{id}/drift-check auto-demotes BOUNDED_AUTOMATION -> SHADOW
+    Operator->>UX: Request promotion (POST /v1/models/{id}/promote)
+    UX->>S08: Evaluate reviewer != owner AND Brier <= 0.12 AND Fairness <= 0.05 AND Drift <= 0.15
+    Note over Operator,S08: Self-approval (403) or metric failure (409) keeps SHADOW; live drift > 0.15 auto-demotes to SHADOW
 ```
 
 ---
