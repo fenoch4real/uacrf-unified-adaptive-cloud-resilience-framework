@@ -78,6 +78,8 @@ Either run the sandbox Terraform submodules (`infra/terraform/aws-sandbox-discov
   ```
 
 > **Production Hardening Note:** For production Kubernetes deployments (`EKS`, `GKE`, `AKS`, `OKE`), replace long-lived static JSON/API keys with native workload federation (`IAM Roles for Service Accounts`, `GCP Workload Identity`, `Azure Workload Identity / Managed Identity`, `OCI Instance Principal`).
+>
+> **Need a Full Multi-Region Workload Testbed First?** Use [`infra/terraform/complex-multicloud-lab/`](../../infra/terraform/complex-multicloud-lab/README.md) (`./run-lab.sh apply` + `wire-uacrf` + `chaos-drift` + `destroy`) to provision real multi-region `AWS`/`GCP`/`Azure`/`OCI` resources with intentional `KMS_KEY`/`IDP`/`DNS` shared-fate traps inside your own cloud accounts without altering production workloads.
 
 ---
 

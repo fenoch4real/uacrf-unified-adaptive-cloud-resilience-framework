@@ -67,7 +67,7 @@ The platform spans **14 core Java `25` microservices**, **PostgreSQL `17`** (sch
 | **10 Problems Solved & Industry Benchmarks** | Executives, Security Reviewers & Auditors | [Problems Solved & Benchmarks](docs/PROBLEMS_SOLVED_AND_BENCHMARKS.md) |
 | **Diagrams (Class / Sequence / Activity)** | System & Security Architects | [Class](docs/diagrams/CLASS_DIAGRAMS.md) · [Sequence](docs/diagrams/SEQUENCE_DIAGRAMS.md) · [Activity](docs/diagrams/ACTIVITY_DIAGRAMS.md) |
 | **Architecture Specs & ADRs** | Tech Leads & Security Reviewers | [System Overview](docs/architecture/SYSTEM_OVERVIEW.md) · [Tech Approach & CCF](docs/architecture/TECHNICAL_APPROACH_AND_COMPLIANCE_SPEC.md) · [ADR-001](docs/adr/ADR-001-polyglot-authority.md) |
-| **External Rollout & Pending Work** | SREs, Cloud Admins, Compliance Leads | [External Rollout Approach](docs/deployment/EXTERNAL_ROLLOUT_AND_CERTIFICATION_APPROACH.md) · [Local & Multi-Cloud Setup](docs/deployment/LOCAL_AND_TARGET_INFRA.md) · [Traceability Matrix](docs/traceability/REQUIREMENTS_TRACEABILITY_MATRIX.md) |
+| **External Rollout & Pending Work** | SREs, Cloud Admins, Compliance Leads | [External Rollout Approach](docs/deployment/EXTERNAL_ROLLOUT_AND_CERTIFICATION_APPROACH.md) · [Local & Multi-Cloud Setup](docs/deployment/LOCAL_AND_TARGET_INFRA.md) · [4-Cloud Complex Lab](infra/terraform/complex-multicloud-lab/README.md) · [Traceability Matrix](docs/traceability/REQUIREMENTS_TRACEABILITY_MATRIX.md) |
 
 ---
 

@@ -1,6 +1,6 @@
 # UACRF Local & Multi-Cloud Enterprise Deployment Infrastructure (`GCP`, `AWS`, `Azure`, `OCI`)
 
-> **Sections:** [1. SSDF Pipeline](#1-ssdf--slsa-devsecops-promotion--supply-chain-integrity-pipeline) · [2. Zero-Trust Topology](#2-zero-trust-four-cloud-network-identity--infrastructure-topology) · [3. Control Mapping](#3-compliance--resilience-controls-mapped-to-cloud-infrastructure) · [4. Provider Onboarding](#4-multi-cloud-sandbox-connection--onboarding-guide-gcp-aws-azure-oci-otel) ([GCP](#41-google-cloud-platform-gcp--gui-console--cli-setup-verified-live) · [AWS](#42-amazon-web-services-aws--gui-console--cli-sigv4-setup-verified-live-for-s03) · [Azure](#43-microsoft-azure--gui-console--cli-entra-setup-verified-live-for-s03) · [OCI](#44-oracle-cloud-infrastructure-oci--gui-console--cli-api-key-setup-verified-live-for-s03) · [OTel](#45-opentelemetry-collector-otel--local-collector-setup))
+> **Sections:** [1. SSDF Pipeline](#1-ssdf--slsa-devsecops-promotion--supply-chain-integrity-pipeline) · [2. Zero-Trust Topology](#2-zero-trust-four-cloud-network-identity--infrastructure-topology) · [3. Control Mapping](#3-compliance--resilience-controls-mapped-to-cloud-infrastructure) · [4. Provider Onboarding](#4-multi-cloud-sandbox-connection--onboarding-guide-gcp-aws-azure-oci-otel) ([GCP](#41-google-cloud-platform-gcp--gui-console--cli-setup-verified-live) · [AWS](#42-amazon-web-services-aws--gui-console--cli-sigv4-setup-verified-live-for-s03) · [Azure](#43-microsoft-azure--gui-console--cli-entra-setup-verified-live-for-s03) · [OCI](#44-oracle-cloud-infrastructure-oci--gui-console--cli-api-key-setup-verified-live-for-s03) · [OTel](#45-opentelemetry-collector-otel--local-collector-setup) · [4-Cloud Complex Lab](#46-complex-multi-cloud-resilience-lab-aws--gcp--azure--oci-via-terraform))
 
 ---
 
@@ -348,3 +348,25 @@ Then flip the tenant live-mode toggle ON in UX01 (`/recover`) or via `POST /v1/r
 1. Start the bundled collector from `docker-compose up -d otel-collector` (listens on OTLP gRPC `:4317` and HTTP `:4318` per [otel-collector-config.yaml](../../infra/otel/otel-collector-config.yaml)).
 2. Point instrumented services at `OTEL_EXPORTER_OTLP_ENDPOINT=http://localhost:4318`.
 3. `OtelReceiverAdapter` is enabled by default via `UACRF_DISCOVERY_OTEL_ENABLED=true` (`UACRF_DISCOVERY_OTEL_ENDPOINT=http://otel-collector:4318`); normalized runtime observations can also be pushed directly to `POST /v1/telemetry/events`.
+
+---
+
+### 4.6 Complex Multi-Cloud Resilience Lab (`AWS` + `GCP` + `Azure` + `OCI` via Terraform)
+
+If you want to stand up a **realistic multi-region, multi-cloud architecture** (beyond single read-only IAM checks) packed with intentional `KMS_KEY`, `IDP`, and `DNS` shared-fate SPOF traps to exercise live `S03`, `S06`, `S07` `P5`, `S05`, and `S11` HITL flows, use [`infra/terraform/complex-multicloud-lab/`](../../infra/terraform/complex-multicloud-lab/README.md):
+
+* **Where Resources Are Created:** Provisioned directly inside **your own active cloud accounts** via your local credentials (`~/.aws`, `~/.config/gcloud` + `gcp_project_id`, `~/.azure` + `azure_subscription_id`, `~/.oci` + `oci_tenancy_ocid` / `oci_compartment_ocid`) only when `./run-lab.sh apply` runs:
+  * **AWS (`enable_aws = true` default):** `us-east-1` (Primary) & `us-west-2` (DR) — VPCs, Lambdas, API Gateway v2, SQS Primary/DLQ, DynamoDB, KMS-encrypted S3 Object Lock ledger + DR bucket, Route 53 private zone, CloudWatch Logs/Alarms, and Read-Only `S03` IAM role (*+ optional EKS*).
+  * **GCP (`enable_gcp = false` default):** `us-central1` (Primary) & `us-east1` (DR) — Cloud Run v2 (`fraud-scorer` + `ai-concierge`), Pub/Sub topics + DLQ, GCS bucket, shared runtime SA + Cloud DNS zone, and Read-Only `S03` Service Account (*+ optional GKE Autopilot + Cloud SQL*).
+  * **Azure (`enable_azure = false` default):** `eastus2` (Primary RG) & `westus2` (DR RG) — VNets, shared Key Vault, Service Bus namespace/queue, GRS Storage Account, Linux Function App, and Entra Read-Only App (*+ optional AKS*).
+  * **OCI (`enable_oci = false` default):** `us-ashburn-1` — VCN/Subnet, OCI Vault + CMK, WORM Retention-Locked Object Storage bucket, OCI Streaming, and Read-Only IAM group/policy.
+* **Isolation & Cost Control:** Uses randomized `uacrf-lab-<6-hex>` naming, isolated CIDRs (`10.40/41/50/51/60`), `force_destroy = true` on AWS/GCP buckets for clean `./run-lab.sh destroy`, and `enable_kubernetes_and_db = false` by default so serverless/lightweight tests cost pennies.
+* **Commands (Uses Local `terraform` or Docker `hashicorp/terraform:1.10.5`):**
+  ```bash
+  cd infra/terraform/complex-multicloud-lab
+  cp terraform.tfvars.example terraform.tfvars
+  ./run-lab.sh check && ./run-lab.sh validate && ./run-lab.sh apply
+  ./run-lab.sh wire-uacrf    # Registers connections & normalizes assets into :8081/services#promotion-inbox
+  ./run-lab.sh chaos-drift   # Injects checkout-api fault signal -> observe :8081/control
+  ./run-lab.sh destroy       # Clean teardown when evaluation ends
+  ```

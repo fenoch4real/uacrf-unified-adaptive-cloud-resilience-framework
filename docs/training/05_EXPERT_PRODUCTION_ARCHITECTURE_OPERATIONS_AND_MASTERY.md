@@ -87,6 +87,8 @@ Per [`docs/deployment/LOCAL_AND_TARGET_INFRA.md`](../deployment/LOCAL_AND_TARGET
 | **OCI** | `OciRequestSignerSupport` (`Signature version="1"` RSA-SHA256) -> `query`, `telemetry`, `audit` | OCI Dynamic Group / API Signing key with read-only inspect policies |
 | **OTel** | `OtelReceiverAdapter` -> `:4317` / `:4318` | Mutual-TLS OTLP collectors behind private interconnects (`PrivateLink`, `Cloud Interconnect`, `ExpressRoute`, `Service Gateway`) |
 
+> **Hands-On Multi-Cloud Testbed:** To provision real multi-region infrastructure (with intentional `KMS_KEY`, `IDP`, and `DNS` SPOF traps) inside your own cloud accounts and wire it live into `S03`/`S06`/`S07`, run `./run-lab.sh` inside [`infra/terraform/complex-multicloud-lab/`](../../infra/terraform/complex-multicloud-lab/README.md).
+
 ---
 
 ## 4. Database Engineering: `FORCE RLS`, Flyway & Connection Pool Math

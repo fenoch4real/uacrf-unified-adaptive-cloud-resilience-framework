@@ -118,6 +118,7 @@ flowchart LR
 | Document | Focus & Actionability | Link |
 |---|---|---|
 | **Local & Multi-Cloud Setup** | Step-by-step `AWS`, `GCP`, `Azure`, `OCI` & `OTel` sandbox setup + Compose infrastructure | [deployment/LOCAL_AND_TARGET_INFRA.md](deployment/LOCAL_AND_TARGET_INFRA.md) |
+| **Complex 4-Cloud Terraform Lab** | Provision multi-region `AWS`/`GCP`/`Azure`/`OCI` workloads + intentional `P5` SPOF traps in your own accounts (`run-lab.sh`) | [infra/terraform/complex-multicloud-lab/README.md](../infra/terraform/complex-multicloud-lab/README.md) |
 | **External Rollout & Certification Approach** | Ordered runbook (`Terraform -> Credentials -> k6 & PITR -> Live Recovery -> Phase E4`) covering **all pending external work** | [deployment/EXTERNAL_ROLLOUT_AND_CERTIFICATION_APPROACH.md](deployment/EXTERNAL_ROLLOUT_AND_CERTIFICATION_APPROACH.md) |
 | **Enterprise Compliance Roadmap (`E1`–`E4`)** | Completed security/SSDF hardening (`E1`–`E3`) + remaining organizational certification steps (`E4`) | [compliance/ENTERPRISE_COMPLIANCE_AND_ROADMAP.md](compliance/ENTERPRISE_COMPLIANCE_AND_ROADMAP.md) |
 | **Operational Ownership Charter** | Production GA accountability slots (`NFR-OPS-002`) & P0/P1 escalation SLAs | [compliance/OPERATIONAL_OWNERSHIP_CHARTER.md](compliance/OPERATIONAL_OWNERSHIP_CHARTER.md) |
