@@ -110,8 +110,22 @@ public final class PolicyDtos {
             @NotBlank String currentSubgraphDigest,
             int currentBlastRadiusCount,
             boolean fallbackChanged,
-            @NotBlank String audience
+            @NotBlank String audience,
+            Integer maximumTrafficPercentage,
+            String verificationPlanId,
+            String compensationPlanId
     ) {
+        public IssueAuthorizationRequest(
+                UUID tenantId,
+                UUID environmentId,
+                String currentGraphRevision,
+                String currentSubgraphDigest,
+                int currentBlastRadiusCount,
+                boolean fallbackChanged,
+                String audience) {
+            this(tenantId, environmentId, currentGraphRevision, currentSubgraphDigest,
+                    currentBlastRadiusCount, fallbackChanged, audience, null, null, null);
+        }
     }
 
     public record IssuedAuthorizationDto(

@@ -88,8 +88,21 @@ public final class RecoveryDtos {
             @NotBlank String requestedTargetVersion,
             @NotBlank String adapterKey,
             @NotBlank String executedBy,
-            boolean simulateProbeFailure
+            boolean simulateProbeFailure,
+            String previousVersion
     ) {
+        public ExecuteRecoveryRequest(
+                UUID tenantId,
+                UUID environmentId,
+                BoundedRecoveryAuthorization authorization,
+                String requestedTargetCanonicalId,
+                String requestedTargetVersion,
+                String adapterKey,
+                String executedBy,
+                boolean simulateProbeFailure) {
+            this(tenantId, environmentId, authorization, requestedTargetCanonicalId, requestedTargetVersion,
+                    adapterKey, executedBy, simulateProbeFailure, null);
+        }
     }
 
     public record ConfirmManualRecoveryRequest(

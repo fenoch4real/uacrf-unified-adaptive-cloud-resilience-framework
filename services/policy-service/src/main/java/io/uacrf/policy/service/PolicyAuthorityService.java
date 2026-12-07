@@ -172,6 +172,18 @@ public class PolicyAuthorityService {
         Instant issuedAt = Instant.now();
         Instant expiresAt = issuedAt.plus(5, ChronoUnit.MINUTES);
 
+        String targetSlug = slugSegment(proposal.serviceCanonicalId(), "service");
+        String actionSlug = slugSegment(proposal.actionType(), "action");
+        int maxTrafficPct = (req.maximumTrafficPercentage() != null && req.maximumTrafficPercentage() >= 1 && req.maximumTrafficPercentage() <= 100)
+                ? req.maximumTrafficPercentage()
+                : Math.min(100, Math.max(25, 100 / Math.max(1, proposal.blastRadiusCount())));
+        String verificationPlan = (req.verificationPlanId() != null && !req.verificationPlanId().isBlank())
+                ? req.verificationPlanId().trim()
+                : "val-plan-" + targetSlug;
+        String compensationPlan = (req.compensationPlanId() != null && !req.compensationPlanId().isBlank())
+                ? req.compensationPlanId().trim()
+                : "comp-" + actionSlug + "-" + targetSlug;
+
         BoundedRecoveryAuthorization envelope = new BoundedRecoveryAuthorization(
                 "1.0",
                 authId.toString(),
@@ -183,10 +195,10 @@ public class PolicyAuthorityService {
                 req.currentGraphRevision(),
                 req.currentSubgraphDigest(),
                 proposal.blastRadiusCount(),
-                100,
+                maxTrafficPct,
                 List.of("DELETE_DATA", "MODIFY_IAM", "CROSS_TENANT_EXECUTION"),
-                "val-plan-e2e-place-order",
-                "comp-rollback-v43",
+                verificationPlan,
+                compensationPlan,
                 proposal.policyOutcome(),
                 proposal.approverId() != null ? List.of(proposal.approverId().toString()) : List.of(),
                 req.audience(),
@@ -343,5 +355,20 @@ public class PolicyAuthorityService {
         } catch (Exception ex) {
             throw new IllegalStateException("Failed computing ChatOps HMAC-SHA256", ex);
         }
+    }
+
+    private static String slugSegment(String raw, String fallback) {
+        if (raw == null || raw.isBlank()) {
+            return fallback;
+        }
+        String trimmed = raw.trim();
+        int colonIdx = trimmed.lastIndexOf(':');
+        String leaf = colonIdx >= 0 && colonIdx + 1 < trimmed.length()
+                ? trimmed.substring(colonIdx + 1)
+                : trimmed;
+        String normalized = leaf.toLowerCase(Locale.ROOT)
+                .replaceAll("[^a-z0-9]+", "-")
+                .replaceAll("^-+|-+$", "");
+        return normalized.isEmpty() ? fallback : normalized;
     }
 }

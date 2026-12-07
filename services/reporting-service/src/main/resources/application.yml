@@ -22,6 +22,7 @@ uacrf:
   billing:
     public-base-url: ${UACRF_BILLING_PUBLIC_BASE_URL:http://localhost:8081}
     config-encryption-key: ${UACRF_BILLING_CONFIG_KEY:uacrf-dev-billing-seal-key-rotate-in-prod}
+    catalog-overrides-json: ${UACRF_BILLING_CATALOG_OVERRIDES_JSON:}
     stripe:
       live-enabled: ${UACRF_STRIPE_LIVE_ENABLED:false}
       api-key: ${UACRF_STRIPE_API_KEY:}

@@ -79,8 +79,10 @@ public class KnowledgeGovernanceService {
         boolean aborted = req.simulatedObservedSli() < req.abortSloThreshold();
         String status = aborted ? "ABORTED_BY_GUARDRAIL" : "COMPLETED";
         String summary = aborted
-                ? "Auto-aborted: observed SLI " + req.simulatedObservedSli() + "% crossed floor " + req.abortSloThreshold() + "%."
-                : "Completed safely within blast radius cap=" + req.maxBlastRadius() + ".";
+                ? "[Caller-Supplied Telemetry] Auto-aborted: observed SLI " + req.simulatedObservedSli()
+                + "% crossed floor " + req.abortSloThreshold() + "%. (Note: live cloud fault injection runs via infra/chaos.)"
+                : "[Caller-Supplied Telemetry] Guardrail passed cleanly within blast radius cap="
+                + req.maxBlastRadius() + ". (Live cloud injection via infra/chaos.)";
         ExperimentDto dto = new ExperimentDto(
                 UUID.randomUUID(), req.tenantId(), req.environmentId(), req.title(), req.faultType(),
                 req.targetCanonicalId(), req.maxBlastRadius(), req.abortSloThreshold(),

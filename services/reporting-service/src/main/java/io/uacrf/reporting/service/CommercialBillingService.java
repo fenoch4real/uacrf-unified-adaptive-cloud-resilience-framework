@@ -54,6 +54,7 @@ import java.util.UUID;
 public class CommercialBillingService {
 
     private static final ObjectMapper MAPPER = new ObjectMapper();
+    private volatile Map<String, PlanDefinition> effectiveCatalog = null;
     private static final Set<String> VALID_SKUS = Set.of(
             "SKU-ASSESS", "SKU-CONTROL", "SKU-EVIDENCE", "SKU-RECOVER", "SKU-ADAPTIVE"
     );
@@ -153,13 +154,68 @@ public class CommercialBillingService {
             rs.getString("payload_sha256")
     );
 
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    public void applyCatalogOverrides(@Value("${uacrf.billing.catalog-overrides-json:}") String catalogOverridesJson) {
+        if (catalogOverridesJson == null || catalogOverridesJson.isBlank()) {
+            this.effectiveCatalog = null;
+            return;
+        }
+        try {
+            com.fasterxml.jackson.databind.JsonNode root = MAPPER.readTree(catalogOverridesJson);
+            if (root == null || !root.isObject()) {
+                return;
+            }
+            Map<String, PlanDefinition> updated = new java.util.LinkedHashMap<>(PLAN_CATALOG);
+            root.fields().forEachRemaining(entry -> {
+                String skuKey = entry.getKey() == null ? "" : entry.getKey().trim().toUpperCase(Locale.ROOT);
+                PlanDefinition existing = updated.get(skuKey);
+                if (existing == null) {
+                    return;
+                }
+                com.fasterxml.jackson.databind.JsonNode val = entry.getValue();
+                BigDecimal overridePrice = existing.monthlyOrBaseUsd();
+                String overrideName = existing.name();
+                if (val != null && val.isNumber()) {
+                    BigDecimal candidate = val.decimalValue();
+                    if (candidate.compareTo(BigDecimal.ZERO) > 0) {
+                        overridePrice = candidate.setScale(2, RoundingMode.HALF_UP);
+                    }
+                } else if (val != null && val.isObject()) {
+                    if (val.has("monthlyOrBaseUsd") && val.get("monthlyOrBaseUsd").isNumber()) {
+                        BigDecimal candidate = val.get("monthlyOrBaseUsd").decimalValue();
+                        if (candidate.compareTo(BigDecimal.ZERO) > 0) {
+                            overridePrice = candidate.setScale(2, RoundingMode.HALF_UP);
+                        }
+                    }
+                    if (val.hasNonNull("name") && !val.get("name").asText().isBlank()) {
+                        overrideName = val.get("name").asText().trim();
+                    }
+                }
+                updated.put(skuKey, new PlanDefinition(skuKey, overrideName, overridePrice, existing.includedCapabilities()));
+            });
+            this.effectiveCatalog = Map.copyOf(updated);
+        } catch (Exception ex) {
+            org.slf4j.LoggerFactory.getLogger(CommercialBillingService.class)
+                    .warn("Ignoring malformed uacrf.billing.catalog-overrides-json: {}", ex.getMessage());
+            this.effectiveCatalog = null;
+        }
+    }
+
+    private PlanDefinition resolvePlan(String sku) {
+        Map<String, PlanDefinition> active = this.effectiveCatalog;
+        if (active != null && active.containsKey(sku)) {
+            return active.get(sku);
+        }
+        return PLAN_CATALOG.get(sku);
+    }
+
     public List<PlanDefinition> listPlans() {
         return List.of(
-                PLAN_CATALOG.get("SKU-ASSESS"),
-                PLAN_CATALOG.get("SKU-CONTROL"),
-                PLAN_CATALOG.get("SKU-EVIDENCE"),
-                PLAN_CATALOG.get("SKU-RECOVER"),
-                PLAN_CATALOG.get("SKU-ADAPTIVE")
+                resolvePlan("SKU-ASSESS"),
+                resolvePlan("SKU-CONTROL"),
+                resolvePlan("SKU-EVIDENCE"),
+                resolvePlan("SKU-RECOVER"),
+                resolvePlan("SKU-ADAPTIVE")
         );
     }
 
@@ -344,7 +400,7 @@ public class CommercialBillingService {
         return new SubscriptionDto(
                 null, tenantId, environmentId,
                 "SKU-ASSESS", "ED-CUST-CLOUD", "DIAGNOSTIC_14D", "TRIAL",
-                PLAN_CATALOG.get("SKU-ASSESS").monthlyOrBaseUsd(),
+                resolvePlan("SKU-ASSESS").monthlyOrBaseUsd(),
                 "billing@customer.example", null, null, false,
                 Instant.now(), Instant.now().plus(14, ChronoUnit.DAYS), Instant.now()
         );
@@ -367,7 +423,7 @@ public class CommercialBillingService {
 
         BigDecimal basePrice = req.customBasePriceUsd() != null && req.customBasePriceUsd().compareTo(BigDecimal.ZERO) > 0
                 ? req.customBasePriceUsd().setScale(2, RoundingMode.HALF_UP)
-                : PLAN_CATALOG.get(sku).monthlyOrBaseUsd();
+                : resolvePlan(sku).monthlyOrBaseUsd();
 
         List<SubscriptionDto> existing = jdbc.query("""
                 SELECT * FROM reporting.billing_subscription

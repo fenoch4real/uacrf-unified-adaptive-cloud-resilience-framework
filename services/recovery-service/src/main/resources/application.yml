@@ -16,6 +16,10 @@ uacrf:
   recovery:
     live-execution:
       enabled: ${UACRF_RECOVERY_LIVE_ENABLED:false}
+    validator:
+      objectives-url: ${UACRF_OBJECTIVES_URL:http://localhost:8088}
+      evidence-url: ${UACRF_EVIDENCE_URL:http://localhost:8085}
+      synthetic-probe-url: ${UACRF_SYNTHETIC_PROBE_URL:}
     adapters:
       gcp:
         enabled: ${UACRF_RECOVERY_GCP_ENABLED:false}

@@ -139,14 +139,21 @@ public class RecoveryOrchestrationService {
 
         Instant startedAt = Instant.now();
         var actionResult = adapter.execute(auth, req.requestedTargetCanonicalId(), req.requestedTargetVersion(), liveExecution);
-        var validation = validator.validateExecution(req.simulateProbeFailure(), !liveExecution);
+        var validation = validator.validateExecution(
+                req.tenantId(), req.environmentId(), req.requestedTargetCanonicalId(),
+                auth.actionType(), req.simulateProbeFailure(), !liveExecution);
 
         boolean compensated = false;
         String finalState = "SUCCEEDED";
         String summary = actionResult.summary();
 
         if (!validation.passed()) {
-            var compResult = adapter.compensate(auth, req.requestedTargetCanonicalId(), "v43", liveExecution);
+            String priorVersion = (req.previousVersion() != null && !req.previousVersion().isBlank())
+                    ? req.previousVersion().trim()
+                    : (auth.compensationPlanId() != null && !auth.compensationPlanId().isBlank()
+                            ? auth.compensationPlanId()
+                            : "baseline-prior-verified");
+            var compResult = adapter.compensate(auth, req.requestedTargetCanonicalId(), priorVersion, liveExecution);
             compensated = compResult.succeeded();
             finalState = compensated ? "COMPENSATED" : "ESCALATED";
             summary = summary + " | " + compResult.summary();

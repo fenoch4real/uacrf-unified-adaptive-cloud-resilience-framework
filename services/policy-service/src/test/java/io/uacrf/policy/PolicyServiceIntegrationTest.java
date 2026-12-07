@@ -201,5 +201,22 @@ class PolicyServiceIntegrationTest {
                         new io.uacrf.policy.api.PolicyDtos.ChatOpsApproveRequest(
                                 TENANT_ID, ENV_ID, UUID.randomUUID(), OWNER_ID, "Maya Chen", "APPROVE", "#inc-1")));
         assertEquals("CHATOPS_SECRET_NOT_CONFIGURED", chatopsMissing.getCode());
+
+        // Dynamic target-scoped plan derivation & explicit plan overrides
+        service.approveProposal(partialGraphProposal.proposalId(), UUID.randomUUID(),
+                new io.uacrf.policy.api.PolicyDtos.ApproveProposalRequest(TENANT_ID, ENV_ID, "Maya Chen", "APPROVE"));
+        var derivedAuth = service.issueBoundedAuthorization(partialGraphProposal.proposalId(),
+                new IssueAuthorizationRequest(TENANT_ID, ENV_ID, "rev-sample-local-0001", "sha256:sub-checkout-v43",
+                        1, false, "recovery-service"));
+        assertEquals("val-plan-checkout", derivedAuth.envelope().validationPlanId());
+        assertEquals("comp-k8s-rollback-deployment-checkout", derivedAuth.envelope().compensationPlanId());
+        assertEquals(100, derivedAuth.envelope().maximumTrafficPercentage());
+
+        var customAuth = service.issueBoundedAuthorization(partialGraphProposal.proposalId(),
+                new IssueAuthorizationRequest(TENANT_ID, ENV_ID, "rev-sample-local-0001", "sha256:sub-checkout-v43",
+                        1, false, "recovery-service", 15, "val-plan-custom", "comp-custom"));
+        assertEquals(15, customAuth.envelope().maximumTrafficPercentage());
+        assertEquals("val-plan-custom", customAuth.envelope().validationPlanId());
+        assertEquals("comp-custom", customAuth.envelope().compensationPlanId());
     }
 }

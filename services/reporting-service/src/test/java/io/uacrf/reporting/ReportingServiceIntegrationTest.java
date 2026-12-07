@@ -237,5 +237,12 @@ class ReportingServiceIntegrationTest {
                         TENANT_ID, ENV_ID, "PAGERDUTY", true, "INC-9001", "oncall@acme.example", "P1 payment latency"));
         assertTrue(freezeOn.freezeActive());
         assertEquals("INC-9001", freezeOn.activeIncidentRef());
+
+        // Deployment-configurable SKU pricing overrides
+        billingService.applyCatalogOverrides("{\"SKU-RECOVER\":9900}");
+        var overriddenPlans = billingService.listPlans();
+        var recoverPlan = overriddenPlans.stream().filter(p -> p.skuCode().equals("SKU-RECOVER")).findFirst().orElseThrow();
+        assertEquals(new java.math.BigDecimal("9900.00"), recoverPlan.monthlyOrBaseUsd());
+        billingService.applyCatalogOverrides("");
     }
 }
