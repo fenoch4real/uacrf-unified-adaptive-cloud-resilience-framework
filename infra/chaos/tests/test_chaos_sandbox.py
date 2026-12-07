@@ -8,7 +8,7 @@ from fastapi.testclient import TestClient
 from run_sandbox import run_suite
 from uacrf_chaos.probes import ensure_safe_target
 from uacrf_chaos.profiles import CASE_STUDIES, get_case_study
-from uacrf_chaos.target_server import app
+from uacrf_chaos.target_server import _is_simulator_catalog_service, app
 
 
 def test_interactive_workbench_ui_and_scorecard_routes() -> None:
@@ -86,6 +86,9 @@ def test_interactive_workbench_ui_and_scorecard_routes() -> None:
     oci_select = client.post("/case-study/select", json={"case_study": "oci-cloud"})
     assert oci_select.status_code == 200
     assert client.get("/admin/workbench-state").json()["targetServiceCanonicalId"] is None
+    assert _is_simulator_catalog_service({"description": "Simulated cloud case study (rds)"}) is True
+    assert _is_simulator_catalog_service({"description": "AWS Retail microservice simulated by Chaos Workbench"}) is True
+    assert _is_simulator_catalog_service({"description": "Production orders API discovered from AWS EKS"}) is False
     client.post("/admin/reset")
 
 

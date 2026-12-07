@@ -158,14 +158,16 @@ DASHBOARD_HTML = """<!DOCTYPE html>
       <div id="connectivityPanel" class="combo-panel" style="display:none">
         <div class="combo-head">
           <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">
-            <span class="card-title">Live Cloud Connections &amp; Discovered Target Service</span>
+            <span class="card-title">Live Cloud Connections &amp; External Service Override</span>
             <span id="connCountPill" class="pill blue">0 cloud connections</span>
           </div>
           <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">
-            <label for="targetServiceSelect" style="font-size:11px;font-weight:700;color:var(--muted)">Drill Target:</label>
-            <select id="targetServiceSelect" onchange="setTargetService(this.value)" style="border:1px solid var(--border);border-radius:10px;padding:5px 10px;font-size:11px;color:var(--text);background:#fff;max-width:300px">
-              <option value="">-- Case Study Default Target --</option>
-            </select>
+            <div id="targetOverrideWrap" style="display:none;align-items:center;gap:8px;flex-wrap:wrap">
+              <label for="targetServiceSelect" style="font-size:11px;font-weight:700;color:var(--muted)">Connected Service Override:</label>
+              <select id="targetServiceSelect" onchange="setTargetService(this.value)" style="border:1px solid var(--border);border-radius:10px;padding:5px 10px;font-size:11px;color:var(--text);background:#fff;max-width:300px">
+                <option value="">-- Case Study Default Target --</option>
+              </select>
+            </div>
             <a class="btn portal-deep" data-path="/settings/connections" href="http://127.0.0.1:8081/settings/connections" target="_top">Manage Connections</a>
           </div>
         </div>
@@ -340,19 +342,27 @@ DASHBOARD_HTML = """<!DOCTYPE html>
         const conns = state.liveConnections || [];
         const svcs = state.liveServices || [];
         document.getElementById("connCountPill").textContent = conns.length
-          ? `${conns.length} cloud connection${conns.length === 1 ? "" : "s"} · ${svcs.length} services`
-          : `SAMPLE_LOCAL / offline (${svcs.length} services)`;
+          ? `${conns.length} cloud connection${conns.length === 1 ? "" : "s"} · ${svcs.length} external service${svcs.length === 1 ? "" : "s"}`
+          : (svcs.length ? `SAMPLE_LOCAL + ${svcs.length} custom service${svcs.length === 1 ? "" : "s"}` : "SAMPLE_LOCAL / Case Studies Active");
         document.getElementById("connCountPill").className = "pill " + (conns.length ? "emerald" : "blue");
         document.getElementById("connBadgesRow").innerHTML = conns.length
           ? conns.map(c => `<span class="pill ${c.status === 'CONNECTED' ? 'emerald' : 'amber'}">${c.provider || 'CLOUD'} · ${c.connectionName || c.status}</span>`).join("")
-          : `<span>No external cloud accounts registered yet in <code>Nonproduction Lab</code> (offline <code>SAMPLE_LOCAL</code> fixtures and case-study drills remain active; add live AWS/GCP/Azure/OCI connectors via <strong>Manage Connections</strong>).</span>`;
-        const sel = document.getElementById("targetServiceSelect");
+          : `<span>No external cloud accounts connected yet in <code>Nonproduction Lab</code> (the 5 case studies below and offline <code>SAMPLE_LOCAL</code> fixtures are active; add live AWS/GCP/Azure/OCI connectors and promote services via <strong>Manage Connections</strong> to override with real cloud services).</span>`;
         const curTarget = state.targetServiceCanonicalId || "";
-        const opts = ['<option value="">-- Case Study Default Target --</option>'].concat(
-          svcs.map(s => `<option value="${s.canonicalId}" data-name="${(s.name || '').replace(/"/g, '&quot;')}">${s.name} (${s.domain} · ${s.canonicalId})</option>`)
-        );
-        sel.innerHTML = opts.join("");
-        sel.value = curTarget;
+        const wrap = document.getElementById("targetOverrideWrap");
+        const sel = document.getElementById("targetServiceSelect");
+        if (svcs.length > 0 || curTarget) {
+          wrap.style.display = "flex";
+          const opts = ['<option value="">-- Case Study Default Target --</option>'].concat(
+            svcs.map(s => `<option value="${s.canonicalId}" data-name="${(s.name || '').replace(/"/g, '&quot;')}">${s.name} (${s.domain} · ${s.criticality})</option>`)
+          );
+          sel.innerHTML = opts.join("");
+          sel.value = curTarget;
+        } else {
+          wrap.style.display = "none";
+          sel.innerHTML = '<option value="">-- Case Study Default Target --</option>';
+          sel.value = "";
+        }
       }
       document.getElementById("liveUrlInput").value = state.liveEdgeUrl || "http://127.0.0.1:8080";
       const liveOk = !!(state.liveGateway && state.liveGateway.reachable);

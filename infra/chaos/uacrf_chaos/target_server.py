@@ -491,6 +491,11 @@ def _active_target_service(cs: Any) -> tuple[str, str]:
     return (f"urn:uacrf:service:{cs.services[0]}", cs.title)
 
 
+def _is_simulator_catalog_service(svc: dict[str, Any]) -> bool:
+    desc = str(svc.get("description") or "").lower()
+    return "simulated by chaos workbench" in desc or "simulated cloud case study" in desc
+
+
 def _fetch_live_connectivity_snapshot() -> tuple[list[dict[str, Any]], list[dict[str, Any]]]:
     if STATE.mode != "live":
         return ([], [])
@@ -533,7 +538,7 @@ def _fetch_live_connectivity_snapshot() -> tuple[list[dict[str, Any]], list[dict
                         "serviceKind": s.get("serviceKind") or "CONVENTIONAL",
                     }
                     for s in s_resp.json()
-                    if s.get("canonicalId")
+                    if s.get("canonicalId") and not _is_simulator_catalog_service(s)
                 ]
     except Exception:
         pass
