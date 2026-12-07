@@ -19,9 +19,13 @@ python3 -m venv .venv
 ```
 
 Open **`http://127.0.0.1:8490/`** to:
-- Switch between **Standalone State** (zero-dependency Python simulator) and **Live UACRF Instance** (`edge-gateway :8080`).
+- Switch across the **Target Mode × Environment** matrix:
+  - **Target Mode:** **Standalone State** (zero-dependency Python simulator) vs **Live UACRF Instance** (`edge-gateway :8080`).
+  - **Environment Target:** **Production (`production=true`)** (strict approval gates, quorum/token safeguards) vs **Staging / Nonproduction (`production=false`)** (sandbox simulation, sample fixtures, safe drill iteration).
+  - The workbench renders an interactive 4-cell **Mode × Environment Combination Guide** explaining exact behavior for each pairing.
 - Pick any of the 4 multi-cloud case studies, run 7 one-click fault drills, adjust Redis latency / AI drift sliders, or test Spoofed Auth and Prompt Injection blocks.
 - In **Live UACRF Instance** mode, fault drills submit real evaluations, policy proposals, failover path certifications, and advisory findings into UACRF — inspect them live inside the Operator Portal at `http://127.0.0.1:8081/control`, `/control/approvals`, and `/advisory`.
+- **Separation from Operator Portal (`/control` & `/experiments`):** Instant fault toggles, latency/drift sliders, and red-team security probes stay isolated inside the Chaos Workbench (`:8490`) so `/control` remains strictly fail-closed and `/experiments` manages approval-gated resilience tests (`<= 25%` blast-radius cap).
 
 ## Quickstart 2 · Run All 10 Chaos Toolkit Experiments (CLI & Scorecard)
 
