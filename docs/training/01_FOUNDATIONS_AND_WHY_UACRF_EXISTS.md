@@ -19,7 +19,7 @@ At 2:14 AM, orders suddenly fail. Look at what happens in typical tools:
 3. **Runaway Bots or Runaway Humans:** Either an AI bot restarts the wrong database during panic, or an overworked engineer approves their own emergency change with zero second pair of eyes.
 4. **Post-Outage Finger Pointing:** Two weeks later, regulators ask *"Who approved this failover and what did the topology look like at 2:15 AM?"*—and nobody can prove the logs weren't edited afterward.
 
-**UACRF was engineered specifically to close every one of those gaps.**
+**UACRF was engineered specifically to close every one of those gaps.** *(For the complete 10-problem industry benchmark & live implementation breakdown—citing Uptime Institute, New Relic, IBM, Flexera, Verizon DBIR, DORA, and SecurityScorecard—see [Problems Solved & Benchmarks](../PROBLEMS_SOLVED_AND_BENCHMARKS.md).)*
 
 ---
 

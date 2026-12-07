@@ -64,6 +64,7 @@ flowchart LR
 | Document | What You Will Find Inside | Link |
 |---|---|---|
 | **Platform Reference** | Master module/port directory, 7 SKUs, 4 editions, requirements rollup & pending work | [Platform-reference.md](Platform-reference.md) |
+| **10 Problems & Benchmarks** | Verified industry stats (`Uptime`, `New Relic`, `IBM`, `Flexera`, `DBIR`, `DORA`) mapped 1:1 to live UACRF code & boundaries | [PROBLEMS_SOLVED_AND_BENCHMARKS.md](PROBLEMS_SOLVED_AND_BENCHMARKS.md) |
 | **System Overview** | Full polyglot topology (`Postgres`, `Neo4j`, `Kafka`, `WORM`, `OPA`, `Temporal`, `ml-trainer`) | [architecture/SYSTEM_OVERVIEW.md](architecture/SYSTEM_OVERVIEW.md) |
 | **Chaos & Case-Study Sandbox Spec** | Chaos Toolkit + Toxiproxy design + **AWS Retail Store**, **GCP Online Boutique** & **Azure AKS Store** case studies | [architecture/CHAOS_SIMULATION_SANDBOX_SPEC.md](architecture/CHAOS_SIMULATION_SANDBOX_SPEC.md) |
 | **Technical Approach & CCF** | 9 capability pillars and 3-wave Common Control Framework | [architecture/TECHNICAL_APPROACH_AND_COMPLIANCE_SPEC.md](architecture/TECHNICAL_APPROACH_AND_COMPLIANCE_SPEC.md) |
