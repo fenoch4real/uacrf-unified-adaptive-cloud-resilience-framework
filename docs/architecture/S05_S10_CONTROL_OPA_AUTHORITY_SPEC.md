@@ -26,4 +26,4 @@
 
 3. **Pre-Execution Graph Delta Check (`P2`):** Before issuing execution authority, `MaterialGraphDeltaClassifier` verifies the live Neo4j topology revision against proposal creation and invalidates authorization (`409 MATERIAL_GRAPH_DELTA_INVALIDATED`) on widening or target shifts.
 
-4. **Single-Use Execution Tokens (`P3`):** Issues short-lived, audience-bound, target-allowlisted RS256 `BoundedRecoveryAuthorization` tokens backed by a transactional nonce ledger.
+4. **Single-Use Execution Tokens (`P3`):** Issues short-lived, audience-bound, target-allowlisted RS256 `BoundedRecoveryAuthorization` tokens backed by a transactional nonce ledger. `PolicyAuthorityService` dynamically derives target/action-scoped `validationPlanId` (`val-plan-<targetSlug>`) and `compensationPlanId` (`comp-<actionSlug>-<targetSlug>`) and honors bounded caller-supplied `IssueAuthorizationRequest` overrides (`maximumTrafficPercentage`, `verificationPlanId`, `compensationPlanId`).

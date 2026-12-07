@@ -311,6 +311,7 @@ classDiagram
         +proposeRecovery(req) RecoveryProposalDto
         +approveProposal(id, req) RecoveryProposalDto
         +issueBoundedAuthorization(id, req) BoundedRecoveryAuthorization
+        -slugSegment(raw, fallback) String
     }
     class PolicyEvaluator {
         +evaluateOpaOrLocal(input) PolicyOutcome
@@ -361,7 +362,11 @@ classDiagram
     class GcpLiveRecoveryGateway
     class OciLiveRecoveryGateway
     class CrossLayerValidator {
-        +validateExecution(simulateProbeFailure) ValidationOutcome
+        -RestClient objectivesClient
+        -RestClient evidenceClient
+        -RestClient probeClient
+        -String syntheticProbeUrl
+        +validateExecution(tenantId, envId, serviceCanonicalId, actionType, simulateProbeFailure, dryRunProposed) ValidationOutcome
     }
 
     PolicyAuthorityService --> PolicyEvaluator
@@ -453,6 +458,15 @@ classDiagram
         +recordMetering(...)
         +verifyBillingOutageIsolation() Map
     }
+    class CommercialBillingService {
+        -Map~String, PlanDefinition~ PLAN_CATALOG
+        -Map~String, PlanDefinition~ effectiveCatalog
+        +applyCatalogOverrides(catalogOverridesJson) void
+        +listPlans() List~PlanDefinition~
+        +getSubscription(tenantId, envId) SubscriptionDto
+        +upsertSubscription(req) SubscriptionDto
+        +handleStripeWebhook(payload, sigHeader) Map
+    }
     class CommercialLifecycleService {
         +advanceStage(...)
         +exportErpCsv(...)
@@ -482,6 +496,7 @@ classDiagram
     EdgeProxyController ..> OrchestrationRunService
     EdgeProxyController ..> ComplianceAssuranceService
     EdgeProxyController ..> CommercialFinOpsService
+    EdgeProxyController ..> CommercialBillingService
     EdgeProxyController ..> CommercialLifecycleService
 ```
 

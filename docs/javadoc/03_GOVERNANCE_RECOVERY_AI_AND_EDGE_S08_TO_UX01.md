@@ -16,7 +16,7 @@ Before any automated recovery runs, three hard gates protect production:
 2. **Material Graph Delta Check (Patent 2 — `MaterialGraphDeltaClassifier`)** compares the current Neo4j `graphRevision` against the revision captured when policy evaluated the proposal. Tiny unrelated changes (`IMMATERIAL`) are fine; anything expanding blast radius (`WIDENING`) forces re-evaluation and invalidates stale approvals.
 
 3. **Human Two-Person Rule & Break-Glass (`PolicyAuthorityService`, `BreakGlassService`):**
-   - `PolicyAuthorityService`: Rejects self-approval (`SELF_APPROVAL_FORBIDDEN`) and mints **Patent 3** RS256 single-use `BoundedRecoveryAuthorization` tokens containing a unique `nonce` and short expiry.
+   - `PolicyAuthorityService`: Rejects self-approval (`SELF_APPROVAL_FORBIDDEN`) and mints **Patent 3** RS256 single-use `BoundedRecoveryAuthorization` tokens with a unique `nonce`, short expiry, target/action-derived `validationPlanId`/`compensationPlanId`, and bounded caller overrides (`maximumTrafficPercentage`, `verificationPlanId`, `compensationPlanId`).
    - `BreakGlassService`: Emergency bypass requires MFA step-up authentication, strict expiry (`TTL <= 120m`), and triggers a mandatory post-incident review lock until reviewed.
 
 ### REST Routes & Flyway Schema (`policy.*`)
@@ -48,9 +48,9 @@ sequenceDiagram
     else Dual Live Gate Open ("liveModeEnabled + NFR-SEC-003 creds")
         Act->>Cloud: Execute bounded AWS/Azure/GCP/OCI action
     end
-    WF->>Val: Run 8-layer DAG ("Infra -> ... -> SLO -> Synthetic Probe")
+    WF->>Val: Run 8-layer DAG ("S05 Eval + S04 Evidence + Optional Synthetic Probe URL")
     alt Any layer fails
-        WF->>Act: Trigger compensate() automatic rollback!
+        WF->>Act: Trigger compensate(previousVersion / compPlanId) automatic rollback!
     else All 8 layers pass
         WF-->>S10: Mark execution SUCCEEDED + emit receipt
     end
@@ -64,7 +64,7 @@ sequenceDiagram
 | `RecoveryActivities` / `RecoveryActivitiesImpl` | Executes signature/nonce checks (`recovery.consumed_nonce`), kill-switch enforcement, adapter dispatch, and compensation hooks |
 | `ProviderActionAdapter` (SPI) | Implemented by `CloudComputeScalingAdapter`, `CloudTrafficFailoverAdapter`, and `KubernetesLocalRollbackAdapter` |
 | `{Aws,Azure,Gcp,Oci}LiveRecoveryGateway` | Dual-gated real execution gateways. Default posture is **`DRY_RUN_SIMULATED`**; live mutation requires both an active tenant live-mode policy and dedicated **`NFR-SEC-003`** recovery credentials (isolated from read-only discovery keys) |
-| `CrossLayerValidator` | **Patent 6:** Validates all **8 recovery layers** in dependency order: `Infra -> Platform -> App -> Data -> Security -> AI -> SLO -> Synthetic Customer Journey Probe`. Passing just "VM up" is not enough if checkout is broken! |
+| `CrossLayerValidator` | **Patent 6:** Validates all **8 recovery layers** in dependency order: `Infra -> Platform -> App -> Data -> Security -> AI -> SLO -> Synthetic Customer Journey Probe`. Queries live read-only `S05` (`/v1/control/evaluations`), `S04` (`/v1/evidence/packages`), and optional `uacrf.recovery.validator.synthetic-probe-url` (`UACRF_SYNTHETIC_PROBE_URL`) while keeping `[PROPOSED HITL DRY-RUN PREVIEW]` diagnostics non-fabricated. |
 
 ### Flyway Database Schema (`recovery.*`)
 - `recovery.kill_switch_state`, `recovery.consumed_nonce`, `recovery.recovery_execution`, `recovery.live_execution_policy` (+ RLS & Outbox)
@@ -82,7 +82,7 @@ Why are `S08`, `S12`, and `S13` together here? They share the learning, experime
 | Class | Domain & Responsibility |
 |---|---|
 | `KnowledgeController` | Endpoints under `/v1/knowledge/articles*`, `/v1/learning/items*`, `/v1/experiments*`, `/v1/quantitative/benchmarks*`, `/v1/models*` |
-| `KnowledgeGovernanceService` | Manages verified knowledge articles and **`FR-LRN-002` closed-loop learning promotions** (lessons from incidents must pass approval/verification before altering playbooks or recommendations) |
+| `KnowledgeGovernanceService` | Manages verified knowledge articles, **`FR-LRN-002` closed-loop learning promotions** (lessons from incidents must pass approval/verification before altering playbooks or recommendations), and guardrailed chaos ledger runs labeled `[Caller-Supplied Telemetry]` (separating caller metrics from live `infra/chaos/` fault injection) |
 | `MlPromotionService` | Manages resilience experiment runs, Model Card lifecycle governance, and **`FR-ADP-002` drift-triggered auto-demotion** (`evaluateDriftAndAutoDemote` reverts `BOUNDED_AUTOMATION` -> `SHADOW` if `driftScore > 0.15`) |
 | `MlTrainingOrchestrationService` | Dual-gated coordinator (**both** `UACRF_ML_TRAINING_ENABLED=true` and per-tenant `knowledge.ml_training_policy` toggle required, defaulting to `DISABLED`) dispatching distributed training and `SHADOW` prediction queries to the separate Python **Keras 3 + Ray (Data / Tune / Train / Serve)** sidecar (`services/ml-trainer`, `:8094`) and auto-registering Model Cards in `SHADOW` |
 | `QuantitativeShadowEngine` | Computes **non-authoritative quantitative resilience scores**—step transition predictions `r(t+1)`, survival metric `S(t)`, and Resilience Capability Index `RCI(t)`—plus CSV benchmark exports. Kept strictly in **shadow mode** (`ADR-002`) so probabilistic scores inform operators without overriding deterministic `CoreRuleEvaluator` gates |
@@ -123,7 +123,7 @@ Large Language Models help triage root causes quickly, **but** they can hallucin
 |---|---|
 | `ReportingController` | Exposes `/v1/reporting/{metering,crosswalk,finops,pilots,billing-isolation,billing/*,webhooks*,engagements*,erp-export,oscal-ssp}` and `/v1/assurance-rooms*` |
 | `ComplianceAssuranceService` | Builds multi-framework compliance crosswalks and watermarked, expiring **Assurance Rooms** for external auditors and enterprise buyers |
-| `CommercialBillingService` | Manages self-serve subscription plans (`SKU-*`, `ED-*`), metered invoice generation from `MTR-*` dimensions, sandbox/live Stripe Checkout, constant-time HMAC-SHA256 `Stripe-Signature` webhook settlement, and SSRF-guarded ERP billing sync (`uacrf.billing.erp_synced`) |
+| `CommercialBillingService` | Manages self-serve subscription plans (`SKU-*`, `ED-*`, with runtime pricing overrides via `UACRF_BILLING_CATALOG_OVERRIDES_JSON`), metered invoice generation from `MTR-*` dimensions, sandbox/live Stripe Checkout, constant-time HMAC-SHA256 `Stripe-Signature` webhook settlement, and SSRF-guarded ERP billing sync (`uacrf.billing.erp_synced`) |
 | `CommercialFinOpsService` | Tracks SKU usage metering (`Assess`, `Control`, `Recover`, `Evidence`), FinOps cost allocation, pilot tracking, and verifies **billing-outage isolation** (a billing glitch can never interrupt live incident recovery!) |
 | `CommercialLifecycleService` | Manages the 6-role commercial RACI workflow, engagement stage progression, ERP CSV/JSON accounting exports, and **OSCAL `1.1.2` System Security Plan (`SSP`)** generation |
 | `WebhookSubscriptionService` & `WebhookDeliveryDispatcher` | Delivers tenant-subscribed events formatted as **CloudEvents v1.0**, signed with **HMAC-SHA256**, protected by SSRF destination validation, and logged in delivery history |

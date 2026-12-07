@@ -259,6 +259,7 @@ sequenceDiagram
         P2-->>S10: Invalidate authorization
         S10-->>Owner: 409 MATERIAL_GRAPH_DELTA_INVALIDATED
     else IMMATERIAL or NARROWING
+        S10->>S10: Derive target/action validationPlanId & compensationPlanId (or apply caller bounds/plan overrides)
         S10->>SGN: Sign BoundedRecoveryAuthorization (RS256, audience, 5m TTL, unique nonce)
         S10-->>Owner: 201 Created (jwsToken + single-use nonce)
     end
@@ -277,8 +278,10 @@ sequenceDiagram
     participant S11 as S11 Recovery Service (:8090)
     participant ADPT as KubernetesLocalRollbackAdapter (P3)
     participant DAG as CrossLayerValidator (P6)
+    participant S05 as S05 Objectives (:8088)
+    participant S04 as S04 Evidence (:8085)
 
-    Operator->>EDGE: POST /v1/recovery/executions (BoundedRecoveryAuthorization)
+    Operator->>EDGE: POST /v1/recovery/executions (BoundedRecoveryAuthorization + optional previousVersion)
     EDGE->>S11: Forward
     S11->>S11: Check Kill Switch, expiry, tenant/env, adapter audience & target allowlist
 
@@ -290,13 +293,20 @@ sequenceDiagram
         S11-->>Operator: 409 NONCE_REPLAY_DETECTED
     else All P3 prechecks passed
         S11->>ADPT: execute(auth, targetCanonicalId, targetVersion)
-        ADPT-->>S11: Workload rolled back to target version
-        S11->>DAG: Run 8-layer DAG (INFRA -> PLT -> APP -> DATA -> SEC -> AI -> SLO -> JOURNEY_PROBE)
-        alt Mandatory JOURNEY_PROBE passes
+        ADPT-->>S11: Workload rolled back to target version (or DRY_RUN_SIMULATED)
+        S11->>DAG: validateExecution(tenantId, envId, targetCanonicalId, actionType, simulateProbeFailure, !liveExecution)
+        DAG->>S05: GET /v1/control/evaluations (read-only SLO/riskState)
+        DAG->>S04: GET /v1/evidence/packages (read-only evidence readiness)
+        opt uacrf.recovery.validator.synthetic-probe-url configured
+            DAG->>DAG: GET synthetic-probe-url (HTTP 2xx journey assertion)
+        end
+        DAG-->>S11: 8-layer ValidationOutcome (INFRA -> PLT -> APP -> DATA -> SEC -> AI -> SLO -> JOURNEY_PROBE)
+        alt Mandatory layers & probe pass
             S11-->>Operator: workflowState = SUCCEEDED
-        else Mandatory probe fails
-            S11->>ADPT: compensate(auth, targetCanonicalId, previousVersion)
-            ADPT-->>S11: Restored prior snapshot
+        else Mandatory check or synthetic probe fails
+            S11->>S11: Resolve rollbackTarget = req.previousVersion -> auth.compensationPlanId -> baseline-prior-verified
+            S11->>ADPT: compensate(auth, targetCanonicalId, rollbackTarget)
+            ADPT-->>S11: Restored prior verified snapshot
             S11-->>Operator: workflowState = COMPENSATED
         end
     end
@@ -536,7 +546,8 @@ sequenceDiagram
     participant S14 as S14 Reporting Service (:8093)
     participant WH as Customer HTTPS Webhook Endpoint
 
-    Admin->>UX: Advance commercial pilot engagement / inspect ERP billing feed
+    Admin->>UX: Advance commercial pilot engagement / inspect SKU plans & ERP billing feed
+    Note right of S14: CommercialBillingService merges PLAN_CATALOG with UACRF_BILLING_CATALOG_OVERRIDES_JSON
     UX->>S14: POST /v1/reporting/engagements/{id}/advance (6-Role RACI)
     S14-->>UX: Engagement stage & readiness summary
 

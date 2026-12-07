@@ -20,7 +20,7 @@
 
 2. **Verified Closed-Loop Learning (`S12`):** Blocks closing incident learning items (`409 VERIFICATION_REQUIRED`) until verified SHA-256 rule, runbook, or regression test artifact digests are linked (`FR-LRN-002`).
 
-3. **Guardrailed Fault Experiments (`S13`):** Executes chaos experiments inside strict blast-radius caps and aborts automatically (`ABORTED_BY_GUARDRAIL`) whenever customer SLO guardrails breach.
+3. **Guardrailed Fault Experiments (`S13`):** Evaluates caller-supplied experiment telemetry (`[Caller-Supplied Telemetry]` ledger summaries in `KnowledgeGovernanceService.runExperiment`) inside strict blast-radius caps and aborts automatically (`ABORTED_BY_GUARDRAIL`) whenever customer SLO guardrails breach, while live infrastructure fault injection executes separately via `infra/chaos/`.
 
 4. **Quantitative Shadow Model (`§10.5` — `QuantitativeShadowEngine`):** Evaluates recovery trajectory metrics `r(t+1)`, systemic score `S(t)`, capability index `RCI(t)`, and effective resilience `ER(t)` strictly in `SHADOW_NON_AUTHORITATIVE` mode for empirical benchmarking.
 
