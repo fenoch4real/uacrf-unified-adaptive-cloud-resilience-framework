@@ -538,7 +538,7 @@ sequenceDiagram
 
     Operator->>UX: Request promotion (POST /v1/models/{id}/promote)
     UX->>S08: Evaluate reviewer != owner AND Brier <= 0.12 AND Fairness <= 0.05 AND Drift <= 0.15
-    Note over Operator,S08: Self-approval (403) or metric failure (409) keeps SHADOW; live drift > 0.15 auto-demotes to SHADOW
+    Note over Operator,S08: Self-approval (403) or metric failure (409) keeps SHADOW, and live drift > 0.15 auto-demotes back to SHADOW
 ```
 
 ---

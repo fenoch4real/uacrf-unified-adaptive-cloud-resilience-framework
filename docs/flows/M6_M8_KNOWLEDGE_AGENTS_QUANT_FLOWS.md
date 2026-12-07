@@ -46,7 +46,7 @@ sequenceDiagram
     MLT-->>S08: Return SHADOW candidate metrics
     S08->>S08: Register ModelCard (promotion_stage = SHADOW)
     Operator->>UX: POST /v1/models/{id}/promote (distinct reviewer + Brier<=0.12, Fairness<=0.05, Drift<=0.15)
-    Note over Operator,S08: Synthetic/unconfigured live data fails 422; live drift > 0.15 auto-demotes BOUNDED_AUTOMATION -> SHADOW
+    Note over Operator,S08: Synthetic/unconfigured live data fails 422, and live drift > 0.15 auto-demotes BOUNDED_AUTOMATION -> SHADOW
 ```
 
 ## 3. Critical Sector Profiles & Closed-Loop `Learn -> Adapt` Proposal Flow (`S02` + `S08`)
