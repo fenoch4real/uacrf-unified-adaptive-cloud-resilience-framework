@@ -236,7 +236,7 @@ DASHBOARD_HTML = """<!DOCTYPE html>
               <button class="btn" onclick="runSecurityProbe('coordinated')">Run 3-Role Coordinated Agent + Drift</button>
             </div>
             <div id="secTestLog" style="margin-top:10px;font-size:11px;color:var(--muted)">
-              Click either probe to verify fail-closed security enforcement against active backend.
+              Click either probe to verify zero-assumption security enforcement against active backend.
             </div>
           </div>
         </div>
@@ -244,7 +244,7 @@ DASHBOARD_HTML = """<!DOCTYPE html>
         <div class="card">
           <div class="card-hd" style="border-bottom:1px solid #f1f5f9;padding-bottom:12px">
             <span class="card-title">Live UACRF Control-Plane Verdicts</span>
-            <span id="engineTag" class="mono" style="color:var(--emerald);font-weight:700">Zero-Trust Fail-Closed Engine</span>
+            <span id="engineTag" class="mono" style="color:var(--emerald);font-weight:700">Zero-Assumption Control Engine</span>
           </div>
           <div class="gates-grid" id="gateGrid"></div>
           <div id="portalLinksBar" style="display:none;margin-top:14px;padding:12px 14px;border-radius:14px;border:1px solid var(--emerald-bd);background:var(--emerald-bg);align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px">
@@ -370,7 +370,7 @@ DASHBOARD_HTML = """<!DOCTYPE html>
 
       document.getElementById("topModeBadge").className = "pill " + (isLive ? (liveOk ? "emerald" : "rose") : "emerald");
       document.getElementById("topModeBadge").textContent = isLive ? (liveOk ? `Live UACRF · ${state.liveEdgeUrl}` : "Live UACRF · Offline") : "Standalone Simulator :8490";
-      document.getElementById("engineTag").textContent = isLive ? `Live Control Plane (${state.liveEdgeUrl})` : "Zero-Trust Fail-Closed Engine";
+      document.getElementById("engineTag").textContent = isLive ? `Live Control Plane (${state.liveEdgeUrl})` : "Zero-Assumption Control Engine";
 
       const comboDefs = [
         {

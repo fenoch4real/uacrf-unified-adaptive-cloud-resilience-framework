@@ -4,7 +4,7 @@
 >
 > **Level:** `Level 1 — Foundations` · **Time:** `35 minutes` · **Prerequisites:** [Module 0](00_START_HERE_ABSOLUTE_BEGINNERS_PRIMER.md) *(or basic familiarity with APIs & cloud servers)*
 
-> **Core Idea in One Sentence:** Normal monitoring guesses when telemetry disappears, mixes AI hunches with production power, and leaves weak paper trails; UACRF solves all three with **fail-closed determinism, cryptographic proof, and bounded automation**.
+> **Core Idea in One Sentence:** Normal monitoring guesses when telemetry disappears, mixes AI hunches with production power, and leaves weak paper trails; UACRF solves all three with **zero-assumption determinism, cryptographic proof, and bounded automation**.
 
 ---
 
@@ -31,7 +31,7 @@ Think of UACRF as having four non-negotiable engineering rules. Each pillar belo
 - **Novice Picture:** A GPS co-pilot suggests turning left, **but** only the deterministic brakes and steering rules actually touch the road. Even the smartest co-pilot is never allowed to yank the wheel mid-highway without passing safety checks.
 - **Engineered Reality:** AI agents (`S09 advisory-service`) and statistical forecasters (`S13` inside `knowledge-service`) are read-only advisors. Deterministic policy rules (`S05 objectives-service`, `S10 policy-service`, `S11 recovery-service`) hold execution authority. An AI agent can recommend a root cause—it can **never** bypass OPA policy, skip two-person approval, or send raw cloud commands.
 
-### Pillar 2 — Never Guess When Blind ("Fail-Closed Unknowns")
+### Pillar 2 — Never Guess When Blind ("Zero-Assumption Unknowns")
 - **Novice Picture:** If a smoke detector loses battery power, a safe building system rings a trouble alarm—it does *not* blink green pretending there is no smoke.
 - **Engineered Reality:** In `S04 evidence-service` (`QualificationEngine`) and `S05 objectives-service` (`CoreRuleEvaluator`), missing, synthetic, or stale data **never** quietly degrades into a cozy green `"OK"`.
   - If required telemetry is missing or stale, `CoreRuleEvaluator` immediately triggers rule **`GOV-TEL-001`** and forces **`RiskState = UNKNOWN`**.
@@ -53,7 +53,7 @@ Think of UACRF as having four non-negotiable engineering rules. Each pillar belo
 
 Instead of acting like four disconnected tools, these pillars close into one continuous loop:
 1. **Observe & Qualify (`S03` → `S04` → `S06`):** Read-only collectors feed WORM-verified truth and drift-checked multi-layer dependency graphs (`UNKNOWN` if blind).
-2. **Assess & Decide (`S07` → `S05` → `S10`):** Shared-fate checks (`P5`), deterministic rules, Critic-checked AI triage (`P7`), and fail-closed `OPA` + two-person approvals gate every candidate change within the tenant's sector autonomy cap (`S02`).
+2. **Assess & Decide (`S07` → `S05` → `S10`):** Shared-fate checks (`P5`), deterministic rules, Critic-checked AI triage (`P7`), and zero-assumption `OPA` + two-person approvals gate every candidate change within the tenant's sector autonomy cap (`S02`).
 3. **Verify & Learn (`S11` → `S08` → `S14`):** By default, engineers execute Human-in-the-Loop `PROPOSED_AWAITING_HUMAN` plans and click **Confirm & Verify** on `/recover` against live read-only `S05` health checks (or opt into Temporal 8-layer auto-rollback with separate `NFR-SEC-003` write credentials), while dual-reviewed `Learn -> Adapt` proposals update thresholds/runbooks safely and `S14` seals OSCAL audit proof.
 
 ---
@@ -116,7 +116,7 @@ If your local stack (`docker compose --profile uacrf up -d --build`) is running:
 <details>
 <summary><strong>Click to reveal Module 1 Answer Key</strong></summary>
 
-1. **A1:** **Fail-closed safety (`GOV-TEL-001`)**: monitoring must never pretend a service is healthy (`NORMAL`) when it has gone blind due to stale or missing telemetry.
+1. **A1:** **Zero-assumption safety (`GOV-TEL-001`)**: monitoring must never pretend a service is healthy (`NORMAL`) when it has gone blind due to stale or missing telemetry.
 2. **A2:** **No.** Under **Advice Is Not Authority (`ADR-002`)**, `S09` only writes advisory findings; only `S10` (OPA + human approval) and `S11` (Temporal recovery orchestrator) possess bounded execution authority.
 3. **A3:** PostgreSQL **`FORCE ROW LEVEL SECURITY`** (`V2__enable_rls.sql`) paired with `TenantRlsDataSource`, which binds `app.tenant_id` on every database connection.
 4. **A4:** PostgreSQL handles live queries and updates, whereas **WORM** (Write-Once-Read-Many) locks historical evidence packages with immutable retention and SHA-256 checksums so nobody—not even a rogue administrator—can secretly rewrite audit proof.

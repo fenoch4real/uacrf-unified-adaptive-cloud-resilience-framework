@@ -73,8 +73,8 @@ Weeks or years later, calling `/v1/decision-replays` re-runs the exact determini
 Suppose someone proposes restarting a fleet or shifting 40% of traffic during an incident. `S10` acts like a strict airport security checkpoint:
 
 1. **OPA Rego Decision (`PolicyEvaluator` & `policies/baseline.rego`):**
-   OPA always defaults fail-closed (`"outcome": "DENY"`, `"DEFAULT_FAIL_CLOSED"`), and evaluates conditions in strict priority order:
-   - **Rule 1 (`DENY` — `BLAST_RADIUS_OR_IRREVERSIBILITY_EXCEEDED`):** If `action.reversible != true` OR `action.blastRadius > min(maxBlastRadius, sectorMaxBlastRadius)`. *(Note: even if OPA goes unreachable, `S10` fails closed with `422 OPA_UNAVAILABLE_FAIL_CLOSED`!)*
+   OPA always defaults to a zero-assumption deny (`"outcome": "DENY"`, `"DEFAULT_FAIL_CLOSED"`), and evaluates conditions in strict priority order:
+   - **Rule 1 (`DENY` — `BLAST_RADIUS_OR_IRREVERSIBILITY_EXCEEDED`):** If `action.reversible != true` OR `action.blastRadius > min(maxBlastRadius, sectorMaxBlastRadius)`. *(Note: even if OPA goes unreachable, `S10` enforces a zero-assumption block with `422 OPA_UNAVAILABLE_FAIL_CLOSED`!)*
    - **Rule 2 (`RECOMMEND` — `EVIDENCE_PROVISIONAL_OR_UNKNOWN`):** Evidence is not `QUALIFIED`—advise operators only, do not automate.
    - **Rule 3 (`APPROVAL_REQUIRED` — `PRODUCTION_OR_CRITICAL_REQUIRES_DISTINCT_APPROVAL`):** Evidence *is* `QUALIFIED`, and either `environment == "production"`, `graphReconciliationStatus != "COMPLETE"`, `runbook.certified != true`, or `policy.requireDistinctApproval == true`.
    - **Rule 4 (`PREAUTHORIZED` — `NONPROD_REVERSIBLE_CERTIFIED_PATTERN`):** Allowed automatically *only* in non-production when evidence is `QUALIFIED`, action is reversible within blast limits, topology is `COMPLETE`, runbook is certified, and distinct approval isn't required.
@@ -129,7 +129,7 @@ Look at everything protecting production inside `recovery-service`:
 
 1. **A1:** `S07` (`assessment-service` -> **`PathIndependenceCertifier`**, **Patent 5**) systematically tests **9 shared-fate axes** including `IDP`, `KMS_KEY`, `DNS`, `DATA_STORE`, `REGION`, `ZONE`, `CLUSTER`, `RELEASE`, and `VENDOR`, blocking false independence certification until separated.
 2. **A2:** **`DENY`** (`BLAST_RADIUS_OR_IRREVERSIBILITY_EXCEEDED`). Rule 1 checks irreversibility first; non-reversible automated mutations are blocked even in non-production staging.
-3. **A3:** Fail-closed **`422 OPA_UNAVAILABLE_FAIL_CLOSED`** / `DENY`. Production (`strictFailClosed = true`) never waves changes through when OPA is unreachable.
+3. **A3:** Zero-assumption **`422 OPA_UNAVAILABLE_FAIL_CLOSED`** / `DENY`. Production (`strictFailClosed = true`) never waves changes through when OPA is unreachable.
 4. **A4:** Requires **MFA step-up verification**, enforces a hard bounded expiration (**`TTL <= 120` minutes**), and flags the action inside `policy.break_glass_grant` for mandatory post-incident audit review.
 5. **A5:** Because infrastructure pods can report "Running" while real users still fail to check out (e.g., broken payment callback or DNS misrouting). If *any* of the 8 layers fails—including the real end-to-end synthetic customer journey probe—Temporal automatically calls `compensate()` to roll back.
 

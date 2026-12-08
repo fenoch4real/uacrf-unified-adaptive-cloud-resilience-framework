@@ -517,7 +517,7 @@ sequenceDiagram
     S08->>S08: Check server flag UACRF_ML_TRAINING_ENABLED + tenant toggle
 
     alt Either toggle is OFF
-        S08-->>UX: 403 ML_TRAINING_DISABLED (Fail-closed safe default)
+        S08-->>UX: 403 ML_TRAINING_DISABLED (Zero-assumption safe default)
     else Both toggles ON
         S08->>MLT: POST /v1/train (Keras backend, Ray workers, dataset_ref)
         MLT->>MLT: validate_dataset_ref + load_telemetry_windows (Parquet s3/gs/file or SQL psycopg/sqlite3)

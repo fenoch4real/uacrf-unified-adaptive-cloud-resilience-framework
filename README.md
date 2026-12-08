@@ -15,7 +15,7 @@ Traditional monitoring answers *"what is each server doing right now?"*—not *"
 
 UACRF operates independently above **AWS, GCP, Azure, OCI, Kubernetes, and AI workloads** around one invariant: **Signals & AI Advise; Verified Policy Decides** ([`ADR-002`](docs/adr/ADR-002-advice-not-authority.md)).
 
-* **Fail-Closed Operational Truth (`GOV-TEL-001`):** Stale, missing, or synthetic telemetry immediately switches service state to amber **`UNKNOWN`**—refusing blind optimism when collectors lag or partition.
+* **Zero-Assumption Operational Truth (`GOV-TEL-001`):** Stale, missing, or synthetic telemetry immediately switches service state to amber **`UNKNOWN`**—refusing blind optimism when collectors lag or partition.
 * **AI Advisory Separated from Change Authority:** Read-only advisory agents run behind prompt-injection guards and a **non-majority Critic Arbiter (`P7`)** so safety warnings cannot be outvoted; deterministic rules, `OPA`, and human approvals retain sole control.
 * **Dual Custody & 8-Layer Recovery Proof (`P2`, `P3`, `P6`):** Enforces two-person approval (`403 SELF_APPROVAL_FORBIDDEN`), invalidates approvals if blast radius widens mid-flight (`409 WIDENING`), defaults recovery to Human-in-the-Loop (`DRY_RUN_SIMULATED` -> `confirm-manual`), and pairs optional Temporal automation with **8-layer cross-stack validation and automatic rollback**.
 * **9-Domain Shared-Fate Detection (`P5`):** Maps multi-hop service and AI lineage in Neo4j `5.26` and checks failover separation across `REGION`, `ZONE`, `CLUSTER`, `IDP`, `KMS_KEY`, `DNS`, `DATA_STORE`, `RELEASE`, and `VENDOR`.
@@ -51,9 +51,9 @@ Least-privilege read-only connectors (`AWS`, `GCP`, `Azure`, `OCI`, `OpenTelemet
 </details>
 
 <details>
-<summary><strong>4. 9-Domain Path Assessment & Fail-Closed Control Gate (<code>S07</code> · <code>S05</code> · <code>S10</code>)</strong> — Shared-fate & OPA custody</summary>
+<summary><strong>4. 9-Domain Path Assessment & Zero-Assumption Control Gate (<code>S07</code> · <code>S05</code> · <code>S10</code>)</strong> — Shared-fate & OPA custody</summary>
 
-`PathIndependenceCertifier` evaluates failover separation across `REGION`, `ZONE`, `CLUSTER`, `IDP`, `KMS_KEY`, `DNS`, `DATA_STORE`, `RELEASE`, and `VENDOR`, sealing RFC 8785 RS256 `DecisionEnvelope` dossiers (`P1`). Meanwhile, `CoreRuleEvaluator` drives the `/control` Fleet Heatmap and `OPA` evaluates `policies/baseline.rego` fail-closed before issuing single-use tokens (`P3`).
+`PathIndependenceCertifier` evaluates failover separation across `REGION`, `ZONE`, `CLUSTER`, `IDP`, `KMS_KEY`, `DNS`, `DATA_STORE`, `RELEASE`, and `VENDOR`, sealing RFC 8785 RS256 `DecisionEnvelope` dossiers (`P1`). Meanwhile, `CoreRuleEvaluator` drives the `/control` Fleet Heatmap and `OPA` evaluates `policies/baseline.rego` under zero-assumption policy rules before issuing single-use tokens (`P3`).
 
 </details>
 
@@ -71,7 +71,7 @@ Recovery defaults safely to Human-in-the-Loop confirmation (`DRY_RUN_SIMULATED` 
 - **Healthcare Systems:** Clinical continuity & PHI scrubbing (`Max Autonomy 2`), `HIPAA`, `ISO 42001`, `ISO 27001`, `NIST AI RMF / EU AI Act`, `SOC 2`.
 - **Government Infrastructure:** Digital sovereignty & OSCAL sealing (`Max Autonomy 2`), `FedRAMP`, `NIST SSDF / SLSA`, `ISO 27001`, `ISO 22301`, `SOC 2`.
 - **Telecommunications:** Regional latency continuity & mesh isolation (`Max Autonomy 3`), `EU NIS2 / NERC CIP`, `ISO 27001`, `ISO 22301`, `SOC 2`.
-- **Energy & Industrial Systems:** IT/OT boundary fail-closed controls (`Max Autonomy 2`), `EU NIS2 / NERC CIP`, `ISO 27001`, `ISO 22301`, `NIST SSDF / SLSA`.
+- **Energy & Industrial Systems:** IT/OT boundary zero-assumption controls (`Max Autonomy 2`), `EU NIS2 / NERC CIP`, `ISO 27001`, `ISO 22301`, `NIST SSDF / SLSA`.
 - **General Enterprise Cloud:** Journey availability, path independence, and 8-layer auto-revert (`Max Autonomy 3`), `SOC 2`, `ISO 27001`, `GDPR / CCPA`, `ISO 42001`.
 
 </details>
@@ -85,7 +85,7 @@ Recovery defaults safely to Human-in-the-Loop confirmation (`DRY_RUN_SIMULATED` 
 | Adoption Stage | Typical Packaging | Operational Outcome Delivered |
 |---|---|---|
 | **Stage 1 · Read-Only Visibility** | `SKU-ASSESS` + `SKU-SERVICES` | Zero-write scan of one critical journey, 9-axis `P5` shared-fate exposure audit, and RS256-sealed baseline report (`P1`). |
-| **Stage 2 · 24/7 Control & Proof** | `SKU-CONTROL` + `SKU-EVIDENCE` | Real-time fail-closed `UNKNOWN` detection, `/control` Fleet Heatmap, `OPA` gating, 13-framework OSCAL `1.1.2` crosswalks, and Assurance Rooms. |
+| **Stage 2 · 24/7 Control & Proof** | `SKU-CONTROL` + `SKU-EVIDENCE` | Real-time zero-assumption `UNKNOWN` detection, `/control` Fleet Heatmap, `OPA` gating, 13-framework OSCAL `1.1.2` crosswalks, and Assurance Rooms. |
 | **Stage 3 · Bounded Recovery & Adaptation** | `SKU-RECOVER` + `SKU-ADAPTIVE` | Dual-approved recovery with `409 WIDENING` protection, Temporal auto-rollback, `Learn -> Adapt` governance, and `SHADOW`-guarded ML forecasting. |
 
 ---
@@ -96,7 +96,7 @@ Recovery defaults safely to Human-in-the-Loop confirmation (`DRY_RUN_SIMULATED` 
 |---|---|
 | [`services/`](services) | `14` Java `25` Spring Boot microservices (`identity`, `catalog`, `discovery`, `evidence`, `graph`, `assessment`, `objectives`, `policy`, `recovery`, `knowledge`, `advisory`, `reporting`, `edge-gateway`, `experience-ui`) plus optional Python [`ml-trainer`](services/ml-trainer) |
 | [`libs/`](libs) | Shared Java libraries (`uacrf-contracts`, `uacrf-crypto`, `uacrf-outbox`) |
-| [`policies/`](policies/baseline.rego) | Open Policy Agent (`OPA`) Rego guardrails enforcing fail-closed authority |
+| [`policies/`](policies/baseline.rego) | Open Policy Agent (`OPA`) Rego guardrails enforcing zero-assumption authority |
 | [`contracts/`](contracts) | Cross-service API & event contract specifications |
 | [`infra/`](infra) | Nonproduction [Chaos Sandbox Workbench & Toolkit](infra/chaos/README.md) (`infra/chaos`), production [Helm chart](infra/helm/uacrf), OTel collector config, and [4-Cloud Terraform Lab](infra/terraform/complex-multicloud-lab/README.md) |
 | [`docs/`](docs/README.md) | Master TOC, training curriculum, ADRs, UML diagrams, Javadoc guide, compliance specs, and traceability matrix |

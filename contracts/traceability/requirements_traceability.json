@@ -37,7 +37,7 @@
       "skuId": "SKU-CONTROL",
       "name": "UACRF Control (Foundation Subscription)",
       "status": "IMPLEMENTED",
-      "implemented": "S05, S10 (strict fail-closed OPA HTTP gate, Helm 1.0.0 sidecar, V4 audit provenance, /v1/policy/status), /control, Section 8 multi-layer rules, ObjectiveImportService conflict preview, live OPA container test",
+      "implemented": "S05, S10 (zero-assumption OPA HTTP gate, Helm 1.0.0 sidecar, V4 audit provenance, /v1/policy/status), /control, Section 8 multi-layer rules, ObjectiveImportService conflict preview, live OPA container test",
       "whatIsLeft": "Live OTel collector streaming soak run & optional remote signed OPA bundle URL against customer production traffic"
     },
     {
@@ -831,7 +831,7 @@
       "domain": "Policy",
       "status": "IMPLEMENTED",
       "module": "policy-service",
-      "implemented": "Mutually exclusive Rego v1 4-branch outcome (DENY, RECOMMEND, APPROVAL_REQUIRED, PREAUTHORIZED) + strict fail-closed OPA_UNAVAILABLE_FAIL_CLOSED / OPA_MALFORMED_RESPONSE_FAIL_CLOSED unbypassable by ML/rules",
+      "implemented": "Mutually exclusive Rego v1 4-branch outcome (DENY, RECOMMEND, APPROVAL_REQUIRED, PREAUTHORIZED) + zero-assumption OPA_UNAVAILABLE_FAIL_CLOSED / OPA_MALFORMED_RESPONSE_FAIL_CLOSED unbypassable by ML/rules",
       "whatIsLeft": "None (enforced in PolicyAuthorityService & baseline.rego)"
     },
     {
@@ -984,7 +984,7 @@
       "domain": "Rules",
       "status": "IMPLEMENTED",
       "module": "objectives-service",
-      "implemented": "GOV-TEL-001 fail-closed UNKNOWN on stale/conflicting evidence + ObjectiveImportService conflict preview",
+      "implemented": "GOV-TEL-001 zero-assumption UNKNOWN on stale/conflicting evidence + ObjectiveImportService conflict preview",
       "whatIsLeft": "None (deterministic precedence active)"
     },
     {
@@ -1261,7 +1261,7 @@
       "category": "Resilience",
       "status": "IMPLEMENTED",
       "module": "policy-service,recovery-service,discovery-service",
-      "implemented": "Fail-closed policy & kill switches; control plane decoupled from protected workload traffic path",
+      "implemented": "Zero-assumption policy & kill switches; control plane decoupled from protected workload traffic path",
       "whatIsLeft": "Live multi-node cluster isolation chaos drill"
     },
     {
@@ -1411,7 +1411,7 @@
       "id": "F08",
       "name": "Telemetry loss",
       "status": "IMPLEMENTED",
-      "implemented": "S05 GOV-TEL-001 fail-closed UNKNOWN + S10 policy block on missing/stale evidence",
+      "implemented": "S05 GOV-TEL-001 zero-assumption UNKNOWN + S10 policy block on missing/stale evidence",
       "whatIsLeft": "Live OTel Collector outage failover verification"
     },
     {

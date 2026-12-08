@@ -137,7 +137,7 @@ Bookmark this section. Whenever another module mentions a short code, look it up
 | Acronym / Term | Full Name | Plain-English Meaning |
 |---|---|---|
 | **`API` / `REST`** | Application Programming Interface | Web address (`URL`) rules allowing programs to read/write structured `JSON` messages. |
-| **`OPA` & `Rego`** | Open Policy Agent | External rulebook engine running alongside UACRF (`baseline.rego`). Think of `Rego` as strict written legal contracts (`DENY` unless rules explicitly permit). **Fail-closed** means if OPA is offline, nothing risky is allowed. |
+| **`OPA` & `Rego`** | Open Policy Agent | External rulebook engine running alongside UACRF (`baseline.rego`). Think of `Rego` as strict written legal contracts (`DENY` unless rules explicitly permit). **Zero-assumption** means if OPA is offline, nothing risky is allowed. |
 | **`IdP` / `Keycloak`** | Identity Provider | Central digital passport office issuing login sessions (`OIDC`) and cryptographically signed badges (`JWT`). |
 | **`RBAC`** | Role-Based Access Control | Job-title permissions (`RESILIENCE_OPERATOR`, `SECURITY_APPROVER`, `TENANT_ADMIN`, `AUDITOR`, etc.). |
 | **`RLS` (`FORCE RLS`)** | Row-Level Security | A PostgreSQL database padlock on every table row: Company A's database queries can **never** see Company B's rows—not even by accidental software bug. |
@@ -207,7 +207,7 @@ Test your baseline understanding before moving to Module 1:
 <summary><strong>Click to reveal Module 0 Answer Key</strong></summary>
 
 1. **A1:** `PostgreSQL` excels at tabular records with strict row locks (`FORCE RLS`) like approvals, audits, and policies. `Neo4j` excels at tracing multi-hop dependency webs (`Phone -> Checkout -> Database -> KMS`) to compute outage blast radius fast.
-2. **A2:** It must immediately mark the state **`UNKNOWN` (fail-closed)**. Showing an old green number hides an active outage from operators and could trick automation into acting safely when reality is broken.
+2. **A2:** It must immediately mark the state **`UNKNOWN` (zero-assumption)**. Showing an old green number hides an active outage from operators and could trick automation into acting safely when reality is broken.
 3. **A3:** **Advice** can suggest a cause or improvement, but holds zero permission to touch infrastructure. **Authority** belongs only to deterministic policy rules (`OPA`), verified evidence (`WORM`), and authorized human approvals (`Two-Person Custody`) producing a single-use signed token.
 4. **A4:** Between the time the fix was proposed and the time someone clicked Approve, the underlying cloud topology grew wider (`graphRevision` increased with new shared dependencies). Rather than apply an outdated plan to a bigger blast radius, UACRF safely rejected (`409 Conflict`) the stale approval and requested a fresh review.
 5. **A5:** **`RTO`** (Recovery Time Objective) is **how fast** you must recover after an outage (a forward clock, e.g., within 4 hours). **`RPO`** (Recovery Point Objective) is **how much recent data** you can afford to lose looking backward from the crash (e.g., last 5 minutes).

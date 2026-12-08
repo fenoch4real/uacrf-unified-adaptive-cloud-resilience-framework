@@ -1,7 +1,7 @@
 {
   "version": "1.0.0",
   "title": "FR-POL-001/002: Strict OPA outage denies proposals (OPA_UNAVAILABLE_FAIL_CLOSED)",
-  "description": "Simulates OPA sidecar outage with strict fail-closed enforcement and verifies S10 denies recovery proposals.",
+  "description": "Simulates OPA sidecar outage under strict zero-assumption enforcement and verifies S10 denies recovery proposals.",
   "tags": [
     "uacrf",
     "northstar",

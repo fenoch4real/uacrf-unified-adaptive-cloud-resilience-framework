@@ -1,6 +1,6 @@
 {
   "version": "1.0.0",
-  "title": "F01 / NFR-DAT-001: Telemetry blackout forces fail-closed UNKNOWN and blocks PREAUTHORIZED recovery",
+  "title": "F01 / NFR-DAT-001: Telemetry blackout forces zero-assumption UNKNOWN and blocks PREAUTHORIZED recovery",
   "description": "Induces telemetry blackout and verifies S05 outputs UNKNOWN and S10 refuses PREAUTHORIZED auto-approval.",
   "tags": [
     "uacrf",

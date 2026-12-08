@@ -158,7 +158,7 @@ flowchart LR
 %%{init: {'theme': 'base', 'themeVariables': {'background': '#ffffff', 'fontFamily': '"SF Pro Text", -apple-system, BlinkMacSystemFont, "Inter", "Segoe UI", Roboto, sans-serif', 'fontSize': '12px', 'primaryColor': '#ffffff', 'primaryTextColor': '#0f172a', 'primaryBorderColor': '#cbd5e1', 'lineColor': '#64748b', 'secondaryColor': '#eff6ff', 'secondaryBorderColor': '#2563eb', 'tertiaryColor': '#f8fafc', 'tertiaryBorderColor': '#cbd5e1', 'clusterBkg': '#f8fafc', 'clusterBorder': '#cbd5e1', 'edgeLabelBackground': '#ffffff', 'classText': '#0f172a'}, 'flowchart': {'curve': 'basis', 'nodeSpacing': 22, 'rankSpacing': 30, 'padding': 10, 'htmlLabels': true}}}%%
 flowchart LR
     Eval(["Evaluate Signals"]) --> Telemetry{"Fresh &\nSLI Present?"}
-    Telemetry -- "No" --> StateUnknown["UNKNOWN\n(Fail-Closed)"]
+    Telemetry -- "No" --> StateUnknown["UNKNOWN\n(Zero-Assumption)"]
     Telemetry -- "Yes" --> Sec{"Security Alert OR\nSLI < 75%?"}
     Sec -- "Yes" --> StateCrit["CRITICAL\n(SEC-AUTH-001 /\nAPP-ERR-002)"]
     Sec -- "No" --> Elev{"SLI < 95% OR\nCPU > 85% OR AI Drift?"}

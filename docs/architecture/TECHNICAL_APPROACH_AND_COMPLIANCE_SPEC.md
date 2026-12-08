@@ -29,7 +29,7 @@ The UACRF Technical Approach organizes resilience engineering and enterprise ass
 - **Signed Envelopes & Replay:** Independent review seals reports into canonical RFC 8785 SHA-256 + RS256 JWS `DecisionEnvelope`s verified via replay (`VERIFIED` vs. `TAMPER_DETECTED`).
 
 ### 1.6 Continuous SLO Objectives, Policy Gate & Pre-Execution Delta Check (`S05`, `S10`, `P2`)
-- **Fail-Closed Risk Rules:** Versioned SLI/SLO/RTO/RPO rules evaluate risk continuously and transition to `UNKNOWN` when telemetry is missing or stale.
+- **Zero-Assumption Risk Rules:** Versioned SLI/SLO/RTO/RPO rules evaluate risk continuously and transition to `UNKNOWN` when telemetry is missing or stale.
 - **OPA & Graph Delta Guard:** `S10` evaluates OPA Rego policies (`DENY`, `RECOMMEND`, `APPROVAL_REQUIRED`, `PREAUTHORIZED`), blocks self-approval, and runs `MaterialGraphDeltaClassifier` (`P2`) immediately before execution to invalidate widened blast radii.
 
 ### 1.7 Durable Recovery Orchestration, Validation DAG & Compensation (`S11`, `P6`)
@@ -63,6 +63,6 @@ Rather than building fragmented compliance silos, UACRF implements a unified **C
 | UACRF Product Pillar | Primary Services & UI Routes | Core Customer Outcome |
 |---|---|---|
 | **Assess** | `S02`, `S06`, `S07` (`/journeys`, `/agents`, `/dependencies`, `/ai-dependencies`, `/assess`) | Discovers true multi-cloud and AI blast radius, flags unconfirmed links without implying causation, certifies failover path independence (`P5`), and seals review-verified reports (`P1`). |
-| **Control** | `S05`, `S10` (`/control`, `/settings/access`) | Continuously evaluates versioned SLO/RTO/RPO and Appendix I rules, enforces fail-closed `UNKNOWN` handling, runs live OPA Rego policy gates, and prevents stale-topology actions (`P2`). |
+| **Control** | `S05`, `S10` (`/control`, `/settings/access`) | Continuously evaluates versioned SLO/RTO/RPO and Appendix I rules, enforces zero-assumption `UNKNOWN` handling, runs live OPA Rego policy gates, and prevents stale-topology actions (`P2`). |
 | **Recover** | `S11` (`/recover`) | Executes bounded, single-use Temporal workflows (`P3`) behind an instant kill switch and confirms restoration via the 8-layer P6 Validation DAG before declaring recovery complete. |
 | **Evidence & Assurance** | `S04`, `S08`, `S09`, `S12`, `S13`, `S14` (`/evidence`, `/knowledge`, `/advisory`, `/assurance`) | Blocks synthetic fallback claims, locks empirical records into WORM storage, preserves advisory Critic dissent (`P7`), enforces verified learning closure, and exposes watermarked auditor Assurance Rooms. |

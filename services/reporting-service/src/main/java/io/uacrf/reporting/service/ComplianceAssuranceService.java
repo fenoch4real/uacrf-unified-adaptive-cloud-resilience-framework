@@ -44,9 +44,9 @@ public class ComplianceAssuranceService {
             new ComplianceControlMapping("164.312(a)(b)(e)", "HIPAA", "PHI Redaction, Audit Controls & Integrity",
                     "S03/S09 PiiPhiScrubber pre-storage PHI/PII masking + WORM audit trail + TLS/JWT headers", "IMPLEMENTED", "S03, S09, EDGE01"),
             new ComplianceControlMapping("AC-3 / AU-9 / SI-7", "FedRAMP", "Access Enforcement, Audit Protection & Integrity",
-                    "S10 OPA fail-closed policy + Neo4j drift reconciler + OSCAL 1.1.2 SSP manifest generation", "IMPLEMENTED", "S06, S10, S14"),
-            new ComplianceControlMapping("Art. 21 / CIP-009", "EU NIS2 / NERC CIP", "Critical Sector Fail-Closed & Human Gating",
-                    "S05/S10 fail-closed UNKNOWN telemetry guard + Telecom/Energy sector profiles + human-gated recovery", "IMPLEMENTED", "S02, S05, S10"),
+                    "S10 zero-assumption OPA policy + Neo4j drift reconciler + OSCAL 1.1.2 SSP manifest generation", "IMPLEMENTED", "S06, S10, S14"),
+            new ComplianceControlMapping("Art. 21 / CIP-009", "EU NIS2 / NERC CIP", "Critical Sector Zero-Assumption & Human Gating",
+                    "S05/S10 zero-assumption UNKNOWN telemetry guard + Telecom/Energy sector profiles + human-gated recovery", "IMPLEMENTED", "S02, S05, S10"),
             new ComplianceControlMapping("PW.4 / SLSA-L3", "NIST SSDF / SLSA", "Supply-Chain Provenance & Build Verification",
                     "CI CodeQL SAST + Gitleaks + Trivy CVE scans + CycloneDX SBOM & Cosign digest pinning", "IMPLEMENTED", "CI, S04, S14")
     );

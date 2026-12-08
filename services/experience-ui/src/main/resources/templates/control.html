@@ -12,7 +12,7 @@
                       th:text="${#maps.isEmpty(evaluation)} ? 'UNKNOWN · NOT EVALUATED' : ${evaluation['riskState']}">UNKNOWN · NOT EVALUATED</span>
             </div>
             <p class="text-secondary mb-0"
-               th:text="${#maps.isEmpty(evaluation)} ? 'No rule evaluation recorded in this environment yet. State remains fail-closed UNKNOWN until verified telemetry is evaluated.' : ${evaluation['explanationSummary']}"></p>
+               th:text="${#maps.isEmpty(evaluation)} ? 'No rule evaluation recorded in this environment yet. State remains in a zero-assumption UNKNOWN hold until verified telemetry is evaluated.' : ${evaluation['explanationSummary']}"></p>
         </div>
         <div class="d-flex align-items-center gap-2 flex-wrap no-print">
             <span class="small text-secondary me-2">Owner: <strong th:text="${#maps.isEmpty(evaluation)} ? 'Unassigned' : (${evaluation['ownerName'] ?: 'Unassigned'})"></strong></span>
@@ -84,7 +84,7 @@
         <div>
             <h2 class="h5 fw-bold mb-1">No Control Evaluation in This Environment Yet</h2>
             <p class="small text-secondary mb-0">
-                Per fail-closed <code>GOV-TEL-001</code> / No-Synthetic-Fallback rules, UACRF stays <strong>UNKNOWN</strong> instead of showing sample sandbox services here.
+                Per zero-assumption <code>GOV-TEL-001</code> / No-Synthetic-Fallback rules, UACRF stays <strong>UNKNOWN</strong> instead of showing sample sandbox services here.
                 Register services in <a th:href="@{/setup}">Setup</a> or load telemetry from <a th:href="@{/settings/connections}">Connections</a> (non-production environments only).
             </p>
         </div>
@@ -186,7 +186,7 @@
                             <div class="d-flex align-items-center gap-2 fw-semibold small">
                                 <span class="uacrf-dot" th:classappend="${dotCls}"></span> Policy &amp; Guardrails
                             </div>
-                            <div class="small text-secondary mt-1" style="font-size: 0.74rem;">Fail-closed OPA &amp; graph delta verification.</div>
+                            <div class="small text-secondary mt-1" style="font-size: 0.74rem;">Zero-assumption OPA &amp; graph delta verification.</div>
                         </div>
                         <div class="uacrf-flow-connector" aria-hidden="true"><i class="bi bi-arrow-down"></i></div>
                         <div class="uacrf-flow-service">

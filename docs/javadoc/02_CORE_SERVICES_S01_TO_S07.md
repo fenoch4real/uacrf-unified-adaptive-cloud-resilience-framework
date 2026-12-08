@@ -45,7 +45,7 @@ In regulated operations, nobody should approve their own high-risk permission ch
 
 **Module:** [`services/catalog-service`](../../services/catalog-service) · **Package:** `io.uacrf.catalog`  
 **Core Concept:** *Inventory with business context.*  
-Monitoring a lone virtual machine tells you CPU is 90%, not whether that VM keeps **Checkout** or a **Medical AI Triage Agent** alive. `S02` registers business services, multi-step Customer Journeys (with ordered steps and revenue/safety impact profiles), AI Agent Workload Profiles (including autonomy bounds and fail-closed safety policies), shared infrastructure, and where compute lives across `GCP`, `AWS`, `Azure`, `OCI`, and `Kubernetes`.
+Monitoring a lone virtual machine tells you CPU is 90%, not whether that VM keeps **Checkout** or a **Medical AI Triage Agent** alive. `S02` registers business services, multi-step Customer Journeys (with ordered steps and revenue/safety impact profiles), AI Agent Workload Profiles (including autonomy bounds and zero-assumption safety policies), shared infrastructure, and where compute lives across `GCP`, `AWS`, `Azure`, `OCI`, and `Kubernetes`.
 
 ### Key Classes
 | Class | Responsibility |

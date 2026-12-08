@@ -27,7 +27,7 @@ Notice carefully what changes when promoting UACRF from local evaluation (`docke
 flowchart LR
     Caller["Authenticated Operator\nOIDC PKCE / Bearer JWT"] -->|"HTTPS / TLS"| Edge["edge-gateway (:8080)\n& experience-ui (:8081)"]
     Edge -->|"Istio STRICT mTLS +\n30s S01 Delegation JWT"| Mesh["14 Replicated Services (replicas >= 2)\nNon-Root ReadOnly + Deny-All NetworkPolicy"]
-    Mesh -->|"Strict Fail-Closed\n(:8181)"| OPA["OPA 1.0.0\nbaseline.rego"]
+    Mesh -->|"Zero-Assumption\n(:8181)"| OPA["OPA 1.0.0\nbaseline.rego"]
     Mesh -->|"FORCE RLS +\napp.tenant_id"| PG["PostgreSQL 17\n+ PITR WAL Archive"]
     Mesh -->|"S06 Only"| Neo["Neo4j 5.26\nOntology Guard"]
 
@@ -146,7 +146,7 @@ Always verify these remaining non-code external gates before serving live enterp
 | Symptom / HTTP Code | Service | True Root Cause | Exact Expert Action |
 |---|---|---|---|
 | **Risk flips to `UNKNOWN` (`GOV-TEL-001`)** | `S04` / `S05` | Telemetry stopped arriving, expired TTL, or failed synthetic validation | Inspect `/evidence` qualification status & `/settings/connections` collector health; **never** fake-green or inject synthetic data |
-| **`422 OPA_UNAVAILABLE_FAIL_CLOSED`** | `S10` / OPA | OPA sidecar/container (`:8181`) down or unreachable; `strictFailClosed = true` | Restore OPA health & bundle load (`GET /v1/policy/status`); fail-closed `DENY` prevented unvetted automation |
+| **`422 OPA_UNAVAILABLE_FAIL_CLOSED`** | `S10` / OPA | OPA sidecar/container (`:8181`) down or unreachable; `strictFailClosed = true` | Restore OPA health & bundle load (`GET /v1/policy/status`); zero-assumption `DENY` prevented unvetted automation |
 | **`409 WIDENING`** | `S10` / `S06` | Cloud dependency graph grew between approval and execution (`graphRevision` incremented) | Inspect `/dependencies` diff, generate fresh assessment (`S07`), obtain new two-person approval for expanded blast radius |
 | **Graph status `DRIFTED`** | `S06` | Neo4j (`:7474`) modified out-of-band outside `Neo4jGraphGateway` | Audit Neo4j diff against `graph.projected_*`, run reconciliation via `S06`, lock down direct Neo4j write access |
 | **`TAMPER_DETECTED` on replay** | `S07` | Row/payload hash inside `assessment.decision_envelope` altered post-sealing | Treat as security integrity incident: compare against immutable WORM copy in `S04` (`evidence.object_blob`), preserve logs |

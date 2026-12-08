@@ -98,7 +98,7 @@ flowchart TB
 ### Public Website Design Principles (`uacrf-website` on `:3000`)
 
 - **Plain-English Public Vocabulary:** Customer-facing routes (`/`, `/platform`, `/guide`, `/trust`, `/request`, `/track`) avoid exposing internal repository identifiers (`S01`–`S14`, `P1`–`P7`, `Appendix A`) as opaque jargon, speaking directly in verifiable engineering outcomes (`9-Domain Path Proof`, `Two-Person Policy Gate`, `8-Layer Probe & Auto-Undo`, `WORM Vault & OSCAL 1.1.2`).
-- **2-Axis Structural Readiness Check (`/#readiness-check`):** Instead of arbitrary percentage weights, the interactive homepage diagnostic separates **Axis 1 · Failover Safety** (`CRITICAL EXPOSURE` / `ELEVATED EXPOSURE` / `SELF-REPORTED READY` across `Path Isolation`, `Dual Custody`, and `8-Layer Probe`) from **Axis 2 · Audit Evidence** (`MANUAL AUDIT OVERHEAD` vs. `AUTOMATED PROOF READY`). Unchecked controls explicitly remain marked **`Self-Reported`** until empirically verified in a read-only pilot, matching `ADR-002` and `S05` fail-closed design.
+- **2-Axis Structural Readiness Check (`/#readiness-check`):** Instead of arbitrary percentage weights, the interactive homepage diagnostic separates **Axis 1 · Failover Safety** (`CRITICAL EXPOSURE` / `ELEVATED EXPOSURE` / `SELF-REPORTED READY` across `Path Isolation`, `Dual Custody`, and `8-Layer Probe`) from **Axis 2 · Audit Evidence** (`MANUAL AUDIT OVERHEAD` vs. `AUTOMATED PROOF READY`). Unchecked controls explicitly remain marked **`Self-Reported`** until empirically verified in a read-only pilot, matching `ADR-002` and `S05` zero-assumption design.
 - **Interactive Guide & Chaos Playbook (`/guide`):** Provides a 6-pillar plain-English overview, synced architecture landscape plates (`Ecosystem Loop`, `Control Plane`, `Zero-Trust & 4-Cloud`, `Chaos Sandbox`), Docker/Helm setup instructions, and single-command runners across Northstar Checkout, AWS Retail Store, GCP Online Boutique, and Azure AKS Store Demo.
 
 ---
@@ -148,7 +148,7 @@ flowchart LR
     class MGT,LOAD,MC gateStyle;
 ```
 
-- **Fail-Closed Separation:** Even with coordinated agents (`S09`) or promoted `BOUNDED_AUTOMATION` models (`S08`), neither subsystem can bypass `S04` empirical evidence qualification (`422 SYNTHETIC_FALLBACK_FORBIDDEN`), `S05` deterministic rules (`GOV-TEL-001`), `S10` OPA Rego & two-person approval, or `S11` Temporal/P6 verification (`ADR-002`).
+- **Zero-Assumption Separation:** Even with coordinated agents (`S09`) or promoted `BOUNDED_AUTOMATION` models (`S08`), neither subsystem can bypass `S04` empirical evidence qualification (`422 SYNTHETIC_FALLBACK_FORBIDDEN`), `S05` deterministic rules (`GOV-TEL-001`), `S10` OPA Rego & two-person approval, or `S11` Temporal/P6 verification (`ADR-002`).
 
 ---
 
@@ -159,7 +159,7 @@ Every claim in UACRF's name—"multi-layer", "adaptive", and "closed-loop"—map
 | Property | Concrete Architectural Implementation | Key Services & Guardrails | Default Boundary / Opt-In Gate |
 |---|---|---|---|
 | **Multi-Layer** | Evaluates vertical dependencies simultaneously across Infrastructure, Platform, Application, Data, Security, Governance, and AI layers plus Business Journeys (`/journeys`) and 9 shared-fate correlation domains (`REGION`, `ZONE`, `CLUSTER`, `IDP`, `KMS_KEY`, `DNS`, `DATA_STORE`, `RELEASE`, `VENDOR`). | `S03` Discovery + `PiiPhiScrubber`, `S06` Neo4j (`58` labels / `55` rels), `S05` `CoreRuleEvaluator`, `S07` `PathIndependenceCertifier`, `S09` Critic Gate, `S14` OSCAL `1.1.2` | Native Cloud AI Agent rules (`Bedrock`/`Vertex`/`Azure`/`OCI`), Observability & AI-SRE signal importers (`Datadog`/`Prometheus`/`Traversal`), and Shift-Left IaC plan parser (`uacrf-ci-gate` v2) remain tracked on the [Bucket 6 Expansion Roadmap](../traceability/REQUIREMENTS_TRACEABILITY_MATRIX.md#7-consolidated-pending-work-register-plain-english-checklist); generic workload promotion (`/services#promotion-inbox`) and baseline CLI SPOF gate work today. |
-| **Closed-Loop** | Connects read-only discovery → `PiiPhiScrubber` → WORM qualification (`S04`, no synthetic fallback) → Neo4j single-writer projection + drift audit (`S06`) → 9-axis & deterministic assessment (`S07`/`S05`) → fail-closed `OPA` & two-person approval (`S10`) → recovery verification (`S11`) → `Learn -> Adapt` (`S08`) & immutable `OSCAL` proof (`S14`). | `QualificationEngine` (`422 SYNTHETIC_FALLBACK_FORBIDDEN`), `GraphDriftReconciler`, `DecisionEnvelope` (`P1`), `CrossLayerValidator` (`P6`), Temporal `1.25` | Defaults to Human-in-the-Loop **`DRY_RUN_SIMULATED`** (`PROPOSED_AWAITING_HUMAN` -> `POST /v1/recovery/executions/{id}/confirm-manual` verified live against `S05`) unless separate `NFR-SEC-003` cloud write roles are enabled. |
+| **Closed-Loop** | Connects read-only discovery → `PiiPhiScrubber` → WORM qualification (`S04`, no synthetic fallback) → Neo4j single-writer projection + drift audit (`S06`) → 9-axis & deterministic assessment (`S07`/`S05`) → zero-assumption `OPA` & two-person approval (`S10`) → recovery verification (`S11`) → `Learn -> Adapt` (`S08`) & immutable `OSCAL` proof (`S14`). | `QualificationEngine` (`422 SYNTHETIC_FALLBACK_FORBIDDEN`), `GraphDriftReconciler`, `DecisionEnvelope` (`P1`), `CrossLayerValidator` (`P6`), Temporal `1.25` | Defaults to Human-in-the-Loop **`DRY_RUN_SIMULATED`** (`PROPOSED_AWAITING_HUMAN` -> `POST /v1/recovery/executions/{id}/confirm-manual` verified live against `S05`) unless separate `NFR-SEC-003` cloud write roles are enabled. |
 | **Adaptive** | Clamps maximum automation by Critical Sector (`Levels 0–4`), invalidates stale approvals mid-incident if topology widens (`409 WIDENING`), converts lessons into two-person approved threshold/runbook/drill updates, and keeps optional ML models bounded via drift auto-demotion. | `S02` `SectorProfileService`, `S10` `MaterialGraphDeltaClassifier`, `S08` `AdaptationLifecycleService`, `MlPromotionService`, `ml-trainer` | `S08`/`S13` `QuantitativeShadowEngine` and optional `Keras 3 + Ray` models remain **`SHADOW_NON_AUTHORITATIVE`** (`ADR-002`) until live telemetry exports are wired; rules require dual human review. |
 
 ---
@@ -168,7 +168,7 @@ Every claim in UACRF's name—"multi-layer", "adaptive", and "closed-loop"—map
 
 1. **No Dual-Write:** Services commit business state and outbox records atomically in PostgreSQL; `S06` projects into Neo4j idempotently and verifies drift continuously.
 
-2. **Fail-Closed by Default:** Missing, expired, provisional, drifted, or contradicted evidence yields `UNKNOWN`, `TAMPER_DETECTED`, or `DENY`.
+2. **Zero-Assumption by Default:** Missing, expired, provisional, drifted, or contradicted evidence yields `UNKNOWN`, `TAMPER_DETECTED`, or `DENY`.
 
 3. **Separation of Duties:** No identity may propose and approve a high-risk action, approve its own knowledge/impact profile, or conduct independent review on its own assessment.
 

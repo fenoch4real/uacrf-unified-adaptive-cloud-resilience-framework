@@ -108,7 +108,7 @@ When you open any Java file in this workspace, you will notice six repeating pat
 1. **Java Records for Immutable Contracts & DTOs** — Data transfer objects and signed envelopes use `public record ...` so fields cannot be mutated mid-flight before hashing or signing.
 2. **Spring Boot `4.1.2` + Explicit JDBC/Flyway (`V1`, `V2`, `V3`)** — Instead of hiding SQL behind heavy ORM magic, services own typed repositories and deterministic Flyway migrations (`12` database-backed services, `35` migrations total).
 3. **Every DB Service Has `V2__enable_rls.sql` + `integration.outbox_event`** — Multi-tenant isolation happens inside PostgreSQL itself (`FORCE ROW LEVEL SECURITY`), and domain events publish atomically in the same SQL transaction as state changes.
-4. **Fail-Closed Validation** — Missing telemetry yields `UNKNOWN` (never fake green `NORMAL`); unrecognized Neo4j node labels or PII keys throw exceptions; live cloud recovery requires both `liveModeEnabled` and explicit service-scoped credentials.
+4. **Zero-Assumption Validation** — Missing telemetry yields `UNKNOWN` (never fake green `NORMAL`); unrecognized Neo4j node labels or PII keys throw exceptions; live cloud recovery requires both `liveModeEnabled` and explicit service-scoped credentials.
 5. **Advisory AI Never Holds Write Authority** — `advisory-service` produces ranked recommendations and keeps critic dissent intact, while only `objectives-service`, `policy-service`, and `recovery-service` hold deterministic execution control.
 6. **Build & Generate HTML Javadocs via Dockerized Maven (`Java 25`)** — The host workspace builds cleanly using the official Temurin 25 image:
 

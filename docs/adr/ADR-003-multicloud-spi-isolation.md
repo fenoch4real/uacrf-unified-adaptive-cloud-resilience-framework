@@ -12,4 +12,4 @@ Regulated enterprises operate hybrid workloads simultaneously across GCP, AWS, A
 3. **Bounded Action SPI (`S11`, `P3`):** Cloud and Kubernetes remediation runs exclusively inside Durable Temporal workflows (`RecoveryWorkflow`) using allowlisted `ProviderActionAdapter` implementations gated by audience-locked, single-use RS256 tokens and validated across all 8 layers (`CrossLayerValidator`) before completion.
 
 ## Consequences
-Multi-cloud adoption scales by implementing lightweight provider adapters without weakening core fail-closed invariants, correlation-domain analysis (`P5`), or HIPAA/GDPR/PCI data minimization.
+Multi-cloud adoption scales by implementing lightweight provider adapters without weakening core zero-assumption invariants, correlation-domain analysis (`P5`), or HIPAA/GDPR/PCI data minimization.

@@ -74,7 +74,7 @@
       <rect x="14" y="15" width="32" height="32" rx="9" fill="#ecfdf5" stroke="#059669" stroke-width="1"/>
       <text x="30" y="36" text-anchor="middle" font-family="'SF Pro Display', -apple-system, BlinkMacSystemFont, Inter, sans-serif" font-size="12" font-weight="700" fill="#065f46">04</text>
       <text x="60" y="29" font-family="'SF Pro Display', -apple-system, BlinkMacSystemFont, Inter, sans-serif" font-size="14" font-weight="700" fill="#0f172a">Policy &amp; Human-Approval Gate</text>
-      <text x="60" y="48" font-family="-apple-system, BlinkMacSystemFont, 'SF Pro Text', Inter, 'Segoe UI', Roboto, sans-serif" font-size="11.5" fill="#475569">OPA 1.0.0 strict fail-closed · Two-person + P2/P3 tokens (S10)</text>
+      <text x="60" y="48" font-family="-apple-system, BlinkMacSystemFont, 'SF Pro Text', Inter, 'Segoe UI', Roboto, sans-serif" font-size="11.5" fill="#475569">OPA 1.0.0 zero-assumption · Two-person + P2/P3 tokens (S10)</text>
     </g>
     <line x1="362.0" y1="492" x2="362.0" y2="506" stroke="#94a3b8" stroke-width="1.6" marker-end="url(#arrowSlate)"/>
     <g transform="translate(52, 508)" filter="url(#cardShadow)">
@@ -113,7 +113,7 @@
     <text x="334" y="29" text-anchor="end" font-family="-apple-system, BlinkMacSystemFont, 'SF Pro Text', Inter, 'Segoe UI', Roboto, sans-serif" font-size="9.5" font-weight="600" fill="#059669">← Dashed bounds to Stage 04</text>
     <text x="16" y="54" font-family="'SF Pro Display', -apple-system, BlinkMacSystemFont, Inter, sans-serif" font-size="14" font-weight="700" fill="#0f172a">Policy Bounds &amp; Sector Tolerances</text>
     <text x="16" y="73" font-family="-apple-system, BlinkMacSystemFont, 'SF Pro Text', Inter, 'Segoe UI', Roboto, sans-serif" font-size="11.2" fill="#475569">13 crosswalks · Levels 0-4 autonomy ceilings &amp; blast caps</text>
-    <text x="16" y="92" font-family="-apple-system, BlinkMacSystemFont, 'SF Pro Text', Inter, 'Segoe UI', Roboto, sans-serif" font-size="11.2" fill="#475569">Keycloak OIDC PKCE + EDGE01 JWT + strict fail-closed OPA</text>
+    <text x="16" y="92" font-family="-apple-system, BlinkMacSystemFont, 'SF Pro Text', Inter, 'Segoe UI', Roboto, sans-serif" font-size="11.2" fill="#475569">Keycloak OIDC PKCE + EDGE01 JWT + zero-assumption OPA</text>
   </g>
 
   <!-- Connectors between Stages and Right Cards -->

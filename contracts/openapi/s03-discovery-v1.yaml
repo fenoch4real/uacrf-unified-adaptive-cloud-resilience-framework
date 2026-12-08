@@ -60,10 +60,10 @@ paths:
       summary: Poll live read-only cloud inventory API when enabled=true and read-only credentials are configured
       responses:
         '200': { description: Live cloud inventory batch normalized and persisted }
-        '412': { description: Fail-closed when adapter enabled=false or read-only credentials missing }
+        '412': { description: Zero-assumption block when adapter enabled=false or read-only credentials missing }
   /v1/telemetry/poll/gcp:
     post:
       summary: Poll live GCP Cloud Monitoring v3 timeSeries metrics & Cloud Logging v2 entries
       responses:
         '200': { description: Normalized live GCP metrics and log telemetry events persisted }
-        '412': { description: Fail-closed when GCP adapter disabled or OAuth2 credentials missing }
+        '412': { description: Zero-assumption block when GCP adapter disabled or OAuth2 credentials missing }

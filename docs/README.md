@@ -37,7 +37,7 @@ flowchart LR
 |---|---|---|---|
 | **Hub** | Syllabus, Tracks & Local Workbench | Novice/Operator/Engineer/Auditor/Expert paths + `--profile uacrf` ports | [training/README.md](training/README.md) |
 | **0** | Start Here: Cloud, Microservices & Primer | Zero-prerequisite basics, HTTP codes, `SLI`/`SLO`/`RTO`/`RPO`, Live UI Tour & Glossary | [training/00_START_HERE_ABSOLUTE_BEGINNERS_PRIMER.md](training/00_START_HERE_ABSOLUTE_BEGINNERS_PRIMER.md) |
-| **1** | Foundations & Why UACRF Exists | Advice != Authority, Fail-Closed `UNKNOWN`, Polyglot Data, SKUs & RLS | [training/01_FOUNDATIONS_AND_WHY_UACRF_EXISTS.md](training/01_FOUNDATIONS_AND_WHY_UACRF_EXISTS.md) |
+| **1** | Foundations & Why UACRF Exists | Advice != Authority, Zero-Assumption `UNKNOWN`, Polyglot Data, SKUs & RLS | [training/01_FOUNDATIONS_AND_WHY_UACRF_EXISTS.md](training/01_FOUNDATIONS_AND_WHY_UACRF_EXISTS.md) |
 | **2** | Deep Dive: Identity, Discovery, Sectors & Graph | `S01`–`S06`, 5 Critical Sectors, PII scrubbing, WORM Evidence, Neo4j Drift | [training/02_DEEP_DIVE_INGESTION_EVIDENCE_AND_GRAPH.md](training/02_DEEP_DIVE_INGESTION_EVIDENCE_AND_GRAPH.md) |
 | **3** | Deep Dive: Rules, Assessments, Policy & Recovery | `S05`, `S07` `P5`/`P1`, `S10` OPA/`P2`/`P3`/Break-Glass, `S11` Temporal & `P6` | [training/03_DEEP_DIVE_CONTROL_POLICY_AND_DURABLE_RECOVERY.md](training/03_DEEP_DIVE_CONTROL_POLICY_AND_DURABLE_RECOVERY.md) |
 | **4** | Deep Dive: AI Safety, Adaptation, Assurance & Lab | `S09` `P7`, `Learn->Adapt` (`S08`), Keras 3 + Ray, `S14` OSCAL, Dual UI/CLI Lab | [training/04_DEEP_DIVE_AI_SAFETY_ASSURANCE_AND_UI.md](training/04_DEEP_DIVE_AI_SAFETY_ASSURANCE_AND_UI.md) |
@@ -99,7 +99,7 @@ flowchart LR
 |---|---|---|
 | **Class Diagrams (`CD-01`–`CD-08`)** | Shared contracts/crypto, `S01`–`S14` services, practical Sector Profiles & Adaptation (`CD-08`), Edge/UI, and `ml-trainer` Python sidecar | [diagrams/CLASS_DIAGRAMS.md](diagrams/CLASS_DIAGRAMS.md) |
 | **Sequence Diagrams (`SD-01`–`SD-16`)** | Time-ordered API/event interactions including 4-cloud polling, `P1`–`P7`, `S14` webhooks/OSCAL, Ray/Keras ML & `Learn->Adapt` (`SD-16`) | [diagrams/SEQUENCE_DIAGRAMS.md](diagrams/SEQUENCE_DIAGRAMS.md) |
-| **Activity Diagrams (`AD-01`–`AD-15`)** | Decision trees, fail-closed `UNKNOWN` branches, drift freeze, auto-rollback, ML gates & Sector/Adaptation branches (`AD-15`) | [diagrams/ACTIVITY_DIAGRAMS.md](diagrams/ACTIVITY_DIAGRAMS.md) |
+| **Activity Diagrams (`AD-01`–`AD-15`)** | Decision trees, zero-assumption `UNKNOWN` branches, drift freeze, auto-rollback, ML gates & Sector/Adaptation branches (`AD-15`) | [diagrams/ACTIVITY_DIAGRAMS.md](diagrams/ACTIVITY_DIAGRAMS.md) |
 
 ### Milestone Walkthrough Flows (`flows/`)
 | Milestone Flow | Domain | Link |

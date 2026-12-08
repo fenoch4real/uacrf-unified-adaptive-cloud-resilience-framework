@@ -70,7 +70,7 @@ public class CommercialBillingService {
     private static final SecureRandom SECURE_RANDOM = new SecureRandom();
     private static final Map<String, PlanDefinition> PLAN_CATALOG = Map.of(
             "SKU-ASSESS", new PlanDefinition("SKU-ASSESS", "2-Week Diagnostic & P5 SPOF Audit", new BigDecimal("7500.00"), "1 Critical Journey, Read-Only 4-Cloud S03 Poll, Neo4j Topology & P1 RS256 Sealed Dossier"),
-            "SKU-CONTROL", new PlanDefinition("SKU-CONTROL", "Continuous Resilience & Fail-Closed OPA Control", new BigDecimal("4000.00"), "24/7 Fail-Closed UNKNOWN Rule Engine, SLO Conflict Staging, OPA Policy Gate & Portal"),
+            "SKU-CONTROL", new PlanDefinition("SKU-CONTROL", "Continuous Resilience & Zero-Assumption OPA Control", new BigDecimal("4000.00"), "24/7 Zero-Assumption UNKNOWN Rule Engine, SLO Conflict Staging, OPA Policy Gate & Portal"),
             "SKU-EVIDENCE", new PlanDefinition("SKU-EVIDENCE", "Sovereign WORM Evidence & OSCAL Assurance Rooms", new BigDecimal("2500.00"), "Object-Lock WORM Vault, 13 Compliance Crosswalks, OSCAL 1.1.2 SSP & Auditor Portals"),
             "SKU-RECOVER", new PlanDefinition("SKU-RECOVER", "Bounded Two-Person Custody & 8-Layer Auto-Rollback", new BigDecimal("3500.00"), "409 Widening Protection, Single-Use JWS Tokens, Temporal Sagas & 8-Layer Probe Validation"),
             "SKU-ADAPTIVE", new PlanDefinition("SKU-ADAPTIVE", "Sector Governance, Safe AI Critics & Shadow ML Drift", new BigDecimal("3000.00"), "5 Critical Sector Caps, P7 Critic Dissent Preservation, Learn->Adapt & Shadow ML Forecasts")
