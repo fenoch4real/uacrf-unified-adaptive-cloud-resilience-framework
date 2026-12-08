@@ -1,6 +1,6 @@
 # UACRF — Unified Adaptive Cloud Resilience Framework
 
-> **In One Sentence:** UACRF is an enterprise multi-cloud resilience and governance control plane that turns distributed infrastructure telemetry into **cryptographically verified truth, deterministic risk decisions, dual-approved failover, and audit-ready regulatory evidence** across **AWS, GCP, Azure, OCI, Kubernetes, and AI workloads**.
+> **Why UACRF Exists:** Cloud teams suffer costly outages and multi-week audit fire drills because monitoring looks green while hidden cross-cloud dependencies fail, AI tools lack safe boundaries, and recovery scripts run unchecked. **UACRF solves this with an out-of-band resilience control plane that stops blind automation on stale data (`UNKNOWN`), uncovers cross-cloud single points of failure before outages hit, gates every recovery behind policy and dual approval, and seals audit-ready proof automatically.**
 >
 > **Open Source (`AGPL-3.0`) & Dual-Licensed:** The core UACRF platform, `OPA` guardrails, Chaos Sandbox, and Helm charts are inspectable open-source software under **GNU AGPL v3.0** for security transparency and community self-hosting. **Commercial licenses** (for Managed SaaS, dedicated enterprise deployments, SLAs, and use free of AGPL share-alike obligations) are available separately.
 
@@ -13,7 +13,7 @@
 
 Traditional monitoring answers *"what is each server doing right now?"*—not *"can our critical customer journeys survive a hidden cross-cloud or AI dependency failure safely, and can we prove it to auditors?"*
 
-UACRF operates out-of-band above existing clouds and observability tools around one non-negotiable invariant: **Advice Is Never Authority (`ADR-002`).**
+UACRF operates out-of-band across **AWS, GCP, Azure, OCI, Kubernetes, and AI workloads** around one invariant: **Signals & AI Advise; Verified Policy Decides** ([`ADR-002`](docs/adr/ADR-002-advice-not-authority.md)).
 
 * **Fail-Closed Operational Truth (`GOV-TEL-001`):** Stale, missing, or synthetic telemetry immediately switches service state to amber **`UNKNOWN`**—refusing blind optimism when collectors lag or partition.
 * **AI Advisory Separated from Change Authority:** Read-only advisory agents run behind prompt-injection guards and a **non-majority Critic Arbiter (`P7`)** so safety warnings cannot be outvoted; deterministic rules, `OPA`, and human approvals retain sole control.
