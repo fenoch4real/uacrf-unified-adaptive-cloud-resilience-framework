@@ -254,3 +254,14 @@ The remaining non-software work (`NFR-OPS-002`, external `Phase E4` audits) requ
 | **HIPAA / HITECH (`REG-HIPAA`)** | Pre-storage PHI redaction, Healthcare sector profile | Execute Business Associate Agreements (**BAA**) & optional HITRUST CSF review |
 | **EU DORA / NIS2 & UK PRA / FCA** | ICT dependency registers, scenario tests, P5 independence dossiers | Board impact-tolerance sign-off & supervisory submission |
 | **GDPR / ISO 27701 & EU AI Act** | Pre-storage PII redaction, Critic dissent logs, Model Cards | Legal counsel DPA/ROPA sign-off & AI conformity assessment dossier |
+
+---
+
+## Next Horizon: Post-Launch Commercial Expansion Roadmap (`RTM Bucket 6`)
+
+Phases 1–5 above complete production customer rollout with today's implemented codebase. Beyond initial go-live, the focused high-leverage product additions tracked in [Requirements Traceability Matrix Bucket 6](../traceability/REQUIREMENTS_TRACEABILITY_MATRIX.md#7-consolidated-pending-work-register-plain-english-checklist) expand UACRF's multi-cloud governance moat without overlapping raw log/APM stores:
+
+1. **Signal & AI-SRE Importers (`S03`/`S05`):** Native Datadog, Prometheus/PromQL, Grafana, New Relic, and Dynatrace SLI importers plus **Traversal / AI-SRE & PagerDuty webhook ingestion** feeding existing metrics and triage alerts straight into fail-closed UACRF governance.
+2. **Shift-Left IaC Plan Parser (`uacrf-ci-gate` v2):** Parse native `tfplan.json`, CloudFormation, and Bicep topology diffs against Neo4j `P5` correlation domains with automated GitHub/GitLab PR check-run blockers pre-merge.
+3. **Cloud AI Agent Control-Plane Discovery (`S02`/`S03`):** Native asset rules (`AWS Bedrock Agent`, `GCP Vertex ReasoningEngine`, `Azure AI Foundry`, `OCI GenAI`) and 1-click promotion into `/agents`.
+4. **Runbook Studio, 90-Day Executive Trends & Shadow Graph ML (`S11`/`S14`/`MLT01`):** Visual runbook composer with `runbookCertified` expiry + recurring nonprod Game Days, 90-day MTTR/SPOF Board PDF briefs, and strictly non-authoritative Neo4j `UNCERTAIN` link prediction + GNN outage forecasting.

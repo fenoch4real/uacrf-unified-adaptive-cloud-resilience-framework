@@ -37,7 +37,7 @@
 * **Industry Evidence:** **89%** of enterprises operate multi-cloud estates (*Flexera State of the Cloud Reports, 2024–2025*), **~66%** of major public outages involve third-party cloud, network, or hosting dependencies (*Uptime Institute*), and **35.5%** of security breaches originate from third-party compromises—climbing to **46.7%** in Energy & Utilities (*SecurityScorecard*).
 * **UACRF Implementation Today:** `LIVE IN CODE` *(requires target cloud account credentials during customer onboarding; native cloud AI agent discovery rules tracked in [Traceability Matrix Bucket 6](traceability/REQUIREMENTS_TRACEABILITY_MATRIX.md#7-consolidated-pending-work-register-plain-english-checklist))*.
   * `PathIndependenceCertifier` ([`services/assessment-service`](Platform-reference.md#L19), `S07` `Patent 5`) tests separation across **9 failure correlation domains**: `REGION`, `ZONE`, `CLUSTER`, `IDP`, `KMS_KEY`, `DNS`, `DATA_STORE`, `RELEASE`, and `VENDOR`.
-  * Shift-Left CI/CD SPOF Gates (`/settings/webhooks`) catch shared traps in Terraform/IaC pull requests before merge.
+  * Shift-Left CI/CD SPOF Gates (`/settings/webhooks`, `uacrf-ci-gate.sh`) catch shared traps in pull requests before merge *(expanded native `tfplan.json`/CloudFormation/Bicep PR check-run parser `uacrf-ci-gate` v2 and AI-SRE/APM signal adapters `Traversal`/`Datadog`/`Prometheus` tracked in [Bucket 6](traceability/REQUIREMENTS_TRACEABILITY_MATRIX.md#7-consolidated-pending-work-register-plain-english-checklist))*.
 
 ### 3. Prolonged High-Cost Outages Without Business Journey Visibility
 * **Problem:** Individual host/pod alerts do not answer *"is Checkout, Claims Settlement, or Patient Intake actually healthy across all upstream clouds and models?"*
@@ -70,7 +70,7 @@
 * **Problem:** Product teams ship customer-facing LLMs without documented fallback dependencies, while unregulated internal AIOps bots risk executing poisoned log lines directly against production clusters.
 * **Industry Evidence:** **20%** of breached organizations experienced shadow-AI incidents adding an average **$670,000** in breach costs; **63%** lacked formal AI governance policies; and **97%** of organizations hit by AI-related breaches lacked proper AI access controls (*IBM Cost of a Data Breach, 2025*).
 * **UACRF Implementation Today:** `LIVE IN CODE` / `SHADOW` ML *(optional `services/ml-trainer` Python sidecar disabled by default and non-authoritative until pointed at live exports via `UACRF_ML_DATASET_BASE_URI` / `UACRF_TELEMETRY_DB_URL`)*.
-  * Under **`Advice Is Never Authority` (`ADR-002`)**, [advisory-service](Platform-reference.md#L25) (`S09`) screens inputs with prompt-injection firewalls (`422`) and preserves blocking Critic warnings via non-majority `DeterministicArbiter` (`P7`).
+  * Under **`Signals & AI Advise; Verified Policy Decides` (`ADR-002`)**, [advisory-service](Platform-reference.md#L25) (`S09`) screens inputs with prompt-injection firewalls (`422`) and preserves blocking Critic warnings via non-majority `DeterministicArbiter` (`P7`).
   * `S04` validates customer AI fallback/safety readiness, while `MlPromotionService` (`S08`) enforces automatic drift demotion (`> 0.15`) back to `SHADOW` (`SHADOW_NON_AUTHORITATIVE`).
 
 ### 8. Sensitive Customer Data (`PII`/`PHI`/`PAN`) & Cross-Tenant Leakage
@@ -90,5 +90,5 @@
 * **Problem:** Traditional resilience platforms stall for months demanding upfront production write keys, force every team into bespoke SOW sales cycles, and leave postmortem action items disconnected from control policies.
 * **Industry Evidence:** While **87%** of impactful outages are avoidable with consistent process discipline (*Uptime Institute*), security reviews and **$10K–$40K+/yr** GRC procurement hurdles routinely block rapid adoption.
 * **UACRF Implementation Today:** `LIVE IN CODE` *(live `api.stripe.com` end-to-end charge test awaits live secret activation before flipping `sk_live_*`)*.
-  * **Frictionless Self-Serve & Enterprise Path:** `/setup` provisions isolated `SANDBOX` + `LIVE` environments (`POST /v1/tenants/signup`), `/settings/connections` validates 1-click read-only Terraform/CloudFormation/Bicep packs, and `/settings/billing` (`CommercialBillingService`) manages SKU tiers, `MTR-*` consumption, SHA-256 itemized invoices, and Stripe Checkout.
+  * **Frictionless Self-Serve & Enterprise Path:** `/setup` provisions isolated `Nonproduction Lab (SANDBOX)` + `Production Boundary (LIVE)` environments (`POST /v1/tenants/signup`), `/settings/connections` validates 1-click read-only Terraform/CloudFormation/Bicep packs, and `/settings/billing` (`CommercialBillingService`) manages SKU tiers, `MTR-*` consumption, SHA-256 itemized invoices, and Stripe Checkout.
   * **Closed-Loop Learning:** `AdaptationLifecycleService` (`S08`) turns post-incident lessons into two-person approved `POLICY_THRESHOLD`, `RUNBOOK`, and `FAULT_DRILL` updates (`Learn -> Adapt`) that harden readiness before the next outage.
