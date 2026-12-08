@@ -1,6 +1,6 @@
 # UACRF — Unified Adaptive Cloud Resilience Framework
 
-> **Why UACRF Exists:** Cloud teams suffer costly outages and multi-week audit fire drills because monitoring looks green while hidden cross-cloud dependencies fail, AI tools lack safe boundaries, and recovery scripts run unchecked. **UACRF solves this with an out-of-band resilience control plane that stops blind automation on stale data (`UNKNOWN`), uncovers cross-cloud single points of failure before outages hit, gates every recovery behind policy and dual approval, and seals audit-ready proof automatically.**
+> **Why UACRF Exists:** Cloud teams suffer costly outages and multi-week audit fire drills because monitoring looks green while hidden cross-cloud dependencies fail, AI tools lack safe boundaries, and recovery scripts run unchecked. **UACRF solves this with an independent resilience control plane that stops blind automation on stale data (`UNKNOWN`), uncovers cross-cloud single points of failure before outages hit, gates every recovery behind policy and dual approval, and seals audit-ready proof automatically.**
 >
 > **Open Source (`AGPL-3.0`) & Dual-Licensed:** The core UACRF platform, `OPA` guardrails, Chaos Sandbox, and Helm charts are inspectable open-source software under **GNU AGPL v3.0** for security transparency and community self-hosting. **Commercial licenses** (for Managed SaaS, dedicated enterprise deployments, SLAs, and use free of AGPL share-alike obligations) are available separately.
 
@@ -13,7 +13,7 @@
 
 Traditional monitoring answers *"what is each server doing right now?"*—not *"can our critical customer journeys survive a hidden cross-cloud or AI dependency failure safely, and can we prove it to auditors?"*
 
-UACRF operates out-of-band across **AWS, GCP, Azure, OCI, Kubernetes, and AI workloads** around one invariant: **Signals & AI Advise; Verified Policy Decides** ([`ADR-002`](docs/adr/ADR-002-advice-not-authority.md)).
+UACRF operates independently above **AWS, GCP, Azure, OCI, Kubernetes, and AI workloads** around one invariant: **Signals & AI Advise; Verified Policy Decides** ([`ADR-002`](docs/adr/ADR-002-advice-not-authority.md)).
 
 * **Fail-Closed Operational Truth (`GOV-TEL-001`):** Stale, missing, or synthetic telemetry immediately switches service state to amber **`UNKNOWN`**—refusing blind optimism when collectors lag or partition.
 * **AI Advisory Separated from Change Authority:** Read-only advisory agents run behind prompt-injection guards and a **non-majority Critic Arbiter (`P7`)** so safety warnings cannot be outvoted; deterministic rules, `OPA`, and human approvals retain sole control.
@@ -27,11 +27,54 @@ UACRF operates out-of-band across **AWS, GCP, Azure, OCI, Kubernetes, and AI wor
 
 ![UACRF Closed-Loop Operating Model & Critical Sector Map](docs/assets/uacrf-operating-landscape.svg)
 
-1. **Tenant Isolation & Industry Guardrails (`S01`, `S02`):** Each tenant starts with two canonical environments backed by PostgreSQL `17` `FORCE ROW LEVEL SECURITY`—**`Nonproduction Lab`** (`SANDBOX`, supporting both offline `SAMPLE_LOCAL` demo fixtures and live cloud connectors) and **`Production Boundary`** (`LIVE`, `APPROVAL_GATED`, blocking fixtures/flushes)—and selects one of **six sector profiles** (`Financial Services`, `Healthcare`, `Government`, `Telecommunications`, `Energy & Industrial`, or `General Enterprise`).
-2. **Read-Only Discovery, PII Redaction & Journeys (`S03` -> `S02`):** Read-only connectors (`AWS`, `GCP`, `Azure`, `OCI`, `OpenTelemetry`) scrub PII/PHI prior to storage (`PiiPhiScrubber`) and stage newly discovered services in `/services#promotion-inbox` until owners confirm criticality and link them to `/journeys`.
-3. **WORM Evidence & Single-Writer Graph (`S04` -> `S06`):** `QualificationEngine` (`Patent 4`) rejects synthetic production fallbacks (`422 SYNTHETIC_FALLBACK_FORBIDDEN`) and seals raw payloads in Object Lock storage, while `graph-service` acts as sole Neo4j writer (`58` labels / `55` relationships) guarded by `GraphDriftReconciler`.
-4. **9-Axis Assessment & Control Gate (`S07`, `S05`, `S10`):** Evaluates failover independence, seals `DecisionEnvelope` dossiers (`P1`), drives the `/control` Fleet Heatmap, and evaluates `policies/baseline.rego` via `OPA` fail-closed before issuing single-use execution tokens (`P3`).
-5. **Bounded Recovery, Continuous Learning & Assurance (`S11`, `S09`, `S08`, `S14`):** Executes Human-in-the-Loop or Temporal `1.25` recovery sagas (`S11`), captures dual-reviewed post-incident adaptations (`AdaptationLifecycleService`), guards optional `Keras 3 + Ray` ML models behind `SHADOW` drift demotion (`ml-trainer`), and exports OSCAL/SOC 2 assurance bundles (`S14`).
+*Click any ecosystem stage or sector blueprint below to expand implementation details:*
+
+<details open>
+<summary><strong>1. Tenant Isolation & Environments (<code>S01</code> · <code>S02</code>)</strong> — Strict RLS boundary across Sandbox and Production</summary>
+
+Each tenant starts with two canonical environments enforced by PostgreSQL `17` `FORCE ROW LEVEL SECURITY`—**`Nonproduction Lab`** (`SANDBOX`, supporting both offline `SAMPLE_LOCAL` demo fixtures and live cloud connectors) and **`Production Boundary`** (`LIVE`, `APPROVAL_GATED`, blocking fixtures and flushes).
+
+</details>
+
+<details>
+<summary><strong>2. Read-Only Discovery, PII Redaction & Customer Journeys (<code>S03</code> → <code>S02</code>)</strong> — Safe ingestion & business mapping</summary>
+
+Least-privilege read-only connectors (`AWS`, `GCP`, `Azure`, `OCI`, `OpenTelemetry`) scrub sensitive fields prior to persistence (`PiiPhiScrubber`) and stage newly discovered services inside `/services#promotion-inbox` until human owners confirm criticality and link them to revenue/clinical workflows in `/journeys`.
+
+</details>
+
+<details>
+<summary><strong>3. WORM Evidence & Single-Writer Neo4j Graph (<code>S04</code> → <code>S06</code>)</strong> — Anti-synthetic truth & topology integrity</summary>
+
+`QualificationEngine` (`Patent 4`) rejects synthetic production fallbacks (`422 SYNTHETIC_FALLBACK_FORBIDDEN`) and seals authentic telemetry in immutable Object Lock storage, while `graph-service` acts as the sole Neo4j `5.26` writer (`58` labels / `55` relationships) protected by `GraphDriftReconciler`.
+
+</details>
+
+<details>
+<summary><strong>4. 9-Domain Path Assessment & Fail-Closed Control Gate (<code>S07</code> · <code>S05</code> · <code>S10</code>)</strong> — Shared-fate & OPA custody</summary>
+
+`PathIndependenceCertifier` evaluates failover separation across `REGION`, `ZONE`, `CLUSTER`, `IDP`, `KMS_KEY`, `DNS`, `DATA_STORE`, `RELEASE`, and `VENDOR`, sealing RFC 8785 RS256 `DecisionEnvelope` dossiers (`P1`). Meanwhile, `CoreRuleEvaluator` drives the `/control` Fleet Heatmap and `OPA` evaluates `policies/baseline.rego` fail-closed before issuing single-use tokens (`P3`).
+
+</details>
+
+<details>
+<summary><strong>5. Bounded Recovery, Guarded AI & Continuous Compliance (<code>S11</code> · <code>S09</code> · <code>S08</code> · <code>S14</code>)</strong> — Rollback, Critic dissent & OSCAL proof</summary>
+
+Recovery defaults safely to Human-in-the-Loop confirmation (`DRY_RUN_SIMULATED` -> `confirm-manual`) or opt-in Temporal `1.25` workflows validated across all **8 stack layers** (`CrossLayerValidator`). Read-only multi-agent triage preserves blocking Critic dissent (`DeterministicArbiter`, `P7`), post-incident lessons pass two-person review (`AdaptationLifecycleService`), optional `Keras 3 + Ray` ML models stay behind `SHADOW` drift guards (`ml-trainer`), and `reporting-service` exports OSCAL `1.1.2` / SOC 2 assurance packages (`S14`).
+
+</details>
+
+<details>
+<summary><strong>6. Six Critical Sector Blueprints (<code>V4__sector_resilience_profiles.sql</code>)</strong> — Clamped autonomy & framework crosswalks</summary>
+
+- **Financial Services:** Settlement integrity, dual approval (`Max Autonomy 3`), `SOC 2`, `EU DORA`, `PCI DSS v4.0`, `UK PRA / FCA / NYDFS`, `ISO 27001`.
+- **Healthcare Systems:** Clinical continuity & PHI scrubbing (`Max Autonomy 2`), `HIPAA`, `ISO 42001`, `ISO 27001`, `NIST AI RMF / EU AI Act`, `SOC 2`.
+- **Government Infrastructure:** Digital sovereignty & OSCAL sealing (`Max Autonomy 2`), `FedRAMP`, `NIST SSDF / SLSA`, `ISO 27001`, `ISO 22301`, `SOC 2`.
+- **Telecommunications:** Regional latency continuity & mesh isolation (`Max Autonomy 3`), `EU NIS2 / NERC CIP`, `ISO 27001`, `ISO 22301`, `SOC 2`.
+- **Energy & Industrial Systems:** IT/OT boundary fail-closed controls (`Max Autonomy 2`), `EU NIS2 / NERC CIP`, `ISO 27001`, `ISO 22301`, `NIST SSDF / SLSA`.
+- **General Enterprise Cloud:** Journey availability, path independence, and 8-layer auto-revert (`Max Autonomy 3`), `SOC 2`, `ISO 27001`, `GDPR / CCPA`, `ISO 42001`.
+
+</details>
 
 > **Honest Architectural Boundaries:** See [System Overview §5](docs/architecture/SYSTEM_OVERVIEW.md#5-how-uacrf-realizes-multi-layer-adaptive-closed-loop-governance) and [Platform Reference](docs/Platform-reference.md) for what runs live today versus opt-in HITL and `SHADOW` ML gates.
 
