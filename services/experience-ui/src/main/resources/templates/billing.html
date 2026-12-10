@@ -10,10 +10,10 @@
             </p>
         </div>
         <div class="uacrf-header-actions">
-            <span class="uacrf-pill uacrf-pill-success" title="Entitlement or billing outages never affect tenant isolation or safety gates">
-                <i class="bi bi-shield-check" aria-hidden="true"></i>
-                <span>NFR-COM-001 Isolated</span>
-            </span>
+                <span class="uacrf-pill uacrf-pill-success" title="Entitlement or billing outages never affect tenant isolation or safety gates">
+                    <i class="bi bi-shield-check" aria-hidden="true"></i>
+                    <span>Control Plane Billing-Isolated</span>
+                </span>
             <a th:href="@{/settings/admin-suite/erp-export}" class="btn btn-outline-primary">
                 <i class="bi bi-filetype-csv" aria-hidden="true"></i>
                 <span>Export ERP P&amp;L CSV</span>
@@ -42,6 +42,11 @@
     </div>
 
     <!-- Active Subscription + Mode Card + Plan Switcher -->
+    <div class="uacrf-tabs">
+        <a th:href="@{/settings/billing}" class="uacrf-tab-link active">Billing &amp; Plans</a>
+        <a th:href="@{/settings/admin-suite}" class="uacrf-tab-link">Admin Lifecycle Suite</a>
+    </div>
+
     <div class="row g-4 mb-4">
         <div class="col-lg-5">
             <div class="uacrf-card h-100">
@@ -52,7 +57,7 @@
                     </div>
                     <span class="uacrf-pill"
                           th:classappend="${subscription['planStatus'] == 'ACTIVE'} ? 'uacrf-pill-success' : (${subscription['planStatus'] == 'PAST_DUE'} ? 'uacrf-pill-warning' : 'uacrf-pill-info')"
-                          th:text="${subscription['planStatus'] ?: 'TRIAL'}">ACTIVE</span>
+                          th:text="${ui.label(subscription['planStatus'] ?: 'TRIAL')}">Active</span>
                 </div>
                 <dl class="row small mb-3">
                     <dt class="col-5 text-secondary">Deployment Edition</dt>

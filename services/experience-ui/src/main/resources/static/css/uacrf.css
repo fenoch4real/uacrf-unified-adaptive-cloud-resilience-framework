@@ -324,6 +324,17 @@ a:focus-visible {
   flex-wrap: wrap;
 }
 
+.uacrf-topbar-head {
+  width: auto;
+  min-width: 0;
+}
+
+@media (max-width: 991.98px) {
+  .uacrf-topbar-head {
+    width: 100%;
+  }
+}
+
 .uacrf-provider-bar {
   display: inline-flex;
   align-items: center;
@@ -380,7 +391,8 @@ a:focus-visible {
 
 .uacrf-tabs {
   display: flex;
-  gap: 1.5rem;
+  flex-wrap: wrap;
+  gap: 0.75rem 1.5rem;
   border-bottom: 1px solid var(--uacrf-card-border);
   margin-bottom: 1.25rem;
 }
@@ -564,6 +576,18 @@ a:focus-visible {
 
   .uacrf-topbar {
     padding: 0.65rem 1rem;
+    gap: 0.5rem;
+  }
+
+  .uacrf-topbar-ctx {
+    display: none !important;
+    width: 100%;
+    padding-top: 0.5rem;
+    border-top: 1px solid var(--uacrf-card-border);
+  }
+
+  .uacrf-topbar-ctx.uacrf-ctx-open {
+    display: flex !important;
   }
 }
 

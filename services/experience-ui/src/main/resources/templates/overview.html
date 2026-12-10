@@ -1,6 +1,6 @@
 <!DOCTYPE html>
 <html lang="en" xmlns:th="http://www.thymeleaf.org"
-      th:replace="~{layout :: shell('Workspace Overview', 'Work / Overview', ~{::section})}">
+      th:replace="~{layout :: shell('Workspace Overview', 'Topology / Overview', ~{::section})}">
 <section>
     <div class="d-flex justify-content-between align-items-start flex-wrap gap-3 mb-4">
         <div>
@@ -70,7 +70,7 @@
                             <td class="fw-semibold" th:text="${j['name']}"></td>
                             <td class="small text-secondary" th:text="${j['purpose']}"></td>
                             <td class="small" th:text="${j['operatingWindow']}"></td>
-                            <td><span class="uacrf-pill uacrf-pill-success" th:text="${j['lifecycle']}">ACTIVE</span></td>
+                            <td><span class="uacrf-pill uacrf-pill-success" th:text="${ui.label(j['lifecycle'])}">Active</span></td>
                             <td class="text-end"><a th:href="@{/journeys/{id}(id=${j['journeyId']})}" class="btn btn-sm btn-outline-primary">Open</a></td>
                         </tr>
                         </tbody>

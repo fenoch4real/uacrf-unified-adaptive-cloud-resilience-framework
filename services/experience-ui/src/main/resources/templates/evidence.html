@@ -1,6 +1,6 @@
 <!DOCTYPE html>
 <html lang="en" xmlns:th="http://www.thymeleaf.org"
-      th:replace="~{layout :: shell('Decision Evidence & Quality', 'Operations / Evidence', ~{::section})}">
+      th:replace="~{layout :: shell('Decision Evidence & Quality', 'Operate / Evidence & Assurance', ~{::section})}">
 <section>
     <div class="d-flex justify-content-between align-items-start flex-wrap gap-2 mb-3">
         <div>
@@ -20,6 +20,7 @@
     <div class="uacrf-tabs">
         <a th:href="@{/evidence}" class="uacrf-tab-link" th:classappend="${evidenceMode != 'quality'} ? ' active'">Operational evidence</a>
         <a th:href="@{/evidence/quality}" class="uacrf-tab-link" th:classappend="${evidenceMode == 'quality'} ? ' active'">Review evidence quality</a>
+        <a th:href="@{/assurance}" class="uacrf-tab-link">Assurance &amp; SOC 2</a>
     </div>
 
     <div th:if="${#maps.isEmpty(activePackage)}" class="uacrf-card d-flex justify-content-between align-items-center flex-wrap gap-3">
@@ -44,7 +45,7 @@
                         <span class="uacrf-kpi-icon" aria-hidden="true"><i class="bi bi-person-check"></i></span>
                         <div>
                             <div class="small text-secondary">Recovery readiness</div>
-                            <div class="h6 fw-bold mt-1 mb-0" th:text="${activePackage['recoveryReadiness']}"></div>
+                            <div class="h6 fw-bold mt-1 mb-0" th:text="${ui.label(activePackage['recoveryReadiness'])}"></div>
                         </div>
                     </div>
                 </div>
@@ -53,7 +54,7 @@
                         <span class="uacrf-kpi-icon" aria-hidden="true"><i class="bi bi-activity"></i></span>
                         <div>
                             <div class="small text-secondary">Observed service state</div>
-                            <div class="h6 fw-bold mt-1 mb-0" th:text="${activePackage['observedState']}"></div>
+                            <div class="h6 fw-bold mt-1 mb-0" th:text="${ui.label(activePackage['observedState'])}"></div>
                         </div>
                     </div>
                 </div>
@@ -66,11 +67,11 @@
                     <tbody>
                     <tr th:each="item : ${activePackage['items']}">
                         <td class="fw-semibold" th:text="${item['itemLabel']}"></td>
-                        <td class="small" th:text="${item['freshnessState']}"></td>
+                        <td class="small" th:text="${ui.label(item['freshnessState'])}"></td>
                         <td>
                             <span class="uacrf-pill"
                                   th:classappend="${item['qualificationState'] == 'QUALIFIED'} ? 'uacrf-pill-success' : 'uacrf-pill-warning'"
-                                  th:text="${item['qualificationState']}"></span>
+                                  th:text="${ui.label(item['qualificationState'])}"></span>
                         </td>
                         <td class="small text-secondary" th:text="${item['detailNote']}"></td>
                     </tr>

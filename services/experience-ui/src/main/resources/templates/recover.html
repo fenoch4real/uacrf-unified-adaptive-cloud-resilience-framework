@@ -1,21 +1,24 @@
 <!DOCTYPE html>
 <html lang="en" xmlns:th="http://www.thymeleaf.org"
-      th:replace="~{layout :: shell('Recover · Execution & Validation', 'Operations / Recover', ~{::section})}">
+      th:replace="~{layout :: shell('Recover · Execution & Validation', 'Operate / Recover', ~{::section})}">
 <section>
     <div class="d-flex justify-content-between align-items-start flex-wrap gap-2 mb-4">
         <div>
             <h1 class="h3 fw-bold mb-1">Bounded Recovery &amp; Human-in-the-Loop Verification</h1>
             <p class="text-secondary mb-0">Issues signed single-use bounded recovery plans. By default (<code>DRY_RUN_SIMULATED</code>), actions remain proposed for human execution in your cloud console and confirmed back here with read-only S05 verification.</p>
         </div>
-        <form th:action="@{/recover/kill-switch}" method="post" class="d-flex align-items-center gap-2">
+        <form th:action="@{/recover/kill-switch}" method="post"
+              class="d-flex align-items-center gap-2 px-3 py-2 rounded-3 border bg-white"
+              th:classappend="${killSwitch['active'] == true} ? 'border-success' : 'border-danger-subtle'"
+              onsubmit="return confirm('Toggle the recovery kill switch for this environment?');">
             <span class="uacrf-pill"
                   th:classappend="${killSwitch['active'] == true} ? 'uacrf-pill-danger' : 'uacrf-pill-success'">
                 <span class="uacrf-dot" th:classappend="${killSwitch['active'] == true} ? 'uacrf-dot-danger' : 'uacrf-dot-success'"></span>
-                <span th:text="${killSwitch['active'] == true} ? 'KILL SWITCH ACTIVE' : 'Execution Ready'"></span>
+                <span th:text="${killSwitch['active'] == true} ? 'Kill Switch Active' : 'Execution Ready'"></span>
             </span>
             <input type="hidden" name="active" th:value="${killSwitch['active'] == true ? 'false' : 'true'}">
             <button type="submit" class="btn btn-sm"
-                    th:classappend="${killSwitch['active'] == true} ? 'btn-success' : 'btn-danger'"
+                    th:classappend="${killSwitch['active'] == true} ? 'btn-success' : 'btn-outline-danger'"
                     th:text="${killSwitch['active'] == true} ? 'Deactivate Kill Switch' : 'Activate Kill Switch'"></button>
         </form>
     </div>
@@ -25,14 +28,14 @@
             <div>
                 <h2 class="h5 fw-bold mb-1">Human-in-the-Loop Proposal vs. Live Cloud Execution Gate</h2>
                 <p class="text-secondary small mb-0">
-                    When disabled (default), <code>DRY_RUN_SIMULATED</code> enforces all OPA, two-person, <code>409 WIDENING</code>, and single-use token gates to produce a <strong>Proposed Recovery Plan</strong> without mutating cloud infrastructure—an operator applies the change manually and confirms below against read-only <code>S05</code> telemetry.
-                    Autonomous live cloud calls additionally require server-side <code>UACRF_RECOVERY_LIVE_ENABLED=true</code> and isolated write credentials (strictly separate from <code>S03</code> read-only discovery).
+                    When disabled (default), <strong>Dry-Run Proposed Mode</strong> enforces all OPA, two-person approval, topology-delta, and single-use token gates to produce a <strong>Proposed Recovery Plan</strong> without mutating cloud infrastructure—an operator applies the change manually and confirms below against read-only telemetry.
+                    Live automated mutations additionally require server-level write opt-in and isolated write credentials (strictly separate from read-only discovery).
                 </p>
             </div>
             <form th:action="@{/recover/live-mode}" method="post" class="d-flex align-items-center gap-2">
                 <span class="uacrf-pill"
                       th:classappend="${livePolicy['effectiveMode'] == 'LIVE_MUTATION_ENABLED'} ? 'uacrf-pill-warning' : 'uacrf-pill-success'"
-                      th:text="${livePolicy['effectiveMode'] == 'LIVE_MUTATION_ENABLED'} ? 'LIVE MUTATIONS ENABLED' : 'DRY-RUN SIMULATED (DEFAULT SAFE)'"></span>
+                      th:text="${livePolicy['effectiveMode'] == 'LIVE_MUTATION_ENABLED'} ? 'Live Mutations Enabled' : 'Dry-Run Simulated (Safe Default)'"></span>
                 <input type="hidden" name="enabled" th:value="${livePolicy['tenantToggleEnabled'] == true ? 'false' : 'true'}">
                 <button type="submit" class="btn btn-sm btn-outline-primary"
                         th:text="${livePolicy['tenantToggleEnabled'] == true} ? 'Switch Toggle OFF (Safe Mode)' : 'Enable Tenant Toggle'"></button>
@@ -42,6 +45,7 @@
 
     <div class="uacrf-card mb-4">
         <h2 class="h5 fw-bold mb-3">Execution history, proposed runbook plan &amp; HITL confirmation</h2>
+        <div class="table-responsive">
         <table class="table table-hover align-middle mb-0">
             <thead class="table-light"><tr><th>Service &amp; Proposed Action</th><th>Mode / State</th><th>HITL Confirmation Status</th><th>8-Layer Checks</th><th>Human-in-the-Loop Action</th></tr></thead>
             <tbody>
@@ -55,13 +59,13 @@
                 <td>
                     <span class="uacrf-pill"
                           th:classappend="${e['workflowState'] == 'SUCCEEDED'} ? 'uacrf-pill-success' : 'uacrf-pill-warning'"
-                          th:text="${e['workflowState']}"></span>
-                    <div class="small text-secondary mt-1" th:text="${e['executionMode'] != null ? e['executionMode'] : 'DRY_RUN_SIMULATED'}"></div>
+                          th:text="${ui.label(e['workflowState'])}"></span>
+                    <div class="small text-secondary mt-1" th:text="${ui.label(e['executionMode'] != null ? e['executionMode'] : 'DRY_RUN_SIMULATED')}"></div>
                 </td>
                 <td>
                     <span class="uacrf-pill"
                           th:classappend="${e['hitlStatus'] == 'HUMAN_CONFIRMED_VERIFIED' or e['hitlStatus'] == 'LIVE_EXECUTED'} ? 'uacrf-pill-success' : (${e['hitlStatus'] == 'PROPOSED_AWAITING_HUMAN'} ? 'uacrf-pill-warning' : 'uacrf-pill-danger')"
-                          th:text="${e['hitlStatus'] != null ? e['hitlStatus'] : 'PROPOSED_AWAITING_HUMAN'}"></span>
+                          th:text="${ui.label(e['hitlStatus'] != null ? e['hitlStatus'] : 'PROPOSED_AWAITING_HUMAN')}"></span>
                     <div class="small text-secondary mt-1" th:if="${e['hitlConfirmedBy'] != null}"
                          th:text="${'Confirmed by ' + e['hitlConfirmedBy']}"></div>
                     <div class="small text-muted" th:if="${e['hitlVerificationNotes'] != null}"
@@ -91,6 +95,7 @@
             </tr>
             </tbody>
         </table>
+        </div>
     </div>
 </section>
 </html>

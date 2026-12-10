@@ -1,13 +1,19 @@
 <!DOCTYPE html>
 <html lang="en" xmlns:th="http://www.thymeleaf.org"
-      th:replace="~{layout :: shell('Assurance Rooms & Regulatory Crosswalk', 'Operations / Assurance & SOC 2', ~{::section})}">
+      th:replace="~{layout :: shell('Assurance Rooms & Regulatory Crosswalk', 'Operate / Evidence & Assurance', ~{::section})}">
 <section>
-    <div class="d-flex justify-content-between align-items-start flex-wrap gap-2 mb-4">
+    <div class="d-flex justify-content-between align-items-start flex-wrap gap-2 mb-3">
         <div>
             <h1 class="h3 fw-bold mb-1">External Auditor Assurance Rooms &amp; Commercial Metering</h1>
             <p class="text-secondary mb-0">Live 13-framework technical control crosswalk across SOC 2, ISO 27001/22301/42001, GDPR/CCPA, EU DORA, UK PRA/FCA/NYDFS, PCI DSS v4.0, NIST AI RMF, HIPAA, FedRAMP, EU NIS2/NERC CIP, and NIST SSDF/SLSA with time-bound, cryptographically watermarked auditor rooms.</p>
         </div>
         <span class="uacrf-pill uacrf-pill-info"><span class="uacrf-dot uacrf-dot-success"></span> WORM Evidence Locked</span>
+    </div>
+
+    <div class="uacrf-tabs">
+        <a th:href="@{/evidence}" class="uacrf-tab-link">Operational evidence</a>
+        <a th:href="@{/evidence/quality}" class="uacrf-tab-link">Review evidence quality</a>
+        <a th:href="@{/assurance}" class="uacrf-tab-link active">Assurance &amp; SOC 2</a>
     </div>
 
     <div class="row g-4 mb-4">
@@ -22,7 +28,7 @@
                         <td class="small fw-semibold" th:text="${c['framework']}"></td>
                         <td class="small font-monospace" th:text="${c['controlId']}"></td>
                         <td class="small" th:text="${c['uacrfEnforcementMechanism']}"></td>
-                        <td><span class="uacrf-pill uacrf-pill-success" th:text="${c['technicalStatus']}"></span></td>
+                        <td><span class="uacrf-pill uacrf-pill-success" th:text="${ui.label(c['technicalStatus'])}"></span></td>
                     </tr>
                     </tbody>
                 </table>

@@ -1,10 +1,16 @@
 <!DOCTYPE html>
 <html lang="en" xmlns:th="http://www.thymeleaf.org"
-      th:replace="~{layout :: shell('Protected Agent Workloads', 'Work / Agents', ~{::section})}">
+      th:replace="~{layout :: shell('Protected Agent Workloads', 'Topology / Agents', ~{::section})}">
 <section>
-    <div class="mb-4">
+    <div class="mb-3">
         <h1 class="h3 fw-bold mb-1">Protected agent workloads</h1>
-        <p class="text-secondary mb-0">Standalone or service-associated customer agent capabilities protected by UACRF (distinct from UACRF advisory assistants).</p>
+        <p class="text-secondary mb-0">Standalone or service-associated customer agent capabilities protected by UACRF (distinct from advisory assistants).</p>
+    </div>
+
+    <div class="uacrf-tabs">
+        <a th:href="@{/services}" class="uacrf-tab-link">Services</a>
+        <a th:href="@{/agents}" class="uacrf-tab-link active">Protected Agents</a>
+        <a th:href="@{/compute}" class="uacrf-tab-link">Compute &amp; Aliases</a>
     </div>
 
     <div class="row g-4">
@@ -16,10 +22,10 @@
                     <tr th:if="${#lists.isEmpty(agents)}"><td colspan="5" class="text-secondary small">No protected agent workloads registered.</td></tr>
                     <tr th:each="a : ${agents}">
                         <td class="fw-semibold" th:text="${a['name']}"></td>
-                        <td><span class="badge text-bg-light border" th:text="${a['workloadKind']}"></span></td>
+                        <td><span class="badge text-bg-light border" th:text="${ui.label(a['workloadKind'])}"></span></td>
                         <td><span class="badge text-bg-dark" th:text="${a['criticality']}"></span></td>
                         <td class="small font-monospace" th:text="${a['runtimePrincipalId']}"></td>
-                        <td><span class="uacrf-pill uacrf-pill-warning" th:text="${a['lifecycle']}"></span></td>
+                        <td><span class="uacrf-pill uacrf-pill-warning" th:text="${ui.label(a['lifecycle'])}"></span></td>
                     </tr>
                     </tbody>
                 </table>

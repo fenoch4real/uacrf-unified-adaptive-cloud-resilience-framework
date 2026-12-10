@@ -1,6 +1,6 @@
 <!DOCTYPE html>
 <html lang="en" xmlns:th="http://www.thymeleaf.org"
-      th:replace="~{layout :: shell('Explore Dependencies', 'Services / Explore Dependencies', ~{::section})}">
+      th:replace="~{layout :: shell('Explore Dependencies', 'Topology / Dependencies', ~{::section})}">
 <section>
     <div class="d-flex justify-content-between align-items-start flex-wrap gap-3 mb-3">
         <div>
@@ -50,8 +50,10 @@
     </form>
 
     <div class="uacrf-tabs">
-        <a th:href="@{/dependencies}" class="uacrf-tab-link active">Dependencies</a>
-        <a th:href="@{/journeys}" class="uacrf-tab-link">Customer impact</a>
+        <a th:href="@{/dependencies}" class="uacrf-tab-link active">Service Dependencies</a>
+        <a th:href="@{/ai-dependencies}" class="uacrf-tab-link">AI Dependencies</a>
+        <a th:href="@{/resources}" class="uacrf-tab-link">Shared Resources</a>
+        <a th:href="@{/journeys}" class="uacrf-tab-link">Customer Impact</a>
     </div>
 
     <div class="row g-4">
@@ -104,7 +106,7 @@
         </div>
     </div>
 
-    <script src="https://cdnjs.cloudflare.com/ajax/libs/cytoscape/3.30.2/cytoscape.min.js"></script>
+    <script th:src="@{/vendor/cytoscape/cytoscape.min.js}"></script>
     <script th:inline="javascript">
         const graphNodes = /*[[${graph['nodes']}]]*/ [];
         const graphEdges = /*[[${graph['edges']}]]*/ [];

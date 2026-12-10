@@ -35,7 +35,7 @@ public class UxSecurityConfig {
             ClientRegistrationRepository repo = clientRegistrations.getIfAvailable();
             http.csrf(AbstractHttpConfigurer::disable)
                     .authorizeHttpRequests(auth -> auth
-                            .requestMatchers("/actuator/health", "/actuator/info", "/css/**", "/js/**", "/oauth2/**", "/login/**").permitAll()
+                            .requestMatchers("/actuator/health", "/actuator/info", "/css/**", "/js/**", "/vendor/**", "/oauth2/**", "/login/**").permitAll()
                             .anyRequest().authenticated()
                     )
                     .oauth2Login(oauth2 -> {

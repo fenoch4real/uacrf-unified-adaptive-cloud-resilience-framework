@@ -20,18 +20,18 @@
         </div>
     </div>
 
-    <!-- Step Progress Strip (Non-Locking) -->
+    <!-- Workspace Readiness Summary Strip (Non-Locking) -->
     <div class="row g-3 mb-4">
         <div class="col-md-3">
             <div class="uacrf-card h-100">
-                <div class="small text-secondary fw-semibold">Step 1 · Environment &amp; Sector</div>
-                <div class="fw-bold mt-1" th:text="${sectorProfile['sectorCode'] ?: 'GENERAL_ENTERPRISE'}">GENERAL_ENTERPRISE</div>
+                <div class="small text-secondary fw-semibold">Governance Profile</div>
+                <div class="fw-bold mt-1" th:text="${ui.label(sectorProfile['sectorCode'] ?: 'GENERAL_ENTERPRISE')}">General Enterprise</div>
                 <span class="uacrf-pill uacrf-pill-success mt-2"><i class="bi bi-check2"></i> Active</span>
             </div>
         </div>
         <div class="col-md-3">
             <div class="uacrf-card h-100">
-                <div class="small text-secondary fw-semibold">Step 2 · Cloud Connectors</div>
+                <div class="small text-secondary fw-semibold">Cloud Connectors</div>
                 <div class="fw-bold mt-1" th:text="${#lists.size(connections)} + ' connectors · ' + ${#lists.size(services)} + ' services'">0</div>
                 <span class="uacrf-pill mt-2"
                       th:classappend="${!#lists.isEmpty(connections) or !#lists.isEmpty(services)} ? 'uacrf-pill-success' : 'uacrf-pill-unknown'"
@@ -40,7 +40,7 @@
         </div>
         <div class="col-md-3">
             <div class="uacrf-card h-100">
-                <div class="small text-secondary fw-semibold">Step 3 · Customer Journeys</div>
+                <div class="small text-secondary fw-semibold">Customer Journeys</div>
                 <div class="fw-bold mt-1" th:text="${#lists.size(journeys)} + ' registered'">0</div>
                 <span class="uacrf-pill mt-2"
                       th:classappend="${!#lists.isEmpty(journeys)} ? 'uacrf-pill-success' : 'uacrf-pill-unknown'"
@@ -49,7 +49,7 @@
         </div>
         <div class="col-md-3">
             <div class="uacrf-card h-100">
-                <div class="small text-secondary fw-semibold">Step 4 · Baseline &amp; OPA Gate</div>
+                <div class="small text-secondary fw-semibold">Baseline Assessments</div>
                 <div class="fw-bold mt-1" th:text="${#lists.size(assessments)} + ' assessments'">0</div>
                 <span class="uacrf-pill mt-2"
                       th:classappend="${!#lists.isEmpty(assessments)} ? 'uacrf-pill-success' : 'uacrf-pill-info'"
@@ -182,8 +182,8 @@
         <!-- Step 2: Connect & Poll Live Cloud -->
         <div class="col-lg-6">
             <div class="uacrf-card h-100">
-                <h2 class="h5 fw-bold mb-2">Step 2 · Connect &amp; Poll Read-Only Cloud (<code>S03</code>)</h2>
-                <p class="small text-secondary mb-3">Run read-only discovery using external credentials (<code>NFR-SEC-003</code> — zero write permissions).</p>
+                <h2 class="h5 fw-bold mb-2">Step 2 · Connect &amp; Poll Read-Only Cloud</h2>
+                <p class="small text-secondary mb-3">Run read-only discovery using external credentials — zero write permissions required.</p>
                 <form th:action="@{/settings/connections/poll-cloud}" method="post" class="row g-2 align-items-end">
                     <div class="col-md-4">
                         <label for="wizProvider" class="form-label small fw-semibold mb-1">Cloud Provider</label>
@@ -250,7 +250,7 @@
                 <div>
                     <h2 class="h5 fw-bold mb-2">Step 4 · Verify Zero-Assumption OPA Gate &amp; Run Baseline Scan</h2>
                     <p class="small text-secondary mb-3">
-                        Executes initial <code>P5</code> 9-axis shared-fate check + <code>P1</code> RS256 sealed assessment and confirms <code>S10</code> policy readiness.
+                        Executes initial 9-axis shared-fate check + cryptographically sealed assessment and confirms policy readiness.
                     </p>
                     <div class="small mb-3">
                         <strong>Policy Engine Status:</strong>

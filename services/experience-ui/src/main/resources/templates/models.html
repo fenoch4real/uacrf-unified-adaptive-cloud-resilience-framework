@@ -1,6 +1,6 @@
 <!DOCTYPE html>
 <html lang="en" xmlns:th="http://www.thymeleaf.org"
-      th:replace="~{layout :: shell('AI Model Cards & Adaptive Promotion', 'Governance / AI Model Cards', ~{::section})}">
+      th:replace="~{layout :: shell('AI Model Cards & Adaptive Promotion', 'Advisory & AI / Model Cards', ~{::section})}">
 <section>
     <div class="d-flex justify-content-between align-items-start flex-wrap gap-2 mb-4">
         <div>
@@ -22,7 +22,7 @@
             <form th:action="@{/models/training-policy}" method="post" class="d-flex align-items-center gap-2 flex-wrap">
                 <span class="uacrf-pill"
                       th:classappend="${trainingPolicy['effectiveMode'] == 'EFFECTIVE_ENABLED'} ? 'uacrf-pill-success' : 'uacrf-pill-unknown'"
-                      th:text="${trainingPolicy['effectiveMode'] == 'EFFECTIVE_ENABLED'} ? 'TRAINING ENABLED (KERAS 3 + RAY)' : 'TRAINING DISABLED (DEFAULT SAFE)'"></span>
+                      th:text="${trainingPolicy['effectiveMode'] == 'EFFECTIVE_ENABLED'} ? 'Training Enabled (Keras 3 + Ray)' : 'Training Disabled (Safe Default)'"></span>
                 <input type="hidden" name="enabled" th:value="${trainingPolicy['tenantToggleEnabled'] == true ? 'false' : 'true'}">
                 <input type="hidden" name="kerasBackend" th:value="${trainingPolicy['kerasBackend'] != null ? trainingPolicy['kerasBackend'] : 'torch'}">
                 <input type="hidden" name="rayWorkers" th:value="${trainingPolicy['rayWorkers'] != null ? trainingPolicy['rayWorkers'] : 2}">

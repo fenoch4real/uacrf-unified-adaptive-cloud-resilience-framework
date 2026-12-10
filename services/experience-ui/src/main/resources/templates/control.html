@@ -1,6 +1,6 @@
 <!DOCTYPE html>
 <html lang="en" xmlns:th="http://www.thymeleaf.org"
-      th:replace="~{layout :: shell('Control · Risk & Authority', 'Services / Control', ~{::section})}">
+      th:replace="~{layout :: shell('Control · Risk & Authority', 'Operate / Control', ~{::section})}">
 <section>
     <div class="d-flex justify-content-between align-items-start flex-wrap gap-2 mb-3">
         <div>
@@ -9,7 +9,7 @@
                     th:text="${controlMode == 'approvals'} ? 'Review approval requests' : (${#maps.isEmpty(evaluation)} ? 'Control · Risk &amp; Policy Gate' : ${evaluation['serviceName']})">Control · Risk &amp; Policy Gate</h1>
                 <span class="uacrf-pill"
                       th:classappend="${#maps.isEmpty(evaluation)} ? 'uacrf-pill-info' : (${evaluation['riskState'] == 'NORMAL'} ? 'uacrf-pill-success' : (${evaluation['riskState'] == 'CRITICAL'} ? 'uacrf-pill-danger' : 'uacrf-pill-warning'))"
-                      th:text="${#maps.isEmpty(evaluation)} ? 'UNKNOWN · NOT EVALUATED' : ${evaluation['riskState']}">UNKNOWN · NOT EVALUATED</span>
+                      th:text="${#maps.isEmpty(evaluation)} ? 'Unknown · Not Evaluated' : ${ui.label(evaluation['riskState'])}">Unknown · Not Evaluated</span>
             </div>
             <p class="text-secondary mb-0"
                th:text="${#maps.isEmpty(evaluation)} ? 'No rule evaluation recorded in this environment yet. State remains in a zero-assumption UNKNOWN hold until verified telemetry is evaluated.' : ${evaluation['explanationSummary']}"></p>
@@ -64,7 +64,7 @@
                     <td class="text-nowrap">
                         <span class="uacrf-pill"
                               th:classappend="${row['riskState'] == 'NORMAL'} ? 'uacrf-pill-success' : (${row['riskState'] == 'UNKNOWN'} ? 'uacrf-pill-info' : (${row['riskState'] == 'CRITICAL'} ? 'uacrf-pill-danger' : 'uacrf-pill-warning'))"
-                              th:text="${row['riskState']}">UNKNOWN</span>
+                              th:text="${ui.label(row['riskState'])}">Unknown</span>
                     </td>
                     <td class="small fw-semibold" th:text="${row['observedSliValue'] != '--' ? (row['observedSliValue'] + '%') : '--'}">--</td>
                     <td class="small text-secondary">
@@ -89,12 +89,16 @@
             </p>
         </div>
         <div class="d-flex align-items-center gap-2 flex-wrap" th:unless="${#lists.isEmpty(services)}">
-            <form th:action="@{/control/evaluate}" method="post" class="d-flex align-items-center gap-2 m-0">
-                <select name="serviceCanonicalId" aria-label="Service to evaluate" class="form-select form-select-sm" style="width: auto;">
+            <form th:action="@{/control/evaluate}" method="post" class="d-flex align-items-center gap-2 flex-wrap m-0">
+                <label for="emptyEvalSvc" class="small fw-semibold text-secondary mb-0">Simulate SLI:</label>
+                <select id="emptyEvalSvc" name="serviceCanonicalId" aria-label="Service to evaluate" class="form-select form-select-sm" style="width: auto;">
                     <option th:each="s : ${services}" th:value="${s['canonicalId']}" th:text="${s['name']}"
                             th:selected="${selectedServiceCanonicalId == s['canonicalId']}"></option>
                 </select>
-                <input name="orderSuccessRatePct" aria-label="Simulated SLI percentage" type="number" step="0.1" class="form-control form-control-sm" style="width: 5.5rem;" value="99.5" title="Observed SLI %">
+                <div class="input-group input-group-sm" style="width: 7.2rem;">
+                    <input name="orderSuccessRatePct" aria-label="Simulated SLI percentage" type="number" step="0.1" min="0" max="100" class="form-control" value="99.5" title="Observed SLI %">
+                    <span class="input-group-text">%</span>
+                </div>
                 <button type="submit" class="btn btn-sm btn-primary text-nowrap">Evaluate Service</button>
             </form>
         </div>
@@ -110,17 +114,35 @@
                          th:text="(${evaluation['observedSliValue'] ?: '--'}) + '%'">99.7%</div>
                     <div class="small text-secondary fw-semibold" th:text="${evaluation['deltaVsBaseline'] ?: 'Evaluated against Core objective'}"></div>
                 </div>
-                <svg width="112" height="42" viewBox="0 0 112 42" aria-label="Observed SLI trend" role="img" class="flex-shrink-0">
-                    <defs>
-                        <linearGradient id="sliTrendFill" x1="0" y1="0" x2="0" y2="1">
-                            <stop offset="0%" stop-color="#f59e0b" stop-opacity="0.22"/>
-                            <stop offset="100%" stop-color="#f59e0b" stop-opacity="0.0"/>
-                        </linearGradient>
-                    </defs>
-                    <path d="M2,8 L22,12 L42,10 L58,19 L74,17 L90,28 L110,36 L110,40 L2,40 Z" fill="url(#sliTrendFill)"/>
-                    <polyline fill="none" stroke="#d97706" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"
-                              points="2,8 22,12 42,10 58,19 74,17 90,28 110,36"/>
-                </svg>
+                <div class="flex-shrink-0 text-end" th:with="rs=${evaluation['riskState']}">
+                    <svg th:if="${rs == 'NORMAL'}" width="112" height="42" viewBox="0 0 112 42" aria-label="Healthy SLI posture" role="img">
+                        <defs>
+                            <linearGradient id="sliHealthyFill" x1="0" y1="0" x2="0" y2="1">
+                                <stop offset="0%" stop-color="#10b981" stop-opacity="0.22"/>
+                                <stop offset="100%" stop-color="#10b981" stop-opacity="0.0"/>
+                            </linearGradient>
+                        </defs>
+                        <path d="M2,30 L22,26 L42,27 L58,20 L74,18 L90,12 L110,9 L110,40 L2,40 Z" fill="url(#sliHealthyFill)"/>
+                        <polyline fill="none" stroke="#059669" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"
+                                  points="2,30 22,26 42,27 58,20 74,18 90,12 110,9"/>
+                    </svg>
+                    <svg th:if="${rs == 'UNKNOWN'}" width="112" height="42" viewBox="0 0 112 42" aria-label="Telemetry unknown" role="img">
+                        <line x1="2" y1="22" x2="110" y2="22" stroke="#64748b" stroke-width="2" stroke-dasharray="5 4"/>
+                    </svg>
+                    <svg th:if="${rs != 'NORMAL' and rs != 'UNKNOWN'}" width="112" height="42" viewBox="0 0 112 42" aria-label="Degraded SLI trend" role="img">
+                        <defs>
+                            <linearGradient id="sliDegradedFill" x1="0" y1="0" x2="0" y2="1">
+                                <stop offset="0%" stop-color="#f59e0b" stop-opacity="0.22"/>
+                                <stop offset="100%" stop-color="#f59e0b" stop-opacity="0.0"/>
+                            </linearGradient>
+                        </defs>
+                        <path d="M2,8 L22,12 L42,10 L58,19 L74,17 L90,28 L110,36 L110,40 L2,40 Z" fill="url(#sliDegradedFill)"/>
+                        <polyline fill="none" stroke="#d97706" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"
+                                  points="2,8 22,12 42,10 58,19 74,17 90,28 110,36"/>
+                    </svg>
+                    <div class="text-secondary" style="font-size: 0.68rem;"
+                         th:text="${rs == 'NORMAL' ? 'Within target SLO' : (rs == 'UNKNOWN' ? 'Awaiting live telemetry' : 'Degraded vs. baseline')}">Within target SLO</div>
+                </div>
             </div>
         </div>
         <div class="col-md-4">
@@ -135,11 +157,14 @@
         </div>
         <div class="col-md-4">
             <div class="uacrf-card h-100">
-                <div class="small text-secondary fw-medium">Core Rule Re-Evaluation</div>
-                <form th:action="@{/control/evaluate}" method="post" class="d-flex gap-2 mt-2">
+                <label for="reEvalSliPct" class="small text-secondary fw-medium d-block mb-1">Manual SLI Check / Re-Evaluation (%)</label>
+                <form th:action="@{/control/evaluate}" method="post" class="d-flex gap-2 mt-1">
                     <input type="hidden" name="serviceCanonicalId" th:value="${evaluation['serviceCanonicalId']}">
-                    <input name="orderSuccessRatePct" aria-label="Simulated SLI percentage" type="number" step="0.1" class="form-control form-control-sm"
-                           th:value="${evaluation['observedSliValue'] ?: 99.5}" title="Observed SLI %">
+                    <div class="input-group input-group-sm">
+                        <input id="reEvalSliPct" name="orderSuccessRatePct" aria-label="Observed SLI percentage" type="number" step="0.1" min="0" max="100" class="form-control"
+                               th:value="${evaluation['observedSliValue'] ?: 99.5}" title="Observed SLI %">
+                        <span class="input-group-text">%</span>
+                    </div>
                     <button type="submit" class="btn btn-sm btn-primary text-nowrap">Re-evaluate</button>
                 </form>
             </div>
@@ -252,8 +277,8 @@
                     <div class="fw-bold mb-1" th:text="${p['summaryTitle']}"></div>
                     <div class="small text-secondary mb-2" th:text="${p['rationale']}"></div>
                     <div class="d-flex justify-content-between small mb-2">
-                        <span>OPA Decision: <strong th:text="${p['policyOutcome']}"></strong></span>
-                        <span>Approval: <strong th:text="${p['approvalStatus']}"></strong></span>
+                        <span>OPA Decision: <strong th:text="${ui.label(p['policyOutcome'])}"></strong></span>
+                        <span>Approval: <strong th:text="${ui.label(p['approvalStatus'])}"></strong></span>
                     </div>
                     <div class="small text-secondary mb-3" th:text="'Proposer: ' + ${p['proposerName']} + (${p['approverName'] != null} ? ' · Approver: ' + ${p['approverName']} : '')"></div>
 

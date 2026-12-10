@@ -1,10 +1,16 @@
 <!DOCTYPE html>
 <html lang="en" xmlns:th="http://www.thymeleaf.org"
-      th:replace="~{layout :: shell('Services Inventory', 'Work / Services', ~{::section})}">
+      th:replace="~{layout :: shell('Services Inventory', 'Topology / Services', ~{::section})}">
 <section>
-    <div class="mb-4">
-        <h1 class="h3 fw-bold mb-1">Services</h1>
-        <p class="text-secondary mb-0">Conventional services only; internal agent governance anchors are excluded from this count.</p>
+    <div class="mb-3">
+        <h1 class="h3 fw-bold mb-1">Services &amp; Workloads</h1>
+        <p class="text-secondary mb-0">Conventional services registered in your operational catalog; AI agents and compute placements live in adjacent tabs.</p>
+    </div>
+
+    <div class="uacrf-tabs">
+        <a th:href="@{/services}" class="uacrf-tab-link active">Services</a>
+        <a th:href="@{/agents}" class="uacrf-tab-link">Protected Agents</a>
+        <a th:href="@{/compute}" class="uacrf-tab-link">Compute &amp; Aliases</a>
     </div>
 
     <div class="row g-4">
@@ -89,21 +95,32 @@
                               th:text="${cand['bindingStatus'] == 'CONFIRMED'} ? 'TAG CONFIRMED' : 'HEURISTIC · REVIEW'">TAG CONFIRMED</span>
                     </td>
                     <td>
-                        <form th:action="@{/services}" method="post" class="d-flex flex-wrap gap-2 align-items-center">
+                        <form th:action="@{/services}" method="post" class="row g-2 align-items-end">
                             <input type="hidden" name="canonicalId" th:value="${cand['canonicalId']}">
                             <input type="hidden" name="name" th:value="${cand['suggestedName']}">
                             <input type="hidden" name="promoteProvider" th:value="${!#lists.isEmpty(cand['providers']) ? cand['providers'][0] : 'CLOUD'}">
                             <input type="hidden" name="promoteResourceIds" th:value="${#strings.listJoin(cand['resourceIds'], ',')}">
                             <input type="hidden" name="description" th:value="'Promoted from ' + ${#strings.listJoin(cand['providers'], '/')} + ' cloud discovery'">
-                            <input name="domain" aria-label="Promoted service domain" class="form-control form-control-sm" style="width: 130px;" value="cloud-workload" required>
-                            <select name="criticality" aria-label="Promoted service criticality" class="form-select form-select-sm" style="width: 85px;">
-                                <option value="P1">P1</option><option value="P0">P0</option><option value="P2">P2</option><option value="P3">P3</option>
-                            </select>
-                            <select name="ownerId" aria-label="Promoted service owner" class="form-select form-select-sm" style="width: 165px;" required>
-                                <option th:each="o : ${owners}" th:value="${o['principalId']}" th:text="${o['displayName']}"></option>
-                                <option th:if="${#lists.isEmpty(owners)}" th:value="${actorId}" th:text="${actorName}"></option>
-                            </select>
-                            <button type="submit" class="btn btn-sm btn-primary">Promote</button>
+                            <div class="col-sm-5">
+                                <label class="form-label mb-0 text-secondary" style="font-size: 0.7rem;">Domain</label>
+                                <input name="domain" aria-label="Promoted service domain" class="form-control form-control-sm" value="cloud-workload" required>
+                            </div>
+                            <div class="col-sm-3">
+                                <label class="form-label mb-0 text-secondary" style="font-size: 0.7rem;">Tier</label>
+                                <select name="criticality" aria-label="Promoted service criticality" class="form-select form-select-sm">
+                                    <option value="P1">P1</option><option value="P0">P0</option><option value="P2">P2</option><option value="P3">P3</option>
+                                </select>
+                            </div>
+                            <div class="col-sm-4">
+                                <label class="form-label mb-0 text-secondary" style="font-size: 0.7rem;">Owner</label>
+                                <select name="ownerId" aria-label="Promoted service owner" class="form-select form-select-sm" required>
+                                    <option th:each="o : ${owners}" th:value="${o['principalId']}" th:text="${o['displayName']}"></option>
+                                    <option th:if="${#lists.isEmpty(owners)}" th:value="${actorId}" th:text="${actorName}"></option>
+                                </select>
+                            </div>
+                            <div class="col-12 d-flex justify-content-end mt-1">
+                                <button type="submit" class="btn btn-sm btn-primary">Promote Service</button>
+                            </div>
                         </form>
                     </td>
                 </tr>

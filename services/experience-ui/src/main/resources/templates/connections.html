@@ -8,28 +8,14 @@
             <p class="text-secondary mb-0">See what is connected, what is collected, and where evidence may be incomplete.</p>
         </div>
         <div class="uacrf-header-actions">
-            <a th:href="@{/setup}" class="btn btn-outline-primary">
+            <a th:href="@{/setup}" class="btn btn-outline-secondary">
                 <i class="bi bi-magic" aria-hidden="true"></i>
                 <span>Setup wizard</span>
             </a>
-            <a th:href="@{#add-connector-panel}" class="btn btn-outline-primary">
+            <a th:href="@{#add-connector-panel}" class="btn btn-primary">
                 <i class="bi bi-plus-lg" aria-hidden="true"></i>
                 <span>Add connection</span>
             </a>
-            <form th:if="${!isProductionEnv}" th:action="@{/settings/connections/sample-scenario}" method="post" class="m-0"
-                  onsubmit="return beginSandboxHeaderAction(this, 'Loading sample fixture...');">
-                <button type="submit" class="btn btn-primary" title="Populate sandbox with sample multi-cloud incident data (SAMPLE_LOCAL)">
-                    <i class="bi bi-cloud-download" aria-hidden="true"></i>
-                    <span>Load sample fixture</span>
-                </button>
-            </form>
-            <form th:if="${!isProductionEnv and sandboxFlushEnabled}" th:action="@{/settings/connections/flush-sandbox}" method="post" class="m-0"
-                  onsubmit="return beginSandboxHeaderAction(this, 'Flushing sandbox data...', 'Flush all sample services, journeys, telemetry, and Neo4j nodes in this non-production environment? Principals and RBAC stay intact.');">
-                <button type="submit" class="btn btn-outline-danger">
-                    <i class="bi bi-trash3" aria-hidden="true"></i>
-                    <span>Flush sandbox data</span>
-                </button>
-            </form>
             <span th:if="${isProductionEnv}" class="uacrf-pill uacrf-pill-success">
                 <i class="bi bi-shield-lock" aria-hidden="true"></i>
                 <span>LIVE mode: sample/flush locked</span>
@@ -110,12 +96,12 @@
                                           th:classappend="${c['status'] == 'CONNECTED' or c['status'] == 'VERIFIED_READ_ONLY'} ? 'uacrf-pill-success' : (${c['status'] == 'ATTENTION_NEEDED'} ? 'uacrf-pill-warning' : 'uacrf-pill-danger')">
                                         <span class="uacrf-dot"
                                               th:classappend="${c['status'] == 'CONNECTED' or c['status'] == 'VERIFIED_READ_ONLY'} ? 'uacrf-dot-success' : (${c['status'] == 'ATTENTION_NEEDED'} ? 'uacrf-dot-warning' : 'uacrf-dot-danger')"></span>
-                                        <span th:text="${c['status']}"></span>
+                                        <span th:text="${ui.label(c['status'])}"></span>
                                     </span>
                                 </td>
                                 <td class="text-nowrap">
                                     <span class="badge rounded-pill text-bg-light border text-secondary fw-semibold px-2 py-1"
-                                          th:text="${c['telemetrySource']}"></span>
+                                          th:text="${ui.label(c['telemetrySource'])}"></span>
                                 </td>
                                 <td class="text-end text-nowrap">
                                     <form th:action="@{'/settings/connections/' + ${c['connectionId']} + '/verify'}" method="post" class="d-inline"
@@ -143,7 +129,7 @@
                     <dt class="col-5 text-secondary">Provider</dt><dd class="col-7 fw-semibold" id="connInspectorProvider">GCP / AWS / Azure / OCI</dd>
                     <dt class="col-5 text-secondary">Account / Scope</dt><dd class="col-7 font-monospace text-truncate" id="connInspectorScope">—</dd>
                     <dt class="col-5 text-secondary">Regions</dt><dd class="col-7 font-monospace" id="connInspectorRegions">—</dd>
-                    <dt class="col-5 text-secondary">Access level</dt><dd class="col-7" id="connInspectorAccess">READ_ONLY</dd>
+                    <dt class="col-5 text-secondary">Access level</dt><dd class="col-7" id="connInspectorAccess">Read-Only</dd>
                 </dl>
             </div>
 
@@ -152,7 +138,7 @@
                     <h2 class="h6 fw-bold mb-0">Telemetry Ingestion Mode</h2>
                     <span class="uacrf-pill"
                           th:classappend="${streamPolicy != null and streamPolicy['continuousEnabled'] == true} ? 'uacrf-pill-success' : 'uacrf-pill-unknown'"
-                          th:text="${streamPolicy != null and streamPolicy['streamMode'] != null} ? ${streamPolicy['streamMode']} : 'ON_DEMAND_ONLY'">ON_DEMAND_ONLY</span>
+                          th:text="${streamPolicy != null and streamPolicy['streamMode'] != null} ? ${ui.label(streamPolicy['streamMode'])} : 'On-Demand Only'">On-Demand Only</span>
                 </div>
                 <form th:action="@{/settings/connections/stream-policy}" method="post" class="d-grid gap-2">
                     <div class="row g-2">
@@ -200,14 +186,14 @@
             <table class="table table-sm align-middle mb-0">
                 <thead class="table-light"><tr><th>Subject</th><th>Provider</th><th>Signal</th><th>Value</th><th>Severity</th><th>Source Tag</th></tr></thead>
                 <tbody>
-                <tr th:if="${#lists.isEmpty(observations)}"><td colspan="6" class="text-secondary small">Click "Load SAMPLE_LOCAL Fixture" above to generate illustrative observations.</td></tr>
+                <tr th:if="${#lists.isEmpty(observations)}"><td colspan="6" class="text-secondary small">No live telemetry observations yet. Poll a live cloud account or use Sandbox Utilities below.</td></tr>
                 <tr th:each="o : ${observations}">
                     <td class="small font-monospace" th:text="${o['subjectCanonicalId']}"></td>
                     <td class="small" th:text="${o['provider']}"></td>
                     <td class="small" th:text="${o['signalType'] + ' · ' + o['metricName']}"></td>
                     <td class="small fw-semibold" th:text="${o['metricValue'] + ' ' + (o['unit'] ?: '')}"></td>
-                    <td class="small" th:text="${o['severity']}"></td>
-                    <td><span class="badge text-bg-warning" th:text="${o['telemetrySource']}"></span></td>
+                    <td class="small" th:text="${ui.label(o['severity'])}"></td>
+                    <td><span class="badge text-bg-warning" th:text="${ui.label(o['telemetrySource'])}"></span></td>
                 </tr>
                 </tbody>
             </table>
@@ -294,6 +280,31 @@
                         <button type="submit" class="btn btn-primary btn-sm">Add Cloud Connector</button>
                     </div>
                     <input type="hidden" name="accessLevel" value="READ_ONLY" />
+                </form>
+            </div>
+        </div>
+    </div>
+
+    <div th:if="${!isProductionEnv}" class="uacrf-card mt-4 border-secondary-subtle">
+        <div class="d-flex justify-content-between align-items-center flex-wrap gap-3">
+            <div>
+                <h2 class="h6 fw-bold mb-1">Sandbox Test Utilities</h2>
+                <p class="small text-secondary mb-0">Load illustrative multi-cloud test data or reset this non-production sandbox back to an empty workspace.</p>
+            </div>
+            <div class="uacrf-header-actions">
+                <form th:action="@{/settings/connections/sample-scenario}" method="post" class="m-0"
+                      onsubmit="return beginSandboxHeaderAction(this, 'Loading sample fixture...');">
+                    <button type="submit" class="btn btn-sm btn-outline-primary" title="Populate sandbox with sample multi-cloud incident data">
+                        <i class="bi bi-cloud-download" aria-hidden="true"></i>
+                        <span>Load sample fixture</span>
+                    </button>
+                </form>
+                <form th:if="${sandboxFlushEnabled}" th:action="@{/settings/connections/flush-sandbox}" method="post" class="m-0"
+                      onsubmit="return beginSandboxHeaderAction(this, 'Flushing sandbox data...', 'Flush all sample services, journeys, telemetry, and Neo4j nodes in this non-production environment? Principals and RBAC stay intact.');">
+                    <button type="submit" class="btn btn-sm btn-outline-danger">
+                        <i class="bi bi-trash3" aria-hidden="true"></i>
+                        <span>Flush sandbox data</span>
+                    </button>
                 </form>
             </div>
         </div>

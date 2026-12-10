@@ -4,8 +4,8 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title th:text="${pageTitle} + ' · UACRF'">UACRF</title>
-    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
-    <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css" rel="stylesheet">
+    <link th:href="@{/vendor/bootstrap/css/bootstrap.min.css}" rel="stylesheet">
+    <link th:href="@{/vendor/bootstrap-icons/bootstrap-icons.min.css}" rel="stylesheet">
     <link th:href="@{/css/uacrf.css}" rel="stylesheet">
 </head>
 <body>
@@ -27,64 +27,52 @@
             <span><i class="bi bi-lock-fill me-1"></i> Tenant Isolation Active</span>
         </div>
 
-        <div class="uacrf-nav-group">Work</div>
+        <div class="uacrf-nav-group">Topology &amp; Inventory</div>
         <a th:href="@{/}" class="uacrf-nav-link" th:classappend="${activeNav == 'overview'} ? ' active'">
             <i class="bi bi-house"></i> Overview
         </a>
         <a th:href="@{/journeys}" class="uacrf-nav-link" th:classappend="${activeNav == 'journeys'} ? ' active'">
             <i class="bi bi-signpost-split"></i> Customer Journeys
         </a>
-        <a th:href="@{/services}" class="uacrf-nav-link" th:classappend="${activeNav == 'services'} ? ' active'">
-            <i class="bi bi-layers"></i> Services
+        <a th:href="@{/services}" class="uacrf-nav-link"
+           th:classappend="${activeNav == 'services' or activeNav == 'agents' or activeNav == 'compute'} ? ' active'">
+            <i class="bi bi-layers"></i> Services &amp; Workloads
         </a>
-        <a th:href="@{/agents}" class="uacrf-nav-link" th:classappend="${activeNav == 'agents'} ? ' active'">
-            <i class="bi bi-robot"></i> Agents
-        </a>
-        <a th:href="@{/dependencies}" class="uacrf-nav-link" th:classappend="${activeNav == 'dependencies'} ? ' active'">
-            <i class="bi bi-diagram-3"></i> Dependencies
-        </a>
-        <a th:href="@{/ai-dependencies}" class="uacrf-nav-link" th:classappend="${activeNav == 'ai-dependencies'} ? ' active'">
-            <i class="bi bi-cpu"></i> AI Dependencies
+        <a th:href="@{/dependencies}" class="uacrf-nav-link"
+           th:classappend="${activeNav == 'dependencies' or activeNav == 'ai-dependencies' or activeNav == 'resources'} ? ' active'">
+            <i class="bi bi-diagram-3"></i> Dependencies &amp; Graph
         </a>
 
-        <div class="uacrf-nav-group">Operations</div>
+        <div class="uacrf-nav-group">Operations &amp; Governance</div>
         <a th:href="@{/assess}" class="uacrf-nav-link" th:classappend="${activeNav == 'assess'} ? ' active'">
             <i class="bi bi-clipboard-check"></i> Assess
         </a>
         <a th:href="@{/control}" class="uacrf-nav-link" th:classappend="${activeNav == 'control'} ? ' active'">
-            <i class="bi bi-shield-exclamation"></i> Control
+            <i class="bi bi-shield-exclamation"></i> Control &amp; Approvals
         </a>
         <a th:href="@{/recover}" class="uacrf-nav-link" th:classappend="${activeNav == 'recover'} ? ' active'">
             <i class="bi bi-arrow-repeat"></i> Recover
         </a>
-        <a th:href="@{/evidence}" class="uacrf-nav-link" th:classappend="${activeNav == 'evidence'} ? ' active'">
-            <i class="bi bi-file-earmark-lock"></i> Evidence
+        <a th:href="@{/evidence}" class="uacrf-nav-link"
+           th:classappend="${activeNav == 'evidence' or activeNav == 'assurance'} ? ' active'">
+            <i class="bi bi-file-earmark-lock"></i> Evidence &amp; Assurance
         </a>
         <a th:href="@{/experiments}" class="uacrf-nav-link" th:classappend="${activeNav == 'experiments'} ? ' active'">
             <i class="bi bi-lightning"></i> Fault Experiments
         </a>
 
         <details class="uacrf-nav-details"
-                 th:open="${activeNav == 'resources' or activeNav == 'knowledge' or activeNav == 'advisory' or activeNav == 'assurance' or activeNav == 'compute' or activeNav == 'models' or activeNav == 'orchestration'}">
+                 th:open="${activeNav == 'knowledge' or activeNav == 'advisory' or activeNav == 'models' or activeNav == 'orchestration'}">
             <summary class="uacrf-nav-summary">
-                <span>Resources &amp; Advisory</span>
+                <span>Advisory &amp; AI</span>
                 <i class="bi bi-chevron-down uacrf-nav-chevron" aria-hidden="true"></i>
             </summary>
             <div class="mt-1">
-                <a th:href="@{/resources}" class="uacrf-nav-link" th:classappend="${activeNav == 'resources'} ? ' active'">
-                    <i class="bi bi-hdd-stack"></i> Shared Resources
-                </a>
-                <a th:href="@{/knowledge}" class="uacrf-nav-link" th:classappend="${activeNav == 'knowledge'} ? ' active'">
-                    <i class="bi bi-book"></i> Knowledge
-                </a>
                 <a th:href="@{/advisory}" class="uacrf-nav-link" th:classappend="${activeNav == 'advisory'} ? ' active'">
                     <i class="bi bi-stars"></i> Advisory Tools
                 </a>
-                <a th:href="@{/assurance}" class="uacrf-nav-link" th:classappend="${activeNav == 'assurance'} ? ' active'">
-                    <i class="bi bi-award"></i> Assurance &amp; SOC 2
-                </a>
-                <a th:href="@{/compute}" class="uacrf-nav-link" th:classappend="${activeNav == 'compute'} ? ' active'">
-                    <i class="bi bi-cloud-check"></i> Compute &amp; Aliases
+                <a th:href="@{/knowledge}" class="uacrf-nav-link" th:classappend="${activeNav == 'knowledge'} ? ' active'">
+                    <i class="bi bi-book"></i> Knowledge &amp; Benchmarks
                 </a>
                 <a th:href="@{/models}" class="uacrf-nav-link" th:classappend="${activeNav == 'models'} ? ' active'">
                     <i class="bi bi-diagram-2"></i> AI Model Cards
@@ -96,38 +84,48 @@
         </details>
 
         <div class="mt-auto pt-3 border-top">
+            <div class="uacrf-nav-group pt-1">Workspace &amp; Settings</div>
             <a th:href="@{/setup}" class="uacrf-nav-link" th:classappend="${activeNav == 'setup'} ? ' active'">
                 <i class="bi bi-magic"></i> Setup Wizard
             </a>
             <a th:href="@{/settings/connections}" class="uacrf-nav-link" th:classappend="${activeNav == 'connections'} ? ' active'">
                 <i class="bi bi-plug"></i> Connections
             </a>
-            <a th:href="@{/settings/webhooks}" class="uacrf-nav-link" th:classappend="${activeNav == 'webhooks'} ? ' active'">
-                <i class="bi bi-broadcast"></i> Webhooks
+            <a th:href="@{/settings/access}" class="uacrf-nav-link"
+               th:classappend="${activeNav == 'settings' or activeNav == 'webhooks'} ? ' active'">
+                <i class="bi bi-shield-lock"></i> Access &amp; Webhooks
             </a>
-            <a th:href="@{/settings/access}" class="uacrf-nav-link" th:classappend="${activeNav == 'settings'} ? ' active'">
-                <i class="bi bi-gear"></i> Customer Admin
-            </a>
-            <a th:href="@{/settings/billing}" class="uacrf-nav-link" th:classappend="${activeNav == 'billing'} ? ' active'">
-                <i class="bi bi-credit-card"></i> Billing &amp; Plans
-            </a>
-            <a th:href="@{/settings/admin-suite}" class="uacrf-nav-link" th:classappend="${activeNav == 'admin-suite'} ? ' active'">
-                <i class="bi bi-sliders"></i> Admin Lifecycle Suite
+            <a th:href="@{/settings/billing}" class="uacrf-nav-link"
+               th:classappend="${activeNav == 'billing' or activeNav == 'admin-suite'} ? ' active'">
+                <i class="bi bi-credit-card"></i> Billing &amp; Admin
             </a>
         </div>
     </aside>
 
     <div class="uacrf-main">
         <header class="uacrf-topbar">
-            <div class="d-flex align-items-center gap-2">
-                <button type="button" class="btn btn-sm btn-outline-secondary d-lg-none"
-                        aria-label="Open navigation menu" aria-controls="uacrfSidebar"
-                        onclick="document.getElementById('uacrfSidebar').classList.add('uacrf-sidebar-open')">
-                    <i class="bi bi-list" aria-hidden="true"></i> Menu
-                </button>
-                <nav aria-label="Breadcrumb" class="small text-secondary fw-medium" th:text="${breadcrumb}">Overview</nav>
+            <div class="uacrf-topbar-head d-flex align-items-center justify-content-between gap-2">
+                <div class="d-flex align-items-center gap-2 min-w-0">
+                    <button type="button" class="btn btn-sm btn-outline-secondary d-lg-none"
+                            aria-label="Open navigation menu" aria-controls="uacrfSidebar"
+                            onclick="document.getElementById('uacrfSidebar').classList.add('uacrf-sidebar-open')">
+                        <i class="bi bi-list" aria-hidden="true"></i> Menu
+                    </button>
+                    <nav aria-label="Breadcrumb" class="small text-secondary fw-medium text-truncate" th:text="${breadcrumb}">Overview</nav>
+                </div>
+                <div class="d-flex align-items-center gap-2 d-lg-none">
+                    <span class="uacrf-pill py-0"
+                          th:classappend="${isProductionEnv} ? 'uacrf-pill-success' : 'uacrf-pill-warning'"
+                          th:text="${isProductionEnv} ? 'LIVE' : 'SANDBOX'">SANDBOX</span>
+                    <button type="button" class="btn btn-sm btn-outline-secondary py-0 px-2"
+                            aria-expanded="false" aria-controls="uacrfTopbarCtx"
+                            onclick="const c=document.getElementById('uacrfTopbarCtx');c.classList.toggle('uacrf-ctx-open');this.setAttribute('aria-expanded', c.classList.contains('uacrf-ctx-open'))">
+                        <i class="bi bi-sliders2" aria-hidden="true"></i>
+                        <span class="ms-1">Context</span>
+                    </button>
+                </div>
             </div>
-            <div class="d-flex align-items-center gap-2 flex-wrap">
+            <div id="uacrfTopbarCtx" class="uacrf-topbar-ctx d-flex align-items-center gap-2 flex-wrap">
                 <span class="uacrf-pill"
                       th:classappend="${isProductionEnv} ? 'uacrf-pill-success' : 'uacrf-pill-warning'">
                     <i class="bi" th:classappend="${isProductionEnv} ? 'bi-shield-lock-fill' : 'bi-exclamation-circle'"></i>
@@ -222,12 +220,12 @@
             <th:block th:replace="${content}"/>
         </main>
 
-        <footer class="px-4 py-2 small text-secondary border-top bg-white d-flex justify-content-between">
-            <span>UACRF Core Control Plane · PostgreSQL Authoritative Catalog</span>
-            <span>Production recovery disabled until M5 gates pass</span>
+        <footer class="px-4 py-2 small text-secondary border-top bg-white d-flex justify-content-between flex-wrap gap-2">
+            <span>UACRF Control Plane · Verified Tenant Catalog</span>
+            <span>Zero-assumption governance · Production mutations disabled by default</span>
         </footer>
     </div>
 </div>
-<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+<script th:src="@{/vendor/bootstrap/js/bootstrap.bundle.min.js}"></script>
 </body>
 </html>

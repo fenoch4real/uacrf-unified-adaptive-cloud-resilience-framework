@@ -20,6 +20,11 @@
         </div>
     </div>
 
+    <div class="uacrf-tabs">
+        <a th:href="@{/settings/billing}" class="uacrf-tab-link">Billing &amp; Plans</a>
+        <a th:href="@{/settings/admin-suite}" class="uacrf-tab-link active">Admin Lifecycle Suite</a>
+    </div>
+
     <div class="uacrf-card mb-4">
         <div class="d-flex justify-content-between align-items-start flex-wrap gap-2 mb-3">
             <div>
@@ -84,7 +89,7 @@
                         <td class="small" th:text="${f['monthlyQuotaUsd']}"></td>
                         <td>
                             <span class="uacrf-pill" th:classappend="${f['quotaExceeded']} ? 'uacrf-pill-danger' : 'uacrf-pill-success'"
-                                  th:text="${f['quotaExceeded']} ? 'OVER_QUOTA' : 'OK'"></span>
+                                  th:text="${f['quotaExceeded']} ? 'Over Quota' : 'OK'"></span>
                         </td>
                     </tr>
                     </tbody>
@@ -111,6 +116,11 @@
         </div>
     </div>
 
+    <div class="uacrf-tabs">
+        <a th:href="@{/settings/billing}" class="uacrf-tab-link">Billing &amp; Plans</a>
+        <a th:href="@{/settings/admin-suite}" class="uacrf-tab-link active">Admin Lifecycle Suite</a>
+    </div>
+
     <div class="uacrf-card mb-4">
         <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-3">
             <h2 class="h5 fw-bold mb-0">Upstream SLO Import Conflict Queue</h2>
@@ -128,6 +138,11 @@
             </tr>
             </tbody>
         </table>
+    </div>
+
+    <div class="uacrf-tabs">
+        <a th:href="@{/settings/billing}" class="uacrf-tab-link">Billing &amp; Plans</a>
+        <a th:href="@{/settings/admin-suite}" class="uacrf-tab-link active">Admin Lifecycle Suite</a>
     </div>
 
     <div class="uacrf-card mb-4">

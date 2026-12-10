@@ -1,15 +1,22 @@
 <!DOCTYPE html>
 <html lang="en" xmlns:th="http://www.thymeleaf.org"
-      th:replace="~{layout :: shell('Review an AI Dependency', 'Services / AI Dependencies', ~{::section})}">
+      th:replace="~{layout :: shell('Review an AI Dependency', 'Topology / AI Dependencies', ~{::section})}">
 <section>
-    <div class="d-flex justify-content-between align-items-start flex-wrap gap-2 mb-4">
+    <div class="d-flex justify-content-between align-items-start flex-wrap gap-2 mb-3">
         <div>
             <div class="d-flex align-items-center gap-2">
                 <h1 class="h3 fw-bold mb-0">Review an AI dependency</h1>
-                <span class="uacrf-pill uacrf-pill-warning">Protected AI Workload Scenario</span>
+                <span class="uacrf-pill uacrf-pill-warning">Protected AI Workload</span>
             </div>
             <p class="text-secondary mb-0">Availability, model quality, subgroup safety, feature freshness, and fallback readiness require separate evidence.</p>
         </div>
+    </div>
+
+    <div class="uacrf-tabs">
+        <a th:href="@{/dependencies}" class="uacrf-tab-link">Service Dependencies</a>
+        <a th:href="@{/ai-dependencies}" class="uacrf-tab-link active">AI Dependencies</a>
+        <a th:href="@{/resources}" class="uacrf-tab-link">Shared Resources</a>
+        <a th:href="@{/journeys}" class="uacrf-tab-link">Customer Impact</a>
     </div>
 
     <div class="row g-4">
@@ -32,10 +39,10 @@
                         <td>
                             <span class="uacrf-pill"
                                   th:classappend="${a['observedStatus'] == 'OBSERVED'} ? 'uacrf-pill-success' : (${a['observedStatus'] == 'NEEDS_REVIEW'} ? 'uacrf-pill-warning' : 'uacrf-pill-danger')"
-                                  th:text="${a['observedStatus']}"></span>
+                                  th:text="${ui.label(a['observedStatus'])}"></span>
                         </td>
                         <td class="small" th:text="${a['currentValue']}"></td>
-                        <td class="small fw-semibold" th:text="${a['qualificationState']}"></td>
+                        <td class="small fw-semibold" th:text="${ui.label(a['qualificationState'])}"></td>
                     </tr>
                     </tbody>
                 </table>
@@ -73,7 +80,7 @@
         </div>
     </div>
 
-    <script src="https://cdnjs.cloudflare.com/ajax/libs/cytoscape/3.30.2/cytoscape.min.js"></script>
+    <script th:src="@{/vendor/cytoscape/cytoscape.min.js}"></script>
     <script th:inline="javascript">
         const aiNodes = /*[[${graph['nodes']}]]*/ [];
         const aiEdges = /*[[${graph['edges']}]]*/ [];

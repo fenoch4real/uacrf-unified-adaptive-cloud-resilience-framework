@@ -1,10 +1,17 @@
 <!DOCTYPE html>
 <html lang="en" xmlns:th="http://www.thymeleaf.org"
-      th:replace="~{layout :: shell('Shared Resources', 'Resources / Shared Resources', ~{::section})}">
+      th:replace="~{layout :: shell('Shared Resources', 'Topology / Shared Resources', ~{::section})}">
 <section>
-    <div class="mb-4">
+    <div class="mb-3">
         <h1 class="h3 fw-bold mb-1">Shared resources</h1>
         <p class="text-secondary mb-0">Reusable models, knowledge bases, tools, and data stores shared across services and agents.</p>
+    </div>
+
+    <div class="uacrf-tabs">
+        <a th:href="@{/dependencies}" class="uacrf-tab-link">Service Dependencies</a>
+        <a th:href="@{/ai-dependencies}" class="uacrf-tab-link">AI Dependencies</a>
+        <a th:href="@{/resources}" class="uacrf-tab-link active">Shared Resources</a>
+        <a th:href="@{/journeys}" class="uacrf-tab-link">Customer Impact</a>
     </div>
 
     <div class="row g-4">
@@ -16,9 +23,9 @@
                     <tr th:if="${#lists.isEmpty(resources)}"><td colspan="4" class="text-secondary small">No shared resources registered.</td></tr>
                     <tr th:each="r : ${resources}">
                         <td class="fw-semibold" th:text="${r['name']}"></td>
-                        <td><span class="badge text-bg-light border" th:text="${r['assetKind']}"></span></td>
-                        <td class="small" th:text="${r['classification']}"></td>
-                        <td><span class="uacrf-pill uacrf-pill-success" th:text="${r['lifecycle']}"></span></td>
+                        <td><span class="badge text-bg-light border" th:text="${ui.label(r['assetKind'])}"></span></td>
+                        <td class="small" th:text="${ui.label(r['classification'])}"></td>
+                        <td><span class="uacrf-pill uacrf-pill-success" th:text="${ui.label(r['lifecycle'])}"></span></td>
                     </tr>
                     </tbody>
                 </table>
