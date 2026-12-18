@@ -175,14 +175,23 @@ public class EvidenceRepository {
     }
 
     public List<AiDependencyEvidenceDto> listAiEvidence(UUID tenantId, UUID environmentId, String serviceCanonicalId) {
+        if (serviceCanonicalId == null || serviceCanonicalId.isBlank()) {
+            return jdbc.query("""
+                    SELECT ai_evidence_id, service_canonical_id, agent_canonical_id, model_version,
+                           aspect_key, aspect_label, observed_status, current_value, qualification_state, verified_at
+                    FROM evidence.ai_dependency_evidence
+                    WHERE tenant_id = ? AND environment_id = ?
+                    ORDER BY ai_evidence_id
+                    """, this::mapAiEvidence, tenantId, environmentId);
+        }
         return jdbc.query("""
                 SELECT ai_evidence_id, service_canonical_id, agent_canonical_id, model_version,
                        aspect_key, aspect_label, observed_status, current_value, qualification_state, verified_at
                 FROM evidence.ai_dependency_evidence
                 WHERE tenant_id = ? AND environment_id = ?
-                  AND (? IS NULL OR service_canonical_id = ?)
+                  AND service_canonical_id = ?
                 ORDER BY ai_evidence_id
-                """, this::mapAiEvidence, tenantId, environmentId, serviceCanonicalId, serviceCanonicalId);
+                """, this::mapAiEvidence, tenantId, environmentId, serviceCanonicalId);
     }
 
     public void updateAiAspect(UUID tenantId, UUID environmentId, String serviceCanonicalId,

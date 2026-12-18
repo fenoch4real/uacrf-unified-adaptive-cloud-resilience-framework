@@ -89,5 +89,10 @@ class GraphServiceIntegrationTest {
         // Drift scanner detects mismatch between full PG inventory (13 seeded) and partial Neo4j write (3) -> DRIFTED
         var driftReport = driftReconciler.reconcile(TENANT_ID, ENV_ID);
         assertEquals("DRIFTED", driftReport.status());
+
+        // Auto-heal re-projects all committed PG edges back into Neo4j cleanly -> PROJECTED
+        var healed = driftReconciler.reconcileAndHeal(TENANT_ID, ENV_ID);
+        assertEquals("PROJECTED", healed.status());
+        assertEquals(healed.postgresqlNodeCount(), healed.neo4jNodeCount());
     }
 }

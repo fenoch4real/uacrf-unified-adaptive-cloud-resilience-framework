@@ -1,7 +1,11 @@
 package io.uacrf.core.objectives.service;
 
+import io.uacrf.core.evidence.EvidenceFreshnessQuery;
+import io.uacrf.core.identity.EnvironmentScopeQuery;
 import io.uacrf.crypto.CanonicalJson;
 import io.uacrf.core.objectives.api.ObjectivesDtos.*;
+import org.springframework.beans.factory.ObjectProvider;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -22,10 +26,36 @@ public class ObjectivesControlService {
 
     private final ObjectivesRepository repository;
     private final CoreRuleEvaluator evaluator;
+    private final EnvironmentScopeQuery environmentScopeQuery;
+    private final EvidenceFreshnessQuery evidenceFreshnessQuery;
 
     public ObjectivesControlService(ObjectivesRepository repository, CoreRuleEvaluator evaluator) {
+        this(repository, evaluator, (EnvironmentScopeQuery) null, null);
+    }
+
+    @Autowired
+    public ObjectivesControlService(
+            ObjectivesRepository repository,
+            CoreRuleEvaluator evaluator,
+            ObjectProvider<EnvironmentScopeQuery> envScopeProvider,
+            ObjectProvider<EvidenceFreshnessQuery> evidenceProvider) {
+        this(
+                repository,
+                evaluator,
+                envScopeProvider != null ? envScopeProvider.getIfAvailable() : null,
+                evidenceProvider != null ? evidenceProvider.getIfAvailable() : null
+        );
+    }
+
+    public ObjectivesControlService(
+            ObjectivesRepository repository,
+            CoreRuleEvaluator evaluator,
+            EnvironmentScopeQuery environmentScopeQuery,
+            EvidenceFreshnessQuery evidenceFreshnessQuery) {
         this.repository = repository;
         this.evaluator = evaluator;
+        this.environmentScopeQuery = environmentScopeQuery;
+        this.evidenceFreshnessQuery = evidenceFreshnessQuery;
     }
 
     public List<ObjectiveDto> listObjectives(UUID tenantId, UUID environmentId) {
@@ -38,25 +68,48 @@ public class ObjectivesControlService {
 
     @Transactional
     public RiskEvaluationDto evaluateRisk(EvaluateRiskRequest req) {
-        var verdict = evaluator.evaluate(req);
+        return evaluateRiskInternal(req, false);
+    }
+
+    private RiskEvaluationDto evaluateRiskInternal(EvaluateRiskRequest req, boolean verifiedTelemetrySignal) {
+        EvaluateRiskRequest effectiveReq = req;
+        String extraNote = "";
+        if (!verifiedTelemetrySignal
+                && !Boolean.TRUE.equals(req.telemetryStale())
+                && environmentScopeQuery != null
+                && evidenceFreshnessQuery != null
+                && environmentScopeQuery.isProductionEnvironment(req.tenantId(), req.environmentId())
+                && !evidenceFreshnessQuery.hasQualifiedFreshEvidence(req.tenantId(), req.environmentId(), req.serviceCanonicalId())) {
+            effectiveReq = new EvaluateRiskRequest(
+                    req.tenantId(), req.environmentId(), req.serviceCanonicalId(), req.serviceName(),
+                    req.journeyName(), req.ownerName(), req.orderSuccessRatePct(), req.cpuSaturationPct(),
+                    req.securityAlertActive(), req.aiSafetyDriftDetected(), true,
+                    req.computeHeadroomPct(), req.storageIopsSaturationPct(), req.networkPacketLossPct(),
+                    req.queueDeadLetterCount(), req.dbConnectionPoolPct()
+            );
+            extraNote = " (Production zero-assumption hold: no fresh qualified S04 evidence package found for service.)";
+        }
+
+        var verdict = evaluator.evaluate(effectiveReq);
         Instant now = Instant.now();
         String timeStr = DateTimeFormatter.ofPattern("HH:mm").withZone(ZoneOffset.UTC).format(now);
 
-        double val = req.orderSuccessRatePct() != null ? req.orderSuccessRatePct() : 0.0;
+        double val = effectiveReq.orderSuccessRatePct() != null ? effectiveReq.orderSuccessRatePct() : 0.0;
         double delta = val - 94.0;
         String deltaText = String.format("%+.1f pp vs. baseline", delta);
+        String summary = verdict.summary() + extraNote;
 
         RiskEvaluationDto eval = new RiskEvaluationDto(
-                UUID.randomUUID(), req.tenantId(), req.environmentId(), req.serviceCanonicalId(),
-                req.serviceName(), req.journeyName(), req.ownerName(), verdict.riskState(),
-                val, deltaText, verdict.triggeredRules(), verdict.summary(),
-                List.of(new TimelineEventDto(timeStr, "Core rule evaluation -> " + verdict.riskState(), verdict.summary())),
+                UUID.randomUUID(), effectiveReq.tenantId(), effectiveReq.environmentId(), effectiveReq.serviceCanonicalId(),
+                effectiveReq.serviceName(), effectiveReq.journeyName(), effectiveReq.ownerName(), verdict.riskState(),
+                val, deltaText, verdict.triggeredRules(), summary,
+                List.of(new TimelineEventDto(timeStr, "Core rule evaluation -> " + verdict.riskState(), summary)),
                 now
         );
 
         repository.insertRiskEvaluation(eval);
         repository.insertOutbox(
-                req.tenantId(), req.environmentId(), "control.risk_state.evaluated",
+                effectiveReq.tenantId(), effectiveReq.environmentId(), "control.risk_state.evaluated",
                 "RiskEvaluation", eval.evaluationId().toString(),
                 UUID.randomUUID(), CanonicalJson.toJson(eval)
         );
@@ -87,7 +140,7 @@ public class ObjectivesControlService {
             effectiveSuccess = Math.max(0.0, Math.min(100.0, 100.0 - req.errorRatePct()));
         }
 
-        return evaluateRisk(new EvaluateRiskRequest(
+        return evaluateRiskInternal(new EvaluateRiskRequest(
                 req.tenantId(),
                 req.environmentId(),
                 req.serviceCanonicalId(),
@@ -104,7 +157,7 @@ public class ObjectivesControlService {
                 req.networkPacketLossPct(),
                 req.queueDeadLetterCount(),
                 req.dbConnectionPoolPct()
-        ));
+        ), !forceStale);
     }
 
     private static String prettifyCanonicalService(String canonicalId) {

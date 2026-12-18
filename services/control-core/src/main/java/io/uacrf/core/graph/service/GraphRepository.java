@@ -98,6 +98,19 @@ public class GraphRepository {
         return new GraphRevisionDto(revId, tenantId, environmentId, digest, nodeCount, edgeCount, now);
     }
 
+    public record GraphScope(UUID tenantId, UUID environmentId) {
+    }
+
+    public List<GraphScope> listDistinctScopes() {
+        return jdbc.query("""
+                SELECT DISTINCT tenant_id, environment_id
+                FROM graph.projected_node
+                """, (rs, rowNum) -> new GraphScope(
+                rs.getObject("tenant_id", UUID.class),
+                rs.getObject("environment_id", UUID.class)
+        ));
+    }
+
     public Optional<GraphRevisionDto> latestRevision(UUID tenantId, UUID environmentId) {
         List<GraphRevisionDto> list = jdbc.query("""
                 SELECT revision_id, tenant_id, environment_id, revision_digest, node_count, edge_count, created_at

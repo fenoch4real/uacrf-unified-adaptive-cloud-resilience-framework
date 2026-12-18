@@ -24,11 +24,21 @@ uacrf:
     objectives-base-url: ${UACRF_OBJECTIVES_URL:http://localhost:8082}
     forward-to-objectives: ${UACRF_EVIDENCE_FORWARD_OBJECTIVES:false}
   graph:
+    reconcile:
+      auto-heal: ${UACRF_GRAPH_RECONCILE_ENABLED:true}
+      interval-ms: ${UACRF_GRAPH_RECONCILE_INTERVAL_MS:60000}
     neo4j:
       enabled: ${UACRF_NEO4J_ENABLED:true}
       uri: ${UACRF_NEO4J_URI:bolt://localhost:7687}
       username: ${UACRF_NEO4J_USER:neo4j}
       password: ${UACRF_NEO4J_PASSWORD:uacrf_neo4j_pass}
+  outbox:
+    relay:
+      enabled: ${UACRF_OUTBOX_RELAY_ENABLED:false}
+      bootstrap-servers: ${UACRF_KAFKA_BOOTSTRAP_SERVERS:localhost:9092}
+      topic: ${UACRF_KAFKA_TOPIC:uacrf.events.v1}
+      interval-ms: ${UACRF_OUTBOX_RELAY_INTERVAL_MS:5000}
+      batch-size: ${UACRF_OUTBOX_RELAY_BATCH_SIZE:50}
   assessment:
     signing-key-pem: ${UACRF_S07_SIGNING_KEY:}
     signing-key-path: ${UACRF_S07_SIGNING_KEY_PATH:}

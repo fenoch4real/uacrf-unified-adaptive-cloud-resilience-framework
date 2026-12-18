@@ -5,6 +5,8 @@ import io.uacrf.core.assessment.api.AssessmentDomainException;
 import io.uacrf.core.assessment.api.AssessmentDtos.*;
 import io.uacrf.crypto.CanonicalJson;
 import io.uacrf.crypto.EnvelopeSigner;
+import io.uacrf.core.graph.GraphTopologyQuery;
+import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.HttpStatus;
@@ -14,8 +16,12 @@ import org.springframework.transaction.annotation.Transactional;
 import java.time.Clock;
 import java.time.Instant;
 import java.time.temporal.ChronoUnit;
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
 
 @Service
@@ -25,11 +31,22 @@ public class AssessmentEngineService {
 
     private final AssessmentRepository repository;
     private final PathIndependenceCertifier certifier;
+    private final GraphTopologyQuery graphTopologyQuery;
     private final RSAKey rsaKey;
     private final EnvelopeSigner signer;
 
     public AssessmentEngineService(AssessmentRepository repository, PathIndependenceCertifier certifier) {
-        this(repository, certifier, "", "", false, false);
+        this(repository, certifier, "", "", false, false, (GraphTopologyQuery) null);
+    }
+
+    public AssessmentEngineService(
+            AssessmentRepository repository,
+            PathIndependenceCertifier certifier,
+            String signingKeyPem,
+            String signingKeyPath,
+            boolean fipsMode,
+            boolean requirePersistentKey) {
+        this(repository, certifier, signingKeyPem, signingKeyPath, fipsMode, requirePersistentKey, (GraphTopologyQuery) null);
     }
 
     @Autowired
@@ -39,9 +56,23 @@ public class AssessmentEngineService {
             @Value("${uacrf.assessment.signing-key-pem:}") String signingKeyPem,
             @Value("${uacrf.assessment.signing-key-path:}") String signingKeyPath,
             @Value("${uacrf.assessment.fips-mode:false}") boolean fipsMode,
-            @Value("${uacrf.assessment.require-persistent-key:false}") boolean requirePersistentKey) {
+            @Value("${uacrf.assessment.require-persistent-key:false}") boolean requirePersistentKey,
+            ObjectProvider<GraphTopologyQuery> graphTopologyQueryProvider) {
+        this(repository, certifier, signingKeyPem, signingKeyPath, fipsMode, requirePersistentKey,
+                graphTopologyQueryProvider != null ? graphTopologyQueryProvider.getIfAvailable() : null);
+    }
+
+    public AssessmentEngineService(
+            AssessmentRepository repository,
+            PathIndependenceCertifier certifier,
+            String signingKeyPem,
+            String signingKeyPath,
+            boolean fipsMode,
+            boolean requirePersistentKey,
+            GraphTopologyQuery graphTopologyQuery) {
         this.repository = repository;
         this.certifier = certifier;
+        this.graphTopologyQuery = graphTopologyQuery;
         this.rsaKey = EnvelopeSigner.loadOrGeneratePersistentRsaKey(
                 "uacrf-s07-key-1", signingKeyPem, signingKeyPath, fipsMode, requirePersistentKey);
         this.signer = new EnvelopeSigner(rsaKey, Clock.systemUTC());
@@ -95,11 +126,35 @@ public class AssessmentEngineService {
 
     @Transactional
     public PathCertificationDto certifyRecoveryPaths(CertifyPathsRequest req) {
-        var outcome = certifier.certify(req.primaryCorrelationDomains(), req.alternateCorrelationDomains());
+        Map<String, String> primary = new LinkedHashMap<>(req.primaryCorrelationDomains());
+        Map<String, String> alternate = new LinkedHashMap<>(req.alternateCorrelationDomains());
+        List<String> graphNotes = new ArrayList<>();
+
+        if (graphTopologyQuery != null) {
+            var inspection = graphTopologyQuery.inspectSharedControlPlanes(
+                    req.tenantId(), req.environmentId(), req.serviceCanonicalId());
+            for (var col : inspection.collisions()) {
+                boolean callerProvidedPrimary = hasDomain(primary, col.domain());
+                boolean callerProvidedAlt = hasDomain(alternate, col.domain());
+                // If caller omitted the domain or did not supply a distinct alternate control plane, inject S06 graph SPOF
+                if (!callerProvidedPrimary || !callerProvidedAlt) {
+                    primary.putIfAbsent(col.domain(), col.canonicalId());
+                    alternate.putIfAbsent(col.domain(), col.canonicalId());
+                    graphNotes.add(col.domain() + " (" + col.displayName() + ")");
+                }
+            }
+        }
+
+        var outcome = certifier.certify(primary, alternate);
+        Set<String> mergedShared = new LinkedHashSet<>(outcome.sharedDomains());
+        String finalSummary = outcome.witnessSummary();
+        if (!graphNotes.isEmpty()) {
+            finalSummary = finalSummary + " [S06 Neo4j SPOF verified: " + String.join(", ", graphNotes) + "]";
+        }
         var cert = repository.insertCertification(
                 req.tenantId(), req.environmentId(), req.assessmentId(),
                 req.serviceCanonicalId(), req.primaryPathId(), req.alternatePathId(),
-                outcome.status(), outcome.sharedDomains(), outcome.witnessSummary(), req.graphRevision()
+                outcome.status(), new ArrayList<>(mergedShared), finalSummary, req.graphRevision()
         );
         repository.insertOutbox(
                 req.tenantId(), req.environmentId(), "assessment.path_certification.completed",
@@ -107,6 +162,10 @@ public class AssessmentEngineService {
                 UUID.randomUUID(), CanonicalJson.toJson(cert)
         );
         return cert;
+    }
+
+    private static boolean hasDomain(Map<String, String> map, String domainKey) {
+        return map.keySet().stream().anyMatch(k -> k != null && k.equalsIgnoreCase(domainKey));
     }
 
     @Transactional

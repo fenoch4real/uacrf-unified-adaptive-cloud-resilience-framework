@@ -5,6 +5,9 @@ import io.uacrf.core.assessment.api.AssessmentDtos.*;
 import io.uacrf.core.assessment.service.AssessmentEngineService;
 import io.uacrf.core.assessment.service.AssessmentRepository;
 import io.uacrf.core.assessment.service.PathIndependenceCertifier;
+import io.uacrf.core.graph.api.GraphDtos.ProjectEdgeInput;
+import io.uacrf.core.graph.api.GraphDtos.ProjectEdgesRequest;
+import io.uacrf.core.graph.service.KnowledgeGraphService;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -15,6 +18,7 @@ import org.testcontainers.junit.jupiter.Container;
 import org.testcontainers.junit.jupiter.Testcontainers;
 
 import java.nio.file.Path;
+import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 
@@ -42,6 +46,9 @@ class AssessmentServiceIntegrationTest {
 
     @Autowired
     private PathIndependenceCertifier certifier;
+
+    @Autowired
+    private KnowledgeGraphService graphService;
 
     @Test
     void enforcesPathCertificationSeparationOfDutiesAndCryptographicEnvelopeReplay() {
@@ -97,5 +104,30 @@ class AssessmentServiceIntegrationTest {
         assertEquals("VERIFIED", replayed.status());
         assertTrue(replayed.signatureValid());
         assertTrue(replayed.digestValid());
+    }
+
+    @Test
+    void automaticallyDetectsSharedControlPlaneSpofsFromS06GraphWhenCallerOmitsDomains() {
+        String targetSvc = "urn:uacrf:svc:p5-graph-auto-" + UUID.randomUUID().toString().substring(0, 8);
+        graphService.projectEdges(new ProjectEdgesRequest(
+                TENANT_ID, ENV_ID,
+                List.of(new ProjectEdgeInput(
+                        targetSvc, "Service", "P5 Auto Graph Svc", "USES_KEY",
+                        "urn:uacrf:shared:kms-global-cmk", "EncryptionKey", "Global Shared CMK",
+                        "SHARED_FATE", "CONFIRMED", "TERRAFORM_LAB", true
+                ))
+        ));
+
+        // Caller only declares disjoint regions and omits KMS_KEY; S07 queries S06 graph and blocks to NOT_INDEPENDENT
+        var cert = service.certifyRecoveryPaths(new CertifyPathsRequest(
+                TENANT_ID, ENV_ID, null, targetSvc,
+                "path-us-east-1", "path-us-west-2",
+                Map.of("REGION", "us-east-1"),
+                Map.of("REGION", "us-west-2"),
+                "rev-graph-spof-01"
+        ));
+        assertEquals("NOT_INDEPENDENT", cert.certificationStatus());
+        assertTrue(cert.sharedDomains().contains("KMS_KEY"));
+        assertTrue(cert.witnessSummary().contains("S06 Neo4j SPOF verified"));
     }
 }

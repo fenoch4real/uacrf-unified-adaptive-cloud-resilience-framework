@@ -396,10 +396,25 @@ DASHBOARD_HTML = """<!DOCTYPE html>
 
     let activePresetId = "healthy";
     let sliderTimer = null;
+    let stateEpoch = 0;
 
-    async function refreshAll(force = false) {
-      const qs = force ? "?force=true" : "";
+    function clearProvisionBanner() {
+      stateEpoch += 1;
+      const provBanner = document.getElementById("provisionBanner");
+      if (provBanner) {
+        provBanner.style.display = "none";
+        provBanner.textContent = "";
+      }
+    }
+
+    async function refreshAll(force = false, fast = false) {
+      const myEpoch = ++stateEpoch;
+      const params = new URLSearchParams();
+      if (force) params.set("force", "true");
+      if (fast) params.set("fast", "true");
+      const qs = params.toString() ? "?" + params.toString() : "";
       const state = await fetch(API_BASE + "/admin/workbench-state" + qs).then(r => r.json());
+      if (myEpoch !== stateEpoch) return;
       const faults = state.faults || {};
       const allProfiles = [...(state.caseStudies || []), ...(state.terraformProfiles || [])];
       if (state.activeProfile) allProfiles.push(state.activeProfile);
@@ -666,18 +681,21 @@ DASHBOARD_HTML = """<!DOCTYPE html>
       });
     }
     async function pushActiveToUacrf() {
+      clearProvisionBanner();
       await runBusy("Pushing topology & evaluations to live UACRF…", async () => {
         await fetch(API_BASE + "/admin/provision-uacrf", { method: "POST" });
         await refreshAll(true);
       });
     }
     async function purgeUacrf() {
+      clearProvisionBanner();
       await runBusy("Purging UACRF workspace…", async () => {
         await fetch(API_BASE + "/admin/purge-uacrf", { method: "POST" });
         await refreshAll(true);
       });
     }
     async function applyCustomTerraform() {
+      clearProvisionBanner();
       const payload = {
         aws: document.getElementById("cfgAws").checked,
         gcp: document.getElementById("cfgGcp").checked,
@@ -709,6 +727,7 @@ DASHBOARD_HTML = """<!DOCTYPE html>
       });
     }
     async function selectCase(case_study) {
+      clearProvisionBanner();
       await runBusy("Setting up case study & evaluating gates…", async () => {
         await fetch(API_BASE + "/case-study/select", { method: "POST", headers: {"Content-Type":"application/json"}, body: JSON.stringify({ case_study }) });
         await refreshAll(true);
@@ -787,6 +806,7 @@ DASHBOARD_HTML = """<!DOCTYPE html>
       const tenantId = params.get("tenantId");
       const environmentId = params.get("environmentId");
       if (mode || tenantId || environmentId) {
+        clearProvisionBanner();
         const patch = {};
         if (mode) patch.mode = mode;
         if (tenantId) patch.tenantId = tenantId;
@@ -797,7 +817,8 @@ DASHBOARD_HTML = """<!DOCTYPE html>
           body: JSON.stringify(patch)
         });
       }
-      await refreshAll();
+      await refreshAll(false, true);
+      refreshAll(false, false).catch(() => {});
     }
     runBusy("Loading sandbox state…", bootstrapFromQuery, { lockButtons: false });
     loadScorecard();

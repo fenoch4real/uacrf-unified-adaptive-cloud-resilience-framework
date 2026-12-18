@@ -98,5 +98,15 @@ class ObjectivesServiceIntegrationTest {
         ));
         assertEquals("UNKNOWN", sampleBlocked.riskState());
         assertTrue(sampleBlocked.triggeredRules().stream().anyMatch(r -> "GOV-TEL-001".equals(r.ruleId())));
+
+        // Production environment zero-assumption hold: ungrounded caller metrics without fresh S04 evidence -> UNKNOWN
+        UUID prodEnvId = UUID.fromString("22222222-2222-7222-8222-222222222223");
+        var ungroundedProd = service.evaluateRisk(new EvaluateRiskRequest(
+                TENANT_ID, prodEnvId, "urn:uacrf:svc:prod-unverified-" + UUID.randomUUID().toString().substring(0, 6),
+                "Prod Checkout", "Place Order", "Maya Chen",
+                99.95, 15.0, false, false, false
+        ));
+        assertEquals("UNKNOWN", ungroundedProd.riskState());
+        assertTrue(ungroundedProd.explanationSummary().contains("Production zero-assumption hold"));
     }
 }

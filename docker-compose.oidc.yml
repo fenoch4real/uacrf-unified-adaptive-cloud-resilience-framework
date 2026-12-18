@@ -1,0 +1,19 @@
+# Strict OIDC + JWT parity overlay for local verification against Keycloak.
+# Launch: docker compose -f docker-compose.yml -f docker-compose.oidc.yml --profile uacrf up -d --build
+services:
+  edge-gateway:
+    depends_on:
+      keycloak:
+        condition: service_started
+    environment:
+      UACRF_EDGE_SECURITY_JWT_ENABLED: "true"
+      SPRING_SECURITY_OAUTH2_RESOURCESERVER_JWT_ISSUER_URI: http://keycloak:8080/realms/uacrf
+      SPRING_SECURITY_OAUTH2_RESOURCESERVER_JWT_JWK_SET_URI: http://keycloak:8080/realms/uacrf/protocol/openid-connect/certs
+
+  experience-ui:
+    depends_on:
+      keycloak:
+        condition: service_started
+    environment:
+      UACRF_UX_OIDC_ENABLED: "true"
+      UACRF_OIDC_ISSUER_URI: http://keycloak:8080/realms/uacrf

@@ -9,6 +9,9 @@ import io.uacrf.recovery.adapter.OciLiveRecoveryGateway;
 import io.uacrf.recovery.adapter.ProviderActionAdapter;
 import io.uacrf.recovery.api.RecoveryDomainException;
 import io.uacrf.recovery.api.RecoveryDtos.*;
+import io.uacrf.recovery.temporal.RecoveryWorkflow;
+import io.uacrf.recovery.temporal.TemporalRecoveryRunner;
+import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.HttpStatus;
@@ -33,6 +36,20 @@ public class RecoveryOrchestrationService {
     private final AwsLiveRecoveryGateway awsGateway;
     private final AzureLiveRecoveryGateway azureGateway;
     private final OciLiveRecoveryGateway ociGateway;
+    private final TemporalRecoveryRunner temporalRunner;
+
+    public RecoveryOrchestrationService(
+            RecoveryRepository repository,
+            CrossLayerValidator validator,
+            List<ProviderActionAdapter> adapterList,
+            boolean serverLiveExecutionEnabled,
+            GcpLiveRecoveryGateway gcpGateway,
+            AwsLiveRecoveryGateway awsGateway,
+            AzureLiveRecoveryGateway azureGateway,
+            OciLiveRecoveryGateway ociGateway) {
+        this(repository, validator, adapterList, serverLiveExecutionEnabled,
+                gcpGateway, awsGateway, azureGateway, ociGateway, (TemporalRecoveryRunner) null);
+    }
 
     @Autowired
     public RecoveryOrchestrationService(
@@ -43,7 +60,31 @@ public class RecoveryOrchestrationService {
             GcpLiveRecoveryGateway gcpGateway,
             AwsLiveRecoveryGateway awsGateway,
             AzureLiveRecoveryGateway azureGateway,
-            OciLiveRecoveryGateway ociGateway) {
+            OciLiveRecoveryGateway ociGateway,
+            ObjectProvider<TemporalRecoveryRunner> temporalRunnerProvider) {
+        this(
+                repository,
+                validator,
+                adapterList,
+                serverLiveExecutionEnabled,
+                gcpGateway,
+                awsGateway,
+                azureGateway,
+                ociGateway,
+                temporalRunnerProvider != null ? temporalRunnerProvider.getIfAvailable() : null
+        );
+    }
+
+    public RecoveryOrchestrationService(
+            RecoveryRepository repository,
+            CrossLayerValidator validator,
+            List<ProviderActionAdapter> adapterList,
+            boolean serverLiveExecutionEnabled,
+            GcpLiveRecoveryGateway gcpGateway,
+            AwsLiveRecoveryGateway awsGateway,
+            AzureLiveRecoveryGateway azureGateway,
+            OciLiveRecoveryGateway ociGateway,
+            TemporalRecoveryRunner temporalRunner) {
         this.repository = repository;
         this.validator = validator;
         this.adapters = adapterList.stream().collect(Collectors.toMap(ProviderActionAdapter::adapterKey, Function.identity()));
@@ -52,6 +93,7 @@ public class RecoveryOrchestrationService {
         this.awsGateway = awsGateway;
         this.azureGateway = azureGateway;
         this.ociGateway = ociGateway;
+        this.temporalRunner = temporalRunner;
     }
 
     public KillSwitchDto getKillSwitch(UUID tenantId, UUID environmentId) {
@@ -138,30 +180,48 @@ public class RecoveryOrchestrationService {
         boolean liveExecution = "LIVE_MUTATION_ENABLED".equals(livePolicy.effectiveMode());
 
         Instant startedAt = Instant.now();
-        var actionResult = adapter.execute(auth, req.requestedTargetCanonicalId(), req.requestedTargetVersion(), liveExecution);
-        var validation = validator.validateExecution(
-                req.tenantId(), req.environmentId(), req.requestedTargetCanonicalId(),
-                auth.actionType(), req.simulateProbeFailure(), !liveExecution);
+        boolean compensated;
+        String finalState;
+        String summary;
+        List<ValidationStepResult> validationSteps;
 
-        boolean compensated = false;
-        String finalState = "SUCCEEDED";
-        String summary = actionResult.summary();
+        if (temporalRunner != null && temporalRunner.isEnabled()) {
+            RecoveryWorkflow.WorkflowOutcome wfOutcome = temporalRunner.executeBoundedRecovery(
+                    auth, req.adapterKey(), req.requestedTargetCanonicalId(),
+                    req.requestedTargetVersion(), req.simulateProbeFailure()
+            );
+            compensated = wfOutcome.compensated();
+            finalState = wfOutcome.workflowState();
+            summary = "[Temporal Durable Workflow] " + wfOutcome.summary();
+            validationSteps = parseTemporalSteps(wfOutcome.validationSteps());
+        } else {
+            var actionResult = adapter.execute(auth, req.requestedTargetCanonicalId(), req.requestedTargetVersion(), liveExecution);
+            var validation = validator.validateExecution(
+                    req.tenantId(), req.environmentId(), req.requestedTargetCanonicalId(),
+                    auth.actionType(), req.simulateProbeFailure(), !liveExecution);
 
-        if (!validation.passed()) {
-            String priorVersion = (req.previousVersion() != null && !req.previousVersion().isBlank())
-                    ? req.previousVersion().trim()
-                    : (auth.compensationPlanId() != null && !auth.compensationPlanId().isBlank()
-                            ? auth.compensationPlanId()
-                            : "baseline-prior-verified");
-            var compResult = adapter.compensate(auth, req.requestedTargetCanonicalId(), priorVersion, liveExecution);
-            compensated = compResult.succeeded();
-            finalState = compensated ? "COMPENSATED" : "ESCALATED";
-            summary = summary + " | " + compResult.summary();
+            compensated = false;
+            finalState = "SUCCEEDED";
+            summary = actionResult.summary();
+            validationSteps = validation.steps();
+
+            if (!validation.passed()) {
+                String priorVersion = (req.previousVersion() != null && !req.previousVersion().isBlank())
+                        ? req.previousVersion().trim()
+                        : (auth.compensationPlanId() != null && !auth.compensationPlanId().isBlank()
+                                ? auth.compensationPlanId()
+                                : "baseline-prior-verified");
+                var compResult = adapter.compensate(auth, req.requestedTargetCanonicalId(), priorVersion, liveExecution);
+                compensated = compResult.succeeded();
+                finalState = compensated ? "COMPENSATED" : "ESCALATED";
+                summary = summary + " | " + compResult.summary();
+            }
         }
 
+        boolean validationPassed = "SUCCEEDED".equals(finalState);
         String executionMode = liveExecution ? "LIVE_MUTATION_ENABLED" : "DRY_RUN_SIMULATED";
         String hitlStatus;
-        if (!validation.passed()) {
+        if (!validationPassed) {
             hitlStatus = compensated ? "COMPENSATED_AUTO" : "ESCALATED";
         } else if (liveExecution) {
             hitlStatus = "LIVE_EXECUTED";
@@ -172,7 +232,7 @@ public class RecoveryOrchestrationService {
         RecoveryExecutionDto exec = new RecoveryExecutionDto(
                 UUID.randomUUID(), req.tenantId(), req.environmentId(), UUID.fromString(auth.authorizationId()),
                 auth.nonce(), req.requestedTargetCanonicalId(), auth.actionType(), req.adapterKey(),
-                req.requestedTargetVersion(), finalState, summary, validation.steps(), compensated,
+                req.requestedTargetVersion(), finalState, summary, validationSteps, compensated,
                 req.executedBy(), startedAt, Instant.now(),
                 executionMode, hitlStatus, null, null, null
         );
@@ -180,6 +240,23 @@ public class RecoveryOrchestrationService {
         repository.insertOutbox(req.tenantId(), req.environmentId(), "recovery.execution." + finalState.toLowerCase(),
                 "RecoveryExecution", exec.executionId().toString(), UUID.randomUUID(), CanonicalJson.toJson(exec));
         return exec;
+    }
+
+    private static List<ValidationStepResult> parseTemporalSteps(List<String> encoded) {
+        if (encoded == null) {
+            return List.of();
+        }
+        return encoded.stream().map(s -> {
+            String[] parts = s.split(":", 4);
+            String layer = parts.length > 0 ? parts[0] : "TEMPORAL";
+            String probeAndPass = parts.length > 1 ? parts[1] : "probe=true";
+            int eq = probeAndPass.indexOf('=');
+            String probe = eq > 0 ? probeAndPass.substring(0, eq) : probeAndPass;
+            boolean passed = eq > 0 && Boolean.parseBoolean(probeAndPass.substring(eq + 1));
+            boolean mandatory = parts.length > 2 ? Boolean.parseBoolean(parts[2]) : true;
+            String detail = parts.length > 3 ? parts[3] : "Executed via Temporal activity";
+            return new ValidationStepResult(layer, probe, mandatory, passed, detail);
+        }).toList();
     }
 
     @Transactional

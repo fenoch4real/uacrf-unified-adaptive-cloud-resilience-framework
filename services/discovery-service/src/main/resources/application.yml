@@ -81,6 +81,13 @@ uacrf:
       otel:
         enabled: ${UACRF_DISCOVERY_OTEL_ENABLED:true}
         endpoint: ${UACRF_DISCOVERY_OTEL_ENDPOINT:http://otel-collector:4318}
+  outbox:
+    relay:
+      enabled: ${UACRF_OUTBOX_RELAY_ENABLED:false}
+      bootstrap-servers: ${UACRF_KAFKA_BOOTSTRAP_SERVERS:localhost:9092}
+      topic: ${UACRF_KAFKA_TOPIC:uacrf.events.v1}
+      interval-ms: ${UACRF_OUTBOX_RELAY_INTERVAL_MS:5000}
+      batch-size: ${UACRF_OUTBOX_RELAY_BATCH_SIZE:50}
 
 management:
   endpoints:

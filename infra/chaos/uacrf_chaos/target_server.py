@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import json
 import os
+import threading
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
@@ -84,9 +85,11 @@ class SandboxState:
     adaptation_proposals: list[dict[str, Any]] = field(default_factory=list)
     live_cache_key: str | None = None
     live_cache_result: tuple[dict[str, Any], list[dict[str, str]]] | None = None
+    provision_epoch: int = 0
 
 
 STATE = SandboxState()
+LIVE_SYNC_LOCK = threading.RLock()
 
 app = FastAPI(
     title="UACRF Chaos Simulation & Multi-Cloud Case Study Sandbox",
@@ -274,10 +277,18 @@ def update_target_mode(req: TargetModeRequest) -> dict[str, Any]:
                 detail="Chaos Workbench is strictly Nonproduction/Staging only; production governance runs in /control and /experiments.",
             )
         STATE.environment_kind = "nonproduction"
+    previous_tenant = STATE.tenant_id
+    previous_env = STATE.environment_id
     if req.tenantId is not None and req.tenantId.strip():
         STATE.tenant_id = req.tenantId.strip()
     if req.environmentId is not None and req.environmentId.strip():
         STATE.environment_id = req.environmentId.strip()
+    if STATE.tenant_id != previous_tenant or STATE.environment_id != previous_env:
+        STATE.provision_epoch += 1
+        STATE.last_provision_summary = None
+        STATE.live_cache_result = None
+        STATE.target_service_canonical_id = None
+        STATE.target_service_name = None
     if req.bearerToken is not None:
         STATE.bearer_token = req.bearerToken.strip()
     if req.targetServiceCanonicalId is not None:
@@ -321,34 +332,43 @@ def list_terraform_profiles() -> list[dict[str, Any]]:
 
 
 def _purge_live_uacrf() -> dict[str, Any]:
-    STATE.target_service_canonical_id = None
-    STATE.target_service_name = None
-    STATE.live_cache_key = None
-    STATE.last_provision_summary = None
-    if STATE.mode == "standalone":
-        return {"purged": False, "mode": STATE.mode, "detail": "Switched to standalone mode; live UACRF untouched."}
-    headers = _live_headers()
-    try:
-        with httpx.Client(timeout=6.0) as client:
-            resp = client.post(
-                f"{STATE.live_edge_url}/v1/environments/{STATE.environment_id}:flush",
-                params={"tenantId": STATE.tenant_id},
-                headers=headers,
-            )
-            result = {
-                "purged": resp.is_success,
-                "statusCode": resp.status_code,
-                "environmentId": STATE.environment_id,
-                "detail": "Live UACRF workspace purged for fresh setup." if resp.is_success else resp.text[:200],
-            }
-            STATE.last_provision_summary = result
-            return result
-    except Exception as exc:
-        return {"purged": False, "environmentId": STATE.environment_id, "detail": str(exc)}
+    with LIVE_SYNC_LOCK:
+        STATE.provision_epoch += 1
+        STATE.target_service_canonical_id = None
+        STATE.target_service_name = None
+        STATE.live_cache_key = None
+        STATE.live_cache_result = None
+        STATE.last_provision_summary = None
+        if STATE.mode == "standalone":
+            return {"purged": False, "mode": STATE.mode, "detail": "Switched to standalone mode; live UACRF untouched."}
+        headers = _live_headers()
+        try:
+            with httpx.Client(timeout=6.0) as client:
+                resp = client.post(
+                    f"{STATE.live_edge_url}/v1/environments/{STATE.environment_id}:flush",
+                    params={"tenantId": STATE.tenant_id},
+                    headers=headers,
+                )
+                result = {
+                    "purged": resp.is_success,
+                    "statusCode": resp.status_code,
+                    "environmentId": STATE.environment_id,
+                    "detail": "Live UACRF workspace purged for fresh setup." if resp.is_success else resp.text[:200],
+                }
+                STATE.last_provision_summary = result
+                return result
+        except Exception as exc:
+            return {"purged": False, "environmentId": STATE.environment_id, "detail": str(exc)}
 
 
 def _provision_profile_to_live_uacrf(cs: CaseStudyProfile, *, flush_first: bool = True) -> dict[str, Any]:
     """Push a sample app, Terraform lab preset, or custom Terraform topology into live UACRF."""
+    with LIVE_SYNC_LOCK:
+        STATE.provision_epoch += 1
+        return _provision_profile_to_live_uacrf_unlocked(cs, flush_first=flush_first)
+
+
+def _provision_profile_to_live_uacrf_unlocked(cs: CaseStudyProfile, *, flush_first: bool = True) -> dict[str, Any]:
     if STATE.mode == "auto":
         _resolve_auto_mode()
     if STATE.mode != "live":
@@ -580,10 +600,12 @@ def _provision_profile_to_live_uacrf(cs: CaseStudyProfile, *, flush_first: bool 
 @app.post("/case-study/select")
 def select_case_study(req: CaseStudyRequest) -> dict[str, Any]:
     cs = get_case_study(req.case_study)
+    STATE.provision_epoch += 1
     STATE.active_case_study = cs.key
     STATE.target_service_canonical_id = None
     STATE.target_service_name = None
     STATE.live_cache_key = None
+    STATE.live_cache_result = None
     prov = _provision_profile_to_live_uacrf(cs, flush_first=True) if STATE.mode == "live" else None
     return {
         "activeCaseStudy": cs.key,
@@ -606,6 +628,7 @@ def apply_custom_terraform(req: CustomTerraformRequest) -> dict[str, Any]:
         "sharedDns": req.sharedDns,
         "initialSliPct": req.initialSliPct,
     }
+    STATE.provision_epoch += 1
     STATE.custom_terraform = cfg
     cs = build_custom_terraform_profile(
         aws=req.aws,
@@ -623,6 +646,7 @@ def apply_custom_terraform(req: CustomTerraformRequest) -> dict[str, Any]:
     STATE.target_service_canonical_id = None
     STATE.target_service_name = None
     STATE.live_cache_key = None
+    STATE.live_cache_result = None
     prov = _provision_profile_to_live_uacrf(cs, flush_first=True) if (req.pushToLive and STATE.mode == "live") else None
     return {
         "profile": _serialize_profile(cs),
@@ -1151,6 +1175,14 @@ def _evaluate_standalone_gates() -> list[dict[str, str]]:
 
 
 def _evaluate_live_gates() -> tuple[dict[str, Any], list[dict[str, str]]]:
+    start_epoch = STATE.provision_epoch
+    with LIVE_SYNC_LOCK:
+        if STATE.provision_epoch != start_epoch:
+            return _probe_live_gateway(), _evaluate_standalone_gates()
+        return _evaluate_live_gates_unlocked()
+
+
+def _evaluate_live_gates_unlocked() -> tuple[dict[str, Any], list[dict[str, str]]]:
     cs = _current_profile()
     sli = _compute_sli()
     headers = _live_headers()
@@ -1603,12 +1635,12 @@ def _evaluate_live_gates() -> tuple[dict[str, Any], list[dict[str, str]]]:
 
 
 @app.get("/admin/workbench-state")
-def get_workbench_state(force: bool = False) -> dict[str, Any]:
+def get_workbench_state(force: bool = False, fast: bool = False) -> dict[str, Any]:
     cs = _current_profile()
     sli = _compute_sli()
     degraded = _is_checkout_degraded()
 
-    if STATE.mode == "auto":
+    if STATE.mode == "auto" and not fast:
         _resolve_auto_mode()
 
     if STATE.mode == "live":
@@ -1625,13 +1657,18 @@ def get_workbench_state(force: bool = False) -> dict[str, Any]:
             },
             sort_keys=True,
         )
-        if force or STATE.live_cache_key != cache_key or STATE.live_cache_result is None:
-            STATE.live_cache_result = _evaluate_live_gates()
-            STATE.live_cache_key = cache_key
-        probe, gates = STATE.live_cache_result
-        live_connections, live_services = _fetch_live_connectivity_snapshot()
+        if fast and STATE.live_cache_key != cache_key:
+            probe = {"reachable": True, "url": STATE.live_edge_url}
+            gates = _evaluate_standalone_gates()
+            live_connections, live_services = ([], [])
+        else:
+            if force or STATE.live_cache_key != cache_key or STATE.live_cache_result is None:
+                STATE.live_cache_result = _evaluate_live_gates()
+                STATE.live_cache_key = cache_key
+            probe, gates = STATE.live_cache_result
+            live_connections, live_services = _fetch_live_connectivity_snapshot()
     else:
-        probe = _probe_live_gateway()
+        probe = {"reachable": False, "url": STATE.live_edge_url} if fast else _probe_live_gateway()
         gates = _evaluate_standalone_gates()
         live_connections, live_services = ([], [])
 

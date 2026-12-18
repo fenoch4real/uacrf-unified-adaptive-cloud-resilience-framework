@@ -196,9 +196,15 @@ services:
         condition: service_healthy
       opa:
         condition: service_healthy
+      redpanda:
+        condition: service_healthy
     environment:
       JAVA_TOOL_OPTIONS: "-Xms128m -Xmx512m -Djava.security.egd=file:/dev/./urandom"
       UACRF_SANDBOX_FLUSH_ENABLED: ${UACRF_SANDBOX_FLUSH_ENABLED:-true}
+      UACRF_OUTBOX_RELAY_ENABLED: ${UACRF_OUTBOX_RELAY_ENABLED:-true}
+      UACRF_KAFKA_BOOTSTRAP_SERVERS: ${UACRF_KAFKA_BOOTSTRAP_SERVERS:-redpanda:9092}
+      UACRF_GRAPH_RECONCILE_ENABLED: ${UACRF_GRAPH_RECONCILE_ENABLED:-true}
+      UACRF_EVIDENCE_FORWARD_OBJECTIVES: ${UACRF_EVIDENCE_FORWARD_OBJECTIVES:-true}
       UACRF_CORE_DB_URL: jdbc:postgresql://postgres:5432/uacrf_core
       UACRF_DB_USER: uacrf_admin
       UACRF_DB_PASSWORD: uacrf_dev_password
@@ -229,9 +235,14 @@ services:
         condition: service_healthy
       control-core:
         condition: service_started
+      redpanda:
+        condition: service_healthy
     environment:
       JAVA_TOOL_OPTIONS: "-Xms64m -Xmx192m -Djava.security.egd=file:/dev/./urandom"
       UACRF_SANDBOX_FLUSH_ENABLED: ${UACRF_SANDBOX_FLUSH_ENABLED:-true}
+      UACRF_OUTBOX_RELAY_ENABLED: ${UACRF_OUTBOX_RELAY_ENABLED:-true}
+      UACRF_KAFKA_BOOTSTRAP_SERVERS: ${UACRF_KAFKA_BOOTSTRAP_SERVERS:-redpanda:9092}
+      UACRF_DISCOVERY_FORWARD: ${UACRF_DISCOVERY_FORWARD:-true}
       UACRF_DISCOVERY_DB_URL: jdbc:postgresql://postgres:5432/uacrf_discovery
       UACRF_DB_USER: uacrf_admin
       UACRF_DB_PASSWORD: uacrf_dev_password
@@ -253,9 +264,17 @@ services:
         condition: service_healthy
       control-core:
         condition: service_started
+      redpanda:
+        condition: service_healthy
+      temporal:
+        condition: service_started
     environment:
       JAVA_TOOL_OPTIONS: "-Xms64m -Xmx192m -Djava.security.egd=file:/dev/./urandom"
       UACRF_SANDBOX_FLUSH_ENABLED: ${UACRF_SANDBOX_FLUSH_ENABLED:-true}
+      UACRF_OUTBOX_RELAY_ENABLED: ${UACRF_OUTBOX_RELAY_ENABLED:-true}
+      UACRF_KAFKA_BOOTSTRAP_SERVERS: ${UACRF_KAFKA_BOOTSTRAP_SERVERS:-redpanda:9092}
+      UACRF_RECOVERY_TEMPORAL_ENABLED: ${UACRF_RECOVERY_TEMPORAL_ENABLED:-true}
+      UACRF_RECOVERY_TEMPORAL_TARGET: ${UACRF_RECOVERY_TEMPORAL_TARGET:-temporal:7233}
       UACRF_CONTROL_CORE_URL: http://control-core:8082
       UACRF_SYNTHETIC_PROBE_URL: ${UACRF_SYNTHETIC_PROBE_URL:-}
       UACRF_RECOVERY_DB_URL: jdbc:postgresql://postgres:5432/uacrf_recovery
