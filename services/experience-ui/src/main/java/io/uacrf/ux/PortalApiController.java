@@ -221,8 +221,24 @@ public class PortalApiController {
             ));
         }
 
+        int connectorsCreated = 0;
+        for (SandboxSampleCatalog.ConnectorPreview conn : profile.previewConnectors()) {
+            edge.postJson("/v1/connections", ctx.actorId(), null, Map.of(
+                    "tenantId", tid,
+                    "environmentId", eid,
+                    "connectionName", conn.connectionName(),
+                    "provider", conn.provider(),
+                    "accessLevel", "READ_ONLY",
+                    "externalAccountId", conn.externalAccountId(),
+                    "telemetrySource", "SANDBOX_TERRAFORM_LAB_PREVIEW",
+                    "regions", conn.regions(),
+                    "continuousEnabled", false
+            ));
+            connectorsCreated++;
+        }
+
         syncChaosWorkbench("/admin/reset", Map.of());
-        syncChaosWorkbench("/case-study/select", Map.of("case_study", profile.key()));
+        syncChaosWorkbench("/case-study/select", Map.of("case_study", profile.chaosCaseStudyKey()));
 
         return Map.of(
                 "status", "LOADED",
@@ -230,6 +246,7 @@ public class PortalApiController {
                 "title", profile.title(),
                 "provider", profile.provider(),
                 "servicesCreated", profile.services().size(),
+                "connectorsCreated", connectorsCreated,
                 "journeyName", journeyName
         );
     }

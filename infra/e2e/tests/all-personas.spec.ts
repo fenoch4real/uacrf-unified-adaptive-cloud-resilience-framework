@@ -148,6 +148,11 @@ test.describe('All-Persona End-to-End & WCAG 2.2 AA Audit', () => {
     await page.click('button:has-text("Load Sample App")');
     await expect(page.locator('[role="status"]')).toContainText('Azure AKS Store Demo', { timeout: 20_000 });
 
+    // Load Full 4-Cloud Terraform Complex Lab topology preview cleanly in Sandbox
+    await page.selectOption('#sampleAppSelect', 'tf-lab-all');
+    await page.click('button:has-text("Load Sample App")');
+    await expect(page.locator('[role="status"]')).toContainText('Terraform 4-Cloud Complex Lab', { timeout: 20_000 });
+
     // Purge Sandbox for Fresh Setup cleanly wipes services, journeys, and graph edges
     await page.click('button:has-text("Purge Sandbox for Fresh Setup")');
     await page.locator('[role="dialog"] button:has-text("Purge Workspace")').click();

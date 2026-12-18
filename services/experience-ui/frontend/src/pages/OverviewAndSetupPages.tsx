@@ -420,7 +420,7 @@ export function SetupWizardPage({ bootstrap, data, onRefresh, onBootstrapChange,
           </div>
           <form onSubmit={handleApplySample} className="grid gap-4 lg:grid-cols-12 lg:items-end">
             <div className="lg:col-span-5">
-              <Field label="Sample Application Profile" htmlFor="sampleAppSelect">
+              <Field label="Sample Application or Terraform Lab Profile" htmlFor="sampleAppSelect">
                 <select
                   id="sampleAppSelect"
                   aria-label="Sample Application Profile"
@@ -428,11 +428,24 @@ export function SetupWizardPage({ bootstrap, data, onRefresh, onBootstrapChange,
                   onChange={(e) => setSelectedSample(e.target.value)}
                   className={INPUT_CLS}
                 >
-                  {samples.map((s) => (
-                    <option key={String(s.key)} value={String(s.key)}>
-                      [{String(s.provider)}] {String(s.title)}
-                    </option>
-                  ))}
+                  <optgroup label="Reference Application Samples">
+                    {samples
+                      .filter((s) => String(s.category || 'APP_SAMPLE') !== 'TERRAFORM_LAB')
+                      .map((s) => (
+                        <option key={String(s.key)} value={String(s.key)}>
+                          [{String(s.provider)}] {String(s.title)}
+                        </option>
+                      ))}
+                  </optgroup>
+                  <optgroup label="Terraform Multi-Cloud Lab Topologies">
+                    {samples
+                      .filter((s) => String(s.category) === 'TERRAFORM_LAB')
+                      .map((s) => (
+                        <option key={String(s.key)} value={String(s.key)}>
+                          [{String(s.provider)}] {String(s.title)}
+                        </option>
+                      ))}
+                  </optgroup>
                 </select>
               </Field>
             </div>
@@ -441,10 +454,18 @@ export function SetupWizardPage({ bootstrap, data, onRefresh, onBootstrapChange,
                 <div className="rounded-lg border border-slate-200 bg-white px-3 py-2">
                   <div className="font-semibold text-slate-950">
                     {(pickedSampleMeta.services || []).length} services · {(pickedSampleMeta.dataStores || []).length} stores
+                    {(pickedSampleMeta.previewConnectors || []).length > 0
+                      ? ` · ${(pickedSampleMeta.previewConnectors || []).length} cloud feed(s)`
+                      : ''}
                   </div>
                   <div className="mt-0.5 truncate text-[11px] text-slate-500">
                     {(pickedSampleMeta.services || []).join(', ')}
                   </div>
+                  {String(pickedSampleMeta.category) === 'TERRAFORM_LAB' && (
+                    <div className="mt-1 truncate text-[11px] font-medium text-emerald-800">
+                      Preview of {String(pickedSampleMeta.referenceRepo)} (run run-lab.sh apply later for live clouds)
+                    </div>
+                  )}
                 </div>
               ) : null}
             </div>
