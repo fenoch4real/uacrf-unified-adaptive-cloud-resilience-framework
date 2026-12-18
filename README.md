@@ -122,7 +122,7 @@ docker compose --profile uacrf up -d --build
 - **Edge Gateway:** `http://127.0.0.1:8080/actuator/health`
 - **Operator Portal (`Control`, `Approvals`, `Assess`, `Connections`, `Recover`):** `http://127.0.0.1:8081`
 - **Chaos Sandbox Workbench (`Nonproduction / Staging Only` · `Standalone` ↔ `Live UACRF :8080`):** `http://127.0.0.1:8490`
-  *(Includes DNS, cross-AZ network packet loss/Toxiproxy, container/CPU saturation, cloud connector auth/blindspot drills across `Northstar`, `AWS`, `GCP`, `Azure`, and `OCI` case studies + live external service overrides; Production targeting is blocked by design.)*
+  *(Hosts all 5 sample application profiles, 4-cloud Terraform Multi-Cloud Lab presets `tf-lab-*`, Custom Terraform & Shared-Fate SPOF builder, and multi-layer fault drills; linked externally from non-production UACRF `/setup` and `/experiments` while keeping UACRF itself free of demo/testing configs. Production targeting is blocked by design.)*
 
 *(Optional — enable the Python `Keras 3 + Ray` ML Trainer sidecar:)*
 ```bash

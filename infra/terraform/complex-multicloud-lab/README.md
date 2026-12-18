@@ -2,6 +2,8 @@
 
 Modular, production-realistic Terraform topology + orchestration script built specifically to exercise **UACRF live (`S02`, `S03`, `S04`, `S05`, `S06`, `S07`, `S10`, `S11`, `S14`)** against real multi-region cloud accounts with **intentional cross-region & cross-cloud `P5` single points of failure (`KMS_KEY`, `IDP`, `DNS`)**.
 
+> **Zero-Cloud Chaos Sandbox Preview (`http://127.0.0.1:8490`):** Want to preview the 16-node `Terraform 4-Cloud Complex Lab` (`tf-lab-all`) or toggle individual `AWS`/`GCP`/`Azure`/`OCI` stacks, `K8s & DB` stores, `Shared KMS/IdP/DNS` SPOFs, and `Initial SLI %` before provisioning live cloud accounts? Open **Chaos Sandbox (`:8490`)** (or click **Open Chaos Sandbox (:8490)** from UACRF `/setup`) and push Terraform test topologies directly into your non-production UACRF workspace (`/dependencies`, `/control`, `/assess`). UACRF itself stays strictly free of built-in demo/Terraform fixtures.
+
 ---
 
 ## 1. Where Cloud Resources Are Created (Accounts, Credentials & Isolation)
