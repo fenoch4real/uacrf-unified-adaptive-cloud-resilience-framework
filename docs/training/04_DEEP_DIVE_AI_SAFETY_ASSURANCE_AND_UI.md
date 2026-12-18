@@ -57,7 +57,7 @@ flowchart LR
 
 ## 3. Metering, Commercial Lifecycle, Webhooks & OSCAL (`S14`)
 
-**Code:** `services/reporting-service` (`:8093`) · **Schema:** `reporting.*` · **UI:** `/assurance`, `/settings/webhooks`, `/settings/billing`, `/settings/admin-suite`
+**Code:** `services/control-core` (`:8082`, `reporting` module) · **Schema:** `reporting.*` · **UI:** `/assurance`, `/settings/webhooks`, `/settings/billing`, `/settings/admin-suite`
 
 | Feature | Implementation Class & Route | Plain-English Benefit |
 |---|---|---|
@@ -72,7 +72,7 @@ flowchart LR
 ## 4. Zero-Trust Edge Gateway & Web Portal (`EDGE01` & `UX01`)
 
 - **`edge-gateway` (`:8080`, `EdgeSecurityConfig` + `EdgeProxyController`):** Validates OAuth2 Bearer JWTs (issued by Keycloak `:8180` locally or enterprise IdPs), attaches hardened `CSP` + `Cache-Control: no-store` headers, blocks public access to internal routes like `/v1/delegations/exchange`, and gates non-prod environment resets (`/v1/environments/{id}:flush`, rejecting `PRODUCTION`/`REGULATED` or when `uacrf.sandbox.flush-enabled=false`).
-- **`experience-ui` (`:8081`, `PortalController` + `UacrfEdgeClient`):** Renders **29 Thymeleaf templates** (`overview.html`, `setup.html` 4-step Onboarding Wizard, `services.html`, `agents.html`, `ai-dependencies.html`, `journeys.html`, `journey-detail.html`, `assess.html`, `assess-report.html`, `control.html`, `recover.html`, `advisory.html`, `advisory-setup.html`, `orchestration.html`, `knowledge.html`, `experiments.html`, `models.html`, `assurance.html`, `access.html`, `connections.html`, `billing.html`, `webhooks.html`, `admin-suite.html`, and more), provides a topbar **Environment Switcher (`SANDBOX` vs `LIVE PRODUCTION`)** with safe **Flush Sandbox Data** controls, and pushes live updates over **`/events/stream` (SSE)**. Verified end-to-end (including WCAG 2.2 AA accessibility) by [`infra/e2e/tests/uacrf-portal.spec.ts`](../../infra/e2e/tests/uacrf-portal.spec.ts).
+- **`experience-ui` (`:8081`, `PortalController` + `PortalApiController` + `UacrfEdgeClient`):** Serves the air-gapped **React 19 + TypeScript + Tailwind CSS v4 + React Flow (`@xyflow/react`)** SPA (`29` operator routes behind a JSON BFF `/api/bootstrap`, `/api/pages/{page}`, `/api/v1/**`, SPA CSRF protection, topbar **Environment Switcher (`SANDBOX` vs `LIVE PRODUCTION`)**, **Flush Sandbox Data**, and live **`/events/stream` (SSE)** updates). Verified end-to-end across all personas (including WCAG 2.2 AA accessibility) by [`infra/e2e/tests/uacrf-portal.spec.ts`](../../infra/e2e/tests/uacrf-portal.spec.ts) and [`infra/e2e/tests/all-personas.spec.ts`](../../infra/e2e/tests/all-personas.spec.ts).
 
 ---
 
@@ -102,7 +102,7 @@ docker compose --profile uacrf ps
 
 ### Path B — CLI & Test Verification Lab
 
-1. **Compile All 18 Maven Modules (`Java 25`)** *(parent POM + `3` shared libs + `14` services)*:
+1. **Compile All 10 Maven Modules (`Java 25`)** *(parent POM + `3` shared libs + `1` Spring Modulith core + `3` isolated trust services + `edge-gateway` + `experience-ui`)*:
    ```bash
    docker run --rm -v "$(pwd)":/workspace -w /workspace \
      maven:3.9-eclipse-temurin-25 mvn -B -T 1C test-compile

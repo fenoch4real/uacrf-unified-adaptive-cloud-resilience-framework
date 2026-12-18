@@ -4,8 +4,6 @@ server:
 spring:
   application:
     name: experience-ui
-  thymeleaf:
-    cache: false
   security:
     oauth2:
       client:

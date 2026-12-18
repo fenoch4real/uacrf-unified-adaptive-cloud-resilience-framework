@@ -46,7 +46,7 @@ sequenceDiagram
     EDGE->>S03: Forward with X-UACRF-Actor-Id
     S03->>S04: Emit normalized telemetry & observations
     S03->>S06: Project ontology-checked dependency edges to Neo4j 5.26
-    S06-->>UX: Return graphRevision + Cytoscape topology (CONFIRMED & UNCERTAIN edges)
+    S06-->>UX: Return graphRevision + React Flow topology (CONFIRMED & UNCERTAIN edges)
 
     S05->>S05: Evaluate Appendix I Core rules -> RiskState = ELEVATED
     Operator->>EDGE: Create RecoveryProposal (Rollback Checkout v43 -> v42)
@@ -173,7 +173,7 @@ sequenceDiagram
         S06-->>Caller: 200 OK (GraphRevisionDto + digest)
     end
 
-    Note over Caller,S06: Read path: UX01 Cytoscape Dependencies / AI Lineage views
+    Note over Caller,S06: Read path: UX01 React Flow Dependencies / AI Lineage views
     Caller->>S06: GET /v1/graph/dependencies?focusCanonicalId=...&depth=2&includeUncertain=true
     S06-->>Caller: Bounded subgraph + UNCERTAIN edges + NonCausationNotice
 ```

@@ -40,7 +40,7 @@ flowchart LR
     end
 
     GCP_INV & AWS_INV & AZ_INV & OCI_INV -->|"Read-Only Federated Telemetry & PII Scrubber"| S03["S03 Discovery SPI (:8084)"]
-    S03 --> S04["S04 Evidence Engine (:8085)"]
+    S03 --> S04["S04 Evidence Engine (control-core :8082)"]
     S04 -->|"WORM Archive"| GCP_SEC & AWS_SEC & AZ_SEC & OCI_SEC
     S03 --> S06["S06 Neo4j Topology & P5 Domains (:8086)"]
     S11["S11 Recovery Orchestrator P3/P6 (:8090)"] -.->|"Single-Use RS256 Token + Nonce"| GCP_RUN & AWS_RUN & AZ_RUN & OCI_RUN
@@ -80,10 +80,10 @@ flowchart LR
 flowchart TB
     Visitor["Prospective Buyer / Security Reviewer"] --> WEB["uacrf-website (Next.js Light Theme :3000)\n/guide · Landscape · 2-Axis Readiness Check · 13 Crosswalks"]
     WEB -->|"Intake Form"| SQLite[("SQLite Ticket & Message Thread DB\n/request · /track · /ops")]
-    SQLite -.->|"Optional Promotion Webhook"| S14_Promo["S14 Engagement Lifecycle (:8093)"]
+    SQLite -.->|"Optional Promotion Webhook"| S14_Promo["S14 Engagement Lifecycle (control-core :8082)"]
 
     Admin["Authenticated Tenant Admin"] -->|"OIDC Bearer JWT"| EDGE2["EDGE01 API Gateway (:8080)\n+ UX01 Product Portal (:8081)"]
-    EDGE2 -->|"PUT /v1/sectors/profile"| S02_Sec["S02 SectorProfileService (:8083)\nFinance · Healthcare · Gov · Telecom · Energy"]
+    EDGE2 -->|"PUT /v1/sectors/profile"| S02_Sec["S02 SectorProfileService (control-core :8082)\nFinance · Healthcare · Gov · Telecom · Energy"]
     EDGE2 -->|"POST /v1/adaptations/*"| S08_Adapt["S08 AdaptationLifecycleService (:8091)\nDual-Approved Thresholds · Runbooks · Drills"]
     S02_Sec -->|"Autonomy Ceilings (0-4) & Dual Approval"| Rules["S05/S10 Deterministic Control & OPA Gate"]
 
@@ -158,7 +158,7 @@ Every claim in UACRF's name—"multi-layer", "adaptive", and "closed-loop"—map
 
 | Property | Concrete Architectural Implementation | Key Services & Guardrails | Default Boundary / Opt-In Gate |
 |---|---|---|---|
-| **Multi-Layer** | Evaluates vertical dependencies simultaneously across Infrastructure, Platform, Application, Data, Security, Governance, and AI layers plus Business Journeys (`/journeys`) and 9 shared-fate correlation domains (`REGION`, `ZONE`, `CLUSTER`, `IDP`, `KMS_KEY`, `DNS`, `DATA_STORE`, `RELEASE`, `VENDOR`). | `S03` Discovery + `PiiPhiScrubber`, `S06` Neo4j (`58` labels / `55` rels), `S05` `CoreRuleEvaluator`, `S07` `PathIndependenceCertifier`, `S09` Critic Gate, `S14` OSCAL `1.1.2` | Native Cloud AI Agent rules (`Bedrock`/`Vertex`/`Azure`/`OCI`), Observability & AI-SRE signal importers (`Datadog`/`Prometheus`/`Traversal`), and Shift-Left IaC plan parser (`uacrf-ci-gate` v2) remain tracked on the [Bucket 6 Expansion Roadmap](../traceability/REQUIREMENTS_TRACEABILITY_MATRIX.md#7-consolidated-pending-work-register-plain-english-checklist); generic workload promotion (`/services#promotion-inbox`) and baseline CLI SPOF gate work today. |
+| **Multi-Layer** | Evaluates vertical dependencies simultaneously across Infrastructure, Platform, Application, Data, Security, Governance, and AI layers plus Business Journeys (`/journeys`) and 9 shared-fate correlation domains (`REGION`, `ZONE`, `CLUSTER`, `IDP`, `KMS_KEY`, `DNS`, `DATA_STORE`, `RELEASE`, `VENDOR`). | `S03` Discovery + `PiiPhiScrubber`, `S06` Neo4j (`58` labels / `55` rels), `S05` `CoreRuleEvaluator`, `S07` `PathIndependenceCertifier`, `S09` Critic Gate, `S14` OSCAL `1.1.2` | Generic workload & customer AI agent promotion (`/services#promotion-inbox`), Prometheus/Datadog SLI + PagerDuty/Traversal webhook importers (`S03`), and native Terraform `tfplan.json` shift-left gate (`uacrf-ci-gate.sh` + `uacrf_tfplan_parser.py`) work today; enterprise AI-provider adapters (`Bedrock`/`Vertex`/`Azure`/`OCI`) remain opt-in/roadmap items on [Bucket 6](../traceability/REQUIREMENTS_TRACEABILITY_MATRIX.md#7-consolidated-pending-work-register-plain-english-checklist). |
 | **Closed-Loop** | Connects read-only discovery → `PiiPhiScrubber` → WORM qualification (`S04`, no synthetic fallback) → Neo4j single-writer projection + drift audit (`S06`) → 9-axis & deterministic assessment (`S07`/`S05`) → zero-assumption `OPA` & two-person approval (`S10`) → recovery verification (`S11`) → `Learn -> Adapt` (`S08`) & immutable `OSCAL` proof (`S14`). | `QualificationEngine` (`422 SYNTHETIC_FALLBACK_FORBIDDEN`), `GraphDriftReconciler`, `DecisionEnvelope` (`P1`), `CrossLayerValidator` (`P6`), Temporal `1.25` | Defaults to Human-in-the-Loop **`DRY_RUN_SIMULATED`** (`PROPOSED_AWAITING_HUMAN` -> `POST /v1/recovery/executions/{id}/confirm-manual` verified live against `S05`) unless separate `NFR-SEC-003` cloud write roles are enabled. |
 | **Adaptive** | Clamps maximum automation by Critical Sector (`Levels 0–4`), invalidates stale approvals mid-incident if topology widens (`409 WIDENING`), converts lessons into two-person approved threshold/runbook/drill updates, and keeps optional ML models bounded via drift auto-demotion. | `S02` `SectorProfileService`, `S10` `MaterialGraphDeltaClassifier`, `S08` `AdaptationLifecycleService`, `MlPromotionService`, `ml-trainer` | `S08`/`S13` `QuantitativeShadowEngine` and optional `Keras 3 + Ray` models remain **`SHADOW_NON_AUTHORITATIVE`** (`ADR-002`) until live telemetry exports are wired; rules require dual human review. |
 

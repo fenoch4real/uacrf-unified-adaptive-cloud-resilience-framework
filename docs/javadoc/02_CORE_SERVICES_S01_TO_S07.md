@@ -100,7 +100,7 @@ If telemetry looks fake, stale, unsigned, or disconnected from any real asset in
 
 ## 5. `S06` — `graph-service` (`:8086`)
 
-**Module:** [`services/graph-service`](../../services/graph-service) · **Package:** `io.uacrf.graph`  
+**Module:** [`services/control-core`](../../services/control-core) (`:8082`, `graph` module) · **Package:** `io.uacrf.core.graph`  
 **Core Concept:** *One authorized mapmaker, plus a silent tamper alarm.*  
 If multiple services wrote directly into Neo4j, nobody could trust which dependencies were authentic. `graph-service` is the **sole writer** to Neo4j `5.26`, keeps PostgreSQL projection tables in sync with each versioned `graphRevision`, and runs continuous drift reconciliation to spot unapproved edits (`DRIFTED` vs `PROJECTED`).
 

@@ -41,7 +41,7 @@ View generated results under `infra/chaos/artifacts/`:
 ## Running with Full UACRF Stack (`--profile uacrf`) or Toxiproxy
 
 ```bash
-# Recommended (local / non-prod evaluation): boot all 14 UACRF services + Chaos Workbench (:8490 in Live mode)
+# Recommended (local / non-prod evaluation): boot the UACRF stack (control-core + isolated pods) + Chaos Workbench (:8490 in Live mode)
 docker compose --profile uacrf up -d --build
 
 # Or run the isolated Toxiproxy + Python Target harness:

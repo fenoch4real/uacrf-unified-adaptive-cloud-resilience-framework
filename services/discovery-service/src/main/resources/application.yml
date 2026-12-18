@@ -14,9 +14,10 @@ spring:
 
 uacrf:
   discovery:
-    evidence-base-url: ${UACRF_EVIDENCE_URL:http://localhost:8085}
-    graph-base-url: ${UACRF_GRAPH_URL:http://localhost:8086}
-    catalog-base-url: ${UACRF_CATALOG_URL:http://localhost:8083}
+    evidence-base-url: ${UACRF_EVIDENCE_URL:${UACRF_CONTROL_CORE_URL:http://localhost:8082}}
+    graph-base-url: ${UACRF_GRAPH_URL:${UACRF_CONTROL_CORE_URL:http://localhost:8082}}
+    catalog-base-url: ${UACRF_CATALOG_URL:${UACRF_CONTROL_CORE_URL:http://localhost:8082}}
+    objectives-base-url: ${UACRF_OBJECTIVES_URL:${UACRF_CONTROL_CORE_URL:http://localhost:8082}}
     forward-downstream: ${UACRF_DISCOVERY_FORWARD:false}
     streaming:
       scheduler-enabled: ${UACRF_DISCOVERY_STREAMING_SCHEDULER_ENABLED:true}

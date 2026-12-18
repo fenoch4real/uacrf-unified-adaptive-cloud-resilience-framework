@@ -47,7 +47,7 @@ Not everyone needs every internal line of code. Pick your role below and follow 
 |---|---|---|---|
 | **Absolute Novice** *(No cloud background yet)* | Understand how cloud outages happen, speak the language of `SLI`/`SLO`/`RTO`/`RPO`, and explore live demos safely | **`00 -> 01 -> 04 (Path A Visual Lab)`** | Complete Module 00 & 01 Quizzes (`>= 4/5`) and run the Chaos Workbench click-through (`:8490`) |
 | **Cloud / SRE Operator** | Operate dashboards (`UX01`), triage `UNKNOWN` / `CRITICAL` alerts, review two-person approvals, execute safe chaos drills | **`00 (skim §4–5) -> 01 -> 02 -> 03 -> 04 (Lab) -> 05 (§6 Playbook)`** | Triage `aws-retail` & `gcp-boutique` faults, clear an approval gate, trigger `409 WIDENING` & Break-Glass logs |
-| **Platform / Backend Engineer** | Build, test, and extend Java 25 (`S01`–`S14`), Python (`ml-trainer`), Flyway SQL (`FORCE RLS`), Kafka Outbox & Temporal workflows | **`01 -> 02 -> 03 -> 04 -> 05` + [Javadoc Hub](../javadoc/README.md)** | Verify all `18` Maven modules (`mvn test`), trace WORM SHA-256 chain & Rego rules, complete Module 05 Capstone |
+| **Platform / Backend Engineer** | Build, test, and extend Java 25 (`S01`–`S14`), Python (`ml-trainer`), Flyway SQL (`FORCE RLS`), Kafka Outbox & Temporal workflows | **`01 -> 02 -> 03 -> 04 -> 05` + [Javadoc Hub](../javadoc/README.md)** | Verify all `10` Maven modules (`mvn test`), trace WORM SHA-256 chain & Rego rules, complete Module 05 Capstone |
 | **Security, Governance & Compliance Auditor** | Verify Zero-Trust controls, `OPA` rules, `WORM` integrity, `P1`–`P7` safety invariants, and export `OSCAL 1.1.2` / `SOC 2` / `DORA` proof | **`00 (§5) -> 01 -> 02 (Evidence) -> 03 (OPA & P1/P2/P3) -> 04 (OSCAL) -> 05 (§1–2)`** | Export a `24h` Assurance Room pack (`/assurance`), verify zero-assumption `422`, test `P1` seal verification |
 | **Principal Architect / Production Lead** | Certify enterprise multi-cloud rollout (`AWS`/`GCP`/`Azure`/`OCI`), Helm mTLS, PITR `RTO` drills, and `k6` load SLAs | **`All Modules (00 -> 05)` + [Rollout Runbook](../deployment/EXTERNAL_ROLLOUT_AND_CERTIFICATION_APPROACH.md)** | Execute `verify-pitr-restore.sh`, pass `uacrf-load-smoke.js`, and clear all Module 05 Capstone scenarios |
 
@@ -58,11 +58,11 @@ Not everyone needs every internal line of code. Pick your role below and follow 
 Every command and UI walkthrough in Modules `00`–`05` works on your local workstation using `--profile uacrf`:
 
 ```bash
-# 1. Start the entire 14-service UACRF stack + backing infra + Chaos Workbench (:8490)
+# 1. Start the entire UACRF stack (Spring Modulith control-core + isolated trust services + infra + Chaos Workbench :8490)
 # First build compiles the Java runtime images cleanly; wait ~60s for health checks:
 docker compose --profile uacrf up -d --build
 
-# 2. Verify all containers are healthy (should show postgres, neo4j, opa, keycloak, 14 Java services, chaos-workbench)
+# 2. Verify all containers are healthy (postgres, neo4j, opa, keycloak, control-core, discovery, recovery, advisory, edge-gateway, experience-ui, chaos-workbench)
 docker compose --profile uacrf ps
 
 # 3. Open your training browser tabs:
@@ -78,21 +78,13 @@ docker compose --profile uacrf ps
 
 | Service / Container | Code / Role | Host Port | Primary Use During Training |
 |---|---|---|---|
-| `uacrf-experience-ui` | `UX01` (`Operator Portal`) | `8081` | **Your main browser console** (`27` Thymeleaf screens: `/journeys`, `/control`, `/advisory`, `/assurance`) |
+| `uacrf-experience-ui` | `UX01` (`Operator Portal`) | `8081` | **Your main browser console** (`React 19 + Tailwind v4 + React Flow` SPA: `/journeys`, `/control`, `/advisory`, `/assurance`) |
 | `uacrf-edge-gateway` | `EDGE01` (`Edge Gateway`) | `8080` | Central JWT-enforced API entry point (`GET/POST /v1/...`) |
 | `uacrf-chaos-workbench` | `Chaos Workbench` (`live` mode) | `8490` | One-click multi-cloud case studies (`northstar`, `aws-retail`, `gcp-boutique`, `azure-store`) |
-| `uacrf-identity-service` | `S01` (`Identity & Delegation`) | `8082` | Grants, two-person delegation requests, actor directory |
-| `uacrf-catalog-service` | `S02` (`Catalog & Sectors`) | `8083` | Services, Customer Journeys, Compute aliases, 5 Sector Profiles |
-| `uacrf-discovery-service` | `S03` (`4-Cloud Pollers`) | `8084` | `GCP`/`AWS`/`Azure`/`OCI`/`OTel` read-only ingestion + PII scrubbers |
-| `uacrf-evidence-service` | `S04` (`WORM Evidence`) | `8085` | Qualification status (`FRESH`/`STALE`/`UNKNOWN`) & signed WORM records |
-| `uacrf-graph-service` | `S06` (`Neo4j Gateway`) | `8086` | `Neo4jOntology` (`58` labels / `55` rels) & drift reconciler |
-| `uacrf-assessment-service` | `S07` (`Assessments & P1/P5`) | `8087` | Shared-fate `P5` analysis & canonical `P1` signed envelopes |
-| `uacrf-objectives-service` | `S05` (`SLOs & Core Rules`) | `8088` | Health rules (`GOV-TEL-001`, etc.) & SLO evaluation |
-| `uacrf-policy-service` | `S10` (`OPA & Policy Gate`) | `8089` | `P2` delta check, `P3` recovery tokens, Break-Glass logs |
-| `uacrf-recovery-service` | `S11` (`Temporal Orchestrator`) | `8090` | Durable recovery execution & `P6` 8-layer auto-rollback |
-| `uacrf-knowledge-service` | `S08`/`S12`/`S13` (`Memory & Quant`) | `8091` | Post-incident lessons, `Learn -> Adapt`, shadow risk & ML sync |
-| `uacrf-advisory-service` | `S09` (`AI Advisory & P7`) | `8092` | Multi-agent briefings, prompt firewall (`422`), Critic dissent |
-| `uacrf-reporting-service` | `S14` (`Assurance & FinOps`) | `8093` | `OSCAL 1.1.2`, `13` framework crosswalks, webhooks, metering |
+| `uacrf-control-core` | `control-core` (**Spring Modulith**: `S01`, `S02`, `S04`, `S05`, `S06`, `S07`, `S08/12/13`, `S10`, `S14`) | `8096` (host) -> `8082` | Unified JVM hosting 9 schema-isolated governance modules (`identity`, `catalog`, `evidence`, `graph`, `objectives`, `assessment`, `policy`, `knowledge`, `reporting`) |
+| `uacrf-discovery-service` | `S03` (`4-Cloud & Telemetry Pollers`) | `8084` | Isolated read-only ingestion pod (`GCP`/`AWS`/`Azure`/`OCI`/`Prometheus`/`Datadog`/`PagerDuty`/`Traversal`/`OTel` + PII scrubbers) |
+| `uacrf-recovery-service` | `S11` (`Temporal Orchestrator`) | `8095` (host) -> `8090` | Isolated durable recovery execution & `P6` 8-layer auto-rollback pod |
+| `uacrf-advisory-service` | `S09` (`AI Advisory & P7`) | `8092` | Isolated multi-agent briefings, prompt firewall (`422`), Critic dissent pod |
 | `uacrf-ml-trainer` *(profile `ml-training`)* | `Keras 3 + Ray` (`Python 3.12`) | `8094` | Shadow outage forecasting + drift auto-demotion |
 | **PostgreSQL 17 (`max_connections=300`)** | Canonical System-of-Record | `5432` | Multi-schema relational state + `FORCE RLS` + Outbox tables |
 | **Neo4j 5.26** | Live Topology Graph | `7474` / `7687` | Browser graph explorer (`7474`) & Bolt driver (`7687`) |

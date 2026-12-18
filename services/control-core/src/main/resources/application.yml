@@ -1,0 +1,70 @@
+server:
+  port: ${SERVER_PORT:8082}
+
+spring:
+  application:
+    name: control-core
+  datasource:
+    url: ${UACRF_CORE_DB_URL:jdbc:postgresql://localhost:5432/uacrf_core}
+    username: ${UACRF_DB_USER:uacrf_admin}
+    password: ${UACRF_DB_PASSWORD:uacrf_dev_password}
+  flyway:
+    enabled: false
+
+uacrf:
+  identity:
+    signing-key-pem: ${UACRF_S01_SIGNING_KEY:}
+    signing-key-path: ${UACRF_S01_SIGNING_KEY_PATH:}
+    fips-mode: ${UACRF_FIPS_MODE:false}
+    require-persistent-key: ${UACRF_REQUIRE_PERSISTENT_SIGNING_KEY:false}
+  evidence:
+    default-freshness-seconds: 3600
+    minio-endpoint: ${UACRF_MINIO_ENDPOINT:http://localhost:9000}
+    minio-bucket: ${UACRF_MINIO_BUCKET:uacrf-evidence}
+    objectives-base-url: ${UACRF_OBJECTIVES_URL:http://localhost:8082}
+    forward-to-objectives: ${UACRF_EVIDENCE_FORWARD_OBJECTIVES:false}
+  graph:
+    neo4j:
+      enabled: ${UACRF_NEO4J_ENABLED:true}
+      uri: ${UACRF_NEO4J_URI:bolt://localhost:7687}
+      username: ${UACRF_NEO4J_USER:neo4j}
+      password: ${UACRF_NEO4J_PASSWORD:uacrf_neo4j_pass}
+  assessment:
+    signing-key-pem: ${UACRF_S07_SIGNING_KEY:}
+    signing-key-path: ${UACRF_S07_SIGNING_KEY_PATH:}
+    fips-mode: ${UACRF_FIPS_MODE:false}
+    require-persistent-key: ${UACRF_REQUIRE_PERSISTENT_SIGNING_KEY:false}
+  policy:
+    opa:
+      enabled: ${UACRF_OPA_ENABLED:false}
+      strict-fail-closed: ${UACRF_OPA_STRICT_FAIL_CLOSED:false}
+      url: ${UACRF_OPA_URL:http://localhost:8181/v1/data/uacrf/authz/decision}
+      timeout-ms: ${UACRF_OPA_TIMEOUT_MS:2000}
+    bundle-version: ${UACRF_POLICY_BUNDLE_VERSION:baseline-1.0.0}
+    max-blast-radius: 3
+    signing-key-pem: ${UACRF_S10_SIGNING_KEY:}
+    signing-key-path: ${UACRF_S10_SIGNING_KEY_PATH:}
+    breakglass-signing-key-pem: ${UACRF_S10_BREAKGLASS_SIGNING_KEY:}
+    breakglass-signing-key-path: ${UACRF_S10_BREAKGLASS_SIGNING_KEY_PATH:}
+    fips-mode: ${UACRF_FIPS_MODE:false}
+    require-persistent-key: ${UACRF_REQUIRE_PERSISTENT_SIGNING_KEY:false}
+  ml:
+    training:
+      enabled: ${UACRF_ML_TRAINING_ENABLED:false}
+      trainer-base-url: ${UACRF_ML_TRAINER_URL:http://localhost:8094}
+      default-keras-backend: ${UACRF_KERAS_BACKEND:torch}
+      default-ray-workers: ${UACRF_RAY_WORKERS:2}
+  billing:
+    public-base-url: ${UACRF_BILLING_PUBLIC_BASE_URL:http://localhost:8081}
+    config-encryption-key: ${UACRF_BILLING_CONFIG_KEY:uacrf-dev-billing-seal-key-rotate-in-prod}
+    catalog-overrides-json: ${UACRF_BILLING_CATALOG_OVERRIDES_JSON:}
+    stripe:
+      live-enabled: ${UACRF_STRIPE_LIVE_ENABLED:false}
+      api-key: ${UACRF_STRIPE_API_KEY:}
+      webhook-secret: ${UACRF_STRIPE_WEBHOOK_SECRET:}
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info,metrics,modulith

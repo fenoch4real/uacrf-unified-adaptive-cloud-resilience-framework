@@ -1,0 +1,891 @@
+import React, { useEffect, useRef, useState } from 'react';
+import {
+  Activity,
+  BellRing,
+  CheckCircle2,
+  Cloud,
+  Download,
+  RefreshCw,
+  ShieldAlert,
+  Trash2,
+} from 'lucide-react';
+import { edgeGet, edgePost, formatIso, riskTone } from '../lib/api';
+import { PageProps } from './OverviewAndSetupPages';
+import {
+  BTN_DANGER,
+  BTN_EMERALD,
+  BTN_PRIMARY,
+  BTN_SECONDARY,
+  Card,
+  EmptyState,
+  INPUT_CLS,
+  PageHeader,
+  Pill,
+} from '../components/UiPrimitives';
+
+export function ConnectionsPage({ bootstrap, data, onRefresh, onNotify }: PageProps) {
+  const connections: any[] = data.connections || [];
+  const adapters: any[] = data.adapters || [];
+  const observations: any[] = data.observations || [];
+  const streamPolicy = data.streamPolicy || {};
+  const activeEnv = bootstrap.activeEnvironment || {};
+  const isProd = Boolean(
+    activeEnv.production ||
+      String(activeEnv.envClass || '').toUpperCase() === 'PRODUCTION' ||
+      String(activeEnv.envClass || '').toUpperCase() === 'REGULATED',
+  );
+
+  const [packProvider, setPackProvider] = useState('AWS');
+  const [packData, setPackData] = useState<Record<string, any> | null>(null);
+  const [connName, setConnName] = useState('AWS Multi-Account Connector');
+  const [connProvider, setConnProvider] = useState('AWS');
+  const [connAccount, setConnAccount] = useState('123456789012');
+  const [connRegions, setConnRegions] = useState('us-east-1,us-west-2');
+  const [connRole, setConnRole] = useState('arn:aws:iam::123456789012:role/UacrfReadOnlyAudit');
+  const [pollRegion, setPollRegion] = useState('us-east-1');
+  const [pollAccount, setPollAccount] = useState('123456789012');
+  const [continuousStream, setContinuousStream] = useState(Boolean(streamPolicy.continuousEnabled));
+  const [promService, setPromService] = useState('urn:uacrf:svc:checkout');
+  const [promAvail, setPromAvail] = useState('99.2');
+  const [promErr, setPromErr] = useState('2.1');
+  const [promAge, setPromAge] = useState('25');
+  const [pdTitle, setPdTitle] = useState('Elevated 502s across us-east-1 payment gateway');
+
+  async function saveStreamPolicy(e: React.FormEvent) {
+    e.preventDefault();
+    const res = await edgePost('/v1/telemetry/stream-policy', {
+      tenantId: bootstrap.tenantId,
+      environmentId: bootstrap.environmentId,
+      continuousEnabled: !continuousStream,
+      updatedBy: bootstrap.actorName,
+    });
+    if (res.ok) {
+      setContinuousStream(!continuousStream);
+      onNotify('info', `Telemetry stream mode set to ${!continuousStream ? 'CONTINUOUS_STREAM' : 'ON_DEMAND_ONLY'}.`);
+      onRefresh();
+    } else {
+      onNotify('error', res.error || 'Failed to update stream policy');
+    }
+  }
+
+  async function createMultiRegionConn(e: React.FormEvent) {
+    e.preventDefault();
+    const res = await edgePost('/v1/connections', {
+      tenantId: bootstrap.tenantId,
+      environmentId: bootstrap.environmentId,
+      connectionName: connName,
+      provider: connProvider,
+      accessLevel: 'READ_ONLY',
+      externalAccountId: connAccount,
+      roleArnOrProfile: connRole,
+      regions: connRegions,
+    });
+    if (res.ok) {
+      onNotify('success', `Connected ${connProvider} (${connRegions}).`);
+      onRefresh();
+    } else {
+      onNotify('error', res.error || 'Connection creation failed');
+    }
+  }
+
+  async function runInventoryPoll(e: React.FormEvent) {
+    e.preventDefault();
+    const res = await edgePost('/v1/inventory/poll', {
+      tenantId: bootstrap.tenantId,
+      environmentId: bootstrap.environmentId,
+      provider: connProvider,
+      externalAccountId: pollAccount,
+      region: pollRegion,
+    });
+    if (res.ok) {
+      onNotify('success', `Polled ${connProvider} inventory in ${pollRegion}.`);
+      onRefresh();
+    } else {
+      onNotify('error', res.error || 'Inventory poll failed');
+    }
+  }
+
+  useEffect(() => {
+    let active = true;
+    edgeGet(`/v1/connections/onboarding-pack?provider=${packProvider}&tenantId=${bootstrap.tenantId}`).then((res) => {
+      if (active && res.ok) setPackData(res.data);
+    });
+    return () => {
+      active = false;
+    };
+  }, [packProvider, bootstrap.tenantId]);
+
+  async function runPrometheusImport(e: React.FormEvent) {
+    e.preventDefault();
+    const res = await edgePost('/v1/telemetry/import/prometheus', {
+      tenantId: bootstrap.tenantId,
+      environmentId: bootstrap.environmentId,
+      serviceCanonicalId: promService,
+      availabilityPct: Number(promAvail),
+      errorRatePct: Number(promErr),
+      p99LatencyMs: 145,
+      freshnessAgeSeconds: Number(promAge),
+      maxFreshnessSeconds: 300,
+    });
+    if (res.ok) {
+      onNotify(
+        'success',
+        `Prometheus SLI imported (${res.data?.observationsIngested ?? 0} metrics · outcome: ${res.data?.evaluationOutcome}).`,
+      );
+      onRefresh();
+    } else {
+      onNotify('error', res.error || 'Prometheus SLI import failed');
+    }
+  }
+
+  async function sendIncidentWebhook(kind: 'pagerduty' | 'traversal') {
+    const res =
+      kind === 'pagerduty'
+        ? await edgePost('/v1/telemetry/webhooks/pagerduty', {
+            tenantId: bootstrap.tenantId,
+            environmentId: bootstrap.environmentId,
+            eventType: 'incident.triggered',
+            incidentId: 'PD-LIVE-101',
+            serviceCanonicalId: promService,
+            urgency: 'HIGH',
+            status: 'triggered',
+            title: pdTitle,
+          })
+        : await edgePost('/v1/telemetry/webhooks/traversal', {
+            tenantId: bootstrap.tenantId,
+            environmentId: bootstrap.environmentId,
+            incidentId: 'TRV-AI-209',
+            serviceCanonicalId: promService,
+            suspectedDependencyCanonicalId: 'urn:uacrf:cloud:aws:kms:shared-cmk',
+            rootCauseHypothesis: 'Traversal AI-SRE flagged cross-region KMS throttle during traffic spike',
+            confidence: 0.89,
+            severity: 'HIGH',
+            recommendedAction: 'SHIFT_TRAFFIC_EU_WEST_1',
+          });
+    if (res.ok) {
+      onNotify('info', `${kind.toUpperCase()} signal normalized (${res.data?.evaluationOutcome}).`);
+      onRefresh();
+    } else {
+      onNotify('error', res.error || 'Webhook simulation failed');
+    }
+  }
+
+  async function loadSampleScenario() {
+    const res = await edgePost('/v1/telemetry/sample-scenario', {
+      tenantId: bootstrap.tenantId,
+      environmentId: bootstrap.environmentId,
+      scenarioKey: 'checkout-defective-deployment-v43',
+    });
+    if (res.ok) {
+      onNotify('success', 'Loaded illustrative SAMPLE_LOCAL multi-cloud fixture cleanly.');
+      onRefresh();
+    } else {
+      onNotify('error', res.error || 'Failed to load sample scenario');
+    }
+  }
+
+  async function flushSandbox() {
+    const res = await edgePost(`/v1/environments/${bootstrap.environmentId}:flush?tenantId=${bootstrap.tenantId}`, {});
+    if (res.ok) {
+      onNotify('success', `Sandbox environment reset (${res.data?.totalDeletedRows ?? 0} rows cleared).`);
+      onRefresh();
+    } else {
+      onNotify('error', res.error || 'Flush refused (check non-production boundary)');
+    }
+  }
+
+  return (
+    <div>
+      <PageHeader
+        eyebrow="S03 Read-Only Discovery · Zero-Assumption Feeds"
+        title="Connection health"
+        subtitle="Attach read-only cloud connectors, Day-1 Prometheus/Datadog SLI importers, and PagerDuty/Traversal webhooks without exposing write credentials."
+        actions={
+          !isProd ? (
+            <>
+              <button type="button" onClick={loadSampleScenario} className={BTN_SECONDARY}>
+                Load SAMPLE_LOCAL Scenario
+              </button>
+              {bootstrap.sandboxFlushEnabled && (
+                <button type="button" onClick={flushSandbox} className={BTN_DANGER}>
+                  <Trash2 className="h-3.5 w-3.5" /> Reset Sandbox Data
+                </button>
+              )}
+            </>
+          ) : undefined
+        }
+      />
+
+      {/* Stream Policy & Multi-Account/Region Cloud Connector */}
+      <div className="mb-6 grid gap-6 lg:grid-cols-2">
+        <Card className="p-5">
+          <h2 className="font-display mb-2 text-base font-bold text-slate-950">Multi-Account Cloud Connector</h2>
+          <form id="createConnectionForm" onSubmit={createMultiRegionConn} className="space-y-2.5 text-xs">
+            <div className="grid grid-cols-2 gap-2">
+              <input aria-label="connName" value={connName} onChange={(e) => setConnName(e.target.value)} className={INPUT_CLS} placeholder="Connection Name" required />
+              <select aria-label="connProvider" value={connProvider} onChange={(e) => setConnProvider(e.target.value)} className={INPUT_CLS}>
+                <option value="AWS">AWS</option>
+                <option value="GCP">GCP</option>
+                <option value="AZURE">Azure</option>
+                <option value="OCI">OCI</option>
+              </select>
+            </div>
+            <div className="grid grid-cols-2 gap-2">
+              <input aria-label="connAccount" id="connAccount" value={connAccount} onChange={(e) => setConnAccount(e.target.value)} className={INPUT_CLS} placeholder="Account / Project ID" />
+              <input aria-label="connRegions" id="connRegions" value={connRegions} onChange={(e) => setConnRegions(e.target.value)} className={INPUT_CLS} placeholder="us-east-1,us-west-2" />
+            </div>
+            <input aria-label="connRole" id="connRole" value={connRole} onChange={(e) => setConnRole(e.target.value)} className={INPUT_CLS} placeholder="Read-only Role ARN / Service Account" />
+            <button type="submit" className={`${BTN_PRIMARY} w-full`}>Attach Read-Only Cloud Account</button>
+          </form>
+        </Card>
+
+        <Card className="p-5">
+          <h2 className="font-display mb-2 text-base font-bold text-slate-950">Stream Mode & Targeted Inventory Poll</h2>
+          <form id="streamPolicyForm" onSubmit={saveStreamPolicy} className="mb-4 flex items-center justify-between gap-2 rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2.5 text-xs">
+            <span>Telemetry Mode: <strong>{streamPolicy.streamMode || (continuousStream ? 'CONTINUOUS_STREAM' : 'ON_DEMAND_ONLY')}</strong></span>
+            <button type="submit" className={BTN_SECONDARY}>
+              {continuousStream ? 'Switch to ON_DEMAND' : 'Enable Continuous Stream'}
+            </button>
+          </form>
+          <form onSubmit={runInventoryPoll} className="space-y-2.5 text-xs">
+            <div className="grid grid-cols-2 gap-2">
+              <input aria-label="pollAccount" id="pollAccount" value={pollAccount} onChange={(e) => setPollAccount(e.target.value)} className={INPUT_CLS} placeholder="Target Account" />
+              <input aria-label="pollRegion" id="pollRegion" value={pollRegion} onChange={(e) => setPollRegion(e.target.value)} className={INPUT_CLS} placeholder="Target Region" />
+            </div>
+            <button type="submit" className={`${BTN_EMERALD} w-full`}>Run Live Read-Only Inventory Poll</button>
+          </form>
+        </Card>
+      </div>
+
+      {/* 1-Click Read-Only Cloud Onboarding IaC Pack */}
+      <Card className="mb-6 p-5">
+        <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <h2 className="font-display text-base font-bold text-slate-950">
+              1-Click Read-Only Cloud Onboarding IaC Pack
+            </h2>
+            <p className="text-xs text-slate-600">
+              Copy minimal least-privilege Terraform / IAM trust policy scoped cleanly with tenant ExternalId.
+            </p>
+          </div>
+          <select
+            id="packProviderSelect"
+            aria-label="Onboarding Pack Cloud Provider"
+            value={packProvider}
+            onChange={(e) => setPackProvider(e.target.value)}
+            className="rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold text-slate-900"
+          >
+            <option value="AWS">AWS (IAM AssumeRole)</option>
+            <option value="GCP">GCP (Workload Identity)</option>
+            <option value="AZURE">Azure (Reader RBAC)</option>
+            <option value="OCI">OCI (Compartment Policy)</option>
+          </select>
+        </div>
+        <pre tabIndex={0}
+          id="iacSnippetBox"
+          className="font-mono-code max-h-56 overflow-auto rounded-xl bg-slate-950 p-4 text-[11px] text-emerald-300"
+        >
+          {packData?.snippet || `# Generating ${packProvider} read-only Terraform onboarding snippet for ${bootstrap.tenantId}...`}
+        </pre>
+      </Card>
+
+      {/* Day-1 Observability & AI-SRE Bridge */}
+      <div className="mb-6 grid gap-6 lg:grid-cols-2">
+        <Card className="p-5">
+          <h2 className="font-display mb-2 text-base font-bold text-slate-950">
+            Prometheus / Datadog SLI Importer
+          </h2>
+          <p className="mb-3 text-xs text-slate-600">
+            Push live Prometheus SLI samples into S03; samples older than 300s automatically hold as UNKNOWN.
+          </p>
+          <form onSubmit={runPrometheusImport} className="space-y-3">
+            <input aria-label="promService" value={promService} onChange={(e) => setPromService(e.target.value)} className={INPUT_CLS} required />
+            <div className="grid grid-cols-3 gap-2">
+              <div>
+                <label className="mb-1 block text-xs font-semibold text-slate-700">Avail %</label>
+                <input aria-label="promAvail" value={promAvail} onChange={(e) => setPromAvail(e.target.value)} className={INPUT_CLS} />
+              </div>
+              <div>
+                <label className="mb-1 block text-xs font-semibold text-slate-700">5xx %</label>
+                <input aria-label="promErr" value={promErr} onChange={(e) => setPromErr(e.target.value)} className={INPUT_CLS} />
+              </div>
+              <div>
+                <label className="mb-1 block text-xs font-semibold text-slate-700">Age (s)</label>
+                <input aria-label="promAge" value={promAge} onChange={(e) => setPromAge(e.target.value)} className={INPUT_CLS} />
+              </div>
+            </div>
+            <button type="submit" className={`${BTN_EMERALD} w-full`}>
+              <Activity className="h-3.5 w-3.5" /> Ingest Prometheus SLI Batch
+            </button>
+          </form>
+        </Card>
+
+        <Card className="p-5">
+          <h2 className="font-display mb-2 text-base font-bold text-slate-950">
+            PagerDuty & Traversal AI-SRE Webhook Bridge
+          </h2>
+          <p className="mb-3 text-xs text-slate-600">
+            External alerts & AI hypotheses are normalized into advisory evidence only — execution stays gated on P1–P7.
+          </p>
+          <div className="space-y-3">
+            <input aria-label="pdTitle" value={pdTitle} onChange={(e) => setPdTitle(e.target.value)} className={INPUT_CLS} />
+            <div className="flex flex-wrap gap-2">
+              <button type="button" onClick={() => sendIncidentWebhook('pagerduty')} className={`${BTN_PRIMARY} flex-1`}>
+                <BellRing className="h-3.5 w-3.5" /> Test PagerDuty Webhook
+              </button>
+              <button type="button" onClick={() => sendIncidentWebhook('traversal')} className={`${BTN_SECONDARY} flex-1`}>
+                Test Traversal AI-SRE Triage
+              </button>
+            </div>
+          </div>
+        </Card>
+      </div>
+
+      {/* Active Connections & Adapters */}
+      <div className="grid gap-6 lg:grid-cols-12">
+        <Card className="p-5 lg:col-span-6">
+          <h2 className="font-display mb-3 text-base font-bold text-slate-950">
+            Registered Connections ({connections.length})
+          </h2>
+          {connections.length === 0 ? (
+            <EmptyState title="No Cloud Connections Yet" description="Add your first read-only cloud connector in Setup Wizard." />
+          ) : (
+            <div className="space-y-2.5 text-xs">
+              {connections.map((c) => (
+                <div key={String(c.connectionId)} className="flex items-center justify-between rounded-xl border border-slate-200 p-3">
+                  <div>
+                    <div className="flex items-center gap-2 font-bold text-slate-950">
+                      <Cloud className="h-3.5 w-3.5 text-emerald-700" />
+                      {String(c.connectionName)}
+                    </div>
+                    <div className="mt-0.5 text-slate-500">
+                      {String(c.provider)} · {String(c.accessLevel)} · {formatIso(c.lastCollectedAt)}
+                    </div>
+                  </div>
+                  <Pill tone={riskTone(c.status)}>{String(c.status)}</Pill>
+                </div>
+              ))}
+            </div>
+          )}
+        </Card>
+
+        <Card className="p-5 lg:col-span-6">
+          <h2 className="font-display mb-3 text-base font-bold text-slate-950">
+            Registered Telemetry Adapters ({adapters.length}) · Observations ({observations.length})
+          </h2>
+          <div className="flex flex-wrap gap-2">
+            {adapters.map((a) => (
+              <Pill key={String(a.providerKey)} tone="slate">
+                {String(a.providerKey)} · {String(a.telemetrySource)}
+              </Pill>
+            ))}
+          </div>
+          {observations.length > 0 && (
+            <div className="mt-4 max-h-48 overflow-y-auto border-t border-slate-200 pt-3 text-xs">
+              {observations.slice(0, 6).map((o) => (
+                <div key={String(o.observationId)} className="flex items-center justify-between py-1.5">
+                  <span className="font-mono-code text-slate-700">
+                    {String(o.metricName)} ({String(o.telemetrySource)})
+                  </span>
+                  <Pill tone={riskTone(o.severity === 'INFO' ? 'NORMAL' : o.severity)}>
+                    {String(o.metricValue ?? '--')} {String(o.unit || '')}
+                  </Pill>
+                </div>
+              ))}
+            </div>
+          )}
+        </Card>
+      </div>
+    </div>
+  );
+}
+
+export function AccessRolesAuditPage({ bootstrap, data, onRefresh, onNotify }: PageProps) {
+  const memberships: any[] = data.memberships || [];
+  const invites: any[] = data.invites || [];
+  const grants: any[] = data.grants || [];
+  const [email, setEmail] = useState('');
+  const [role, setRole] = useState('AUDITOR');
+
+  async function sendInvite(e: React.FormEvent) {
+    e.preventDefault();
+    const res = await edgePost('/v1/invites', {
+      tenantId: bootstrap.tenantId,
+      environmentId: bootstrap.environmentId,
+      email,
+      role,
+      invitedBy: bootstrap.actorName,
+    });
+    if (res.ok) {
+      onNotify('success', `Invitation issued for ${email} (${role}).`);
+      setEmail('');
+      onRefresh();
+    } else {
+      onNotify('error', res.error || 'Invite creation failed');
+    }
+  }
+
+  return (
+    <div>
+      <PageHeader
+        eyebrow="S01 Identity & Separation of Duties"
+        title="Team Access, Invites & Audit Trail"
+        subtitle="Enforce independent reviewer and approver boundaries across sandboxes and production boundaries."
+      />
+      <div className="grid gap-6 lg:grid-cols-12">
+        <Card className="p-5 lg:col-span-4">
+          <h2 className="font-display mb-2 text-base font-bold text-slate-950">Invite teammate or external auditor</h2>
+          <form onSubmit={sendInvite} className="space-y-3">
+            <input aria-label="email"
+              type="email"
+              value={email}
+              onChange={(e) => setEmail(e.target.value)}
+              placeholder="auditor@partner-firm.com"
+              className={INPUT_CLS}
+              required
+            />
+            <select aria-label="role" value={role} onChange={(e) => setRole(e.target.value)} className={INPUT_CLS}>
+              <option value="AUDITOR">External Auditor (Read-Only)</option>
+              <option value="APPROVER">Independent Security Approver</option>
+              <option value="OPERATOR">SRE Operator</option>
+              <option value="TENANT_ADMIN">Tenant Admin</option>
+            </select>
+            <button type="submit" className={`${BTN_PRIMARY} w-full`}>Send Scoped Invitation</button>
+          </form>
+        </Card>
+        <Card className="p-5 lg:col-span-8">
+          <h2 className="font-display mb-3 text-base font-bold text-slate-950">
+            Active Memberships ({memberships.length}) · Pending Invites ({invites.length}) · Grants ({grants.length})
+          </h2>
+          <div className="space-y-2 text-xs">
+            {memberships.map((m, i) => (
+              <div key={String(m.membershipId || i)} className="flex items-center justify-between rounded-xl border border-slate-200 p-3">
+                <span className="font-semibold text-slate-950">{String(m.displayName || m.email || m.principalId)}</span>
+                <Pill tone="slate">{String(m.role || 'OPERATOR')}</Pill>
+              </div>
+            ))}
+            {invites.map((inv) => (
+              <div key={String(inv.inviteId)} className="flex items-center justify-between rounded-xl border border-amber-200 bg-amber-50/40 p-3">
+                <span>{String(inv.email)} (Invite)</span>
+                <Pill tone="amber">{String(inv.status || 'PENDING')}</Pill>
+              </div>
+            ))}
+          </div>
+        </Card>
+      </div>
+    </div>
+  );
+}
+
+export function WebhooksAndGatePage({ bootstrap, data, onRefresh, onNotify }: PageProps) {
+  const webhooks: any[] = data.webhooks || [];
+  const freezeState = data.freezeState || {};
+  const [whName, setWhName] = useState('SRE On-Call Incident Feed');
+  const [whChannel, setWhChannel] = useState('SLACK');
+  const [whUrl, setWhUrl] = useState('https://hooks.slack.example/services/T000/B000/XXXX');
+  const [freezeProvider, setFreezeProvider] = useState('PAGERDUTY');
+  const [ciService, setCiService] = useState('urn:uacrf:svc:checkout');
+  const [ciSharedKms, setCiSharedKms] = useState(true);
+  const [ciResult, setCiResult] = useState<any | null>(null);
+
+  async function addWebhook(e: React.FormEvent) {
+    e.preventDefault();
+    const res = await edgePost('/v1/reporting/webhooks', {
+      tenantId: bootstrap.tenantId,
+      environmentId: bootstrap.environmentId,
+      name: whName,
+      channel: whChannel,
+      targetUrl: whUrl,
+      eventsCsv: 'proposal.created,recovery.completed',
+    });
+    if (res.ok) {
+      onNotify('success', `Subscribed ${whChannel} webhook.`);
+      onRefresh();
+    } else {
+      onNotify('error', res.error || 'Webhook registration failed');
+    }
+  }
+
+  async function testCiGate() {
+    const res = await edgePost('/v1/policy/ci-gate', {
+      tenantId: bootstrap.tenantId,
+      environmentId: bootstrap.environmentId,
+      serviceCanonicalId: ciService,
+      environmentKind: 'PRODUCTION',
+      declaredDependencies: ['urn:uacrf:tf:aws_kms_key.shared'],
+      sharedResources: ciSharedKms ? ['KMS_KEY:urn:uacrf:tf:aws_kms_key.shared'] : [],
+      multiRegionRequired: true,
+      reversible: true,
+      blastRadiusCount: 1,
+      runbookCertified: !ciSharedKms,
+      proposedSloTargetPct: 99.95,
+    });
+    setCiResult(res.data || { decision: 'BLOCK', status: res.status });
+    if (res.ok && res.data?.decision === 'ALLOW') {
+      onNotify('success', 'Shift-Left CI Gate: ALLOW (zero shared-fate SPOFs detected).');
+    } else {
+      onNotify('info', `Shift-Left CI Gate decision: ${res.data?.decision || 'BLOCK'}`);
+    }
+  }
+
+  return (
+    <div>
+      <PageHeader
+        eyebrow="GitOps & On-Call Guardrails"
+        title="Webhooks, Change Freeze & Shift-Left CI Gate"
+        subtitle="Block pull requests introducing shared-fate IdP/KMS/DNS traps before production deploy using Terraform tfplan.json analysis."
+      />
+      <div className="mb-6 grid gap-6 lg:grid-cols-2">
+        <Card className="p-5">
+          <h2 className="font-display mb-3 text-base font-bold text-slate-950">Shift-Left CI/CD & GitOps SPOF Gate</h2>
+          <p className="mb-3 text-xs text-slate-600">
+            Mirrors <code className="font-mono-code">infra/scripts/uacrf-ci-gate.sh --tfplan tfplan.json</code> against live OPA policy.
+          </p>
+          <div className="space-y-3 text-xs">
+            <input aria-label="ciService" value={ciService} onChange={(e) => setCiService(e.target.value)} className={INPUT_CLS} />
+            <label className="flex items-center gap-2 font-medium text-slate-800">
+              <input
+                type="checkbox"
+                checked={ciSharedKms}
+                onChange={(e) => setCiSharedKms(e.target.checked)}
+                className="h-4 w-4 rounded border-slate-300"
+              />
+              Simulate Single-Region Shared <code className="font-mono-code">aws_kms_key</code> Trap in Terraform Plan
+            </label>
+            <button type="button" onClick={testCiGate} className={`${BTN_PRIMARY} w-full`}>
+              <ShieldAlert className="h-3.5 w-3.5" /> Evaluate PR / Terraform Release Gate
+            </button>
+            {ciResult && (
+              <pre tabIndex={0} className="font-mono-code overflow-x-auto rounded-xl bg-slate-950 p-3 text-[11px] text-emerald-300">
+                {JSON.stringify(ciResult, null, 2)}
+              </pre>
+            )}
+          </div>
+        </Card>
+
+        <Card className="p-5">
+          <h2 className="font-display mb-3 text-base font-bold text-slate-950">Outbound Webhooks & On-Call Freeze</h2>
+          <form id="webhookSubscribeForm" onSubmit={addWebhook} className="space-y-3">
+            <input id="whName" aria-label="Webhook Subscription Name" value={whName} onChange={(e) => setWhName(e.target.value)} className={INPUT_CLS} required />
+            <select id="whChannel" aria-label="Webhook Channel" value={whChannel} onChange={(e) => setWhChannel(e.target.value)} className={INPUT_CLS}>
+              <option value="SLACK">Slack</option>
+              <option value="MSTEAMS">Microsoft Teams</option>
+              <option value="PAGERDUTY">PagerDuty Webhook</option>
+              <option value="ERP_FINOPS">ERP FinOps Sync</option>
+            </select>
+            <input id="whUrl" aria-label="Webhook Target URL" value={whUrl} onChange={(e) => setWhUrl(e.target.value)} className={INPUT_CLS} required />
+            <button type="submit" className={`${BTN_EMERALD} w-full`}>Subscribe Webhook</button>
+          </form>
+
+          <div className="mt-4 border-t border-slate-200 pt-4 text-xs">
+            <label htmlFor="freezeProvider" className="mb-1 block font-semibold text-slate-700">
+              On-Call Freeze Integration
+            </label>
+            <div className="flex gap-2">
+              <select aria-label="freezeProvider" id="freezeProvider" value={freezeProvider} onChange={(e) => setFreezeProvider(e.target.value)} className={INPUT_CLS}>
+                <option value="PAGERDUTY">PagerDuty High-Urgency Lock</option>
+                <option value="OPSGENIE">Opsgenie Incident Lock</option>
+              </select>
+              <Pill tone={freezeState.frozen ? 'rose' : 'emerald'}>
+                {freezeState.frozen ? 'FROZEN' : 'CLEAR'}
+              </Pill>
+            </div>
+          </div>
+          {webhooks.length > 0 && (
+            <div className="mt-3 text-xs text-slate-600">{webhooks.length} webhook endpoint(s) subscribed.</div>
+          )}
+        </Card>
+      </div>
+    </div>
+  );
+}
+
+export function BillingPage({ bootstrap, data, onRefresh, onNotify }: PageProps) {
+  const gateway = data.gatewayConfig || {};
+  const sub = data.subscription || {};
+  const invoices: any[] = data.invoices || [];
+
+  const [stripeMode, setStripeMode] = useState(String(gateway.stripeMode || 'SANDBOX_SIMULATION'));
+  const [testApiKey, setTestApiKey] = useState('');
+  const [testWebhookSecret, setTestWebhookSecret] = useState('');
+  const [liveApiKey, setLiveApiKey] = useState('');
+  const [liveWebhookSecret, setLiveWebhookSecret] = useState('');
+  const [clearTestSecrets, setClearTestSecrets] = useState(false);
+  const [clearLiveSecrets, setClearLiveSecrets] = useState(false);
+
+  const [skuCode, setSkuCode] = useState(String(sub.skuCode || 'SKU-CONTROL'));
+  const [editionCode, setEditionCode] = useState(String(sub.editionCode || 'ENTERPRISE'));
+  const [billEmail, setBillEmail] = useState(String(sub.billingEmail || 'finance@company.com'));
+  const dirtyRef = useRef(false);
+  const envRef = useRef(bootstrap.environmentId);
+
+  useEffect(() => {
+    if (envRef.current !== bootstrap.environmentId) {
+      envRef.current = bootstrap.environmentId;
+      dirtyRef.current = false;
+    }
+    if (dirtyRef.current) return;
+    if (gateway.stripeMode) setStripeMode(String(gateway.stripeMode));
+    if (sub.skuCode) setSkuCode(String(sub.skuCode));
+    if (sub.editionCode) setEditionCode(String(sub.editionCode));
+    if (sub.billingEmail) setBillEmail(String(sub.billingEmail));
+  }, [bootstrap.environmentId, gateway.stripeMode, sub.skuCode, sub.editionCode, sub.billingEmail]);
+
+  async function saveStripeKeys(e: React.FormEvent) {
+    e.preventDefault();
+    const res = await edgePost('/v1/reporting/billing/gateway-config', {
+      tenantId: bootstrap.tenantId,
+      environmentId: bootstrap.environmentId,
+      stripeMode,
+      testApiKey,
+      testWebhookSecret,
+      liveApiKey,
+      liveWebhookSecret,
+      clearTestSecrets,
+      clearLiveSecrets,
+    });
+    if (res.ok) {
+      onNotify('success', `Stripe gateway configuration saved (active mode: ${res.data?.stripeMode || stripeMode}).`);
+      setTestApiKey('');
+      setTestWebhookSecret('');
+      setLiveApiKey('');
+      setLiveWebhookSecret('');
+      setClearTestSecrets(false);
+      setClearLiveSecrets(false);
+      onRefresh();
+    } else {
+      onNotify('error', res.error || 'Failed to save Stripe keys');
+    }
+  }
+
+  async function saveSubscription(e: React.FormEvent) {
+    e.preventDefault();
+    const res = await edgePost('/v1/reporting/billing/subscription', {
+      tenantId: bootstrap.tenantId,
+      environmentId: bootstrap.environmentId,
+      skuCode,
+      editionCode,
+      billingCycle: 'ANNUAL',
+      billingEmail: billEmail,
+      autoErpSync: true,
+    });
+    if (res.ok) {
+      onNotify('success', `Subscription plan saved (${skuCode} · ENTERPRISE).`);
+      onRefresh();
+    } else {
+      onNotify('error', res.error || 'Failed to save subscription');
+    }
+  }
+
+  async function generateInvoice() {
+    const res = await edgePost(
+      `/v1/reporting/billing/invoices/generate?tenantId=${bootstrap.tenantId}&environmentId=${bootstrap.environmentId}`,
+      {},
+    );
+    if (res.ok) {
+      onNotify('success', `Generated invoice ${res.data?.invoiceNumber || ''} ($${res.data?.totalUsd || '0.00'}).`);
+      onRefresh();
+    } else {
+      onNotify('error', res.error || 'Invoice generation failed');
+    }
+  }
+
+  async function markPaid(invoiceId: string) {
+    const res = await edgePost(
+      `/v1/reporting/billing/invoices/${invoiceId}/mark-paid?tenantId=${bootstrap.tenantId}&environmentId=${bootstrap.environmentId}`,
+      {},
+    );
+    if (res.ok) {
+      onNotify('success', `Invoice marked PAID.`);
+      onRefresh();
+    } else {
+      onNotify('error', res.error || 'Mark paid failed');
+    }
+  }
+
+  async function pushErp() {
+    const res = await edgePost(
+      `/v1/reporting/billing/erp-push?tenantId=${bootstrap.tenantId}&environmentId=${bootstrap.environmentId}`,
+      {},
+    );
+    if (res.ok) {
+      onNotify('success', `ERP sync processed (${res.data?.syncedCount ?? 0} invoice(s)).`);
+      onRefresh();
+    } else {
+      onNotify('error', res.error || 'ERP sync failed');
+    }
+  }
+
+  return (
+    <div>
+      <PageHeader
+        eyebrow="S12 Commercial Metering & Stripe Integration"
+        title="Billing, Entitlements & Stripe Gateway"
+        subtitle="Manage SKU entitlements, AES-GCM encrypted Stripe credentials, metered invoices, and automated ERP ledger webhooks."
+      />
+
+      <div className="mb-6 grid gap-6 lg:grid-cols-2">
+        <Card className="p-5">
+          <h2 className="font-display mb-3 text-base font-bold text-slate-950">Subscription & SKU Entitlement</h2>
+          <form onSubmit={saveSubscription} className="space-y-3">
+            <div>
+              <label htmlFor="billSku" className="mb-1 block text-xs font-semibold text-slate-700">Plan SKU</label>
+              <select aria-label="billSku" id="billSku" value={skuCode} onChange={(e) => { dirtyRef.current = true; setSkuCode(e.target.value); }} className={INPUT_CLS}>
+                <option value="SKU-ASSESS">SKU-ASSESS ($1,500/mo)</option>
+                <option value="SKU-CONTROL">SKU-CONTROL ($4,500/mo)</option>
+                <option value="SKU-EVIDENCE">SKU-EVIDENCE ($6,500/mo)</option>
+                <option value="SKU-FULL">SKU-FULL ($9,500/mo)</option>
+              </select>
+            </div>
+            <div>
+              <label htmlFor="billEdition" className="mb-1 block text-xs font-semibold text-slate-700">Deployment Edition</label>
+              <select aria-label="billEdition" id="billEdition" value={editionCode} onChange={(e) => { dirtyRef.current = true; setEditionCode(e.target.value); }} className={INPUT_CLS}>
+                <option value="ENTERPRISE">ENTERPRISE (SaaS / Hybrid)</option>
+                <option value="ED-CUST-CLOUD">ED-CUST-CLOUD (Customer VPC)</option>
+              </select>
+            </div>
+            <div>
+              <label htmlFor="billEmail" className="mb-1 block text-xs font-semibold text-slate-700">Finance Billing Email</label>
+              <input aria-label="billEmail" id="billEmail" type="email" value={billEmail} onChange={(e) => { dirtyRef.current = true; setBillEmail(e.target.value); }} className={INPUT_CLS} required />
+            </div>
+            <button type="submit" className={`${BTN_PRIMARY} w-full`}>Save Plan & Entitlement</button>
+          </form>
+        </Card>
+
+        <Card className="p-5">
+          <h2 className="font-display mb-3 text-base font-bold text-slate-950">Encrypted Stripe Gateway Keys</h2>
+          <form onSubmit={saveStripeKeys} className="space-y-2.5 text-xs">
+            <div>
+              <label htmlFor="stripeMode" className="mb-1 block font-semibold text-slate-700">Gateway Mode</label>
+              <select aria-label="stripeMode" id="stripeMode" value={stripeMode} onChange={(e) => setStripeMode(e.target.value)} className={INPUT_CLS}>
+                <option value="SANDBOX_SIMULATION">SANDBOX_SIMULATION</option>
+                <option value="STRIPE_TEST">STRIPE_TEST</option>
+                <option value="STRIPE_LIVE">STRIPE_LIVE</option>
+              </select>
+            </div>
+            <div className="grid grid-cols-2 gap-2">
+              <input aria-label="sk_test_..." id="testApiKey" type="password" placeholder="sk_test_..." value={testApiKey} onChange={(e) => setTestApiKey(e.target.value)} className={INPUT_CLS} />
+              <input aria-label="whsec_test_..." id="testWebhookSecret" type="password" placeholder="whsec_test_..." value={testWebhookSecret} onChange={(e) => setTestWebhookSecret(e.target.value)} className={INPUT_CLS} />
+            </div>
+            {(gateway.testApiKeyHint || gateway.testApiKeyMasked) && (
+              <div className="font-mono-code text-emerald-700">Saved: {String(gateway.testApiKeyHint || gateway.testApiKeyMasked)}</div>
+            )}
+            <div className="grid grid-cols-2 gap-2">
+              <input id="liveApiKey" aria-label="Stripe Live API Key" type="password" placeholder="sk_live_..." value={liveApiKey} onChange={(e) => setLiveApiKey(e.target.value)} className={INPUT_CLS} />
+              <input id="liveWebhookSecret" aria-label="Stripe Live Webhook Secret" type="password" placeholder="whsec_live_..." value={liveWebhookSecret} onChange={(e) => setLiveWebhookSecret(e.target.value)} className={INPUT_CLS} />
+            </div>
+            {(gateway.liveApiKeyHint || gateway.liveApiKeyMasked) && (
+              <div className="font-mono-code text-emerald-700">Saved: {String(gateway.liveApiKeyHint || gateway.liveApiKeyMasked)}</div>
+            )}
+            <div className="flex flex-wrap gap-4 pt-1">
+              <label className="flex items-center gap-1.5">
+                <input id="clearTestSecrets" type="checkbox" checked={clearTestSecrets} onChange={(e) => setClearTestSecrets(e.target.checked)} /> Clear Test Keys
+              </label>
+              <label className="flex items-center gap-1.5">
+                <input id="clearLiveSecrets" type="checkbox" checked={clearLiveSecrets} onChange={(e) => setClearLiveSecrets(e.target.checked)} /> Clear Live Keys
+              </label>
+            </div>
+            <button type="submit" className={`${BTN_EMERALD} w-full`}>Save Stripe Gateway Keys</button>
+          </form>
+        </Card>
+      </div>
+
+      <Card className="p-5">
+        <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
+          <h2 className="font-display text-base font-bold text-slate-950">Invoices & ERP Sync ({invoices.length})</h2>
+          <div className="flex flex-wrap gap-2">
+            <button type="button" onClick={generateInvoice} className={BTN_PRIMARY}>Generate New Usage Invoice</button>
+            <button type="button" onClick={pushErp} className={BTN_SECONDARY}>
+              <RefreshCw className="h-3.5 w-3.5" /> Push Unsynced Invoices to ERP Webhook
+            </button>
+          </div>
+        </div>
+        {invoices.length === 0 ? (
+          <EmptyState title="No Usage Invoices Generated" description="Generate a metered invoice above to test Stripe checkout or ERP webhook export." />
+        ) : (
+          <div className="space-y-2 text-xs">
+            {invoices.map((inv) => {
+              const st = String(inv.invoiceStatus || inv.status || 'ISSUED');
+              return (
+                <div key={String(inv.invoiceId)} className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-slate-200 p-3">
+                  <div>
+                    <span className="font-bold text-slate-950">{String(inv.invoiceNumber)}</span> · ${String(inv.totalUsd)} USD ·{' '}
+                    <Pill tone={riskTone(st)}>{st}</Pill>
+                  </div>
+                  <div className="flex items-center gap-2">
+                    {st !== 'PAID' && (
+                      <button type="button" onClick={() => markPaid(String(inv.invoiceId))} className={BTN_EMERALD}>
+                        <CheckCircle2 className="h-3.5 w-3.5" /> Mark Paid (Sandbox)
+                      </button>
+                    )}
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        )}
+      </Card>
+    </div>
+  );
+}
+
+export function AdminSuitePage({ bootstrap, data, onRefresh, onNotify }: PageProps) {
+  const engagements: any[] = data.engagements || [];
+  const [engAccount, setEngAccount] = useState('Northbridge Clearing Corp');
+
+  async function addEngagement(e: React.FormEvent) {
+    e.preventDefault();
+    const res = await edgePost('/v1/reporting/engagements', {
+      tenantId: bootstrap.tenantId,
+      environmentId: bootstrap.environmentId,
+      accountName: engAccount,
+      onboardingStage: 'PRODUCTION_PILOT',
+      contractedRevenueUsd: 95000,
+    });
+    if (res.ok) {
+      onNotify('success', `Saved commercial engagement for ${engAccount}.`);
+      onRefresh();
+    } else {
+      onNotify('error', res.error || 'Failed to save engagement');
+    }
+  }
+
+  return (
+    <div>
+      <PageHeader
+        eyebrow="Enterprise FinOps & OSCAL Compliance"
+        title="Admin Suite, P&L Exports & OSCAL 1.1.2"
+        subtitle="Download CSV ERP P&L reconciliation bundles and NIST OSCAL 1.1.2 System Security Plan JSON packages."
+        actions={
+          <>
+            <a href="/settings/admin-suite/erp-export" className={BTN_SECONDARY}>
+              <Download className="h-3.5 w-3.5" /> Download ERP P&amp;L CSV
+            </a>
+            <a href="/settings/admin-suite/oscal-ssp" className={BTN_PRIMARY}>
+              <Download className="h-3.5 w-3.5" /> Download OSCAL 1.1.2 SSP
+            </a>
+          </>
+        }
+      />
+      <div className="grid gap-6 lg:grid-cols-12">
+        <Card className="p-5 lg:col-span-4">
+          <h2 className="font-display mb-3 text-base font-bold text-slate-950">Add Commercial Engagement</h2>
+          <form onSubmit={addEngagement} className="space-y-3 text-xs">
+            <input id="engAccount" aria-label="Enterprise Account Name" value={engAccount} onChange={(e) => setEngAccount(e.target.value)} className={INPUT_CLS} required />
+            <button type="submit" className={`${BTN_PRIMARY} w-full`}>Save Engagement Entry</button>
+          </form>
+        </Card>
+        <Card className="p-5 lg:col-span-8">
+          <h2 className="font-display mb-3 text-base font-bold text-slate-950">Commercial Engagements ({engagements.length})</h2>
+          {engagements.length === 0 ? (
+            <EmptyState title="No Commercial Engagements Logged" description="Customer rollout stages and FinOps margin entries appear here." />
+          ) : (
+            <pre tabIndex={0} className="font-mono-code overflow-x-auto rounded-xl bg-slate-950 p-4 text-xs text-emerald-300">
+              {JSON.stringify(engagements, null, 2)}
+            </pre>
+          )}
+        </Card>
+      </div>
+    </div>
+  );
+}

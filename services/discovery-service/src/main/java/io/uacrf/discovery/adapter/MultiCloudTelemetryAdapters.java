@@ -154,4 +154,88 @@ public final class MultiCloudTelemetryAdapters {
             return new AdapterBatch(List.of(), List.of());
         }
     }
+
+    @Component
+    public static class PrometheusSliAdapter implements TelemetryAdapter {
+        private final String baseUrl;
+
+        public PrometheusSliAdapter(@Value("${uacrf.discovery.adapters.prometheus.base-url:}") String baseUrl) {
+            this.baseUrl = baseUrl == null ? "" : baseUrl.trim();
+        }
+
+        @Override
+        public String providerKey() {
+            return "PROMETHEUS_SLI";
+        }
+
+        @Override
+        public String telemetrySource() {
+            return !baseUrl.isEmpty() ? "PROMETHEUS_HTTP_API:" + baseUrl : "PROMETHEUS_PUSH_IMPORTER";
+        }
+
+        @Override
+        public AdapterBatch collectSnapshot(UUID tenantId, UUID environmentId, String scenarioKey) {
+            return new AdapterBatch(List.of(), List.of());
+        }
+    }
+
+    @Component
+    public static class DatadogSliAdapter implements TelemetryAdapter {
+        private final String site;
+
+        public DatadogSliAdapter(@Value("${uacrf.discovery.adapters.datadog.site:datadoghq.com}") String site) {
+            this.site = site == null ? "datadoghq.com" : site.trim();
+        }
+
+        @Override
+        public String providerKey() {
+            return "DATADOG_SLI";
+        }
+
+        @Override
+        public String telemetrySource() {
+            return "DATADOG_METRICS_API:" + site;
+        }
+
+        @Override
+        public AdapterBatch collectSnapshot(UUID tenantId, UUID environmentId, String scenarioKey) {
+            return new AdapterBatch(List.of(), List.of());
+        }
+    }
+
+    @Component
+    public static class PagerDutyWebhookAdapter implements TelemetryAdapter {
+        @Override
+        public String providerKey() {
+            return "PAGERDUTY_WEBHOOK";
+        }
+
+        @Override
+        public String telemetrySource() {
+            return "PAGERDUTY_V3_WEBHOOK";
+        }
+
+        @Override
+        public AdapterBatch collectSnapshot(UUID tenantId, UUID environmentId, String scenarioKey) {
+            return new AdapterBatch(List.of(), List.of());
+        }
+    }
+
+    @Component
+    public static class TraversalAiSreAdapter implements TelemetryAdapter {
+        @Override
+        public String providerKey() {
+            return "TRAVERSAL_AI_SRE";
+        }
+
+        @Override
+        public String telemetrySource() {
+            return "TRAVERSAL_TRIAGE_WEBHOOK";
+        }
+
+        @Override
+        public AdapterBatch collectSnapshot(UUID tenantId, UUID environmentId, String scenarioKey) {
+            return new AdapterBatch(List.of(), List.of());
+        }
+    }
 }

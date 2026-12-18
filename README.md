@@ -46,7 +46,7 @@ Least-privilege read-only connectors (`AWS`, `GCP`, `Azure`, `OCI`, `OpenTelemet
 <details>
 <summary><strong>3. WORM Evidence & Single-Writer Neo4j Graph (<code>S04</code> → <code>S06</code>)</strong> — Anti-synthetic truth & topology integrity</summary>
 
-`QualificationEngine` (`Patent 4`) rejects synthetic production fallbacks (`422 SYNTHETIC_FALLBACK_FORBIDDEN`) and seals authentic telemetry in immutable Object Lock storage, while `graph-service` acts as the sole Neo4j `5.26` writer (`58` labels / `55` relationships) protected by `GraphDriftReconciler`.
+`QualificationEngine` (`Patent 4`) rejects synthetic production fallbacks (`422 SYNTHETIC_FALLBACK_FORBIDDEN`) and seals authentic telemetry in immutable Object Lock storage, while the `graph` module inside `control-core` acts as the sole Neo4j `5.26` writer (`58` labels / `55` relationships) protected by `GraphDriftReconciler`.
 
 </details>
 
@@ -60,7 +60,7 @@ Least-privilege read-only connectors (`AWS`, `GCP`, `Azure`, `OCI`, `OpenTelemet
 <details>
 <summary><strong>5. Bounded Recovery, Guarded AI & Continuous Compliance (<code>S11</code> · <code>S09</code> · <code>S08</code> · <code>S14</code>)</strong> — Rollback, Critic dissent & OSCAL proof</summary>
 
-Recovery defaults safely to Human-in-the-Loop confirmation (`DRY_RUN_SIMULATED` -> `confirm-manual`) or opt-in Temporal `1.25` workflows validated across all **8 stack layers** (`CrossLayerValidator`). Read-only multi-agent triage preserves blocking Critic dissent (`DeterministicArbiter`, `P7`), post-incident lessons pass two-person review (`AdaptationLifecycleService`), optional `Keras 3 + Ray` ML models stay behind `SHADOW` drift guards (`ml-trainer`), and `reporting-service` exports OSCAL `1.1.2` / SOC 2 assurance packages (`S14`).
+Recovery defaults safely to Human-in-the-Loop confirmation (`DRY_RUN_SIMULATED` -> `confirm-manual`) or opt-in Temporal `1.25` workflows validated across all **8 stack layers** (`CrossLayerValidator`). Read-only multi-agent triage preserves blocking Critic dissent (`DeterministicArbiter`, `P7`), post-incident lessons pass two-person review (`AdaptationLifecycleService`), optional `Keras 3 + Ray` ML models stay behind `SHADOW` drift guards (`ml-trainer`), and the `reporting` module inside `control-core` exports OSCAL `1.1.2` / SOC 2 assurance packages (`S14`).
 
 </details>
 
@@ -94,7 +94,7 @@ Recovery defaults safely to Human-in-the-Loop confirmation (`DRY_RUN_SIMULATED` 
 
 | Path | Contents |
 |---|---|
-| [`services/`](services) | `14` Java `25` Spring Boot microservices (`identity`, `catalog`, `discovery`, `evidence`, `graph`, `assessment`, `objectives`, `policy`, `recovery`, `knowledge`, `advisory`, `reporting`, `edge-gateway`, `experience-ui`) plus optional Python [`ml-trainer`](services/ml-trainer) |
+| [`services/`](services) | Java `25` Spring Boot platform (`control-core` **Spring Modulith** hosting `identity`, `catalog`, `evidence`, `graph`, `assessment`, `objectives`, `policy`, `knowledge`, `reporting`; isolated security pods `discovery`, `recovery`, `advisory`; `edge-gateway`; and React 19 `experience-ui`) plus optional Python [`ml-trainer`](services/ml-trainer) |
 | [`libs/`](libs) | Shared Java libraries (`uacrf-contracts`, `uacrf-crypto`, `uacrf-outbox`) |
 | [`policies/`](policies/baseline.rego) | Open Policy Agent (`OPA`) Rego guardrails enforcing zero-assumption authority |
 | [`contracts/`](contracts) | Cross-service API & event contract specifications |
@@ -113,7 +113,7 @@ docker compose up -d postgres neo4j neo4j-init redpanda minio minio-init keycloa
 ```
 
 ### 2. Boot Live UACRF Control Plane + Nonproduction Chaos Workbench
-Compiles all `14` Java `25` services via [`Dockerfile.service`](Dockerfile.service) (`eclipse-temurin:25-jre`) and starts backing infra, UACRF microservices, and the nonproduction Chaos Workbench *(production clusters deploy [`infra/helm/uacrf`](infra/helm/uacrf) with OIDC/mTLS and without `chaos-workbench`)*:
+Compiles all Java `25` runtime images (`control-core`, `discovery-service`, `recovery-service`, `advisory-service`, `edge-gateway`, `experience-ui`) via [`Dockerfile.service`](Dockerfile.service) (`eclipse-temurin:25-jre`) and starts backing infra, UACRF pods, and the nonproduction Chaos Workbench *(production clusters deploy [`infra/helm/uacrf`](infra/helm/uacrf) with OIDC/mTLS and without `chaos-workbench`)*:
 
 ```bash
 docker compose --profile uacrf up -d --build

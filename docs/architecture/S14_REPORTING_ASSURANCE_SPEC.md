@@ -8,7 +8,7 @@
 
 | Service | Module | Port | Owned Database | Exclusive Authority |
 |---|---|---|---|---|
-| **S14** Reporting & Assurance | `services/reporting-service` | `8093` | `uacrf_reporting` | SKU metering, billing-outage isolation, 13-framework crosswalk, OSCAL 1.1.2 SSP, signed webhooks, Assurance Rooms |
+| **S14** Reporting & Assurance | `services/control-core` (`reporting` module) | `8082` | `uacrf.reporting` | SKU metering, billing-outage isolation, 13-framework crosswalk, OSCAL 1.1.2 SSP, signed webhooks, Assurance Rooms |
 
 ---
 

@@ -98,7 +98,7 @@ flowchart LR
     Loop -- "Yes" --> PropCheck{"Prohibited Keys\nPresent?"}
     PropCheck -- "Yes" --> Deny422
     PropCheck -- "No" --> Persist["PG + Neo4j MERGE\n+ SHA-256 Revision"]
-    Persist --> QueryUI["UX01 Cytoscape\nBFS (depth 1..3)"]
+    Persist --> QueryUI["UX01 React Flow\nBFS (depth 1..3)"]
     QueryUI --> Toggle{"Show\nuncertain links?"}
     Toggle -- "True" --> Dashed["CONFIRMED Solid +\nUNCERTAIN Dashed"]
     Toggle -- "False" --> Solid["CONFIRMED Only"]

@@ -9,8 +9,8 @@
 | Service | Module | Port | Owned Stores | Exclusive Write Authority |
 |---|---|---|---|---|
 | **S03** Discovery & Telemetry Adapter | `services/discovery-service` | `8084` | `uacrf_discovery` | Connector health, PII-scrubbed observations, discovered edges |
-| **S04** Evidence Qualification & Storage | `services/evidence-service` | `8085` | `uacrf_evidence` + S3 Object Lock | Qualification verdicts, WORM object blobs, package readiness, AI checks |
-| **S06** Knowledge Graph Projection & Query | `services/graph-service` | `8086` | `uacrf_graph` + **Neo4j 5.26** | Sole Neo4j writer, `58`-label / `55`-relationship enforcement, drift detection |
+| **S04** Evidence Qualification & Storage | `services/control-core` (`evidence` module) | `8082` | `uacrf.evidence` + S3 Object Lock | Qualification verdicts, WORM object blobs, package readiness, AI checks |
+| **S06** Knowledge Graph Projection & Query | `services/control-core` (`graph` module) | `8082` | `uacrf.graph` + **Neo4j 5.26** | Sole Neo4j writer, `58`-label / `55`-relationship enforcement, drift detection |
 
 ---
 

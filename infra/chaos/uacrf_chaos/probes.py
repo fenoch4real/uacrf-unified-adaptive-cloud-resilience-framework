@@ -7,7 +7,7 @@ from urllib.parse import urlparse
 from chaoslib.exceptions import ActivityFailed
 import httpx
 
-DEFAULT_ALLOWED_HOSTS = {"127.0.0.1", "localhost", "toxiproxy", "chaos-target", "edge-gateway", "policy-service"}
+DEFAULT_ALLOWED_HOSTS = {"127.0.0.1", "localhost", "toxiproxy", "chaos-target", "edge-gateway", "control-core"}
 
 
 def _require(condition: bool, message: str) -> bool:

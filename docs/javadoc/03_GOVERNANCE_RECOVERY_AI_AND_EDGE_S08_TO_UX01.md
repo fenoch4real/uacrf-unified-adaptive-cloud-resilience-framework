@@ -116,7 +116,7 @@ Large Language Models help triage root causes quickly, **but** they can hallucin
 
 ## 5. `S14` — `reporting-service` (`:8093`)
 
-**Module:** [`services/reporting-service`](../../services/reporting-service) · **Package:** `io.uacrf.reporting`  
+**Module:** [`services/control-core`](../../services/control-core) (`:8082`, `reporting` module) · **Package:** `io.uacrf.core.reporting`  
 **Core Concept:** *Proof for auditors, clean cloud billing, and customer assurance rooms.*
 
 | Class | Responsibility |
@@ -141,11 +141,11 @@ Large Language Models help triage root causes quickly, **but** they can hallucin
 
 ### `experience-ui` (`io.uacrf.ux`)
 - **`UxSecurityConfig`**: When `uacrf.ux.security.oidc-enabled=true` (production Helm default), enforces Keycloak/corporate **OAuth2 Authorization Code + PKCE** login, rejects dev actor switcher calls (`403 OIDC_MANAGED_IDENTITY`), and applies strict referrer/frame headers.
-- **`PortalController` + `UacrfEdgeClient`**: Serves **29 HTTP GET pages** (including `/setup` non-locking 4-step Onboarding Wizard, `/settings/billing` self-serve Billing & Invoices portal, and Topbar `SANDBOX` ↔ `LIVE PRODUCTION` Environment Switcher) plus a live **Server-Sent Events (`SSE`) stream at `/events/stream`** and POST action handlers, extracting `tenantId`/`environmentId`/`actorId`/`roles` from OIDC claims and forwarding `Authorization: Bearer <token>` through `edge-gateway`.
-- **29 Thymeleaf Templates (`services/experience-ui/src/main/resources/templates/`)**:
-  - **Shared Layout & Fallbacks:** `layout.html`, `milestone-placeholder.html`
-  - **Operations & Topology:** `overview.html`, `setup.html`, `services.html`, `agents.html`, `ai-dependencies.html`, `journeys.html`, `journey-detail.html`, `compute.html`, `resources.html`, `dependencies.html`
-  - **Assess, Control & Recover:** `assess.html`, `assess-report.html`, `evidence.html`, `control.html`, `recover.html`
-  - **AI, Learning & Assurance:** `advisory.html`, `advisory-setup.html`, `orchestration.html`, `knowledge.html`, `experiments.html`, `models.html`, `assurance.html`
-  - **Administration & Integrations:** `access.html`, `connections.html`, `billing.html`, `webhooks.html`, `admin-suite.html`
-- **Automated Verification:** Covered by Playwright end-to-end & accessibility checks in [`infra/e2e/tests/uacrf-portal.spec.ts`](../../infra/e2e/tests/uacrf-portal.spec.ts).
+- **`PortalController` + `PortalApiController` + `UacrfEdgeClient`**: Serves the air-gapped **React 19 + TypeScript + Tailwind CSS v4 + React Flow (`@xyflow/react`)** operator SPA (`29` routes behind JSON BFF `/api/bootstrap`, `/api/pages/{page}`, `/api/context/*`, `/api/v1/**`, SPA CSRF token repository, topbar `SANDBOX` <-> `LIVE PRODUCTION` Environment Switcher, live **Server-Sent Events (`SSE`) stream at `/events/stream`**, and CSV/OSCAL/JSON exports), extracting `tenantId`/`environmentId`/`actorId`/`roles` from OIDC claims and forwarding `Authorization: Bearer <token>` through `edge-gateway`.
+- **29 React SPA Routes (`services/experience-ui/frontend/src/pages/` -> built into `src/main/resources/static/`):**
+  - **Shared Shell & Not-Found Fallback:** `AppLayout`, `PlaceholderPage`
+  - **Operations & Topology:** `OverviewPage`, `SetupWizardPage`, `ServicesPage`, `AgentsPage`, `AiDependenciesPage`, `JourneysPage`, `JourneyDetailPage`, `ComputePage`, `ResourcesPage`, `DependenciesPage` (`@xyflow/react`)
+  - **Assess, Control & Recover:** `AssessPage`, `AssessReportPage`, `EvidencePage`, `ControlPage`, `RecoverPage`
+  - **AI, Learning & Assurance:** `AdvisoryPage`, `AdvisorySetupPage`, `OrchestrationPage`, `KnowledgePage`, `ExperimentsPage`, `ModelsPage`, `AssurancePage`
+  - **Administration & Integrations:** `AccessPage`, `ConnectionsPage`, `BillingPage`, `WebhooksPage`, `AdminSuitePage`
+- **Automated Verification:** Covered by Playwright end-to-end & WCAG 2.2 AA accessibility checks across all personas in [`infra/e2e/tests/uacrf-portal.spec.ts`](../../infra/e2e/tests/uacrf-portal.spec.ts) and [`infra/e2e/tests/all-personas.spec.ts`](../../infra/e2e/tests/all-personas.spec.ts).

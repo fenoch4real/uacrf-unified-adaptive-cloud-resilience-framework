@@ -106,11 +106,21 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
-      - name: Build experience-ui bootable jar
-        run: mvn -B -pl services/experience-ui -am package -DskipTests
+      - name: Run Python tests (Chaos workbench & Terraform CI parser)
+        run: |
+          python -m venv .ci-venv
+          .ci-venv/bin/pip install --upgrade pip pytest httpx fastapi pydantic
+          .ci-venv/bin/pytest -q infra/chaos/tests/ infra/scripts/tests/
+
       - name: Install Playwright & Chromium
         working-directory: infra/e2e
         run: npm install && npx playwright install --with-deps chromium
+
+      - name: Build UX01 React SPA & experience-ui bootable jar
+        run: |
+          cd services/experience-ui/frontend && npm ci && npm run build
+          cd ../../..
+          mvn -B -pl services/experience-ui -am package -DskipTests
       - name: Run Playwright WCAG 2.2 AA E2E verification against UX01
         run: |
           java -jar services/experience-ui/target/experience-ui-1.0.0-SNAPSHOT.jar --server.port=8081 &

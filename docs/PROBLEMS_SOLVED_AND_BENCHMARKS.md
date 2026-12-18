@@ -77,14 +77,14 @@
 * **Problem:** Centralizing operational traces, logs, and AI prompts across business units risks storing raw customer credentials, health records, or payment cards—or leaking tenant state across multi-tenant services.
 * **Industry Evidence:** Global average data breach cost reached **$4.44M** in 2025, climbing to a record **$10.22M** in the United States (*IBM Cost of a Data Breach, 2025*).
 * **UACRF Implementation Today:** `LIVE IN CODE`.
-  * `PiiPhiScrubber` (`S03`) redacts sensitive markers prior to disk storage and external LLM routing; Neo4j enforces prohibited-key bans inside `Neo4jOntology`; all `12` PostgreSQL schemas enforce **`FORCE ROW LEVEL SECURITY`** via `TenantRlsSession` (`V2__enable_rls.sql`); and `EDGE01` binds tenant/actor claims on every request (`Cache-Control: no-store`).
+  * `PiiPhiScrubber` (`S03`) redacts sensitive markers prior to disk storage and external LLM routing; Neo4j enforces prohibited-key bans inside `Neo4jOntology`; all `11` PostgreSQL domain schemas enforce **`FORCE ROW LEVEL SECURITY`** via `TenantRlsSession` (`V2__enable_rls.sql`); and `EDGE01` binds tenant/actor claims on every request (`Cache-Control: no-store`).
 
 ### 9. Multi-Week Audit Hunts & Tamper-Prone Post-Outage Evidence
 * **Problem:** Engineering teams burn massive hours taking static screenshots for SOC 2, DORA, ISO, and HIPAA audits while still lacking cryptographic proof that outage logs and approvals were not altered retroactively.
 * **Industry Evidence:** Engineering & compliance teams spend **60–150 hours** (and **300–800+ hours** when infrastructure remediation is required) preparing for SOC 2 audits, at first-year TCO of **$25K–$100K+** (SMB) to **$120K–$300K+** (mid-market) (*Industry Compliance Surveys*); meanwhile, **EU DORA Art. 35(8)** imposes periodic penalties up to **1% of average daily worldwide turnover**.
 * **UACRF Implementation Today:** `LIVE IN CODE` *(external cloud WORM bucket keys, HSM binding, and formal third-party CPA/3PAO audits sit in external Phase E4)*.
   * `EnvelopeSigner` (`libs/uacrf-crypto`) seals readiness verdicts under RFC 8785 canonical SHA-256 + RS256 `DecisionEnvelope`s (`P1`) archived in Object Lock WORM storage (`S04`).
-  * `ComplianceAssuranceService` ([`services/reporting-service`](Platform-reference.md#L26), `S14`) generates OSCAL `1.1.2` crosswalk packages across **13 regulatory standards** (`15` common controls) and time-boxed, watermarked **External Assurance Rooms** (`/assurance`).
+  * `ComplianceAssuranceService` ([`services/control-core` (`reporting`)](Platform-reference.md#L16), `S14`) generates OSCAL `1.1.2` crosswalk packages across **13 regulatory standards** (`15` common controls) and time-boxed, watermarked **External Assurance Rooms** (`/assurance`).
 
 ### 10. InfoSec Onboarding Deadlocks, Procurement Friction & Unlearned Incidents
 * **Problem:** Traditional resilience platforms stall for months demanding upfront production write keys, force every team into bespoke SOW sales cycles, and leave postmortem action items disconnected from control policies.

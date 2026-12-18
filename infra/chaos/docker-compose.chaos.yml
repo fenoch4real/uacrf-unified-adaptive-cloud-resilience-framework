@@ -22,6 +22,6 @@ services:
     environment:
       UACRF_CHAOS_SANDBOX_URL: http://127.0.0.1:8490
       UACRF_TOXIPROXY_URL: http://toxiproxy:8474
-      UACRF_CHAOS_ALLOWED_HOSTS: 127.0.0.1,localhost,toxiproxy,chaos-target,edge-gateway,policy-service
+      UACRF_CHAOS_ALLOWED_HOSTS: 127.0.0.1,localhost,toxiproxy,chaos-target,edge-gateway,control-core
     depends_on:
       - toxiproxy

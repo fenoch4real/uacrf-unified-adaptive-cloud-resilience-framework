@@ -1,0 +1,115 @@
+import { expect, test } from '@playwright/test';
+import AxeBuilder from '@axe-core/playwright';
+
+const LIVE_STACK = process.env.UACRF_LIVE_STACK === 'true';
+
+test.describe('All-Persona End-to-End & WCAG 2.2 AA Audit', () => {
+  test('Persona 1 (Executive Buyer): uacrf-website :3000 flows cleanly without hardcoded PINs or Axe defects', async ({ page }) => {
+    test.skip(!LIVE_STACK, 'Requires running uacrf-website at http://localhost:3000');
+    const pageErrors: string[] = [];
+    page.on('pageerror', err => pageErrors.push(err.message));
+
+    for (const path of ['/', '/platform', '/trust', '/guide', '/request', '/track']) {
+      await page.goto(`http://localhost:3000${path}`, { waitUntil: 'domcontentloaded' });
+      const h1 = page.locator('h1').first();
+      await expect(h1).toBeVisible();
+
+      const axe = await new AxeBuilder({ page })
+        .withTags(['wcag2a', 'wcag2aa', 'wcag22aa'])
+        .analyze();
+      const severe = axe.violations.filter(v => v.impact === 'critical' || v.impact === 'serious');
+      expect(severe, `Axe WCAG violations on ${path}: ${JSON.stringify(severe)}`).toEqual([]);
+    }
+
+    // Security check: /track must never pre-populate hardcoded PIN in input field by default
+    await page.goto('http://localhost:3000/track', { waitUntil: 'domcontentloaded' });
+    const pinInput = page.locator('input[type="password"]');
+    await expect(pinInput).toHaveValue('');
+    expect(pageErrors).toEqual([]);
+  });
+
+  test('Persona 2 (Platform Admin): Setup Wizard, Prometheus/PagerDuty/Traversal ingest, IaC Pack & CI SPOF Gate', async ({ page }) => {
+    test.skip(!LIVE_STACK, 'Requires live UACRF stack at http://localhost:8081');
+    const pageErrors: string[] = [];
+    page.on('pageerror', err => pageErrors.push(err.message));
+
+    await page.goto('/settings/connections', { waitUntil: 'domcontentloaded' });
+    await expect(page.locator('#packProviderSelect')).toBeVisible();
+    await page.selectOption('#packProviderSelect', 'GCP');
+    await expect(page.locator('#iacSnippetBox')).toContainText('google_service_account');
+
+    // Day-1 Prometheus SLI import via CSRF-hardened React BFF
+    await page.click('button:has-text("Ingest Prometheus SLI Batch")');
+    await expect(page.locator('[role="status"]')).toContainText('Prometheus SLI imported');
+
+    // Day-1 PagerDuty & Traversal AI-SRE webhook simulations
+    await page.click('button:has-text("Test PagerDuty Webhook")');
+    await expect(page.locator('[role="status"]')).toContainText('PAGERDUTY');
+
+    await page.click('button:has-text("Test Traversal AI-SRE Triage")');
+    await expect(page.locator('[role="status"]')).toContainText('TRAVERSAL');
+
+    // Verify Shift-Left CI Gate evaluates shared KMS trap in /settings/webhooks
+    await page.goto('/settings/webhooks', { waitUntil: 'domcontentloaded' });
+    await expect(page.locator('h2:has-text("Shift-Left CI/CD & GitOps SPOF Gate")')).toBeVisible();
+    await page.click('button:has-text("Evaluate PR / Terraform Release Gate")');
+    await expect(page.locator('pre')).toContainText('decision');
+
+    // Verify React Flow dependency topology renders
+    await page.goto('/dependencies', { waitUntil: 'domcontentloaded' });
+    await expect(page.locator('.react-flow')).toBeVisible();
+    expect(pageErrors).toEqual([]);
+  });
+
+  test('Persona 3 & 4 (SRE Operator & Security Approver): Control SLI evaluation, Two-Person Rule & Production Isolation', async ({ page }) => {
+    test.skip(!LIVE_STACK, 'Requires live UACRF stack at http://localhost:8081');
+    const pageErrors: string[] = [];
+    page.on('pageerror', err => pageErrors.push(err.message));
+
+    // Confirm Nonproduction Sandbox vs Live Production isolation
+    await page.goto('/control', { waitUntil: 'domcontentloaded' });
+    await expect(page.locator('#envSelect option', { hasText: 'Nonproduction Lab (SANDBOX)' })).toHaveCount(1);
+    await page.selectOption('#envSelect', { label: 'Nonproduction Lab (SANDBOX)' });
+    await expect(page.locator('header.uacrf-topbar')).toContainText('SANDBOX');
+
+    // Evaluate degraded SLI sample in sandbox
+    await page.click('button:has-text("Evaluate Control State")');
+    await expect(page.locator('[role="status"]')).toContainText('Evaluated');
+
+    // Switch to Production Boundary (LIVE) -> verify clean UNKNOWN state (Zero-Assumption)
+    await page.selectOption('#envSelect', { label: 'Production Boundary (LIVE)' });
+    await expect(page.locator('header.uacrf-topbar')).toContainText('LIVE PRODUCTION');
+    await expect(page.locator('text=No Control Evaluation in This Environment Yet')).toBeVisible();
+
+    // Switch back to Nonproduction Lab cleanly
+    await page.selectOption('#envSelect', { label: 'Nonproduction Lab (SANDBOX)' });
+    await expect(page.locator('header.uacrf-topbar')).toContainText('SANDBOX');
+
+    // Check Two-Person Rule in Approvals & Recovery Kill Switch
+    await page.goto('/control/approvals', { waitUntil: 'domcontentloaded' });
+    await expect(page.locator('h1')).toContainText('Two-Person Approval Inbox');
+
+    await page.goto('/recover', { waitUntil: 'domcontentloaded' });
+    await expect(page.locator('button:has-text("DRY_RUN_SIMULATED")')).toBeVisible();
+    await expect(page.locator('button:has-text("Engage Global Kill Switch")')).toBeVisible();
+    expect(pageErrors).toEqual([]);
+  });
+
+  test('Persona 5 (External Auditor): Assessments, Evidence WORM, Assurance Room & OSCAL/ERP Exports', async ({ page, request }) => {
+    test.skip(!LIVE_STACK, 'Requires live UACRF stack at http://localhost:8081');
+
+    await page.goto('/assurance', { waitUntil: 'domcontentloaded' });
+    await page.click('button:has-text("Provision Assurance Room")');
+    await expect(page.locator('[role="status"]')).toContainText('Assurance room');
+
+    // Verify Auditor downloadable exports
+    const erpRes = await request.get('/settings/admin-suite/erp-export');
+    expect(erpRes.status()).toBe(200);
+    expect(await erpRes.text()).toContain('account_name');
+
+    const oscalRes = await request.get('/settings/admin-suite/oscal-ssp');
+    expect(oscalRes.status()).toBe(200);
+    const oscalJson = await oscalRes.json();
+    expect(JSON.stringify(oscalJson)).toContain('1.1.2');
+  });
+});

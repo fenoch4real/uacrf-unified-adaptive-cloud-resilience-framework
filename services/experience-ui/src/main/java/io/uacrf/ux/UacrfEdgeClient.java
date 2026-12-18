@@ -4,7 +4,10 @@ import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.core.ParameterizedTypeReference;
+import org.springframework.http.HttpMethod;
+import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
+import org.springframework.http.ResponseEntity;
 import org.springframework.http.client.SimpleClientHttpRequestFactory;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.core.context.SecurityContextHolder;
@@ -13,15 +16,18 @@ import org.springframework.security.oauth2.client.OAuth2AuthorizedClientService;
 import org.springframework.security.oauth2.client.authentication.OAuth2AuthenticationToken;
 import org.springframework.security.oauth2.core.oidc.user.OidcUser;
 import org.springframework.stereotype.Component;
+import org.springframework.web.client.ResourceAccessException;
 import org.springframework.web.client.RestClient;
+import org.springframework.web.client.RestClientResponseException;
 
+import java.nio.charset.StandardCharsets;
 import java.util.Collections;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 
 /**
- * Typed HTTP client calling EDGE01 on behalf of UX01 views.
+ * Typed HTTP client calling EDGE01 on behalf of UX01 BFF & views.
  * Forwards the OAuth2/OIDC Bearer JWT access token whenever authenticated via Keycloak/IdP.
  */
 @Component
@@ -43,14 +49,14 @@ public class UacrfEdgeClient {
                 : null;
         SimpleClientHttpRequestFactory factory = new SimpleClientHttpRequestFactory();
         factory.setConnectTimeout(2000);
-        factory.setReadTimeout(8000);
+        factory.setReadTimeout(12000);
         this.client = RestClient.builder().baseUrl(edgeBaseUrl).requestFactory(factory).build();
     }
 
     public <T> List<T> getList(String path, Class<T> elementType) {
         try {
             var spec = client.get().uri(path);
-            applyAuthHeaders(spec, null);
+            applyAuthHeaders(spec, null, null);
             List<Map<String, Object>> raw = spec.retrieve().body(new ParameterizedTypeReference<>() {});
             if (raw == null) {
                 return List.of();
@@ -65,7 +71,7 @@ public class UacrfEdgeClient {
 
     public Map<String, Object> getObject(String path) {
         var spec = client.get().uri(path);
-        applyAuthHeaders(spec, null);
+        applyAuthHeaders(spec, null, null);
         return spec.retrieve().body(new ParameterizedTypeReference<>() {});
     }
 
@@ -80,7 +86,7 @@ public class UacrfEdgeClient {
 
     public Map<String, Object> postJson(String path, UUID actorId, String idempotencyKey, Object payload) {
         var spec = client.post().uri(path).contentType(MediaType.APPLICATION_JSON);
-        applyAuthHeaders(spec, actorId);
+        applyAuthHeaders(spec, actorId, null);
         if (idempotencyKey != null && !idempotencyKey.isBlank()) {
             spec.header("Idempotency-Key", idempotencyKey);
         }
@@ -89,13 +95,50 @@ public class UacrfEdgeClient {
 
     public Map<String, Object> putJson(String path, UUID actorId, Object payload) {
         var spec = client.put().uri(path).contentType(MediaType.APPLICATION_JSON);
-        applyAuthHeaders(spec, actorId);
+        applyAuthHeaders(spec, actorId, null);
         return spec.body(payload).retrieve().body(new ParameterizedTypeReference<>() {});
     }
 
-    private void applyAuthHeaders(RestClient.RequestHeadersSpec<?> spec, UUID actorId) {
+    public ResponseEntity<byte[]> forwardRaw(
+            HttpMethod method,
+            String pathAndQuery,
+            UUID tenantId,
+            UUID actorId,
+            String idempotencyKey,
+            byte[] body) {
+        try {
+            var spec = client.method(method).uri(pathAndQuery);
+            applyAuthHeaders(spec, actorId, tenantId);
+            if (idempotencyKey != null && !idempotencyKey.isBlank()) {
+                spec.header("Idempotency-Key", idempotencyKey);
+            }
+            if (body != null && body.length > 0) {
+                spec.contentType(MediaType.APPLICATION_JSON).body(body);
+            } else if (method == HttpMethod.POST || method == HttpMethod.PUT || method == HttpMethod.PATCH) {
+                spec.contentType(MediaType.APPLICATION_JSON).body("{}");
+            }
+            ResponseEntity<byte[]> upstream = spec.retrieve().toEntity(byte[].class);
+            MediaType ct = upstream.getHeaders().getContentType() != null
+                    ? upstream.getHeaders().getContentType()
+                    : MediaType.APPLICATION_JSON;
+            return ResponseEntity.status(upstream.getStatusCode()).contentType(ct).body(upstream.getBody());
+        } catch (RestClientResponseException ex) {
+            MediaType ct = ex.getResponseHeaders() != null && ex.getResponseHeaders().getContentType() != null
+                    ? ex.getResponseHeaders().getContentType()
+                    : MediaType.APPLICATION_JSON;
+            return ResponseEntity.status(ex.getStatusCode()).contentType(ct).body(ex.getResponseBodyAsByteArray());
+        } catch (ResourceAccessException ex) {
+            byte[] err = "{\"code\":\"EDGE_UNAVAILABLE\",\"message\":\"EDGE01 API Gateway unreachable\"}".getBytes(StandardCharsets.UTF_8);
+            return ResponseEntity.status(HttpStatus.BAD_GATEWAY).contentType(MediaType.APPLICATION_JSON).body(err);
+        }
+    }
+
+    private void applyAuthHeaders(RestClient.RequestHeadersSpec<?> spec, UUID actorId, UUID tenantId) {
         if (actorId != null) {
             spec.header("X-UACRF-Actor-Id", actorId.toString());
+        }
+        if (tenantId != null) {
+            spec.header("X-UACRF-Tenant-Id", tenantId.toString());
         }
         String bearer = resolveBearerToken();
         if (bearer != null && !bearer.isBlank()) {

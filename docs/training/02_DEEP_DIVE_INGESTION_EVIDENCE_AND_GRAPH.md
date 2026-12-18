@@ -108,7 +108,7 @@ Important extra guarantees in `S04`:
 
 ## 6. Step 5 — One Honest Graph Writer & Drift Detection (`S06`)
 
-**Code:** `services/graph-service` (`:8086`) · **Schema:** `graph.*` · **Neo4j `5.26`** · **UI:** `/dependencies`
+**Code:** `services/control-core` (`:8082`, `graph` module) · **Schema:** `graph.*` · **Neo4j `5.26`** · **UI:** `/dependencies`
 
 ### Why Only `graph-service` Touches Neo4j
 If four different services ran random Cypher `MERGE` statements directly against Neo4j, nobody could say when a dependency appeared, who verified it, or whether it violates naming standards.

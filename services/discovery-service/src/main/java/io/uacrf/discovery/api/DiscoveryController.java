@@ -5,6 +5,7 @@ import io.uacrf.discovery.api.DiscoveryDtos.*;
 import io.uacrf.discovery.service.ContinuousTelemetryStreamService;
 import io.uacrf.discovery.service.CorrelationWindowService;
 import io.uacrf.discovery.service.DiscoveryIngestionService;
+import io.uacrf.discovery.service.ObservabilityAndIncidentService;
 import jakarta.validation.Valid;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.bind.annotation.*;
@@ -20,13 +21,16 @@ public class DiscoveryController {
     private final DiscoveryIngestionService service;
     private final ContinuousTelemetryStreamService streamService;
     private final CorrelationWindowService correlationService;
+    private final ObservabilityAndIncidentService observabilityService;
 
     public DiscoveryController(DiscoveryIngestionService service,
                                ContinuousTelemetryStreamService streamService,
-                               CorrelationWindowService correlationService) {
+                               CorrelationWindowService correlationService,
+                               ObservabilityAndIncidentService observabilityService) {
         this.service = service;
         this.streamService = streamService;
         this.correlationService = correlationService;
+        this.observabilityService = observabilityService;
     }
 
     @GetMapping("/connections")
@@ -175,5 +179,33 @@ public class DiscoveryController {
         UUID resolvedTenant = tenantId != null ? tenantId : headerTenantId;
         UUID resolvedEnv = environmentId != null ? environmentId : headerEnvironmentId;
         return streamService.ingestOtelJson(resolvedTenant, resolvedEnv, force, payload);
+    }
+
+    @PostMapping("/telemetry/import/prometheus")
+    @ResponseStatus(HttpStatus.ACCEPTED)
+    public ObservabilityAndIncidentService.ObservabilityIngestResult importPrometheusSli(
+            @RequestBody ObservabilityAndIncidentService.PrometheusSliImportRequest request) {
+        return observabilityService.importPrometheusSli(request);
+    }
+
+    @PostMapping("/telemetry/import/datadog")
+    @ResponseStatus(HttpStatus.ACCEPTED)
+    public ObservabilityAndIncidentService.ObservabilityIngestResult importDatadogSli(
+            @RequestBody ObservabilityAndIncidentService.DatadogSliImportRequest request) {
+        return observabilityService.importDatadogSli(request);
+    }
+
+    @PostMapping("/telemetry/webhooks/pagerduty")
+    @ResponseStatus(HttpStatus.ACCEPTED)
+    public ObservabilityAndIncidentService.ObservabilityIngestResult ingestPagerDutyWebhook(
+            @RequestBody ObservabilityAndIncidentService.PagerDutyWebhookRequest request) {
+        return observabilityService.ingestPagerDutyWebhook(request);
+    }
+
+    @PostMapping("/telemetry/webhooks/traversal")
+    @ResponseStatus(HttpStatus.ACCEPTED)
+    public ObservabilityAndIncidentService.ObservabilityIngestResult ingestTraversalWebhook(
+            @RequestBody ObservabilityAndIncidentService.TraversalAiSreWebhookRequest request) {
+        return observabilityService.ingestTraversalWebhook(request);
     }
 }

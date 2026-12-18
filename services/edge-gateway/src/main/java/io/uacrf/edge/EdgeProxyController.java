@@ -209,17 +209,10 @@ public class EdgeProxyController {
         }
 
         Map<String, RestClient> targets = new java.util.LinkedHashMap<>();
-        targets.put("catalog", catalogClient);
+        targets.put("control-core", identityClient);
         targets.put("discovery", discoveryClient);
-        targets.put("evidence", evidenceClient);
-        targets.put("graph", graphClient);
-        targets.put("assessment", assessmentClient);
-        targets.put("objectives", objectivesClient);
-        targets.put("policy", policyClient);
         targets.put("recovery", recoveryClient);
-        targets.put("knowledge", knowledgeClient);
         targets.put("advisory", advisoryClient);
-        targets.put("reporting", reportingClient);
 
         Map<String, Object> results = new java.util.LinkedHashMap<>();
         int totalDeleted = 0;

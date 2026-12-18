@@ -7,18 +7,18 @@ spring:
 
 uacrf:
   edge:
-    identity-base-url: ${UACRF_IDENTITY_URL:http://localhost:8082}
-    catalog-base-url: ${UACRF_CATALOG_URL:http://localhost:8083}
+    identity-base-url: ${UACRF_IDENTITY_URL:${UACRF_CONTROL_CORE_URL:http://localhost:8082}}
+    catalog-base-url: ${UACRF_CATALOG_URL:${UACRF_CONTROL_CORE_URL:http://localhost:8082}}
     discovery-base-url: ${UACRF_DISCOVERY_URL:http://localhost:8084}
-    evidence-base-url: ${UACRF_EVIDENCE_URL:http://localhost:8085}
-    graph-base-url: ${UACRF_GRAPH_URL:http://localhost:8086}
-    assessment-base-url: ${UACRF_ASSESSMENT_URL:http://localhost:8087}
-    objectives-base-url: ${UACRF_OBJECTIVES_URL:http://localhost:8088}
-    policy-base-url: ${UACRF_POLICY_URL:http://localhost:8089}
+    evidence-base-url: ${UACRF_EVIDENCE_URL:${UACRF_CONTROL_CORE_URL:http://localhost:8082}}
+    graph-base-url: ${UACRF_GRAPH_URL:${UACRF_CONTROL_CORE_URL:http://localhost:8082}}
+    assessment-base-url: ${UACRF_ASSESSMENT_URL:${UACRF_CONTROL_CORE_URL:http://localhost:8082}}
+    objectives-base-url: ${UACRF_OBJECTIVES_URL:${UACRF_CONTROL_CORE_URL:http://localhost:8082}}
+    policy-base-url: ${UACRF_POLICY_URL:${UACRF_CONTROL_CORE_URL:http://localhost:8082}}
     recovery-base-url: ${UACRF_RECOVERY_URL:http://localhost:8090}
-    knowledge-base-url: ${UACRF_KNOWLEDGE_URL:http://localhost:8091}
+    knowledge-base-url: ${UACRF_KNOWLEDGE_URL:${UACRF_CONTROL_CORE_URL:http://localhost:8082}}
     advisory-base-url: ${UACRF_ADVISORY_URL:http://localhost:8092}
-    reporting-base-url: ${UACRF_REPORTING_URL:http://localhost:8093}
+    reporting-base-url: ${UACRF_REPORTING_URL:${UACRF_CONTROL_CORE_URL:http://localhost:8082}}
     connect-timeout-ms: 2000
     read-timeout-ms: 10000
 

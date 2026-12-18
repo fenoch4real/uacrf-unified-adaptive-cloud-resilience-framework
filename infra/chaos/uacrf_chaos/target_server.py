@@ -844,7 +844,7 @@ def _evaluate_live_gates() -> tuple[dict[str, Any], list[dict[str, str]]]:
                         "status": f"{risk}{f' · {first_rule}' if first_rule else ''}",
                         "tone": tone,
                         "detail": b1.get("explanationSummary") or f"Live objectives-service evaluated SLI {sli}%.",
-                        "source": "Live objectives-service (:8088)",
+                        "source": "Live control-core :: objectives (:8082)",
                     }
                 )
             else:
@@ -854,11 +854,11 @@ def _evaluate_live_gates() -> tuple[dict[str, Any], list[dict[str, str]]]:
                         "status": f"HTTP {r1.status_code}",
                         "tone": "rose",
                         "detail": r1.text[:180],
-                        "source": "Live objectives-service (:8088)",
+                        "source": "Live control-core :: objectives (:8082)",
                     }
                 )
         except Exception as exc:
-            gates.append({"name": "SLO Risk Evaluator", "status": "ERROR", "tone": "rose", "detail": str(exc), "source": "Live objectives-service"})
+            gates.append({"name": "SLO Risk Evaluator", "status": "ERROR", "tone": "rose", "detail": str(exc), "source": "Live control-core :: objectives"})
 
         # 2. Live OPA Policy Gate (/v1/policy/proposals)
         created_proposal_id: str | None = None
@@ -897,7 +897,7 @@ def _evaluate_live_gates() -> tuple[dict[str, Any], list[dict[str, str]]]:
                         "status": f"{outcome} · {engine}",
                         "tone": tone,
                         "detail": reasons or f"Evaluated by live policy-service ({b2.get('approvalStatus', '')}).",
-                        "source": "Live policy-service (:8089) + OPA (:8181)",
+                        "source": "Live control-core :: policy (:8082) + OPA (:8181)",
                     }
                 )
             else:
@@ -907,11 +907,11 @@ def _evaluate_live_gates() -> tuple[dict[str, Any], list[dict[str, str]]]:
                         "status": f"HTTP {r2.status_code}",
                         "tone": "rose",
                         "detail": r2.text[:180],
-                        "source": "Live policy-service (:8089)",
+                        "source": "Live control-core :: policy (:8082)",
                     }
                 )
         except Exception as exc:
-            gates.append({"name": "OPA Policy Gate", "status": "ERROR", "tone": "rose", "detail": str(exc), "source": "Live policy-service"})
+            gates.append({"name": "OPA Policy Gate", "status": "ERROR", "tone": "rose", "detail": str(exc), "source": "Live control-core :: policy"})
 
         # 3. Live Failover Path Proof (/v1/path-certifications)
         try:
@@ -946,7 +946,7 @@ def _evaluate_live_gates() -> tuple[dict[str, Any], list[dict[str, str]]]:
                         "status": c_status,
                         "tone": tone,
                         "detail": b3.get("witnessSummary") or (f"Shared domains: {', '.join(shared)}" if shared else "Disjoint failover domains certified."),
-                        "source": "Live assessment-service (:8087)",
+                        "source": "Live control-core :: assessment (:8082)",
                     }
                 )
             else:
@@ -956,11 +956,11 @@ def _evaluate_live_gates() -> tuple[dict[str, Any], list[dict[str, str]]]:
                         "status": f"HTTP {r3.status_code}",
                         "tone": "rose",
                         "detail": r3.text[:180],
-                        "source": "Live assessment-service (:8087)",
+                        "source": "Live control-core :: assessment (:8082)",
                     }
                 )
         except Exception as exc:
-            gates.append({"name": "Failover Path Proof", "status": "ERROR", "tone": "rose", "detail": str(exc), "source": "Live assessment-service"})
+            gates.append({"name": "Failover Path Proof", "status": "ERROR", "tone": "rose", "detail": str(exc), "source": "Live control-core :: assessment"})
 
         # 4. Live Mid-Approval Delta Guard (/v1/policy/proposals/{id}/approve + /authorizations)
         try:
@@ -1006,7 +1006,7 @@ def _evaluate_live_gates() -> tuple[dict[str, Any], list[dict[str, str]]]:
                                 if not is_bad
                                 else "Topology widening invalidated approval before execution."
                             ),
-                            "source": "Live policy-service (:8089)",
+                            "source": "Live control-core :: policy (:8082)",
                         }
                     )
                 else:
@@ -1016,7 +1016,7 @@ def _evaluate_live_gates() -> tuple[dict[str, Any], list[dict[str, str]]]:
                             "status": f"BLOCKED · HTTP {r4.status_code}",
                             "tone": "rose" if STATE.faults["graph_widened"] else "amber",
                             "detail": r4.text[:180],
-                            "source": "Live policy-service (:8089)",
+                            "source": "Live control-core :: policy (:8082)",
                         }
                     )
             else:
@@ -1026,11 +1026,11 @@ def _evaluate_live_gates() -> tuple[dict[str, Any], list[dict[str, str]]]:
                         "status": "SKIPPED (NO PROPOSAL)",
                         "tone": "amber",
                         "detail": "Policy gate denied proposal creation, so no execution token was requested.",
-                        "source": "Live policy-service (:8089)",
+                        "source": "Live control-core :: policy (:8082)",
                     }
                 )
         except Exception as exc:
-            gates.append({"name": "Mid-Approval Delta Guard", "status": "ERROR", "tone": "rose", "detail": str(exc), "source": "Live policy-service"})
+            gates.append({"name": "Mid-Approval Delta Guard", "status": "ERROR", "tone": "rose", "detail": str(exc), "source": "Live control-core :: policy"})
 
         # 5. Live 8-Layer Recovery & CrossLayerValidator Feeds (/v1/recovery/* + S05 + S04)
         try:

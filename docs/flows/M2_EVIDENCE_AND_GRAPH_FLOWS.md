@@ -11,7 +11,7 @@ flowchart LR
     S04 -->|"WORM Object Blobs + Verdicts"| PG_EV[("PostgreSQL evidence / MinIO")]
     S06 -->|"58-Label / 55-Rel Cypher MERGE"| NEO4J[("Neo4j 5.26")]
     S06 -->|"Revision Digests"| PG_GR[("PostgreSQL graph")]
-    UX01["UX01 Thymeleaf + Cytoscape.js (:8081)"] --> EDGE01["EDGE01 Gateway (:8080)"]
+    UX01["UX01 React 19 + React Flow (:8081)"] --> EDGE01["EDGE01 Gateway (:8080)"]
     EDGE01 --> S03
     EDGE01 --> S04
     EDGE01 --> S06
@@ -62,7 +62,7 @@ flowchart TD
     Query --> CheckUncertain{"Show uncertain links?"}
     CheckUncertain -- Yes --> IncludeDashed["Render CONFIRMED solid + UNCERTAIN dashed"]
     CheckUncertain -- No --> FilterConfirmed["Render CONFIRMED edges only"]
-    IncludeDashed --> DisplayNotice["Display Non-Causation Notice & Cytoscape Graph"]
+    IncludeDashed --> DisplayNotice["Display Non-Causation Notice & React Flow Graph"]
     FilterConfirmed --> DisplayNotice
     DisplayNotice --> TapEdge["Operator selects edge in graph"]
     TapEdge --> Inspect["Inspect Importance, Source, Owner Confirmation"]

@@ -24,9 +24,11 @@ import java.util.Map;
 import java.util.UUID;
 import java.util.concurrent.atomic.AtomicReference;
 
+import org.springframework.http.MediaType;
 import static org.hamcrest.Matchers.containsString;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.authentication;
+import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
@@ -116,20 +118,37 @@ class UxOidcSecurityTest {
                     auth
             );
 
-            // Render authenticated home page via OIDC session
+            // Render authenticated React SPA home page & BFF bootstrap via OIDC session
             mockMvc.perform(get("/").with(authentication(auth)))
                     .andExpect(status().isOk())
-                    .andExpect(view().name("overview"))
-                    .andExpect(model().attribute("oidcAuthenticated", true))
-                    .andExpect(model().attribute("actorName", "Maya Chen"))
-                    .andExpect(model().attribute("actorId", UUID.fromString("33333333-3333-7333-8333-333333333303")))
-                    .andExpect(content().string(containsString("Sign Out")));
+                    .andExpect(content().string(containsString("id=\"root\"")));
 
-            // Dev actor switcher is strictly blocked when OIDC is enabled
+            mockMvc.perform(get("/api/bootstrap").with(authentication(auth)))
+                    .andExpect(status().isOk())
+                    .andExpect(jsonPath("$.oidcAuthenticated").value(true))
+                    .andExpect(jsonPath("$.actorName").value("Maya Chen"))
+                    .andExpect(jsonPath("$.actorId").value("33333333-3333-7333-8333-333333333303"));
+
+            // Missing CSRF token on state-changing POST is rejected with 403
+            mockMvc.perform(post("/api/context/environment")
+                            .with(authentication(auth))
+                            .contentType(MediaType.APPLICATION_JSON)
+                            .content("{\"environmentId\":\"22222222-2222-7222-8222-222222222222\"}"))
+                    .andExpect(status().isForbidden());
+
+            // Dev actor switcher is strictly blocked even with valid CSRF when OIDC is enabled
             mockMvc.perform(post("/context/actor")
                             .with(authentication(auth))
+                            .with(csrf())
                             .param("actorId", "33333333-3333-7333-8333-333333333301")
                             .param("actorName", "Luis Romero"))
+                    .andExpect(status().isForbidden());
+
+            mockMvc.perform(post("/api/context/actor")
+                            .with(authentication(auth))
+                            .with(csrf())
+                            .contentType(MediaType.APPLICATION_JSON)
+                            .content("{\"actorId\":\"33333333-3333-7333-8333-333333333301\",\"actorName\":\"Luis Romero\"}"))
                     .andExpect(status().isForbidden());
 
             // Verify UacrfEdgeClient forwards Authorization: Bearer <accessToken> inside active OAuth2 context

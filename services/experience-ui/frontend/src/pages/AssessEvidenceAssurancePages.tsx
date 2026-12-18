@@ -1,0 +1,240 @@
+import React, { useState } from 'react';
+import { Link } from 'react-router-dom';
+import { FileCheck2, Lock, Plus, ShieldAlert } from 'lucide-react';
+import { edgePost, formatIso, riskTone } from '../lib/api';
+import { PageProps } from './OverviewAndSetupPages';
+import {
+  BTN_PRIMARY,
+  BTN_SECONDARY,
+  Card,
+  EmptyState,
+  INPUT_CLS,
+  PageHeader,
+  Pill,
+} from '../components/UiPrimitives';
+
+export function AssessPage({ bootstrap, data, onRefresh, onNotify }: PageProps) {
+  const assessments: any[] = data.assessments || [];
+  const journeys: any[] = data.journeys || [];
+  const [journeyCid, setJourneyCid] = useState(String(journeys[0]?.canonicalId || 'urn:uacrf:journey:place-order'));
+  const [scenario, setScenario] = useState('us-east-1 Primary Control-Plane Loss');
+
+  async function runAssessment(e: React.FormEvent) {
+    e.preventDefault();
+    const res = await edgePost('/v1/assessments/run', {
+      tenantId: bootstrap.tenantId,
+      environmentId: bootstrap.environmentId,
+      journeyCanonicalId: journeyCid,
+      failureScenario: scenario,
+    }, crypto.randomUUID());
+    if (res.ok) {
+      onNotify('success', `Signed P1 Resilience Assessment (${res.data?.overallScore ?? '--'}).`);
+      onRefresh();
+    } else {
+      onNotify('error', res.error || 'Assessment failed');
+    }
+  }
+
+  return (
+    <div>
+      <PageHeader
+        eyebrow="S07 Assessments & RS256 P1 Decision Envelopes"
+        title="Resilience Assessments & Counterfactual Replay"
+        subtitle="Simulate failure scenarios across 9 failure domains and produce RS256-signed P1 envelopes with independent reviewer sign-off."
+      />
+      <div className="grid gap-6 lg:grid-cols-12">
+        <Card className="p-5 lg:col-span-4">
+          <h2 className="font-display mb-3 text-base font-bold text-slate-950">Run Bounded Assessment</h2>
+          <form onSubmit={runAssessment} className="space-y-3">
+            <div>
+              <label className="mb-1 block text-xs font-semibold text-slate-700">Journey Canonical ID</label>
+              <input aria-label="journeyCid" value={journeyCid} onChange={(e) => setJourneyCid(e.target.value)} className={INPUT_CLS} required />
+            </div>
+            <div>
+              <label className="mb-1 block text-xs font-semibold text-slate-700">Failure Scenario</label>
+              <input aria-label="scenario" value={scenario} onChange={(e) => setScenario(e.target.value)} className={INPUT_CLS} required />
+            </div>
+            <button type="submit" className={`${BTN_PRIMARY} w-full`}>
+              <FileCheck2 className="h-3.5 w-3.5" /> Execute Signed Assessment
+            </button>
+          </form>
+        </Card>
+        <Card className="p-5 lg:col-span-8">
+          <h2 className="font-display mb-3 text-base font-bold text-slate-950">Assessment Reports ({assessments.length})</h2>
+          {assessments.length === 0 ? (
+            <EmptyState title="No Assessments Executed Yet" description="Run a bounded resilience assessment to generate P1 signed decision envelopes." />
+          ) : (
+            <div className="space-y-2.5 text-xs">
+              {assessments.map((a) => (
+                <Link
+                  key={String(a.assessmentId)}
+                  to={`/assess/${String(a.assessmentId)}/report`}
+                  className="flex items-center justify-between rounded-xl border border-slate-200 p-3.5 transition hover:border-emerald-400"
+                >
+                  <div>
+                    <div className="font-bold text-slate-950">{String(a.journeyName || a.failureScenario || a.journeyCanonicalId)}</div>
+                    <div className="font-mono-code text-slate-500">{String(a.assessmentId)} · {formatIso(a.assessedAt)}</div>
+                  </div>
+                  <div className="flex items-center gap-2">
+                    <Pill tone={riskTone(a.outcomeState)}>{String(a.outcomeState || 'EVALUATED')}</Pill>
+                    <span className="font-display text-sm font-bold text-slate-950">{String(a.overallScore ?? '--')}</span>
+                  </div>
+                </Link>
+              ))}
+            </div>
+          )}
+        </Card>
+      </div>
+    </div>
+  );
+}
+
+export function AssessReportPage({ data }: PageProps) {
+  const assessment = data.assessment || {};
+  const reviews: any[] = data.reviews || [];
+  return (
+    <div>
+      <PageHeader
+        eyebrow="RS256 P1 Envelope Report"
+        title={String(assessment.journeyName || assessment.failureScenario || 'Assessment Report')}
+        subtitle={String(assessment.assessmentId || '')}
+        actions={<Link to="/assess" className={BTN_SECONDARY}>← Back to Assessments</Link>}
+      />
+      <div className="grid gap-6 lg:grid-cols-12">
+        <Card className="p-5 lg:col-span-8">
+          <pre tabIndex={0} className="font-mono-code overflow-x-auto rounded-xl bg-slate-950 p-4 text-xs text-emerald-300">
+            {JSON.stringify(assessment, null, 2)}
+          </pre>
+        </Card>
+        <Card className="p-5 lg:col-span-4">
+          <h2 className="font-display mb-3 text-base font-bold text-slate-950">Reviewer Sign-Offs ({reviews.length})</h2>
+          {reviews.length === 0 ? (
+            <EmptyState title="Awaiting Independent Review" description="No formal sign-off comments attached yet." />
+          ) : (
+            <div className="space-y-2 text-xs">
+              {reviews.map((r, i) => (
+                <div key={String(r.reviewId || i)} className="rounded-xl border border-slate-200 p-3">
+                  <div className="font-bold">{String(r.reviewerName || 'Reviewer')} · {String(r.decision)}</div>
+                  <div className="text-slate-600">{String(r.rationale || '')}</div>
+                </div>
+              ))}
+            </div>
+          )}
+        </Card>
+      </div>
+    </div>
+  );
+}
+
+export function EvidencePage({ data }: PageProps) {
+  const packages: any[] = data.packages || [];
+  return (
+    <div>
+      <PageHeader
+        eyebrow="S04 Evidence Integrity · WORM Object Lock"
+        title="Immutable Evidence Vault & Quality"
+        subtitle="Cryptographically sealed artifacts stored with S3 Object Lock COMPLIANCE retention and RFC 8785 canonical digests."
+      />
+      <Card className="p-5">
+        {packages.length === 0 ? (
+          <EmptyState title="No Evidence Packages Yet" description="Telemetry qualification and recovery validations seal immutable evidence bundles here." />
+        ) : (
+          <div className="space-y-2.5 text-xs">
+            {packages.map((pkg) => (
+              <div key={String(pkg.packageId)} className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-slate-200 p-3.5">
+                <div>
+                  <div className="flex items-center gap-2 font-bold text-slate-950">
+                    <Lock className="h-3.5 w-3.5 text-emerald-700" />
+                    {String(pkg.serviceName || pkg.serviceCanonicalId)}
+                  </div>
+                  <div className="font-mono-code mt-1 text-slate-500">
+                    {String(pkg.packageId)} · SHA256: {String(pkg.packageDigest || '--').slice(0, 18)}
+                  </div>
+                </div>
+                <div className="flex items-center gap-2">
+                  <Pill tone={riskTone(pkg.qualificationState)}>{String(pkg.qualificationState || 'QUALIFIED')}</Pill>
+                  <span className="text-slate-500">{formatIso(pkg.createdAt)}</span>
+                </div>
+              </div>
+            ))}
+          </div>
+        )}
+      </Card>
+    </div>
+  );
+}
+
+export function AssurancePage({ bootstrap, data, onRefresh, onNotify }: PageProps) {
+  const rooms: any[] = data.rooms || [];
+  const [auditorOrg, setAuditorOrg] = useState('Q4 External DORA Audit Firm');
+  const [auditorEmail, setAuditorEmail] = useState('auditor@external-firm.example');
+  const [framework, setFramework] = useState('DORA');
+
+  async function createRoom(e: React.FormEvent) {
+    e.preventDefault();
+    const res = await edgePost('/v1/assurance-rooms', {
+      tenantId: bootstrap.tenantId,
+      environmentId: bootstrap.environmentId,
+      auditorOrganization: auditorOrg,
+      recipientEmail: auditorEmail,
+      frameworks: [framework],
+      ttlHours: 72,
+      createdBy: bootstrap.actorName,
+    });
+    if (res.ok) {
+      onNotify('success', `Assurance room "${auditorOrg}" created cleanly.`);
+      onRefresh();
+    } else {
+      onNotify('error', res.error || 'Failed to create assurance room');
+    }
+  }
+
+  return (
+    <div>
+      <PageHeader
+        eyebrow="Regulator & Board Portal"
+        title="External Assurance Rooms (DORA · SOC 2 · ISO 27001 · FedRAMP)"
+        subtitle="Provide read-only cryptographic verification bundles and OSCAL 1.1.2 SSP crosswalks to external auditors."
+      />
+      <div className="grid gap-6 lg:grid-cols-12">
+        <Card className="p-5 lg:col-span-4">
+          <h2 className="font-display mb-3 text-base font-bold text-slate-950">Open Assurance Room</h2>
+          <form onSubmit={createRoom} className="space-y-3">
+            <input aria-label="auditorOrg" value={auditorOrg} onChange={(e) => setAuditorOrg(e.target.value)} className={INPUT_CLS} placeholder="Audit Organization" required />
+            <input aria-label="auditorEmail" type="email" value={auditorEmail} onChange={(e) => setAuditorEmail(e.target.value)} className={INPUT_CLS} placeholder="auditor@firm.com" required />
+            <select aria-label="framework" value={framework} onChange={(e) => setFramework(e.target.value)} className={INPUT_CLS}>
+              <option value="DORA">EU DORA</option>
+              <option value="SOC2">SOC 2 Type II</option>
+              <option value="ISO27001">ISO/IEC 27001</option>
+              <option value="FEDRAMP">FedRAMP High</option>
+            </select>
+            <button type="submit" className={`${BTN_PRIMARY} w-full`}>
+              <Plus className="h-3.5 w-3.5" /> Provision Assurance Room
+            </button>
+          </form>
+        </Card>
+        <Card className="p-5 lg:col-span-8">
+          <h2 className="font-display mb-3 text-base font-bold text-slate-950">Provisioned Assurance Rooms ({rooms.length})</h2>
+          {rooms.length === 0 ? (
+            <EmptyState title="No Assurance Rooms Provisioned" description="Create an auditor room above to bundle evidence digests cleanly." />
+          ) : (
+            <div className="space-y-2.5 text-xs">
+              {rooms.map((r) => (
+                <div key={String(r.roomId)} className="flex items-center justify-between rounded-xl border border-slate-200 p-3.5">
+                  <div>
+                    <div className="flex items-center gap-2 font-bold text-slate-950">
+                      <ShieldAlert className="h-4 w-4 text-emerald-700" />
+                      {String(r.auditorOrganization || r.title || 'External Audit Room')}
+                    </div>
+                    <div className="mt-1 text-slate-600">{String(r.recipientEmail || r.auditorEmail || 'External Auditor')} · {formatIso(r.createdAt)}</div>
+                  </div>
+                  <Pill tone="emerald">{String((r.frameworks && r.frameworks[0]) || r.framework || 'DORA')}</Pill>
+                </div>
+              ))}
+            </div>
+          )}
+        </Card>
+      </div>
+    </div>
+  );
+}
