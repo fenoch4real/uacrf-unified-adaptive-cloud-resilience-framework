@@ -255,3 +255,94 @@ test('customer journey steps, capabilities, impact review, rollup & RACI engagem
 
   expect(pageErrors).toEqual([]);
 });
+
+test('recovery HITL confirm-manual, advisory coordinated run, invite, freeze, experiments & /guide mobile work cleanly', async ({ page, browser }) => {
+  test.skip(!LIVE_STACK, 'Requires live EDGE01 backend stack (set UACRF_LIVE_STACK=true)');
+  test.setTimeout(60_000);
+  const pageErrors: string[] = [];
+  const server500s: string[] = [];
+  page.on('pageerror', err => pageErrors.push(err.message));
+  page.on('response', res => {
+    if (res.status() >= 500) server500s.push(`${res.status()} ${res.url()}`);
+  });
+
+  // 1. Agents: register AI agent & bind to a Customer Journey
+  await page.goto('/setup', { waitUntil: 'domcontentloaded' });
+  const envLabel = `ReviewE2E ${Date.now()}`;
+  await page.fill('#newEnvName', envLabel);
+  await page.selectOption('#newEnvClass', 'DEV');
+  await page.click('button:has-text("Create & Switch Workspace")');
+  await expect(page.locator('[role="status"]')).toContainText(envLabel);
+  await page.click('button:has-text("Register Baseline Service & Journey")');
+  await expect(page.locator('[role="status"]')).toContainText('Registered service');
+
+  await page.goto('/agents', { waitUntil: 'domcontentloaded' });
+  await page.fill('#agentNameInput', 'fraud-triage-agent');
+  await page.click('button:has-text("Register AI Workload")');
+  await expect(page.locator('[role="status"]')).toContainText('Registered AI workload');
+  await expect(page.locator('button:has-text("Bind")')).toBeVisible();
+  await page.click('button:has-text("Bind")');
+  await expect(page.locator('[role="status"]')).toContainText('Linked AI agent');
+
+  // 2. Control -> Breach evaluation -> Mint JWS Auth -> Recover Dispatch & HITL confirm-manual
+  await page.goto('/control', { waitUntil: 'domcontentloaded' });
+  await page.fill('#sliValue', '92.0');
+  await page.click('button:has-text("Evaluate Control State")');
+  await expect(page.locator('[role="status"]')).toContainText('Evaluated');
+  if (await page.locator('button:has-text("Mint JWS Auth")').count() > 0) {
+    // Switch actor if needed for two-person rule, or mint directly in SANDBOX if preauthorized
+    await page.click('button:has-text("Mint JWS Auth")');
+  }
+
+  await page.goto('/recover', { waitUntil: 'domcontentloaded' });
+  if (await page.locator('button:has-text("Dispatch Durable Recovery Workflow")').count() > 0) {
+    await page.click('button:has-text("Dispatch Durable Recovery Workflow")');
+    await expect(page.locator('[role="status"]')).toContainText('Triggered S11 recovery workflow');
+    await expect(page.locator('button:has-text("Confirm & Verify Against S05 Health")')).toBeVisible();
+    await page.click('button:has-text("Confirm & Verify Against S05 Health")');
+    await expect(page.locator('[role="status"]')).toContainText('CONFIRMED_VERIFIED');
+  }
+  await page.click('button:has-text("Engage Global Kill Switch")');
+  await page.click('[role="dialog"] button:has-text("Engage Kill Switch")');
+  await expect(page.locator('[role="status"]')).toContainText('GLOBAL KILL SWITCH ENGAGED');
+  await page.click('button:has-text("Clear Kill Switch")');
+  await page.click('[role="dialog"] button:has-text("Clear Kill Switch")');
+  await expect(page.locator('[role="status"]')).toContainText('Kill switch cleared');
+
+  // 3. Advisory P7 coordinated run, Models toggle, Experiments, Access invite, Webhooks Freeze
+  await page.goto('/advisory', { waitUntil: 'domcontentloaded' });
+  await page.click('button:has-text("Enable AI Advisory")');
+  await expect(page.locator('[role="status"]')).toContainText('AI Advisory enabled');
+  await page.click('button:has-text("Generate Grounded Hypotheses")');
+  await expect(page.locator('[role="status"]')).toContainText('Coordinated P7 advisory run completed');
+
+  await page.goto('/models', { waitUntil: 'domcontentloaded' });
+  await page.click('button:has-text("Tenant Training:")');
+  await expect(page.locator('[role="status"]')).toContainText('ML training policy updated');
+
+  await page.goto('/experiments', { waitUntil: 'domcontentloaded' });
+  await page.click('button:has-text("Record Chaos Experiment")');
+  await expect(page.locator('[role="status"]')).toContainText('Chaos experiment');
+
+  await page.goto('/settings/access', { waitUntil: 'domcontentloaded' });
+  await page.fill('#inviteNameInput', 'External CPA Reviewer');
+  await page.fill('#inviteEmailInput', 'cpa@audit.example');
+  await page.click('button:has-text("Send Scoped Invitation")');
+  await expect(page.locator('[role="status"]')).toContainText('Invitation issued');
+
+  await page.goto('/settings/webhooks', { waitUntil: 'domcontentloaded' });
+  await page.click('button:has-text("Engage Freeze")');
+  await expect(page.locator('[role="status"]')).toContainText('change freeze');
+
+  // 4. Verify Website :3000 /guide mobile (390px) has zero horizontal overflow
+  const mobileCtx = await browser.newContext({ viewport: { width: 390, height: 844 } });
+  const mPage = await mobileCtx.newPage();
+  await mPage.goto('http://127.0.0.1:3000/guide', { waitUntil: 'domcontentloaded' });
+  await mPage.waitForTimeout(400);
+  const guideOverflow = await mPage.evaluate(() => document.documentElement.scrollWidth > window.innerWidth + 4);
+  expect(guideOverflow).toBeFalsy();
+  await mobileCtx.close();
+
+  expect(server500s).toEqual([]);
+  expect(pageErrors).toEqual([]);
+});

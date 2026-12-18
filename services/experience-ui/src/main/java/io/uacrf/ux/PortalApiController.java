@@ -175,6 +175,8 @@ public class PortalApiController {
             case "agents" -> Map.of(
                     "agents", edge.getList("/v1/agent-workloads" + qs, Map.class),
                     "services", edge.getList("/v1/services" + qs, Map.class),
+                    "journeys", edge.getList("/v1/customer-journeys" + qs, Map.class),
+                    "rollups", edge.getList("/v1/customer-journeys/rollups" + qs, Map.class),
                     "owners", edge.getList("/v1/owner-candidates" + qs, Map.class)
             );
             case "resources" -> Map.of(
@@ -217,11 +219,35 @@ public class PortalApiController {
                     "certifications", edge.getList("/v1/path-certifications" + qs, Map.class),
                     "replays", edge.getList("/v1/decision-replays" + qs, Map.class)
             );
-            case "assess-report" -> Map.of(
-                    "assessment", assessmentId != null ? edge.getObjectOrEmpty("/v1/assessments/" + assessmentId + qs) : Map.of(),
-                    "reviews", List.of(),
-                    "certifications", edge.getList("/v1/path-certifications" + qs, Map.class)
-            );
+            case "assess-report" -> {
+                Map<?, ?> assessObj = assessmentId != null
+                        ? edge.getObjectOrEmpty("/v1/assessments/" + assessmentId + qs)
+                        : Map.of();
+                List<Map<String, Object>> reviewRows = new ArrayList<>();
+                if (assessObj.get("technicalReviewStatus") != null && !"PENDING".equals(String.valueOf(assessObj.get("technicalReviewStatus")))) {
+                    Object techName = assessObj.get("technicalReviewerName");
+                    reviewRows.add(Map.of(
+                            "reviewId", "tech",
+                            "reviewerName", techName != null ? String.valueOf(techName) : "Technical Reviewer",
+                            "decision", "TECHNICAL · " + String.valueOf(assessObj.get("technicalReviewStatus")),
+                            "rationale", "Recorded via S07 assessment technical sign-off"
+                    ));
+                }
+                if (assessObj.get("independentReviewStatus") != null && !"PENDING".equals(String.valueOf(assessObj.get("independentReviewStatus")))) {
+                    Object indepName = assessObj.get("independentReviewerName");
+                    reviewRows.add(Map.of(
+                            "reviewId", "indep",
+                            "reviewerName", indepName != null ? String.valueOf(indepName) : "Independent Reviewer",
+                            "decision", "INDEPENDENT · " + String.valueOf(assessObj.get("independentReviewStatus")),
+                            "rationale", "Two-person separation-of-duties independent sign-off"
+                    ));
+                }
+                yield Map.of(
+                        "assessment", assessObj,
+                        "reviews", reviewRows,
+                        "certifications", edge.getList("/v1/path-certifications" + qs, Map.class)
+                );
+            }
             case "control", "control-approvals" -> buildControl(tid, eid, qs, service);
             case "recover" -> Map.of(
                     "executions", edge.getList("/v1/recovery/executions" + qs, Map.class),
@@ -240,7 +266,7 @@ public class PortalApiController {
                     "findings", edge.getList("/v1/advisory/findings" + qs, Map.class),
                     "runs", edge.getList("/v1/orchestration-runs" + qs, Map.class),
                     "services", edge.getList("/v1/services" + qs, Map.class),
-                    "toggle", edge.getObjectOrEmpty("/v1/advisory/toggle" + qs)
+                    "advisoryConfig", edge.getObjectOrEmpty("/v1/advisory/config" + qs)
             );
             case "assurance" -> Map.of(
                     "rooms", edge.getList("/v1/assurance-rooms" + qs, Map.class),
@@ -331,6 +357,7 @@ public class PortalApiController {
         var assessments = edge.getList("/v1/assessments" + qs, Map.class);
         var proposals = edge.getList("/v1/policy/proposals" + qs, Map.class);
         var services = edge.getList("/v1/services" + qs, Map.class);
+        var agents = edge.getList("/v1/agent-workloads" + qs, Map.class);
         var journeys = edge.getList("/v1/customer-journeys" + qs, Map.class);
         var rollups = edge.getList("/v1/customer-journeys/rollups" + qs, Map.class);
         var executions = edge.getList("/v1/recovery/executions" + qs, Map.class);
@@ -338,7 +365,7 @@ public class PortalApiController {
         var engagements = edge.getList("/v1/reporting/engagements" + qs, Map.class);
         var metering = edge.getList("/v1/reporting/metering" + qs, Map.class);
 
-        List<Map<String, Object>> journeyHealthRows = computeJourneyHealthRows(rollups, services, evals, certifications);
+        List<Map<String, Object>> journeyHealthRows = computeJourneyHealthRows(rollups, services, agents, evals, certifications);
         long certifiedCount = certifications.stream()
                 .filter(c -> {
                     String st = String.valueOf(c.get("certificationStatus"));
@@ -416,6 +443,7 @@ public class PortalApiController {
     private Map<String, Object> buildControl(UUID tid, UUID eid, String qs, String selectedService) {
         var evals = edge.getList("/v1/control/evaluations" + qs, Map.class);
         var services = edge.getList("/v1/services" + qs, Map.class);
+        var agents = edge.getList("/v1/agent-workloads" + qs, Map.class);
         var journeys = edge.getList("/v1/customer-journeys" + qs, Map.class);
         var rollups = edge.getList("/v1/customer-journeys/rollups" + qs, Map.class);
         var certifications = edge.getList("/v1/path-certifications" + qs, Map.class);
@@ -475,7 +503,7 @@ public class PortalApiController {
             fleetRows.add(row);
         }
 
-        List<Map<String, Object>> journeyHealthRows = computeJourneyHealthRows(rollups, services, evals, certifications);
+        List<Map<String, Object>> journeyHealthRows = computeJourneyHealthRows(rollups, services, agents, evals, certifications);
 
         Map<?, ?> activeEval = !evals.isEmpty() ? evals.getFirst() : Map.of();
         if (selectedService != null && !selectedService.isBlank()) {
@@ -501,12 +529,18 @@ public class PortalApiController {
     private List<Map<String, Object>> computeJourneyHealthRows(
             List<Map> rollups,
             List<Map> services,
+            List<Map> agents,
             List<Map> evals,
             List<Map> certifications) {
-        Map<String, Map<?, ?>> serviceById = new LinkedHashMap<>();
+        Map<String, Map<?, ?>> targetById = new LinkedHashMap<>();
         for (Map<?, ?> svc : services) {
             if (svc.get("serviceId") != null) {
-                serviceById.put(String.valueOf(svc.get("serviceId")), svc);
+                targetById.put(String.valueOf(svc.get("serviceId")), svc);
+            }
+        }
+        for (Map<?, ?> ag : agents) {
+            if (ag.get("workloadProfileId") != null) {
+                targetById.put(String.valueOf(ag.get("workloadProfileId")), ag);
             }
         }
         Map<String, Map<?, ?>> evalByService = new LinkedHashMap<>();
@@ -538,9 +572,11 @@ public class PortalApiController {
             for (Object capObj : caps) {
                 if (!(capObj instanceof Map<?, ?> cap)) continue;
                 String targetId = cap.get("targetId") != null ? String.valueOf(cap.get("targetId")) : "";
-                Map<?, ?> svc = serviceById.get(targetId);
-                if (svc == null) continue;
-                String cid = String.valueOf(svc.get("canonicalId"));
+                Map<?, ?> target = targetById.get(targetId);
+                if (target == null) continue;
+                String cid = target.get("canonicalId") != null
+                        ? String.valueOf(target.get("canonicalId"))
+                        : "urn:uacrf:workload:" + String.valueOf(target.get("name") != null ? target.get("name") : targetId).toLowerCase(Locale.ROOT).replaceAll("[^a-z0-9-]+", "-");
                 linkedServiceCids.add(cid);
 
                 Map<?, ?> ev = evalByService.getOrDefault(cid, evalBySlug.get(canonicalSlug(cid)));

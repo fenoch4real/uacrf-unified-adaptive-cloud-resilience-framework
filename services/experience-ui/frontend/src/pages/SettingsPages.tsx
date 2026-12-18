@@ -466,21 +466,29 @@ export function AccessRolesAuditPage({ bootstrap, data, onRefresh, onNotify }: P
   const invites: any[] = data.invites || [];
   const grants: any[] = data.grants || [];
   const [email, setEmail] = useState('');
+  const [displayName, setDisplayName] = useState('');
   const [role, setRole] = useState('AUDITOR');
   const activePath = typeof window !== 'undefined' ? window.location.pathname : '/settings/access';
 
   async function sendInvite(e: React.FormEvent) {
     e.preventDefault();
+    const resolvedName =
+      displayName.trim() ||
+      email.split('@')[0].replace(/[._-]+/g, ' ').trim() ||
+      'Invited Member';
+    const inviteKind = role === 'AUDITOR' ? 'EXTERNAL_AUDITOR' : 'INTERNAL_USER';
     const res = await edgePost('/v1/invites', {
       tenantId: bootstrap.tenantId,
       environmentId: bootstrap.environmentId,
+      inviteKind,
       email,
-      role,
-      invitedBy: bootstrap.actorName,
+      displayName: resolvedName,
+      suggestedRole: role,
     });
     if (res.ok) {
-      onNotify('success', `Invitation issued for ${email} (${role}).`);
+      onNotify('success', `Invitation issued for ${resolvedName} (${role}).`);
       setEmail('');
+      setDisplayName('');
       onRefresh();
     } else {
       onNotify('error', res.error || 'Invite creation failed');
@@ -506,6 +514,16 @@ export function AccessRolesAuditPage({ bootstrap, data, onRefresh, onNotify }: P
         <Card className="p-5 lg:col-span-4">
           <h2 className="font-display mb-2 text-base font-bold text-slate-950">Invite teammate or external auditor</h2>
           <form onSubmit={sendInvite} className="space-y-3">
+            <Field label="Recipient Name" htmlFor="inviteNameInput">
+              <input
+                id="inviteNameInput"
+                aria-label="Invite Display Name"
+                value={displayName}
+                onChange={(e) => setDisplayName(e.target.value)}
+                placeholder="External Auditor Name"
+                className={INPUT_CLS}
+              />
+            </Field>
             <Field label="Recipient Email" htmlFor="inviteEmailInput">
               <input id="inviteEmailInput" aria-label="email"
                 type="email"
@@ -535,15 +553,18 @@ export function AccessRolesAuditPage({ bootstrap, data, onRefresh, onNotify }: P
             {memberships.map((m, i) => (
               <div key={String(m.membershipId || i)} className="flex items-center justify-between rounded-xl border border-slate-200 p-3">
                 <span className="font-semibold text-slate-950">{String(m.displayName || m.email || m.principalId)}</span>
-                <Pill tone="slate">{String(m.role || 'OPERATOR')}</Pill>
+                <Pill tone="slate">{String(m.capability || m.role || 'OPERATOR')}</Pill>
               </div>
             ))}
-            {invites.map((inv) => (
-              <div key={String(inv.inviteId)} className="flex items-center justify-between rounded-xl border border-amber-200 bg-amber-50/40 p-3">
-                <span>{String(inv.email)} (Invite)</span>
-                <Pill tone="amber">{String(inv.status || 'PENDING')}</Pill>
-              </div>
-            ))}
+            {invites.map((inv) => {
+              const invStatus = String(inv.inviteStatus || inv.status || 'PENDING');
+              return (
+                <div key={String(inv.inviteId)} className="flex items-center justify-between rounded-xl border border-amber-200 bg-amber-50/40 p-3">
+                  <span>{String(inv.displayName || inv.email)} · {String(inv.email)} ({String(inv.suggestedRole || inv.role || 'Member')})</span>
+                  <Pill tone={riskTone(invStatus)}>{invStatus}</Pill>
+                </div>
+              );
+            })}
           </div>
         </Card>
       </div>
@@ -553,14 +574,35 @@ export function AccessRolesAuditPage({ bootstrap, data, onRefresh, onNotify }: P
 
 export function WebhooksAndGatePage({ bootstrap, data, onRefresh, onNotify }: PageProps) {
   const webhooks: any[] = data.webhooks || [];
+  const deliveries: any[] = data.deliveries || [];
   const freezeState = data.freezeState || {};
+  const freezeActive = Boolean(freezeState.freezeActive ?? freezeState.frozen);
   const [whName, setWhName] = useState('SRE On-Call Incident Feed');
   const [whChannel, setWhChannel] = useState('SLACK');
   const [whUrl, setWhUrl] = useState('https://hooks.slack.example/services/T000/B000/XXXX');
-  const [freezeProvider, setFreezeProvider] = useState('PAGERDUTY');
+  const [freezeProvider, setFreezeProvider] = useState(String(freezeState.provider || 'PAGERDUTY'));
   const [ciService, setCiService] = useState('urn:uacrf:svc:checkout');
   const [ciSharedKms, setCiSharedKms] = useState(true);
   const [ciResult, setCiResult] = useState<any | null>(null);
+
+  async function toggleOncallFreeze() {
+    const next = !freezeActive;
+    const res = await edgePost('/v1/reporting/integrations/oncall-freeze', {
+      tenantId: bootstrap.tenantId,
+      environmentId: bootstrap.environmentId,
+      provider: freezeProvider,
+      freezeActive: next,
+      activeIncidentRef: next ? `INC-${Date.now().toString().slice(-4)}` : null,
+      oncallPrimaryEmail: 'sre-primary@customer.example',
+      reason: next ? `Activated ${freezeProvider} incident freeze via UX01` : `Cleared ${freezeProvider} change freeze via UX01`,
+    });
+    if (res.ok) {
+      onNotify('info', next ? `Activated ${freezeProvider} change freeze.` : 'Cleared on-call change freeze.');
+      onRefresh();
+    } else {
+      onNotify('error', res.error || 'Failed to update on-call freeze');
+    }
+  }
 
   async function addWebhook(e: React.FormEvent) {
     e.preventDefault();
@@ -663,18 +705,23 @@ export function WebhooksAndGatePage({ bootstrap, data, onRefresh, onNotify }: Pa
             <label htmlFor="freezeProvider" className="mb-1 block font-semibold text-slate-700">
               On-Call Freeze Integration
             </label>
-            <div className="flex gap-2">
-              <select aria-label="freezeProvider" id="freezeProvider" value={freezeProvider} onChange={(e) => setFreezeProvider(e.target.value)} className={INPUT_CLS}>
+            <div className="flex flex-wrap items-center gap-2">
+              <select aria-label="freezeProvider" id="freezeProvider" value={freezeProvider} onChange={(e) => setFreezeProvider(e.target.value)} className={`${INPUT_CLS} flex-1 min-w-[160px]`}>
                 <option value="PAGERDUTY">PagerDuty High-Urgency Lock</option>
                 <option value="OPSGENIE">Opsgenie Incident Lock</option>
               </select>
-              <Pill tone={freezeState.frozen ? 'rose' : 'emerald'}>
-                {freezeState.frozen ? 'FROZEN' : 'CLEAR'}
+              <Pill tone={freezeActive ? 'rose' : 'emerald'}>
+                {freezeActive ? 'FROZEN' : 'CLEAR'}
               </Pill>
+              <button type="button" onClick={toggleOncallFreeze} className={BTN_SECONDARY}>
+                {freezeActive ? 'Clear Freeze' : 'Engage Freeze'}
+              </button>
             </div>
           </div>
           {webhooks.length > 0 && (
-            <div className="mt-3 text-xs text-slate-600">{webhooks.length} webhook endpoint(s) subscribed.</div>
+            <div className="mt-3 text-xs text-slate-600">
+              {webhooks.length} webhook endpoint(s) subscribed · {deliveries.length} delivery log entry(s).
+            </div>
           )}
         </Card>
       </div>

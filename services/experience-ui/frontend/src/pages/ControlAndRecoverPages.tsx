@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import {
   Activity,
@@ -42,6 +42,7 @@ export function ControlPage({ bootstrap, data, onRefresh, onNotify }: PageProps 
   const [evalService, setEvalService] = useState(
     String(evaluation.serviceCanonicalId || services[0]?.canonicalId || 'urn:uacrf:svc:checkout'),
   );
+  const serviceEditedRef = useRef(false);
   const [sliValue, setSliValue] = useState('98.4');
   const [telemetryAge, setTelemetryAge] = useState('20');
   const [sseLive, setSseLive] = useState(true);
@@ -49,6 +50,33 @@ export function ControlPage({ bootstrap, data, onRefresh, onNotify }: PageProps 
   const [inspectProposal, setInspectProposal] = useState<any | null>(null);
   const [rejectTarget, setRejectTarget] = useState<any | null>(null);
   const [rejectReason, setRejectReason] = useState('');
+  const lastSnapSigRef = useRef<string>('');
+
+  useEffect(() => {
+    if (serviceEditedRef.current) return;
+    const preferred = evaluation.serviceCanonicalId || services[0]?.canonicalId;
+    if (preferred && String(preferred) !== evalService) {
+      setEvalService(String(preferred));
+    }
+  }, [evaluation.serviceCanonicalId, services]);
+
+  useEffect(() => {
+    if (!sseLive || typeof EventSource === 'undefined') return;
+    const es = new EventSource('/events/stream');
+    es.addEventListener('snapshot', (evt: MessageEvent) => {
+      try {
+        const snap = JSON.parse(evt.data);
+        const sig = `${snap.riskState}|${snap.observedSliValue}|${snap.proposalsCount}`;
+        if (lastSnapSigRef.current && lastSnapSigRef.current !== sig) {
+          onRefresh();
+        }
+        lastSnapSigRef.current = sig;
+      } catch {
+        // Ignore malformed SSE heartbeats
+      }
+    });
+    return () => es.close();
+  }, [sseLive, bootstrap.environmentId]);
 
   const uniqueDomains = ['ALL', ...Array.from(new Set(fleetRows.map((r) => String(r.domain || 'Core'))))];
   const visibleFleet = domainFilter === 'ALL' ? fleetRows : fleetRows.filter((r) => String(r.domain || 'Core') === domainFilter);
@@ -101,13 +129,14 @@ export function ControlPage({ bootstrap, data, onRefresh, onNotify }: PageProps 
     }
   }
 
-  async function mintAuthorization(proposalId: string) {
+  async function mintAuthorization(proposal: Record<string, any>) {
+    const proposalId = String(proposal.proposalId || '');
     const res = await edgePost(`/v1/policy/proposals/${proposalId}/authorizations`, {
       tenantId: bootstrap.tenantId,
       environmentId: bootstrap.environmentId,
-      currentGraphRevision: 'rev-1',
-      currentSubgraphDigest: 'sha256:baseline-subgraph',
-      currentBlastRadiusCount: 2,
+      currentGraphRevision: String(proposal.graphRevision || 'rev-1'),
+      currentSubgraphDigest: String(proposal.subgraphDigest || 'sha256:baseline-subgraph'),
+      currentBlastRadiusCount: Number(proposal.blastRadiusCount || 1),
       fallbackChanged: false,
       audience: 'uacrf-recovery',
     });
@@ -173,7 +202,7 @@ export function ControlPage({ bootstrap, data, onRefresh, onNotify }: PageProps 
                 </button>
                 <button
                   type="button"
-                  onClick={() => mintAuthorization(String(p.proposalId))}
+                  onClick={() => mintAuthorization(p)}
                   className={BTN_SECONDARY}
                 >
                   Mint JWS Auth
@@ -203,7 +232,7 @@ export function ControlPage({ bootstrap, data, onRefresh, onNotify }: PageProps 
       </p>
       <form onSubmit={runEvaluate} className="space-y-3">
         <Field label="Service Canonical ID" htmlFor="evalService">
-          <input id="evalService" aria-label="evalService" value={evalService} onChange={(e) => setEvalService(e.target.value)} className={INPUT_CLS} required />
+          <input id="evalService" aria-label="evalService" value={evalService} onChange={(e) => { serviceEditedRef.current = true; setEvalService(e.target.value); }} className={INPUT_CLS} required />
         </Field>
         <div className="grid grid-cols-2 gap-2">
           <Field label="SLI Success %" htmlFor="sliValue">
@@ -300,7 +329,7 @@ export function ControlPage({ bootstrap, data, onRefresh, onNotify }: PageProps 
             <button
               key={String(row.canonicalId)}
               type="button"
-              onClick={() => setEvalService(String(row.canonicalId))}
+              onClick={() => { serviceEditedRef.current = true; setEvalService(String(row.canonicalId)); }}
               className={`flex flex-col justify-between rounded-xl border p-3.5 text-left transition hover:border-emerald-400 hover:bg-white ${
                 evalService === String(row.canonicalId) ? 'border-emerald-500 bg-emerald-50/40 ring-1 ring-emerald-500/40' : 'border-slate-200 bg-slate-50/70'
               }`}
@@ -458,7 +487,9 @@ export function RecoverPage({ bootstrap, data, onRefresh, onNotify }: PageProps)
   const killSwitch = data.killSwitch || {};
   const liveMode = data.liveMode || {};
   const killActive = Boolean(killSwitch.active);
-  const liveEnabled = Boolean(liveMode.liveExecutionEnabled);
+  const liveEnabled =
+    String(liveMode.effectiveMode || '').toUpperCase() === 'LIVE_ENABLED' ||
+    Boolean(liveMode.tenantToggleEnabled);
   const [confirmKillOpen, setConfirmKillOpen] = useState(false);
   const [confirmLiveOpen, setConfirmLiveOpen] = useState(false);
   const [killReason, setKillReason] = useState('Operator emergency brake engaged');
@@ -469,7 +500,7 @@ export function RecoverPage({ bootstrap, data, onRefresh, onNotify }: PageProps)
       environmentId: bootstrap.environmentId,
       active: !killActive,
       reason: !killActive ? killReason || 'Operator emergency brake engaged' : 'Operator cleared kill switch',
-      actorName: bootstrap.actorName,
+      updatedBy: bootstrap.actorName || 'Operator',
     });
     if (res.ok) {
       onNotify('info', !killActive ? 'GLOBAL KILL SWITCH ENGAGED — live recovery halted.' : 'Kill switch cleared.');
@@ -483,27 +514,38 @@ export function RecoverPage({ bootstrap, data, onRefresh, onNotify }: PageProps)
     const res = await edgePost('/v1/recovery/live-mode', {
       tenantId: bootstrap.tenantId,
       environmentId: bootstrap.environmentId,
-      liveExecutionEnabled: !liveEnabled,
-      actorName: bootstrap.actorName,
-      reason: 'Operator execution mode toggle',
+      enabled: !liveEnabled,
+      updatedBy: bootstrap.actorName || 'Operator',
+      reason: 'Operator execution mode toggle via UX01',
     });
     if (res.ok) {
-      onNotify('info', !liveEnabled ? 'Live cloud adapter execution ENABLED.' : 'Reverted to DRY_RUN_SIMULATED mode.');
+      onNotify('info', `Execution policy updated (${res.data?.effectiveMode || (!liveEnabled ? 'LIVE_ENABLED' : 'DRY_RUN_SIMULATED')}).`);
       onRefresh();
     } else {
       onNotify('error', res.error || 'Failed to toggle live mode');
     }
   }
 
-  async function executeAuth(authId: string) {
+  async function executeAuth(authRecord: Record<string, any>) {
+    const env = authRecord.envelope || {};
+    const targetCid = String(
+      (Array.isArray(env.targetCanonicalIds) && env.targetCanonicalIds[0]) ||
+        authRecord.serviceCanonicalId ||
+        'urn:uacrf:svc:checkout',
+    );
     const res = await edgePost('/v1/recovery/executions', {
       tenantId: bootstrap.tenantId,
       environmentId: bootstrap.environmentId,
-      authorizationId: authId,
-      initiatedBy: bootstrap.actorName,
+      authorization: env,
+      requestedTargetCanonicalId: targetCid,
+      requestedTargetVersion: String(env.targetVersion || 'v2'),
+      adapterKey: 'k8s-local-rollback',
+      executedBy: bootstrap.actorName || 'Operator',
+      simulateProbeFailure: false,
+      previousVersion: 'v1',
     });
     if (res.ok) {
-      onNotify('success', `Triggered S11 recovery workflow: ${res.data?.executionStatus || 'STARTED'}`);
+      onNotify('success', `Triggered S11 recovery workflow: ${res.data?.workflowState || 'STARTED'} (${res.data?.hitlStatus || 'DRY_RUN_SIMULATED'})`);
       onRefresh();
     } else {
       onNotify('error', res.error || 'Recovery execution blocked');
@@ -511,14 +553,17 @@ export function RecoverPage({ bootstrap, data, onRefresh, onNotify }: PageProps)
   }
 
   async function confirmHitl(executionId: string, decision: 'CONFIRM' | 'ABORT') {
-    const res = await edgePost(`/v1/recovery/executions/${executionId}/confirm`, {
+    const outcome = decision === 'CONFIRM' ? 'CONFIRMED_VERIFIED' : 'ABORTED';
+    const res = await edgePost(`/v1/recovery/executions/${executionId}/confirm-manual`, {
       tenantId: bootstrap.tenantId,
       environmentId: bootstrap.environmentId,
-      decision,
-      confirmedBy: bootstrap.actorName,
+      confirmedBy: bootstrap.actorName || 'Operator',
+      outcome,
+      observedHealthSummary: decision === 'CONFIRM' ? 'Verified read-only S05 telemetry stable' : 'Aborted by operator review',
+      verificationNotes: `HITL ${outcome} recorded in UX01 Recover Console`,
     });
     if (res.ok) {
-      onNotify('success', `HITL ${decision} processed cleanly.`);
+      onNotify('success', `HITL ${outcome} processed cleanly.`);
       onRefresh();
     } else {
       onNotify('error', res.error || 'HITL signal failed');
@@ -633,7 +678,7 @@ export function RecoverPage({ bootstrap, data, onRefresh, onNotify }: PageProps)
                     <button
                       type="button"
                       disabled={Boolean(a.consumed)}
-                      onClick={() => executeAuth(String(a.authorizationId))}
+                      onClick={() => executeAuth(a)}
                       className={`${BTN_PRIMARY} mt-2.5 w-full`}
                     >
                       <Play className="h-3.5 w-3.5" /> Dispatch Durable Recovery Workflow
@@ -656,38 +701,50 @@ export function RecoverPage({ bootstrap, data, onRefresh, onNotify }: PageProps)
             />
           ) : (
             <div className="space-y-3">
-              {executions.map((ex) => (
+              {executions.map((ex) => {
+                const execState = String(ex.workflowState || ex.executionStatus || 'VALIDATED');
+                const hitlState = String(ex.hitlStatus || '');
+                const awaitingHitl =
+                  hitlState === 'PROPOSED_AWAITING_HUMAN' || execState === 'AWAITING_HITL';
+                return (
                 <div key={String(ex.executionId)} className="rounded-xl border border-slate-200 p-3.5 text-xs">
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <span className="font-semibold text-slate-950">{String(ex.serviceCanonicalId || ex.executionId)}</span>
-                    <div className="flex items-center gap-2">
+                    <div className="flex flex-wrap items-center gap-1.5">
                       <Pill tone={riskTone(ex.executionMode)}>{String(ex.executionMode || 'DRY_RUN_SIMULATED')}</Pill>
-                      <Pill tone={riskTone(ex.executionStatus)}>{String(ex.executionStatus)}</Pill>
+                      {hitlState && <Pill tone={riskTone(hitlState)}>{formatEnumLabel(hitlState)}</Pill>}
+                      <Pill tone={riskTone(execState)}>{formatEnumLabel(execState)}</Pill>
                     </div>
                   </div>
                   <div className="mt-1 text-slate-600">
-                    Step: {String(ex.currentStep || 'VALIDATING')} · Started {formatIso(ex.startedAt)}
+                    Action: {formatEnumLabel(ex.actionType || 'RECOVERY')} · Adapter: {String(ex.adapterKey || 'dry-run')} · Started {formatIso(ex.startedAt)}
                   </div>
-                  {String(ex.executionStatus) === 'AWAITING_HITL' && (
-                    <div className="mt-3 flex gap-2">
+                  {ex.adapterOutput && (
+                    <div className="mt-1.5 rounded-lg bg-slate-50 px-2.5 py-1.5 text-[11px] text-slate-700">
+                      {String(ex.adapterOutput)}
+                    </div>
+                  )}
+                  {awaitingHitl && (
+                    <div className="mt-3 flex flex-wrap gap-2">
                       <button
                         type="button"
                         onClick={() => confirmHitl(String(ex.executionId), 'CONFIRM')}
                         className={BTN_EMERALD}
                       >
-                        Confirm HITL Execution
+                        Confirm &amp; Verify Against S05 Health
                       </button>
                       <button
                         type="button"
                         onClick={() => confirmHitl(String(ex.executionId), 'ABORT')}
                         className={BTN_DANGER}
                       >
-                        Abort & Compensate
+                        Abort &amp; Compensate
                       </button>
                     </div>
                   )}
                 </div>
-              ))}
+              );
+              })}
             </div>
           )}
         </Card>

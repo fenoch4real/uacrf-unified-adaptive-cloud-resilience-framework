@@ -72,20 +72,26 @@ async function requestJson<T = any>(
 
 export async function getBootstrap(): Promise<BootstrapData> {
   const res = await requestJson<BootstrapData>('/api/bootstrap');
+  if (!res.ok || !res.data || !res.data.tenantId) {
+    throw new Error(res.error || 'Failed to load control plane bootstrap session');
+  }
   return res.data;
 }
 
 export async function getPageData(
   page: string,
   params: Record<string, string | undefined> = {},
-): Promise<Record<string, any>> {
+): Promise<{ data: Record<string, any>; error?: string }> {
   const qs = new URLSearchParams();
   for (const [k, v] of Object.entries(params)) {
     if (v) qs.set(k, v);
   }
   const suffix = qs.toString() ? `?${qs.toString()}` : '';
   const res = await requestJson<Record<string, any>>(`/api/pages/${encodeURIComponent(page)}${suffix}`);
-  return res.data || {};
+  if (!res.ok) {
+    return { data: {}, error: res.error || `Failed to load ${page} data (${res.status})` };
+  }
+  return { data: res.data || {} };
 }
 
 export async function postContextEnvironment(environmentId: string) {
@@ -151,16 +157,75 @@ export function formatIso(val?: string | null): string {
 
 export function riskTone(state?: string | null): 'emerald' | 'amber' | 'rose' | 'slate' | 'cobalt' {
   const s = (state || '').toUpperCase();
-  if (s === 'NORMAL' || s === 'INDEPENDENT' || s === 'CERTIFIED' || s === 'QUALIFIED' || s === 'ALLOW' || s === 'PREAUTHORIZED' || s === 'PAID' || s === 'COMPLETED' || s === 'ACTIVE' || s === 'CONNECTED') {
+  if (
+    s === 'NORMAL' ||
+    s === 'INDEPENDENT' ||
+    s === 'CERTIFIED' ||
+    s === 'QUALIFIED' ||
+    s === 'ALLOW' ||
+    s === 'PREAUTHORIZED' ||
+    s === 'PAID' ||
+    s === 'COMPLETED' ||
+    s === 'ACTIVE' ||
+    s === 'CONNECTED' ||
+    s === 'APPROVED' ||
+    s === 'ISSUED' ||
+    s === 'VERIFIED' ||
+    s === 'VERIFIED_READ_ONLY' ||
+    s === 'PROJECTED' ||
+    s === 'GOVERNED' ||
+    s === 'HUMAN_CONFIRMED_VERIFIED' ||
+    s === 'KEEP_FOR_REVIEW'
+  ) {
     return 'emerald';
   }
-  if (s === 'WARNING' || s === 'AT_RISK' || s === 'DEGRADED' || s === 'APPROVAL_REQUIRED' || s === 'PENDING_APPROVAL' || s === 'PROVISIONAL' || s === 'DRY_RUN_SIMULATED') {
+  if (
+    s === 'WARNING' ||
+    s === 'AT_RISK' ||
+    s === 'DEGRADED' ||
+    s === 'ELEVATED' ||
+    s === 'GUARDED' ||
+    s === 'UNKNOWN' ||
+    s === 'UNASSESSED' ||
+    s === 'APPROVAL_REQUIRED' ||
+    s === 'PENDING_APPROVAL' ||
+    s === 'PENDING' ||
+    s === 'PROVISIONAL' ||
+    s === 'DRY_RUN_SIMULATED' ||
+    s === 'PROPOSED_AWAITING_HUMAN' ||
+    s === 'AWAITING_HITL' ||
+    s === 'SUBMITTED' ||
+    s === 'DRAFT' ||
+    s === 'EDIT_DRAFT' ||
+    s === 'PROPOSED'
+  ) {
     return 'amber';
   }
-  if (s === 'CRITICAL' || s === 'DENY' || s === 'BLOCKED' || s === 'BLOCK' || s === 'NON_INDEPENDENT' || s === 'WIDENING' || s === 'BREAKING' || s === 'ROLLED_BACK' || s === 'FAILED') {
+  if (
+    s === 'CRITICAL' ||
+    s === 'DENY' ||
+    s === 'BLOCKED' ||
+    s === 'BLOCK' ||
+    s === 'NOT_INDEPENDENT' ||
+    s === 'NON_INDEPENDENT' ||
+    s === 'WIDENING' ||
+    s === 'BREAKING' ||
+    s === 'ROLLED_BACK' ||
+    s === 'FAILED' ||
+    s === 'REJECTED' ||
+    s === 'REJECT_DRAFT' ||
+    s === 'EXPIRED' ||
+    s === 'DRIFTED' ||
+    s === 'DISQUALIFIED' ||
+    s === 'TAMPER_DETECTED' ||
+    s === 'ABORTED' ||
+    s === 'CHANGES_REQUESTED' ||
+    s === 'CANCELLED' ||
+    s === 'HIGH'
+  ) {
     return 'rose';
   }
-  if (s === 'LIVE_ENABLED') {
+  if (s === 'LIVE_ENABLED' || s === 'PRODUCTION' || s === 'REGULATED' || s === 'SHARED') {
     return 'cobalt';
   }
   return 'slate';

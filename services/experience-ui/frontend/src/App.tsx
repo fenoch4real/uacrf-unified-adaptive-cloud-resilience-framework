@@ -1,8 +1,8 @@
 import { useCallback, useEffect, useState } from 'react';
-import { BrowserRouter, Route, Routes, useLocation, useParams } from 'react-router-dom';
+import { Link, BrowserRouter, Route, Routes, useLocation, useParams } from 'react-router-dom';
 import { BootstrapData, getBootstrap, getPageData } from './lib/api';
 import { AppShell } from './components/AppShell';
-import { FlashBanner } from './components/UiPrimitives';
+import { BTN_PRIMARY, BTN_SECONDARY, Card, FlashBanner } from './components/UiPrimitives';
 import { OverviewPage, SetupWizardPage } from './pages/OverviewAndSetupPages';
 import { ControlPage, RecoverPage } from './pages/ControlAndRecoverPages';
 import {
@@ -55,6 +55,7 @@ function RoutedWorkspace({
   const location = useLocation();
   const params = useParams();
   const [data, setData] = useState<Record<string, any>>({});
+  const [loading, setLoading] = useState(true);
   const [refreshTick, setRefreshTick] = useState(0);
 
   const pageKey = routeToPageKey(location.pathname);
@@ -64,13 +65,23 @@ function RoutedWorkspace({
   const assessmentIdParam = params.assessmentId || (assessMatch ? decodeURIComponent(assessMatch[1]) : undefined);
 
   const load = useCallback(async () => {
-    const query = new URLSearchParams(location.search);
-    const payload = await getPageData(pageKey, {
-      journeyId: journeyIdParam,
-      assessmentId: assessmentIdParam,
-      service: query.get('service') || undefined,
-    });
-    setData({ ...payload, approvalsMode: pageKey === 'control-approvals' });
+    setLoading(true);
+    try {
+      const query = new URLSearchParams(location.search);
+      const { data: payload, error } = await getPageData(pageKey, {
+        journeyId: journeyIdParam,
+        assessmentId: assessmentIdParam,
+        service: query.get('service') || undefined,
+      });
+      if (error) {
+        onNotify('error', error);
+      }
+      setData({ ...payload, approvalsMode: pageKey === 'control-approvals' });
+    } catch (err) {
+      onNotify('error', err instanceof Error ? err.message : 'Unable to reach UACRF BFF');
+    } finally {
+      setLoading(false);
+    }
   }, [pageKey, location.search, journeyIdParam, assessmentIdParam, bootstrap.environmentId, bootstrap.actorId]);
 
   useEffect(() => {
@@ -86,7 +97,17 @@ function RoutedWorkspace({
   };
 
   return (
-    <Routes>
+    <>
+      {loading && (
+        <div
+          aria-live="polite"
+          className="mb-3 flex items-center gap-2 rounded-lg border border-slate-200 bg-white/90 px-3 py-1.5 text-[11px] font-medium text-slate-600 shadow-2xs"
+        >
+          <span className="h-2 w-2 animate-pulse rounded-full bg-emerald-500" />
+          Synchronizing live workspace state...
+        </div>
+      )}
+      <Routes>
       <Route path="/" element={<OverviewPage {...props} />} />
       <Route path="/setup" element={<SetupWizardPage {...props} />} />
       <Route path="/control" element={<ControlPage {...props} />} />
@@ -118,8 +139,24 @@ function RoutedWorkspace({
       <Route path="/settings/webhooks" element={<WebhooksAndGatePage {...props} />} />
       <Route path="/settings/billing" element={<BillingPage {...props} />} />
       <Route path="/settings/admin-suite" element={<AdminSuitePage {...props} />} />
-      <Route path="*" element={<OverviewPage {...props} />} />
+      <Route
+        path="*"
+        element={
+          <Card className="p-8 text-center">
+            <div className="text-xs font-semibold tracking-wider text-amber-700 uppercase">Route Not Found</div>
+            <h1 className="font-display mt-2 text-xl font-bold text-slate-950">Workspace Page Does Not Exist</h1>
+            <p className="mt-2 text-xs text-slate-600">
+              The requested path is not a registered UACRF route. Return to Overview or open Guided Setup.
+            </p>
+            <div className="mt-5 flex justify-center gap-2">
+              <Link to="/" className={BTN_PRIMARY}>Return to Overview</Link>
+              <Link to="/setup" className={BTN_SECONDARY}>Open Setup Wizard</Link>
+            </div>
+          </Card>
+        }
+      />
     </Routes>
+    </>
   );
 }
 

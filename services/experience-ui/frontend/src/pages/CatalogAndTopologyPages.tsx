@@ -833,25 +833,65 @@ export function JourneyDetailPage({ bootstrap, data, onRefresh, onNotify }: Page
 
 export function AgentsPage({ bootstrap, data, onRefresh, onNotify }: PageProps) {
   const agents: any[] = data.agents || [];
+  const journeys: any[] = data.journeys || [];
+  const rollups: any[] = data.rollups || [];
   const [agentName, setAgentName] = useState('');
-  const [agentKind, setAgentKind] = useState('TRIAGE_AGENT');
+  const [agentKind, setAgentKind] = useState('SINGLE_AGENT');
   const [agentCrit, setAgentCrit] = useState('P1');
+  const [runtimePrincipalId, setRuntimePrincipalId] = useState<string>(() => crypto.randomUUID());
+  const [bindJourneyByAgent, setBindJourneyByAgent] = useState<Record<string, string>>({});
+
+  const journeysByAgentId = new Map<string, string[]>();
+  for (const r of rollups) {
+    const jName = String(r.journey?.name || '');
+    for (const c of r.capabilities || []) {
+      const tid = String(c.targetId || '');
+      if (tid && jName) {
+        journeysByAgentId.set(tid, [...(journeysByAgentId.get(tid) || []), jName]);
+      }
+    }
+  }
+
+  async function bindAgentToJourney(ag: any) {
+    const agId = String(ag.workloadProfileId || ag.workloadId || '');
+    const jId = bindJourneyByAgent[agId] || String(journeys[0]?.journeyId || '');
+    if (!jId || !agId) return;
+    const res = await edgePost(`/v1/customer-journeys/${jId}/capabilities`, {
+      tenantId: bootstrap.tenantId,
+      environmentId: bootstrap.environmentId,
+      capabilityKind: 'AGENT',
+      targetId: agId,
+      participationCriticality: 'REQUIRED',
+      rationale: `Bound AI agent ${ag.name} to customer journey in Agents catalog`,
+    }, crypto.randomUUID());
+    if (res.ok) {
+      onNotify('success', `Linked AI agent "${ag.name}" to customer journey.`);
+      onRefresh();
+    } else {
+      onNotify('error', res.error || 'Failed to bind AI agent to journey');
+    }
+  }
 
   async function createAgent(e: React.FormEvent) {
     e.preventDefault();
+    const resolvedRuntimeId =
+      runtimePrincipalId && runtimePrincipalId !== bootstrap.actorId
+        ? runtimePrincipalId
+        : crypto.randomUUID();
     const res = await edgePost('/v1/agent-workloads', {
       tenantId: bootstrap.tenantId,
       environmentId: bootstrap.environmentId,
       name: agentName,
       workloadKind: agentKind,
-      intendedPurpose: `Governed autonomous ${agentKind.toLowerCase()} workload`,
+      intendedPurpose: `Governed autonomous ${agentKind === 'MULTI_AGENT' ? 'multi-agent workflow' : 'single-agent'} workload`,
       ownerId: bootstrap.actorId,
-      runtimePrincipalId: bootstrap.actorId,
+      runtimePrincipalId: resolvedRuntimeId,
       criticality: agentCrit,
     }, crypto.randomUUID());
     if (res.ok) {
       onNotify('success', `Registered AI workload "${agentName}".`);
       setAgentName('');
+      setRuntimePrincipalId(crypto.randomUUID());
       onRefresh();
     } else {
       onNotify('error', res.error || 'Failed to register agent');
@@ -882,9 +922,8 @@ export function AgentsPage({ bootstrap, data, onRefresh, onNotify }: PageProps) 
             <div className="grid grid-cols-2 gap-2">
               <Field label="Workload Kind" htmlFor="agentKindSelect">
                 <select id="agentKindSelect" value={agentKind} onChange={(e) => setAgentKind(e.target.value)} className={INPUT_CLS}>
-                  <option value="TRIAGE_AGENT">Triage Agent</option>
-                  <option value="CUSTOMER_COPILOT">Customer Copilot</option>
-                  <option value="WORKFLOW_AGENT">Workflow Agent</option>
+                  <option value="SINGLE_AGENT">Single Agent (Triage / Copilot)</option>
+                  <option value="MULTI_AGENT">Multi-Agent Orchestration</option>
                 </select>
               </Field>
               <Field label="Criticality" htmlFor="agentCritSelect">
@@ -895,6 +934,15 @@ export function AgentsPage({ bootstrap, data, onRefresh, onNotify }: PageProps) 
                 </select>
               </Field>
             </div>
+            <Field label="Isolated Runtime Principal ID (Non-Human)" htmlFor="agentRuntimePrincipalInput">
+              <input
+                id="agentRuntimePrincipalInput"
+                value={runtimePrincipalId}
+                onChange={(e) => setRuntimePrincipalId(e.target.value)}
+                className={`${INPUT_CLS} font-mono-code text-[11px]`}
+                required
+              />
+            </Field>
             <button type="submit" className={`${BTN_PRIMARY} w-full`}>Register AI Workload</button>
           </form>
         </Card>
@@ -904,17 +952,42 @@ export function AgentsPage({ bootstrap, data, onRefresh, onNotify }: PageProps) 
             <EmptyState title="No AI Workloads Registered" description="Register agentic workloads to govern model endpoints and prompt-injection fallbacks." />
           ) : (
             <div className="space-y-2 text-xs">
-              {agents.map((a) => (
-                <div key={String(a.workloadProfileId || a.workloadId || a.name)} className="flex items-center justify-between rounded-xl border border-slate-200 p-3">
+              {agents.map((a) => {
+                const agId = String(a.workloadProfileId || a.workloadId || '');
+                const bound = journeysByAgentId.get(agId) || [];
+                return (
+                <div key={String(agId || a.name)} className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-slate-200 p-3">
                   <div>
                     <div className="font-bold text-slate-950">{String(a.name)}</div>
                     <div className="mt-0.5 text-slate-500">
                       {formatEnumLabel(a.workloadKind)} · {String(a.intendedPurpose || a.canonicalId || '')}
                     </div>
                   </div>
-                  <Pill tone={riskTone(a.criticality || a.lifecycle)}>{String(a.criticality || a.lifecycle || 'GOVERNED')}</Pill>
+                  <div className="flex flex-wrap items-center gap-2">
+                    {bound.length > 0 ? (
+                      bound.map((jn) => <Pill key={jn} tone="emerald">{jn}</Pill>)
+                    ) : journeys.length > 0 && agId ? (
+                      <div className="flex items-center gap-1.5">
+                        <select
+                          aria-label={`Assign ${a.name} to journey`}
+                          value={bindJourneyByAgent[agId] || String(journeys[0]?.journeyId || '')}
+                          onChange={(e) => setBindJourneyByAgent((prev) => ({ ...prev, [agId]: e.target.value }))}
+                          className="rounded-lg border border-slate-200 bg-white px-2 py-1 text-[11px] text-slate-800"
+                        >
+                          {journeys.map((j: any) => (
+                            <option key={String(j.journeyId)} value={String(j.journeyId)}>{String(j.name)}</option>
+                          ))}
+                        </select>
+                        <button type="button" onClick={() => bindAgentToJourney(a)} className="rounded-lg bg-slate-900 px-2 py-1 text-[11px] font-semibold text-white hover:bg-slate-800">
+                          Bind
+                        </button>
+                      </div>
+                    ) : null}
+                    <Pill tone={riskTone(a.criticality || a.lifecycle)}>{String(a.criticality || a.lifecycle || 'GOVERNED')}</Pill>
+                  </div>
                 </div>
-              ))}
+                );
+              })}
             </div>
           )}
         </Card>

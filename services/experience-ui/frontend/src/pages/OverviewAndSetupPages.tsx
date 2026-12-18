@@ -572,10 +572,12 @@ export function SetupWizardPage({ bootstrap, data, onRefresh, onBootstrapChange,
           <form onSubmit={handleQuickJourney} className="space-y-3">
             <Field label="Sector Compliance Profile" htmlFor="wizSector">
               <select aria-label="wizSector" id="wizSector" value={wizSector} onChange={(e) => setWizSector(e.target.value)} className={INPUT_CLS}>
-                <option value="FINANCIAL_SERVICES">Financial Services (DORA / PCI)</option>
-                <option value="HEALTHCARE">Healthcare (HIPAA)</option>
-                <option value="PUBLIC_SECTOR">Public Sector (FedRAMP / OSCAL)</option>
-                <option value="DIGITAL_COMMERCE">Digital Commerce</option>
+                <option value="FINANCIAL_SERVICES">Financial Services (DORA / PCI · Cap 3)</option>
+                <option value="HEALTHCARE">Healthcare Systems (HIPAA / AI · Cap 2)</option>
+                <option value="GOVERNMENT">Government Infrastructure (FedRAMP · Cap 2)</option>
+                <option value="TELECOMMUNICATIONS">Telecommunications (NIS2 / NERC · Cap 3)</option>
+                <option value="ENERGY_INDUSTRIAL">Energy &amp; Industrial (IT/OT · Cap 2)</option>
+                <option value="GENERAL_ENTERPRISE">General Enterprise Cloud (SOC 2 · Cap 3)</option>
               </select>
             </Field>
             <Field label="Service Name" htmlFor="wizSvcName">

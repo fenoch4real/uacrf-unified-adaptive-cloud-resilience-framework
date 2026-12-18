@@ -16,22 +16,57 @@ import {
 
 export function AdvisoryPage({ bootstrap, data, onRefresh, onNotify }: PageProps) {
   const findings: any[] = data.findings || [];
-  const toggle = data.toggle || {};
+  const services: any[] = data.services || [];
+  const advisoryConfig = data.advisoryConfig || data.toggle || {};
+  const advisoryEnabled = Boolean(advisoryConfig.advisoryEnabled ?? advisoryConfig.enabled);
   const [promptGoal, setPromptGoal] = useState('Validate failover independence across payment KMS keys');
+  const [contextRef, setContextRef] = useState(
+    String(services[0]?.canonicalId || 'urn:uacrf:service:checkout-api'),
+  );
+
+  async function toggleAdvisoryConfig() {
+    const next = !advisoryEnabled;
+    const res = await edgePost(
+      `/v1/advisory/config/toggle?tenantId=${bootstrap.tenantId}&environmentId=${bootstrap.environmentId}&enabled=${next}`,
+      {},
+    );
+    if (res.ok) {
+      onNotify('info', next ? 'AI Advisory enabled (read-only P7 mode).' : 'AI Advisory set to deterministic-only.');
+      onRefresh();
+    } else {
+      onNotify('error', res.error || 'Failed to update advisory config');
+    }
+  }
 
   async function launchAdvisoryRun(e: React.FormEvent) {
     e.preventDefault();
-    const res = await edgePost('/v1/orchestration-runs', {
+    const res = await edgePost('/v1/advisory/runs/coordinated', {
       tenantId: bootstrap.tenantId,
       environmentId: bootstrap.environmentId,
-      goal: promptGoal,
-      mode: 'GROUNDED_ADVISORY',
-    }, crypto.randomUUID());
+      caseCode: `CASE-${Date.now().toString().slice(-6)}`,
+      contextRef: contextRef || 'urn:uacrf:service:checkout-api',
+      queryPrompt: promptGoal,
+      humanReviewer: bootstrap.actorName || 'Platform Operator',
+    });
     if (res.ok) {
-      onNotify('success', 'Dispatched grounded advisory analysis (read-only sandbox).');
+      onNotify('success', `Coordinated P7 advisory run completed (${res.data?.criticStatus || 'PROPOSED'}).`);
       onRefresh();
     } else {
       onNotify('error', res.error || 'Advisory run blocked');
+    }
+  }
+
+  async function reviewAdvisoryFinding(findingId: string, decision: 'KEEP_FOR_REVIEW' | 'REJECT_DRAFT') {
+    const res = await edgePost(`/v1/advisory/findings/${findingId}/review`, {
+      tenantId: bootstrap.tenantId,
+      environmentId: bootstrap.environmentId,
+      decision,
+    });
+    if (res.ok) {
+      onNotify('success', `Advisory finding disposition saved (${decision}).`);
+      onRefresh();
+    } else {
+      onNotify('error', res.error || 'Failed to review advisory finding');
     }
   }
 
@@ -41,7 +76,16 @@ export function AdvisoryPage({ bootstrap, data, onRefresh, onNotify }: PageProps
         eyebrow="S09 AI Sandbox · P7 Deterministic Arbitration"
         title="Grounded Advisory Inbox"
         subtitle="AI-generated remediation hypotheses grounded strictly against S04 evidence and S06 graph digests. Never executes infrastructure mutations directly."
-        actions={<Pill tone={toggle.enabled ? 'emerald' : 'slate'}>{toggle.enabled ? 'AI Advisory Enabled' : 'Deterministic Only'}</Pill>}
+        actions={
+          <div className="flex flex-wrap items-center gap-2">
+            <Pill tone={advisoryEnabled ? 'emerald' : 'slate'}>
+              {advisoryEnabled ? 'AI Advisory Enabled' : 'Deterministic Only'}
+            </Pill>
+            <button type="button" onClick={toggleAdvisoryConfig} className={BTN_SECONDARY}>
+              {advisoryEnabled ? 'Disable AI Advisory' : 'Enable AI Advisory'}
+            </button>
+          </div>
+        }
       />
       <SubNavTabs
         activeTo="/advisory"
@@ -54,8 +98,11 @@ export function AdvisoryPage({ bootstrap, data, onRefresh, onNotify }: PageProps
         <Card className="p-5 lg:col-span-4">
           <h2 className="font-display mb-3 text-base font-bold text-slate-950">Run Grounded Triage</h2>
           <form onSubmit={launchAdvisoryRun} className="space-y-3">
+            <Field label="Target Context / Service Ref" htmlFor="advContextRef">
+              <input id="advContextRef" value={contextRef} onChange={(e) => setContextRef(e.target.value)} className={INPUT_CLS} required />
+            </Field>
             <Field label="Triage Hypothesis Goal" htmlFor="advPromptGoal">
-              <textarea id="advPromptGoal" aria-label="promptGoal" rows={3} value={promptGoal} onChange={(e) => setPromptGoal(e.target.value)} className={INPUT_CLS} />
+              <textarea id="advPromptGoal" aria-label="promptGoal" rows={3} value={promptGoal} onChange={(e) => setPromptGoal(e.target.value)} className={INPUT_CLS} required />
             </Field>
             <button type="submit" className={`${BTN_PRIMARY} w-full`}>Generate Grounded Hypotheses</button>
           </form>
@@ -63,16 +110,32 @@ export function AdvisoryPage({ bootstrap, data, onRefresh, onNotify }: PageProps
         <Card className="p-5 lg:col-span-8">
           <h2 className="font-display mb-3 text-base font-bold text-slate-950">Advisory Findings ({findings.length})</h2>
           {findings.length === 0 ? (
-            <EmptyState title="No Advisory Findings Yet" description="Run a grounded triage or ingest a Traversal AI-SRE webhook to review ranked hypotheses." />
+            <EmptyState title="No Advisory Findings Yet" description="Enable AI Advisory and run a grounded triage or ingest a Traversal AI-SRE webhook to review ranked hypotheses." />
           ) : (
             <div className="space-y-2.5 text-xs">
               {findings.map((f) => (
                 <div key={String(f.findingId)} className="rounded-xl border border-slate-200 p-3.5">
-                  <div className="flex items-center justify-between">
-                    <span className="font-bold text-slate-950">{String(f.title || f.summary)}</span>
-                    <Pill tone={riskTone(f.status)}>{String(f.status || 'PROPOSED')}</Pill>
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <span className="font-bold text-slate-950">{String(f.headline || f.title || f.summary || f.caseCode)}</span>
+                    <div className="flex items-center gap-1.5">
+                      {f.criticSeverity && <Pill tone={riskTone(f.criticSeverity)}>Critic: {String(f.criticSeverity)}</Pill>}
+                      <Pill tone={riskTone(f.reviewDecision || f.status)}>{formatEnumLabel(f.reviewDecision || f.status || 'PROPOSED')}</Pill>
+                    </div>
                   </div>
-                  <div className="mt-1 text-slate-600">{String(f.rationale || f.recommendation || '')}</div>
+                  <div className="mt-1 text-slate-600">{String(f.findingBody || f.rationale || f.recommendation || '')}</div>
+                  {f.criticDissentHeadline && (
+                    <div className="mt-2 rounded-lg border border-amber-200 bg-amber-50/70 px-2.5 py-1.5 text-[11px] text-amber-950">
+                      <strong>P7 Preserved Critic Dissent:</strong> {String(f.criticDissentHeadline)}
+                    </div>
+                  )}
+                  <div className="mt-2.5 flex flex-wrap gap-2">
+                    <button type="button" onClick={() => reviewAdvisoryFinding(String(f.findingId), 'KEEP_FOR_REVIEW')} className={BTN_SECONDARY}>
+                      Keep for Human Review
+                    </button>
+                    <button type="button" onClick={() => reviewAdvisoryFinding(String(f.findingId), 'REJECT_DRAFT')} className={BTN_SECONDARY}>
+                      Reject Draft
+                    </button>
+                  </div>
                 </div>
               ))}
             </div>
@@ -132,16 +195,20 @@ export function KnowledgePage({ data }: PageProps) {
 export function ModelsPage({ bootstrap, data, onRefresh, onNotify }: PageProps) {
   const models: any[] = data.models || [];
   const policy = data.trainingPolicy || {};
+  const tenantTrainingEnabled = Boolean(policy.tenantToggleEnabled ?? policy.trainingEnabled);
 
   async function toggleTraining() {
+    const next = !tenantTrainingEnabled;
     const res = await edgePost('/v1/models/training-policy', {
       tenantId: bootstrap.tenantId,
       environmentId: bootstrap.environmentId,
-      trainingEnabled: !policy.trainingEnabled,
-      updatedBy: bootstrap.actorName,
+      enabled: next,
+      kerasBackend: policy.kerasBackend || 'torch',
+      rayWorkers: Number(policy.rayWorkers || 2),
+      autoDemoteOnDrift: policy.autoDemoteOnDrift ?? true,
     });
     if (res.ok) {
-      onNotify('info', !policy.trainingEnabled ? 'ML training toggle enabled.' : 'ML training disabled.');
+      onNotify('info', `ML training policy updated (${res.data?.effectiveMode || (next ? 'ENABLED' : 'DISABLED')}).`);
       onRefresh();
     } else {
       onNotify('error', res.error || 'Toggle failed');
@@ -155,9 +222,12 @@ export function ModelsPage({ bootstrap, data, onRefresh, onNotify }: PageProps) 
         title="Model Cards & Ray/Keras Training Guard"
         subtitle="Zero fabricated training jobs: both global server flag and tenant opt-in must be ON before training runs."
         actions={
-          <button type="button" onClick={toggleTraining} className={BTN_SECONDARY}>
-            Tenant Training: {policy.trainingEnabled ? 'ENABLED' : 'DISABLED'}
-          </button>
+          <div className="flex flex-wrap items-center gap-2">
+            {policy.effectiveMode && <Pill tone="slate">{String(policy.effectiveMode)}</Pill>}
+            <button type="button" onClick={toggleTraining} className={BTN_SECONDARY}>
+              Tenant Training: {tenantTrainingEnabled ? 'ENABLED' : 'DISABLED'}
+            </button>
+          </div>
         }
       />
       <Card className="p-5">
@@ -183,6 +253,7 @@ export function ModelsPage({ bootstrap, data, onRefresh, onNotify }: PageProps) 
 
 export function ExperimentsPage({ bootstrap, data, onRefresh, onNotify }: PageProps) {
   const experiments: any[] = data.experiments || [];
+  const services: any[] = data.services || [];
   const activeEnv = bootstrap.activeEnvironment || {};
   const isProd = Boolean(
     activeEnv.production ||
@@ -190,6 +261,8 @@ export function ExperimentsPage({ bootstrap, data, onRefresh, onNotify }: PagePr
       String(activeEnv.envClass || activeEnv.kind || '').toUpperCase() === 'REGULATED',
   );
   const [expName, setExpName] = useState('Multi-AZ DB Connection Pool Exhaustion Drill');
+  const [faultType, setFaultType] = useState('LATENCY_INJECTION');
+  const [targetSvc, setTargetSvc] = useState(String(services[0]?.canonicalId || 'urn:uacrf:svc:checkout'));
   const [expBlast, setExpBlast] = useState('1');
 
   async function runExperiment(e: React.FormEvent) {
@@ -198,11 +271,14 @@ export function ExperimentsPage({ bootstrap, data, onRefresh, onNotify }: PagePr
       tenantId: bootstrap.tenantId,
       environmentId: bootstrap.environmentId,
       title: expName,
-      blastRadiusCount: Number(expBlast),
-      serviceCanonicalId: 'urn:uacrf:svc:checkout',
+      faultType,
+      targetCanonicalId: targetSvc || String(services[0]?.canonicalId || 'urn:uacrf:svc:checkout'),
+      maxBlastRadius: Number(expBlast) || 1,
+      abortSloThreshold: 98.5,
+      simulatedObservedSli: 99.4,
     });
     if (res.ok) {
-      onNotify('success', `Chaos experiment "${expName}" logged.`);
+      onNotify('success', `Chaos experiment "${expName}" logged (${res.data?.status || 'RECORDED'}).`);
       onRefresh();
     } else {
       onNotify('error', res.error || 'Failed to record chaos experiment');
@@ -236,8 +312,21 @@ export function ExperimentsPage({ bootstrap, data, onRefresh, onNotify }: PagePr
             <Field label="Experiment Title" htmlFor="expName">
               <input id="expName" aria-label="Experiment Title" value={expName} onChange={(e) => setExpName(e.target.value)} className={INPUT_CLS} required />
             </Field>
-            <Field label="Max Blast Radius (Services)" htmlFor="expBlast">
-              <input id="expBlast" aria-label="Blast Radius Count" type="number" min={1} max={10} value={expBlast} onChange={(e) => setExpBlast(e.target.value)} className={INPUT_CLS} required />
+            <div className="grid grid-cols-2 gap-2">
+              <Field label="Fault Type" htmlFor="expFaultType">
+                <select id="expFaultType" value={faultType} onChange={(e) => setFaultType(e.target.value)} className={INPUT_CLS}>
+                  <option value="LATENCY_INJECTION">Latency Injection</option>
+                  <option value="DB_CONNECTION_EXHAUSTION">DB Pool Exhaustion</option>
+                  <option value="ZONE_BLACKHOLE">AZ Blackhole</option>
+                  <option value="KMS_THROTTLE">KMS Throttle</option>
+                </select>
+              </Field>
+              <Field label="Max Blast Radius (Services)" htmlFor="expBlast">
+                <input id="expBlast" aria-label="Blast Radius Count" type="number" min={1} max={10} value={expBlast} onChange={(e) => setExpBlast(e.target.value)} className={INPUT_CLS} required />
+              </Field>
+            </div>
+            <Field label="Target Service Canonical ID" htmlFor="expTargetSvc">
+              <input id="expTargetSvc" value={targetSvc} onChange={(e) => setTargetSvc(e.target.value)} className={INPUT_CLS} required />
             </Field>
             <button type="submit" className={`${BTN_PRIMARY} w-full`}>Record Chaos Experiment</button>
           </form>
