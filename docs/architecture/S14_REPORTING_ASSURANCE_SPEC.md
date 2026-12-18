@@ -14,7 +14,7 @@
 
 ## Core Requirements & Invariants
 
-1. **Commercial Asset & Evaluation Metering (`/v1/reporting/metering`):** Records tamper-evident usage events (`PROTECTED_SERVICE_ASSET`, `PROTECTED_AGENT_WORKLOAD`, `CONTINUOUS_ASSURANCE_EVAL`, `BOUNDED_RECOVERY`) partitioned by tenant, environment, and cloud provider (`AWS`, `GCP`, `AZURE`, `OCI`) with SHA-256 event digests, billing-outage isolation, and transactional outbox emission.
+1. **Automatic & API Commercial Asset Metering (`/v1/reporting/metering`):** Records tamper-evident usage events (`PROTECTED_SERVICE_ASSET`, `PROTECTED_AGENT_WORKLOAD`, `ASSESSMENT_UNIT`, `ASSURANCE_ROOM_ACCESS`, `CONTINUOUS_ASSURANCE_EVAL`, `BOUNDED_RECOVERY`) automatically via `MeteringRecorder` on service/agent onboarding, `S07` assessments, and `S14` Assurance Room creation, partitioned by tenant, environment, and cloud provider with SHA-256 event digests, billing-outage isolation, and transactional outbox emission.
 
 2. **Multi-Framework Common Control Crosswalk (`/v1/reporting/crosswalk`):** Exposes live machine-readable and operator-viewable mappings connecting implemented UACRF technical controls (`S01`–`S14`, `P1`–`P7`, RLS, WORM, FIPS, CI gates) across all **13 standards** (`SOC 2`, `ISO 27001`, `ISO 22301`, `GDPR / CCPA`, `ISO 42001`, `NIST AI RMF / EU AI Act`, `EU DORA`, `UK PRA / FCA / NYDFS`, `PCI DSS v4.0`, `HIPAA`, `FedRAMP`, `EU NIS2 / NERC CIP`, and `NIST SSDF / SLSA`), while formal third-party audits remain external `Phase E4` prerequisites.
 

@@ -285,6 +285,19 @@ def update_target_mode(req: TargetModeRequest) -> dict[str, Any]:
         STATE.environment_id = req.environmentId.strip()
     if STATE.tenant_id != previous_tenant or STATE.environment_id != previous_env:
         STATE.provision_epoch += 1
+        STATE.active_case_study = "aws-retail"
+        STATE.custom_profile = None
+        STATE.custom_terraform = {
+            "aws": True,
+            "gcp": True,
+            "azure": True,
+            "oci": False,
+            "k8sDb": True,
+            "sharedKms": True,
+            "sharedIdp": True,
+            "sharedDns": False,
+            "initialSliPct": 99.6,
+        }
         STATE.last_provision_summary = None
         STATE.live_cache_result = None
         STATE.target_service_canonical_id = None

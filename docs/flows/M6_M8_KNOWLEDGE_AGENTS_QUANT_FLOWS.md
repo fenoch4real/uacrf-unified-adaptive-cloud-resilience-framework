@@ -33,7 +33,7 @@ sequenceDiagram
 sequenceDiagram
     actor Operator as ML / SRE Operator
     participant UX as UX01 /models
-    participant S08 as S08 Knowledge Service (:8091)
+    participant S08 as S08 Knowledge Service (control-core :8082)
     participant MLT as ml-trainer (:8094 Python)
     participant RAY as Ray (Data -> Tune -> Train -> Serve)
 
@@ -56,8 +56,8 @@ sequenceDiagram
 sequenceDiagram
     actor Proposer as SRE / Incident Lead
     actor Owner as Accountable Reviewer
-    participant S02 as S02 Sector Profile (:8083)
-    participant S08 as S08 Adapt Lifecycle (:8091)
+    participant S02 as S02 Sector Profile (control-core :8082)
+    participant S08 as S08 Adapt Lifecycle (control-core :8082)
     participant CORE as S05/S10 Deterministic Core
 
     Proposer->>S02: PUT /v1/sectors/profile (e.g. HEALTHCARE, maxAutonomy=2, dualApproval=true)

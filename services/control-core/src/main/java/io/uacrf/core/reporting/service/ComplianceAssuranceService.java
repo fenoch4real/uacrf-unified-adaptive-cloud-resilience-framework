@@ -112,6 +112,8 @@ public class ComplianceAssuranceService {
         repository.insertAssuranceRoom(room);
         repository.insertOutbox(req.tenantId(), req.environmentId(), "reporting.assurance_room.created",
                 "AssuranceRoom", roomId.toString(), UUID.randomUUID(), CanonicalJson.toJson(room.toSummary()));
+        recordMetering(new RecordMeteringRequest(
+                req.tenantId(), req.environmentId(), "ASSURANCE_ROOM_ACCESS", "MULTI_CLOUD", 1L, "ROOM"));
 
         return new CreatedAssuranceRoomResponse(
                 roomId, req.tenantId(), req.environmentId(), req.auditorOrganization(),

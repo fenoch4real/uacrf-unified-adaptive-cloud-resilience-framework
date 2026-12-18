@@ -8,7 +8,7 @@
 
 | Service | Module | Port | Owned Database | Exclusive Authority |
 |---|---|---|---|---|
-| **S02** Catalog & Journeys | `services/catalog-service` | `8083` | `uacrf_catalog` | Services, Protected AI Agents, shared resources, Customer Journeys, compute aliases, 5 Sector Profiles |
+| **S02** Catalog & Journeys | `services/control-core` (`catalog` module) | `8082` | `uacrf_core` (`catalog` schema) | Services, Protected AI Agents, shared resources, Customer Journeys, `/rollups`, compute aliases, 5 Sector Profiles |
 
 ---
 
@@ -18,7 +18,7 @@
 
 2. **Immutable Workload Revisions:** Store cryptographically hashed `agent_workload_version` manifests (`CanonicalJson`) and require distinct-author activation before a new agent version goes live (`FR-AWL-001..012`).
 
-3. **Customer Journeys & Impact Profiles:** Organize services and AI capabilities into ordered `customer_journey` steps with criticality tiers (`REQUIRED`, `OPTIONAL`, `UNKNOWN`) and versioned `journey_impact_profile` workflows (`DRAFT -> SUBMITTED -> APPROVED/REJECTED`, enforcing `reviewer != author`).
+3. **Customer Journeys, Capability Spine & Impact Profiles:** Organize services and AI capabilities into ordered `customer_journey` steps with criticality tiers (`REQUIRED`, `OPTIONAL`, `UNKNOWN`), expose aggregated journey rollups (`GET /v1/customer-journeys/rollups`) for upward risk propagation in `UX01` (`/control`, `/assess`, `/`), automatically link capabilities during `/setup` and `/services`, and enforce versioned `journey_impact_profile` workflows (`DRAFT -> SUBMITTED -> APPROVED/REJECTED`, `reviewer != author`). Automatically emit `PROTECTED_SERVICE_ASSET` / `PROTECTED_AGENT_WORKLOAD` metering events into `S14` via `MeteringRecorder`.
 
 4. **Shared Resource Lineage:** Track shared dependencies across `MODEL`, `KNOWLEDGE`, `TOOL`, `MEMORY`, `IDENTITY`, and `RUNTIME` assets so hidden concentration risks surface before failover.
 

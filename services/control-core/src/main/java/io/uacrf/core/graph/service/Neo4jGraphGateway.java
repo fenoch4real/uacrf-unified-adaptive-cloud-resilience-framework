@@ -3,6 +3,7 @@ package io.uacrf.core.graph.service;
 import io.uacrf.contracts.graph.Neo4jOntology;
 import io.uacrf.core.graph.api.GraphDtos.ProjectEdgeInput;
 import org.neo4j.driver.AuthTokens;
+import org.neo4j.driver.Config;
 import org.neo4j.driver.Driver;
 import org.neo4j.driver.GraphDatabase;
 import org.neo4j.driver.Values;
@@ -14,6 +15,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
+import java.util.concurrent.TimeUnit;
 
 /**
  * Exclusive Neo4j writer gateway for S06. Every Cypher write is strictly checked
@@ -43,7 +45,11 @@ public class Neo4jGraphGateway {
         if (driver == null) {
             synchronized (this) {
                 if (driver == null) {
-                    driver = GraphDatabase.driver(uri, AuthTokens.basic(username, password));
+                    Config config = Config.builder()
+                            .withConnectionTimeout(2, TimeUnit.SECONDS)
+                            .withMaxTransactionRetryTime(3, TimeUnit.SECONDS)
+                            .build();
+                    driver = GraphDatabase.driver(uri, AuthTokens.basic(username, password), config);
                 }
             }
         }

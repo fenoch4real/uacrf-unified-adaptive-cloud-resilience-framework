@@ -79,6 +79,11 @@ public class CatalogController {
         return service.listJourneys(tenantId, environmentId);
     }
 
+    @GetMapping("/v1/customer-journeys/rollups")
+    public List<JourneyDetailView> listJourneyRollups(@RequestParam UUID tenantId, @RequestParam UUID environmentId) {
+        return service.listJourneyRollups(tenantId, environmentId);
+    }
+
     @GetMapping("/v1/customer-journeys/{journeyId}")
     public JourneyDetailView getJourneyDetail(
             @RequestParam UUID tenantId,

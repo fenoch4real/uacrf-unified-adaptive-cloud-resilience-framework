@@ -159,13 +159,17 @@ public class PortalApiController {
             );
             case "journeys" -> Map.of(
                     "journeys", edge.getList("/v1/customer-journeys" + qs, Map.class),
+                    "rollups", edge.getList("/v1/customer-journeys/rollups" + qs, Map.class),
                     "services", edge.getList("/v1/services" + qs, Map.class),
-                    "agents", edge.getList("/v1/agent-workloads" + qs, Map.class)
+                    "agents", edge.getList("/v1/agent-workloads" + qs, Map.class),
+                    "evaluations", edge.getList("/v1/control/evaluations" + qs, Map.class)
             );
             case "journey-detail" -> Map.of(
                     "journey", journeyId != null ? edge.getObjectOrEmpty("/v1/customer-journeys/" + journeyId + qs) : Map.of(),
                     "services", edge.getList("/v1/services" + qs, Map.class),
-                    "agents", edge.getList("/v1/agent-workloads" + qs, Map.class)
+                    "agents", edge.getList("/v1/agent-workloads" + qs, Map.class),
+                    "evaluations", edge.getList("/v1/control/evaluations" + qs, Map.class),
+                    "certifications", edge.getList("/v1/path-certifications" + qs, Map.class)
             );
             case "services" -> buildServices(qs);
             case "agents" -> Map.of(
@@ -207,6 +211,9 @@ public class PortalApiController {
             case "assess" -> Map.of(
                     "assessments", edge.getList("/v1/assessments" + qs, Map.class),
                     "journeys", edge.getList("/v1/customer-journeys" + qs, Map.class),
+                    "rollups", edge.getList("/v1/customer-journeys/rollups" + qs, Map.class),
+                    "services", edge.getList("/v1/services" + qs, Map.class),
+                    "sharedResources", edge.getList("/v1/shared-resources" + qs, Map.class),
                     "certifications", edge.getList("/v1/path-certifications" + qs, Map.class),
                     "replays", edge.getList("/v1/decision-replays" + qs, Map.class)
             );
@@ -288,7 +295,9 @@ public class PortalApiController {
             case "settings-admin-suite" -> Map.of(
                     "engagements", edge.getList("/v1/reporting/engagements" + qs, Map.class),
                     "sectorTemplates", edge.getList("/v1/sectors/templates", Map.class),
-                    "finops", edge.getObjectOrEmpty("/v1/reporting/finops" + qs)
+                    "finops", edge.getList("/v1/reporting/finops" + qs, Map.class),
+                    "pilots", edge.getList("/v1/reporting/pilots" + qs, Map.class),
+                    "metering", edge.getList("/v1/reporting/metering" + qs, Map.class)
             );
             default -> Map.of();
         };
@@ -323,21 +332,70 @@ public class PortalApiController {
         var proposals = edge.getList("/v1/policy/proposals" + qs, Map.class);
         var services = edge.getList("/v1/services" + qs, Map.class);
         var journeys = edge.getList("/v1/customer-journeys" + qs, Map.class);
+        var rollups = edge.getList("/v1/customer-journeys/rollups" + qs, Map.class);
         var executions = edge.getList("/v1/recovery/executions" + qs, Map.class);
-        return Map.of(
-                "evaluations", evals,
-                "connections", conns,
-                "assessments", assessments,
-                "proposals", proposals,
-                "services", services,
-                "journeys", journeys,
-                "executions", executions
-        );
+        var certifications = edge.getList("/v1/path-certifications" + qs, Map.class);
+        var engagements = edge.getList("/v1/reporting/engagements" + qs, Map.class);
+        var metering = edge.getList("/v1/reporting/metering" + qs, Map.class);
+
+        List<Map<String, Object>> journeyHealthRows = computeJourneyHealthRows(rollups, services, evals, certifications);
+        long certifiedCount = certifications.stream()
+                .filter(c -> {
+                    String st = String.valueOf(c.get("certificationStatus"));
+                    return "CERTIFIED".equals(st) || "INDEPENDENT".equals(st);
+                })
+                .count();
+        long spofsBlocked = certifications.stream()
+                .filter(c -> "NOT_INDEPENDENT".equals(String.valueOf(c.get("certificationStatus"))))
+                .count();
+        Set<String> mappedServiceIds = new LinkedHashSet<>();
+        for (Map<?, ?> r : rollups) {
+            if (r.get("capabilities") instanceof List<?> caps) {
+                for (Object capObj : caps) {
+                    if (capObj instanceof Map<?, ?> cap && cap.get("targetId") != null) {
+                        mappedServiceIds.add(String.valueOf(cap.get("targetId")));
+                    }
+                }
+            }
+        }
+        long unmappedServices = services.stream()
+                .filter(s -> s.get("serviceId") != null && !mappedServiceIds.contains(String.valueOf(s.get("serviceId"))))
+                .count();
+
+        Map<String, Object> valueSummary = new LinkedHashMap<>();
+        valueSummary.put("journeysTotal", journeys.size());
+        valueSummary.put("journeysWithApprovedImpact", journeyHealthRows.stream()
+                .filter(r -> "APPROVED".equals(String.valueOf(r.get("impactStatus"))))
+                .count());
+        valueSummary.put("pathsCertified", certifiedCount);
+        valueSummary.put("spofsBlocked", spofsBlocked);
+        valueSummary.put("servicesMapped", Math.max(0, services.size() - unmappedServices));
+        valueSummary.put("servicesUnmapped", unmappedServices);
+        valueSummary.put("meteredEvents", metering.size());
+        valueSummary.put("activeEngagementStage", !engagements.isEmpty()
+                ? String.valueOf(engagements.getFirst().get("onboardingStage"))
+                : "NOT_TRACKED");
+
+        Map<String, Object> out = new LinkedHashMap<>();
+        out.put("evaluations", evals);
+        out.put("connections", conns);
+        out.put("assessments", assessments);
+        out.put("proposals", proposals);
+        out.put("services", services);
+        out.put("journeys", journeys);
+        out.put("journeyHealthRows", journeyHealthRows);
+        out.put("executions", executions);
+        out.put("engagements", engagements);
+        out.put("metering", metering);
+        out.put("valueSummary", valueSummary);
+        return out;
     }
 
     private Map<String, Object> buildServices(String qs) {
         var services = edge.getList("/v1/services" + qs, Map.class);
         var owners = edge.getList("/v1/owner-candidates" + qs, Map.class);
+        var journeys = edge.getList("/v1/customer-journeys" + qs, Map.class);
+        var rollups = edge.getList("/v1/customer-journeys/rollups" + qs, Map.class);
         List<Map> rawCandidates = edge.getList("/v1/discovery/service-candidates" + qs + "&excludeRegistered=true", Map.class);
         List<Map> candidates = new ArrayList<>();
         for (Map<?, ?> c : rawCandidates) {
@@ -346,13 +404,21 @@ public class PortalApiController {
             }
             candidates.add(c);
         }
-        return Map.of("services", services, "owners", owners, "candidates", candidates);
+        return Map.of(
+                "services", services,
+                "owners", owners,
+                "candidates", candidates,
+                "journeys", journeys,
+                "rollups", rollups
+        );
     }
 
     private Map<String, Object> buildControl(UUID tid, UUID eid, String qs, String selectedService) {
         var evals = edge.getList("/v1/control/evaluations" + qs, Map.class);
         var services = edge.getList("/v1/services" + qs, Map.class);
         var journeys = edge.getList("/v1/customer-journeys" + qs, Map.class);
+        var rollups = edge.getList("/v1/customer-journeys/rollups" + qs, Map.class);
+        var certifications = edge.getList("/v1/path-certifications" + qs, Map.class);
         var proposals = edge.getList("/v1/policy/proposals" + qs, Map.class);
         var authorizations = edge.getList("/v1/policy/authorizations" + qs, Map.class);
 
@@ -364,15 +430,37 @@ public class PortalApiController {
             evalBySlug.putIfAbsent(canonicalSlug(scid), ev);
         }
 
+        Map<String, List<String>> journeyNamesByServiceId = new LinkedHashMap<>();
+        for (Map<?, ?> rollup : rollups) {
+            Object jObj = rollup.get("journey");
+            if (!(jObj instanceof Map<?, ?> jMap)) continue;
+            String jName = String.valueOf(jMap.get("name"));
+            if (rollup.get("capabilities") instanceof List<?> caps) {
+                for (Object capObj : caps) {
+                    if (capObj instanceof Map<?, ?> cap && cap.get("targetId") != null) {
+                        journeyNamesByServiceId
+                                .computeIfAbsent(String.valueOf(cap.get("targetId")), k -> new ArrayList<>())
+                                .add(jName);
+                    }
+                }
+            }
+        }
+
         List<Map<String, Object>> fleetRows = new ArrayList<>();
         int normal = 0, degraded = 0, unknown = 0;
         for (Map<?, ?> svc : services) {
             String cid = String.valueOf(svc.get("canonicalId"));
+            String svcId = svc.get("serviceId") != null ? String.valueOf(svc.get("serviceId")) : "";
             Map<?, ?> ev = evalByService.getOrDefault(cid, evalBySlug.get(canonicalSlug(cid)));
             String state = ev != null && ev.get("riskState") != null ? String.valueOf(ev.get("riskState")) : "UNKNOWN";
             if ("NORMAL".equals(state)) normal++;
             else if ("UNKNOWN".equals(state)) unknown++;
             else degraded++;
+
+            List<String> linkedJourneys = journeyNamesByServiceId.getOrDefault(svcId, List.of());
+            String resolvedJourney = !linkedJourneys.isEmpty()
+                    ? String.join(", ", linkedJourneys)
+                    : (ev != null && ev.get("journeyName") != null ? String.valueOf(ev.get("journeyName")) : "Unmapped");
 
             Map<String, Object> row = new LinkedHashMap<>();
             row.put("canonicalId", cid);
@@ -381,10 +469,13 @@ public class PortalApiController {
             row.put("criticality", svc.get("criticality") != null ? String.valueOf(svc.get("criticality")) : "P1");
             row.put("riskState", state);
             row.put("observedSliValue", ev != null && ev.get("observedSliValue") != null ? ev.get("observedSliValue") : "--");
-            row.put("journeyName", ev != null && ev.get("journeyName") != null ? String.valueOf(ev.get("journeyName")) : "Unmapped");
+            row.put("journeyName", resolvedJourney);
+            row.put("linkedJourneys", linkedJourneys);
             row.put("ownerName", ev != null && ev.get("ownerName") != null ? String.valueOf(ev.get("ownerName")) : "Unassigned");
             fleetRows.add(row);
         }
+
+        List<Map<String, Object>> journeyHealthRows = computeJourneyHealthRows(rollups, services, evals, certifications);
 
         Map<?, ?> activeEval = !evals.isEmpty() ? evals.getFirst() : Map.of();
         if (selectedService != null && !selectedService.isBlank()) {
@@ -394,16 +485,120 @@ public class PortalApiController {
             }
         }
 
-        return Map.of(
-                "evaluation", activeEval,
-                "evaluations", evals,
-                "services", services,
-                "journeys", journeys,
-                "fleetRows", fleetRows,
-                "fleetSummary", Map.of("total", fleetRows.size(), "normal", normal, "degraded", degraded, "unknown", unknown, "journeys", journeys.size()),
-                "proposals", proposals,
-                "authorizations", authorizations
-        );
+        Map<String, Object> result = new LinkedHashMap<>();
+        result.put("evaluation", activeEval);
+        result.put("evaluations", evals);
+        result.put("services", services);
+        result.put("journeys", journeys);
+        result.put("journeyHealthRows", journeyHealthRows);
+        result.put("fleetRows", fleetRows);
+        result.put("fleetSummary", Map.of("total", fleetRows.size(), "normal", normal, "degraded", degraded, "unknown", unknown, "journeys", journeys.size()));
+        result.put("proposals", proposals);
+        result.put("authorizations", authorizations);
+        return result;
+    }
+
+    private List<Map<String, Object>> computeJourneyHealthRows(
+            List<Map> rollups,
+            List<Map> services,
+            List<Map> evals,
+            List<Map> certifications) {
+        Map<String, Map<?, ?>> serviceById = new LinkedHashMap<>();
+        for (Map<?, ?> svc : services) {
+            if (svc.get("serviceId") != null) {
+                serviceById.put(String.valueOf(svc.get("serviceId")), svc);
+            }
+        }
+        Map<String, Map<?, ?>> evalByService = new LinkedHashMap<>();
+        Map<String, Map<?, ?>> evalBySlug = new LinkedHashMap<>();
+        for (Map<?, ?> ev : evals) {
+            String scid = String.valueOf(ev.get("serviceCanonicalId"));
+            evalByService.putIfAbsent(scid, ev);
+            evalBySlug.putIfAbsent(canonicalSlug(scid), ev);
+        }
+        Map<String, String> certByService = new LinkedHashMap<>();
+        for (Map<?, ?> cert : certifications) {
+            String scid = String.valueOf(cert.get("serviceCanonicalId"));
+            certByService.putIfAbsent(scid, String.valueOf(cert.get("certificationStatus")));
+        }
+
+        List<Map<String, Object>> rows = new ArrayList<>();
+        for (Map<?, ?> rollup : rollups) {
+            if (!(rollup.get("journey") instanceof Map<?, ?> j)) continue;
+            List<?> steps = rollup.get("steps") instanceof List<?> s ? s : List.of();
+            List<?> caps = rollup.get("capabilities") instanceof List<?> c ? c : List.of();
+            Map<?, ?> impact = rollup.get("latestImpactProfile") instanceof Map<?, ?> im ? im : null;
+
+            List<String> linkedServiceCids = new ArrayList<>();
+            int worstSeverity = -1;
+            String worstState = "UNKNOWN";
+            boolean spofBlocked = false;
+            boolean pathCertified = false;
+
+            for (Object capObj : caps) {
+                if (!(capObj instanceof Map<?, ?> cap)) continue;
+                String targetId = cap.get("targetId") != null ? String.valueOf(cap.get("targetId")) : "";
+                Map<?, ?> svc = serviceById.get(targetId);
+                if (svc == null) continue;
+                String cid = String.valueOf(svc.get("canonicalId"));
+                linkedServiceCids.add(cid);
+
+                Map<?, ?> ev = evalByService.getOrDefault(cid, evalBySlug.get(canonicalSlug(cid)));
+                String state = ev != null && ev.get("riskState") != null ? String.valueOf(ev.get("riskState")) : "UNKNOWN";
+                int sev = riskSeverity(state);
+                if (sev > worstSeverity) {
+                    worstSeverity = sev;
+                    worstState = state;
+                }
+                String certStatus = certByService.getOrDefault(cid, certByService.get(canonicalSlug(cid)));
+                if ("NOT_INDEPENDENT".equals(certStatus)) {
+                    spofBlocked = true;
+                } else if ("CERTIFIED".equals(certStatus) || "INDEPENDENT".equals(certStatus)) {
+                    pathCertified = true;
+                }
+            }
+            if (linkedServiceCids.isEmpty() && j.get("name") != null) {
+                String jName = String.valueOf(j.get("name")).toLowerCase(Locale.ROOT);
+                for (Map<?, ?> ev : evals) {
+                    if (jName.equals(String.valueOf(ev.get("journeyName")).toLowerCase(Locale.ROOT)) && ev.get("riskState") != null) {
+                        String st = String.valueOf(ev.get("riskState"));
+                        if (riskSeverity(st) > worstSeverity) {
+                            worstSeverity = riskSeverity(st);
+                            worstState = st;
+                        }
+                    }
+                }
+            }
+
+            Map<String, Object> row = new LinkedHashMap<>();
+            row.put("journeyId", String.valueOf(j.get("journeyId")));
+            row.put("name", String.valueOf(j.get("name")));
+            row.put("purpose", String.valueOf(j.get("purpose") != null ? j.get("purpose") : ""));
+            row.put("stepCount", steps.size());
+            row.put("capabilityCount", caps.size());
+            row.put("linkedServiceCids", linkedServiceCids);
+            row.put("riskState", worstState);
+            row.put("pathPosture", spofBlocked ? "NOT_INDEPENDENT" : (pathCertified ? "CERTIFIED" : "UNASSESSED"));
+            row.put("impactIfUnavailable", impact != null ? impact.get("impactIfUnavailable") : null);
+            row.put("affectedPopulation", impact != null ? impact.get("affectedPopulation") : null);
+            row.put("criticalityAssessment", impact != null ? impact.get("criticalityAssessment") : null);
+            row.put("businessToleranceValue", impact != null ? impact.get("businessToleranceValue") : null);
+            row.put("businessToleranceUnit", impact != null ? impact.get("businessToleranceUnit") : null);
+            row.put("impactStatus", impact != null ? String.valueOf(impact.get("assessmentStatus")) : "UNSET");
+            rows.add(row);
+        }
+        return rows;
+    }
+
+    private static int riskSeverity(String riskState) {
+        return switch (riskState == null ? "" : riskState.toUpperCase(Locale.ROOT)) {
+            case "CRITICAL" -> 4;
+            case "ELEVATED" -> 3;
+            case "UNKNOWN" -> 2;
+            case "GUARDED" -> 1;
+            case "NORMAL" -> 0;
+            default -> 2;
+        };
     }
 
     private static String canonicalSlug(String canonicalId) {

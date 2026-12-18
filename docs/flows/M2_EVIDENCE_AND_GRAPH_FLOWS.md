@@ -6,8 +6,8 @@
 %%{init: {'theme': 'base', 'themeVariables': {'background': '#ffffff', 'fontFamily': '"SF Pro Text", -apple-system, BlinkMacSystemFont, "Inter", "Segoe UI", Roboto, sans-serif', 'fontSize': '13px', 'primaryColor': '#ffffff', 'primaryTextColor': '#0f172a', 'primaryBorderColor': '#cbd5e1', 'lineColor': '#64748b', 'secondaryColor': '#eff6ff', 'secondaryBorderColor': '#2563eb', 'tertiaryColor': '#f8fafc', 'tertiaryBorderColor': '#cbd5e1', 'clusterBkg': '#f8fafc', 'clusterBorder': '#cbd5e1', 'edgeLabelBackground': '#ffffff', 'actorBkg': '#ffffff', 'actorBorder': '#059669', 'actorTextColor': '#0f172a', 'activationBkgColor': '#ecfdf5', 'activationBorderColor': '#059669', 'signalColor': '#334155', 'signalTextColor': '#0f172a', 'noteBkgColor': '#fffbeb', 'noteBorderColor': '#d97706', 'noteTextColor': '#78350f', 'labelBoxBkgColor': '#eff6ff', 'labelBoxBorderColor': '#bfdbfe', 'labelTextColor': '#1e3a8a', 'loopTextColor': '#065f46', 'classText': '#0f172a'}, 'flowchart': {'curve': 'basis', 'nodeSpacing': 40, 'rankSpacing': 48, 'padding': 16, 'htmlLabels': true}, 'sequence': {'mirrorActors': false, 'actorMargin': 44, 'messageMargin': 32, 'boxMargin': 10, 'noteMargin': 12}}}%%
 flowchart LR
     Clouds["GCP / AWS / Azure / OCI / OTel / SAMPLE_LOCAL"] --> S03["S03 Discovery & Adapter SPI (:8084)"]
-    S03 -->|"Normalized Observations + Edges"| S04["S04 Evidence Qualification (:8085)"]
-    S03 -->|"Ontology-Checked Topology"| S06["S06 Sole Neo4j Writer (:8086)"]
+    S03 -->|"Normalized Observations + Edges"| S04["S04 Evidence Qualification (:8082)"]
+    S03 -->|"Ontology-Checked Topology"| S06["S06 Sole Neo4j Writer (:8082)"]
     S04 -->|"WORM Object Blobs + Verdicts"| PG_EV[("PostgreSQL evidence / MinIO")]
     S06 -->|"58-Label / 55-Rel Cypher MERGE"| NEO4J[("Neo4j 5.26")]
     S06 -->|"Revision Digests"| PG_GR[("PostgreSQL graph")]
@@ -82,8 +82,8 @@ flowchart TB
     subgraph DockerHost["Docker Compose / Kubernetes Namespace"]
         UX01["UX01 (:8081)"] --> EDGE01["EDGE01 (:8080)"]
         EDGE01 --> S03["S03 Discovery (:8084)"]
-        EDGE01 --> S04["S04 Evidence (:8085)"]
-        EDGE01 --> S06["S06 Graph (:8086)"]
+        EDGE01 --> S04["S04 Evidence (:8082)"]
+        EDGE01 --> S06["S06 Graph (:8082)"]
         S03 --> PG[("PostgreSQL 17 (:5432)")]
         S04 --> PG
         S06 --> PG

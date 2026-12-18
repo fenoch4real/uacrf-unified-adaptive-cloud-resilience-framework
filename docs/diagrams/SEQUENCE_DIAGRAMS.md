@@ -19,8 +19,9 @@
 | [`SD-12`](#sd-12-external-auditor-assurance-room-regulatory-crosswalk-export-s14--ssdf-provenance) | Watermarked Assurance Rooms & SSDF Provenance | `S14`, `S07`, `S04` |
 | [`SD-13`](#sd-13-four-cloud-federated-discovery-cross-cloud-dependency-projection--bounded-recovery-gcp-aws-azure-oci) | 4-Cloud Federated Discovery & Recovery (`GCP`/`AWS`/`Azure`/`OCI`) | `S03`, `S04`, `S06`, `S11` |
 | [`SD-14`](#sd-14-dual-gated-keras-3--ray-data--tune--train--serve--drift-demotion-s08--ml-trainer) | Toggle-Gated Keras 3 + Ray Pipeline & Drift Demotion | `S08`, `ml-trainer`, `UX01` |
-| [`SD-15`](#sd-15-commercial-lifecycle-signed-cloudevents-webhooks--oscal-112-ssp-s14) | 6-Role RACI Lifecycle, Signed Webhooks & OSCAL `1.1.2` | `S14`, `UX01` |
+| [`SD-15`](#sd-15-commercial-lifecycle-signed-cloudevents-webhooks--oscal-112-ssp-s14) | GTM Intake Bridge, 6-Role RACI, Metering & OSCAL `1.1.2` | `WEB01`, `EDGE01`, `S02`, `S14`, `UX01` |
 | [`SD-16`](#sd-16-sector-profile-governance--dual-approved-learn---adapt-lifecycle-ux01-edge01-s02-s08) | Sector Profiles & Dual-Approved `Learn -> Adapt` Flow | `UX01`, `EDGE01`, `S02`, `S08` |
+| [`SD-17`](#sd-17-customer-journey-capability-binding-impact-approval--business-exposure-rollup-ux01-s02-s05-s07) | Customer Journey -> Capability -> Business Impact Rollup | `UX01`, `EDGE01`, `S02`, `S05`, `S07`, `S14` |
 
 ---
 
@@ -189,12 +190,15 @@ sequenceDiagram
     actor Owner as Technical Reviewer (Maya)
     actor Indep as Independent Reviewer (Aisha)
     participant UX as UX01 Assess / Report
-    participant S07 as S07 Assessment Service (:8087)
+    participant S07 as S07 Assessment Service (:8082)
+    participant S06 as S06 GraphTopologyQuery
     participant CERT as PathIndependenceCertifier (P5)
     participant SIGN as EnvelopeSigner (P1 / RS256)
 
     Owner->>UX: Check Correlation-Domain Independence for Checkout paths
     UX->>S07: POST /v1/path-certifications
+    S07->>S06: inspectSharedControlPlanes(tenantId, envId, serviceCanonicalId)
+    S06-->>S07: Hidden fan-in / SHARED_FATE collisions (KMS_KEY, IDP, DNS)
     S07->>CERT: Compare REGION, ZONE, CLUSTER, IDP, KMS_KEY, DNS, DATA_STORE
     alt Shared IDP / KMS_KEY / REGION / DNS / DATA_STORE
         CERT-->>S07: NOT_INDEPENDENT + witness sharedDomains
@@ -549,20 +553,28 @@ sequenceDiagram
 ```mermaid
 %%{init: {'theme': 'base', 'themeVariables': {'background': '#ffffff', 'fontFamily': '"SF Pro Text", -apple-system, BlinkMacSystemFont, "Inter", "Segoe UI", Roboto, sans-serif', 'fontSize': '13px', 'primaryColor': '#ffffff', 'primaryTextColor': '#0f172a', 'primaryBorderColor': '#cbd5e1', 'lineColor': '#64748b', 'secondaryColor': '#eff6ff', 'secondaryBorderColor': '#2563eb', 'tertiaryColor': '#f8fafc', 'tertiaryBorderColor': '#cbd5e1', 'clusterBkg': '#f8fafc', 'clusterBorder': '#cbd5e1', 'edgeLabelBackground': '#ffffff', 'actorBkg': '#ffffff', 'actorBorder': '#059669', 'actorTextColor': '#0f172a', 'activationBkgColor': '#ecfdf5', 'activationBorderColor': '#059669', 'signalColor': '#334155', 'signalTextColor': '#0f172a', 'noteBkgColor': '#fffbeb', 'noteBorderColor': '#d97706', 'noteTextColor': '#78350f', 'labelBoxBkgColor': '#eff6ff', 'labelBoxBorderColor': '#bfdbfe', 'labelTextColor': '#1e3a8a', 'loopTextColor': '#065f46', 'classText': '#0f172a'}, 'flowchart': {'curve': 'basis', 'nodeSpacing': 40, 'rankSpacing': 48, 'padding': 16, 'htmlLabels': true}, 'sequence': {'mirrorActors': false, 'actorMargin': 44, 'messageMargin': 32, 'boxMargin': 10, 'noteMargin': 12}}}%%
 sequenceDiagram
-    actor Admin as Engagement Admin
+    actor Ops as GTM / Engagement Admin
+    participant WEB as Website /ops & s14-bridge (:3000)
+    participant EDGE as EDGE01 Gateway (:8080)
+    participant S02 as S02 Catalog Service
     participant UX as UX01 Admin Suite / Webhooks
-    participant S14 as S14 Reporting Service (:8093)
+    participant S14 as S14 Reporting (control-core :8082)
     participant WH as Customer HTTPS Webhook Endpoint
 
-    Admin->>UX: Advance commercial pilot engagement / inspect SKU plans & ERP billing feed
-    Note right of S14: CommercialBillingService merges PLAN_CATALOG with UACRF_BILLING_CATALOG_OVERRIDES_JSON
-    UX->>S14: POST /v1/reporting/engagements/{id}/advance (6-Role RACI)
-    S14-->>UX: Engagement stage & readiness summary
+    Ops->>WEB: Promote buyer intake request (/api/ops/requests/{id}/promote)
+    WEB->>EDGE: POST /v1/reporting/engagements (11 required fields + 6-Role RACI)
+    EDGE->>S14: Persist commercial_engagement
+    WEB->>EDGE: POST /v1/customer-journeys (Idempotency-Key: intake-{code}-journey)
+    EDGE->>S02: Pre-seed buyer criticalJourney for immediate Day-1 onboarding
+    Ops->>UX: Add/advance engagement on /settings/admin-suite (6-Role RACI)
+    UX->>EDGE: POST /v1/reporting/engagements/{id}/advance
+    EDGE->>S14: Verify owner/access/approval RACI assigned -> advance stage
 
-    Admin->>UX: Export OSCAL 1.1.2 System Security Plan
+    Ops->>UX: Export OSCAL 1.1.2 System Security Plan
     UX->>S14: GET /v1/reporting/oscal-ssp
     S14-->>UX: OSCAL 1.1.2 SSP JSON
 
+    S14->>S14: Auto-meter MTR-SVC / MTR-ASS / MTR-ARM via MeteringRecorder
     S14->>S14: Validate destination URL (block loopback/SSRF) & sign CloudEvent v1.0 (HMAC-SHA256)
     S14->>WH: POST CloudEvent + X-UACRF-Signature header
     S14->>S14: Persist immutable webhook_delivery_log entry
@@ -595,4 +607,37 @@ sequenceDiagram
     Lead->>UX: Approve adaptation on /knowledge
     UX->>EDGE: POST /v1/adaptations/{id}/decision (APPROVE)
     EDGE->>S08: Verify reviewer != proposer -> APPROVED + outbox event
+```
+
+---
+
+## `SD-17`: Customer Journey Capability Binding, Impact Approval & Business Exposure Rollup (`UX01`, `S02`, `S05`, `S07`, `S14`)
+*Traces how a registered or promoted service binds to ordered customer journey steps, passes two-person Business Impact Profile approval, automatically emits usage metering, and rolls service SLI/P5 risk upward into executive journey exposure.*
+
+```mermaid
+%%{init: {'theme': 'base', 'themeVariables': {'background': '#ffffff', 'fontFamily': '"SF Pro Text", -apple-system, BlinkMacSystemFont, "Inter", "Segoe UI", Roboto, sans-serif', 'fontSize': '13px', 'primaryColor': '#ffffff', 'primaryTextColor': '#0f172a', 'primaryBorderColor': '#cbd5e1', 'lineColor': '#64748b', 'secondaryColor': '#eff6ff', 'secondaryBorderColor': '#2563eb', 'tertiaryColor': '#f8fafc', 'tertiaryBorderColor': '#cbd5e1', 'clusterBkg': '#f8fafc', 'clusterBorder': '#cbd5e1', 'edgeLabelBackground': '#ffffff', 'actorBkg': '#ffffff', 'actorBorder': '#059669', 'actorTextColor': '#0f172a', 'activationBkgColor': '#ecfdf5', 'activationBorderColor': '#059669', 'signalColor': '#334155', 'signalTextColor': '#0f172a', 'noteBkgColor': '#fffbeb', 'noteBorderColor': '#d97706', 'noteTextColor': '#78350f', 'labelBoxBkgColor': '#eff6ff', 'labelBoxBorderColor': '#bfdbfe', 'labelTextColor': '#1e3a8a', 'loopTextColor': '#065f46', 'classText': '#0f172a'}, 'flowchart': {'curve': 'basis', 'nodeSpacing': 40, 'rankSpacing': 48, 'padding': 16, 'htmlLabels': true}, 'sequence': {'mirrorActors': false, 'actorMargin': 44, 'messageMargin': 32, 'boxMargin': 10, 'noteMargin': 12}}}%%
+sequenceDiagram
+    actor Owner as Business / Service Owner
+    actor Reviewer as Independent Approver
+    participant UX as UX01 (/setup, /journeys/:id, /control)
+    participant EDGE as EDGE01 Gateway (:8080)
+    participant S02 as S02 Catalog Service
+    participant S05 as S05 Objectives Control
+    participant S14 as S14 MeteringRecorder
+
+    Owner->>UX: Complete /setup Step 3 (or Bind in /services)
+    UX->>EDGE: POST /v1/services + POST /v1/customer-journeys
+    S02->>S14: Record PROTECTED_SERVICE_ASSET (MTR-SVC)
+    UX->>EDGE: POST /v1/customer-journeys/{id}/steps (ordered step)
+    UX->>EDGE: POST /v1/customer-journeys/{id}/capabilities (REQUIRED SERVICE/AGENT)
+
+    Owner->>UX: Author Business Impact ($/hr exposure + population) & Submit
+    UX->>EDGE: PUT .../impact-profile -> POST .../impact-profiles/{rev}:submit
+    Reviewer->>UX: Approve Impact Profile (reviewerId != authorId)
+    UX->>EDGE: POST .../impact-profiles/{rev}:review (APPROVE)
+
+    Owner->>UX: Evaluate service SLI or open Overview / Control
+    UX->>S05: POST /v1/control/evaluate (verified vs S04 on Production)
+    UX->>EDGE: GET /v1/customer-journeys/rollups
+    UX-->>Owner: Show Customer Journey Business Exposure Rollup (worst-of service risk + P5 SPOF posture + $/hr exposure)
 ```

@@ -207,3 +207,51 @@ test('commercial product enhancements (IaC packs, fleet matrix, invites, ChatOps
   await expect(page.locator('#promotion-inbox')).toBeVisible();
   await expect(page.locator('text=Discovered in Cloud — Promotion Inbox')).toBeVisible();
 });
+
+test('customer journey steps, capabilities, impact review, rollup & RACI engagement lifecycle work end-to-end', async ({ page }) => {
+  test.skip(!LIVE_STACK, 'Requires live EDGE01 backend stack (set UACRF_LIVE_STACK=true)');
+  const pageErrors: string[] = [];
+  page.on('pageerror', err => pageErrors.push(err.message));
+
+  await page.goto('/setup', { waitUntil: 'domcontentloaded' });
+  const sb = `JourneyE2E ${Date.now()}`;
+  await page.fill('#newEnvName', sb);
+  await page.selectOption('#newEnvClass', 'DEV');
+  await page.click('button:has-text("Create & Switch Workspace")');
+  await expect(page.locator('[role="status"]')).toContainText(sb);
+
+  // Step 3 creates service + journey and auto-links capability + initial step
+  await page.click('button:has-text("Register Baseline Service & Journey")');
+  await expect(page.locator('[role="status"]')).toContainText('Registered service');
+
+  // Inspect JourneyDetailPage: add a second step + author Impact Profile + submit
+  await page.goto('/journeys', { waitUntil: 'domcontentloaded' });
+  await expect(page.locator('text=Instant Settlement')).toBeVisible();
+  await page.click('a:has-text("Instant Settlement")');
+  await expect(page.locator('#jrnStepName')).toBeVisible();
+  await page.fill('#jrnStepName', 'Settle Clearing Batch');
+  await page.click('button:has-text("Add Step")');
+  await expect(page.locator('[role="status"]')).toContainText('Added step');
+
+  await page.click('button:has-text("Save Impact Profile Draft")');
+  await expect(page.locator('[role="status"]')).toContainText('Impact Profile draft');
+  await page.click('button:has-text("Submit for Two-Person Review")');
+  await expect(page.locator('[role="status"]')).toContainText('submitted for independent two-person review');
+
+  // Check ControlPage Customer Journey Business Exposure Rollup + AssessPage journey selector
+  await page.goto('/control', { waitUntil: 'domcontentloaded' });
+  await expect(page.locator('text=Customer Journey Business Exposure Rollup')).toBeVisible();
+  await expect(page.locator('text=250000 USD_PER_HOUR')).toBeVisible();
+
+  await page.goto('/assess', { waitUntil: 'domcontentloaded' });
+  await expect(page.locator('#assessJourneySelect')).toBeVisible();
+
+  // Save full Commercial Engagement + 6-Role RACI & advance stage on AdminSuitePage
+  await page.goto('/settings/admin-suite', { waitUntil: 'domcontentloaded' });
+  await page.click('button:has-text("Save Engagement & 6-Role RACI")');
+  await expect(page.locator('[role="status"]')).toContainText('Saved commercial engagement & 6-role RACI');
+  await page.click('button:has-text("Advance → Onboarding")');
+  await expect(page.locator('[role="status"]')).toContainText('Engagement advanced to ONBOARDING');
+
+  expect(pageErrors).toEqual([]);
+});

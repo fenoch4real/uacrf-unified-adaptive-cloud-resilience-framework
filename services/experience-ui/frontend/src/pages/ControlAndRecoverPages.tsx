@@ -31,6 +31,7 @@ import {
 
 export function ControlPage({ bootstrap, data, onRefresh, onNotify }: PageProps & { approvalsMode?: boolean }) {
   const fleetRows: any[] = data.fleetRows || [];
+  const journeyHealthRows: any[] = data.journeyHealthRows || [];
   const fleetSummary = data.fleetSummary || { total: 0, normal: 0, degraded: 0, unknown: 0, journeys: 0 };
   const proposals: any[] = data.proposals || [];
   const evaluations: any[] = data.evaluations || [];
@@ -55,14 +56,22 @@ export function ControlPage({ bootstrap, data, onRefresh, onNotify }: PageProps 
   async function runEvaluate(e: React.FormEvent) {
     e.preventDefault();
     const svcObj = services.find((s) => String(s.canonicalId) === evalService);
+    const fleetObj = fleetRows.find((r) => String(r.canonicalId) === evalService);
     const shortName = String(svcObj?.name || evalService.split(':').slice(-1)[0] || 'Service');
+    const resolvedJourneyName = String(
+      (fleetObj?.linkedJourneys && fleetObj.linkedJourneys[0]) ||
+        (fleetObj?.journeyName && fleetObj.journeyName !== 'Unmapped' ? fleetObj.journeyName : '') ||
+        evaluation.journeyName ||
+        journeys[0]?.name ||
+        'Core Resilience Journey',
+    );
     const ageNum = Number(telemetryAge);
     const res = await edgePost('/v1/control/evaluate', {
       tenantId: bootstrap.tenantId,
       environmentId: bootstrap.environmentId,
       serviceCanonicalId: evalService,
       serviceName: shortName,
-      journeyName: String(evaluation.journeyName || journeys[0]?.name || 'Core Resilience Journey'),
+      journeyName: resolvedJourneyName,
       ownerName: bootstrap.actorName,
       orderSuccessRatePct: Number(sliValue),
       telemetryStale: ageNum > 300,
@@ -240,6 +249,40 @@ export function ControlPage({ bootstrap, data, onRefresh, onNotify }: PageProps 
           <Pill tone="slate">{fleetSummary.journeys} Customer Journeys</Pill>
         </div>
       </div>
+
+      {journeyHealthRows.length > 0 && (
+        <div className="mb-4 rounded-xl border border-slate-200 bg-slate-50/70 p-3.5">
+          <div className="mb-2 flex items-center justify-between text-xs">
+            <span className="font-bold text-slate-900">Customer Journey Business Exposure Rollup ({journeyHealthRows.length})</span>
+            <Link to="/journeys" className="font-semibold text-emerald-700 hover:underline">Edit Steps &amp; Impact →</Link>
+          </div>
+          <div className="grid gap-2.5 sm:grid-cols-2 lg:grid-cols-3">
+            {journeyHealthRows.map((jr) => (
+              <Link
+                key={String(jr.journeyId)}
+                to={`/journeys/${String(jr.journeyId)}`}
+                className="flex flex-col justify-between rounded-xl border border-slate-200 bg-white p-3 text-xs transition hover:border-emerald-400"
+              >
+                <div className="flex items-start justify-between gap-2">
+                  <div className="min-w-0">
+                    <div className="truncate font-bold text-slate-950">{String(jr.name)}</div>
+                    <div className="text-[11px] text-slate-500">
+                      {String(jr.capabilityCount ?? 0)} services · P5: {String(jr.pathPosture || 'UNASSESSED')}
+                    </div>
+                  </div>
+                  <Pill tone={riskTone(jr.riskState)}>{String(jr.riskState || 'UNKNOWN')}</Pill>
+                </div>
+                {(jr.affectedPopulation || jr.businessToleranceValue != null) && (
+                  <div className="mt-2 border-t border-slate-100 pt-1.5 text-[11px] text-slate-600">
+                    {jr.businessToleranceValue != null ? `${jr.businessToleranceValue} ${jr.businessToleranceUnit || ''}` : ''}
+                    {jr.affectedPopulation ? ` · ${String(jr.affectedPopulation)}` : ''}
+                  </div>
+                )}
+              </Link>
+            ))}
+          </div>
+        </div>
+      )}
 
       {visibleFleet.length === 0 ? (
         <EmptyState

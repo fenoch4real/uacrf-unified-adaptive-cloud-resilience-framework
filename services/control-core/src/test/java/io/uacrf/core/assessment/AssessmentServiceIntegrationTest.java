@@ -13,6 +13,7 @@ import org.junit.jupiter.api.io.TempDir;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.testcontainers.service.connection.ServiceConnection;
+import org.springframework.test.context.TestPropertySource;
 import org.testcontainers.containers.PostgreSQLContainer;
 import org.testcontainers.junit.jupiter.Container;
 import org.testcontainers.junit.jupiter.Testcontainers;
@@ -26,6 +27,10 @@ import static org.junit.jupiter.api.Assertions.*;
 
 @SpringBootTest(classes = io.uacrf.core.ControlCoreApplication.class)
 @Testcontainers
+@TestPropertySource(properties = {
+        "uacrf.graph.neo4j.enabled=false",
+        "uacrf.graph.reconcile.auto-heal=false"
+})
 class AssessmentServiceIntegrationTest {
 
     @Container

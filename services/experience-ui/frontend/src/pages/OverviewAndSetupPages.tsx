@@ -54,6 +54,8 @@ export function OverviewPage({ bootstrap, data }: PageProps) {
   const services: any[] = data.services || [];
   const journeys: any[] = data.journeys || [];
   const executions: any[] = data.executions || [];
+  const journeyHealthRows: any[] = data.journeyHealthRows || [];
+  const valueSummary: Record<string, any> = data.valueSummary || {};
 
   const firstEval = evals[0] || null;
   const pendingProposals = proposals.filter((p) => p.approvalStatus === 'PENDING_APPROVAL');
@@ -107,6 +109,45 @@ export function OverviewPage({ bootstrap, data }: PageProps) {
           icon={<FileCheck2 className="h-4 w-4" />}
         />
       </div>
+
+      <Card className="mb-6 p-4">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div className="flex flex-wrap items-center gap-2 text-xs">
+            <span className="font-display font-bold text-slate-950">Journey Coverage &amp; Business Outcomes:</span>
+            <Pill tone="emerald">{String(valueSummary.servicesMapped ?? 0)} Mapped Service{Number(valueSummary.servicesMapped ?? 0) === 1 ? '' : 's'}</Pill>
+            {Number(valueSummary.servicesUnmapped ?? 0) > 0 && (
+              <Pill tone="amber">{String(valueSummary.servicesUnmapped)} Unmapped to Journey</Pill>
+            )}
+            <Pill tone={Number(valueSummary.spofsBlocked ?? 0) > 0 ? 'rose' : 'emerald'}>
+              {String(valueSummary.pathsCertified ?? 0)} Paths Certified · {String(valueSummary.spofsBlocked ?? 0)} SPOFs Blocked
+            </Pill>
+            <Pill tone="cobalt">{String(valueSummary.meteredEvents ?? 0)} Metered Units</Pill>
+          </div>
+          <div className="flex flex-wrap items-center gap-2 text-xs">
+            <Link to="/journeys" className="font-semibold text-emerald-700 hover:underline">Manage Journeys →</Link>
+            <Link to="/settings/admin-suite" className="font-semibold text-slate-700 hover:underline">Commercial &amp; RACI →</Link>
+          </div>
+        </div>
+        {journeyHealthRows.length > 0 && (
+          <div className="mt-3 grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
+            {journeyHealthRows.slice(0, 6).map((jr) => (
+              <Link
+                key={String(jr.journeyId)}
+                to={`/journeys/${String(jr.journeyId)}`}
+                className="flex items-center justify-between gap-2 rounded-xl border border-slate-200 bg-slate-50/70 px-3 py-2 text-xs transition hover:border-emerald-400"
+              >
+                <div className="min-w-0">
+                  <div className="truncate font-bold text-slate-950">{String(jr.name)}</div>
+                  <div className="truncate text-[11px] text-slate-600">
+                    {String(jr.capabilityCount ?? 0)} services · Impact: {String(jr.impactStatus || 'UNSET')}
+                  </div>
+                </div>
+                <Pill tone={riskTone(jr.riskState)}>{String(jr.riskState || 'UNKNOWN')}</Pill>
+              </Link>
+            ))}
+          </div>
+        )}
+      </Card>
 
       <div className="grid gap-6 lg:grid-cols-12">
         <Card className="min-w-0 p-5 lg:col-span-7">
@@ -339,7 +380,30 @@ export function SetupWizardPage({ bootstrap, data, onRefresh, onBootstrapChange,
     }, crypto.randomUUID());
 
     if (jRes.ok) {
-      onNotify('success', `Registered service "${svcName}" and journey "${jrnName}" cleanly.`);
+      const createdJourneyId = jRes.data?.journeyId;
+      const createdSvcId = svcRes.ok ? svcRes.data?.serviceId : services.find((s) => s.canonicalId === `urn:uacrf:service:${slug}`)?.serviceId;
+      if (createdJourneyId) {
+        await edgePost(`/v1/customer-journeys/${createdJourneyId}/steps`, {
+          tenantId: bootstrap.tenantId,
+          environmentId: bootstrap.environmentId,
+          sequenceNum: 1,
+          name: `Execute ${jrnName}`,
+          successCondition: `Primary service ${svcName} responds cleanly within SLA`,
+          timeoutSeconds: 10,
+          failureBehavior: 'FAIL_CLOSED_AND_RETRY',
+        }).catch(() => null);
+        if (createdSvcId) {
+          await edgePost(`/v1/customer-journeys/${createdJourneyId}/capabilities`, {
+            tenantId: bootstrap.tenantId,
+            environmentId: bootstrap.environmentId,
+            capabilityKind: 'SERVICE',
+            targetId: createdSvcId,
+            participationCriticality: 'REQUIRED',
+            rationale: `Baseline capability auto-linked by Setup Wizard (${wizSector})`,
+          }, crypto.randomUUID()).catch(() => null);
+        }
+      }
+      onNotify('success', `Registered service "${svcName}" and linked it to journey "${jrnName}" cleanly.`);
       onRefresh();
     } else {
       onNotify('error', jRes.error || 'Journey creation failed');

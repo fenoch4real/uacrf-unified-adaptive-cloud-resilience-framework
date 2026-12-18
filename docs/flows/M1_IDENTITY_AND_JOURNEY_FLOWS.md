@@ -54,9 +54,9 @@ sequenceDiagram
     participant S02 as S02 Catalog Service
     participant PG as PostgreSQL (uacrf_catalog)
 
-    Owner->>UX: Register Journey + Steps + Impact Draft
-    UX->>S02: POST /v1/customer-journeys & PUT /impact-profile
-    S02->>PG: Persist journey, steps, SHA-256 contentDigest draft + outbox
+    Owner->>UX: Open /journeys/:id (Add/Reorder Steps + Link SERVICE/AGENT Capabilities + Impact Draft)
+    UX->>S02: POST /v1/customer-journeys, /steps, /steps:reorder, /capabilities & PUT /impact-profile
+    S02->>PG: Persist journey, steps, capability bindings, SHA-256 contentDigest draft + outbox
     S02-->>UX: DRAFT revision 1
 
     Owner->>UX: Submit Impact Profile
@@ -71,4 +71,6 @@ sequenceDiagram
         S02->>PG: Transition SUBMITTED -> APPROVED + audit + outbox
         S02-->>UX: 200 OK (APPROVED)
     end
+    UX->>S02: GET /v1/customer-journeys/rollups (+ S05 RiskState -> computeJourneyHealthRows)
+    S02-->>UX: Worst-state & blast-radius Business Exposure Rollup on /, /control, & /assess
 ```

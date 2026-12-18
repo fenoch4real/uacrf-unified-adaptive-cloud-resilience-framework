@@ -138,14 +138,18 @@ classDiagram
         +listServices(...)
         +listAgentWorkloads(...)
         +createCustomerJourney(...)
+        +listJourneyRollups(...)
         +reorderSteps(...)
+        +linkCapability(...)
         +listComputePlacements(...)
         +listProviderAliases(...)
     }
     class CatalogService {
         -CatalogRepository repository
+        -MeteringRecorder meteringRecorder
         +registerService(...)
         +registerAgentWorkload(...)
+        +listJourneyRollups(...)
         +activateAgentVersion(...)
         +submitAndReviewImpactProfile(...)
     }
@@ -267,6 +271,8 @@ classDiagram
 classDiagram
     class ObjectivesControlService {
         -CoreRuleEvaluator ruleEvaluator
+        -EnvironmentScopeQuery envScopeQuery
+        -EvidenceFreshnessQuery evidenceFreshnessQuery
         +createObjective(req) ObjectiveDto
         +evaluateRisk(req) RiskEvaluationDto
     }
@@ -279,6 +285,8 @@ classDiagram
     }
     class AssessmentEngineService {
         -PathIndependenceCertifier certifier
+        -GraphTopologyQuery graphTopologyQuery
+        -MeteringRecorder meteringRecorder
         -EnvelopeSigner signer
         +runAssessment(req) AssessmentDto
         +reviewAssessment(id, req) AssessmentDto
@@ -288,10 +296,17 @@ classDiagram
     class PathIndependenceCertifier {
         +certify(primaryDomains, alternateDomains) PathCertificationOutcome
     }
+    class GraphTopologyQuery {
+        <<interface>>
+        +inspectSharedControlPlanes(tenantId, envId, serviceCanonicalId) SharedPlaneInspection
+    }
 
     ObjectivesControlService --> CoreRuleEvaluator
+    ObjectivesControlService --> EnvironmentScopeQuery
+    ObjectivesControlService --> EvidenceFreshnessQuery
     ObjectiveImportService --> ObjectivesControlService
     AssessmentEngineService --> PathIndependenceCertifier
+    AssessmentEngineService --> GraphTopologyQuery
     AssessmentEngineService ..> EnvelopeSigner
 ```
 
@@ -343,10 +358,15 @@ classDiagram
     }
     class RecoveryOrchestrationService {
         -CrossLayerValidator validator
+        -TemporalRecoveryRunner temporalRunner
         -Map~String, ProviderActionAdapter~ adapters
         +getKillSwitch(...) KillSwitchDto
         +setLiveExecutionPolicy(...) LiveExecutionPolicyDto
         +executeRecovery(req) RecoveryExecutionDto
+    }
+    class TemporalRecoveryRunner {
+        +startWorker() void
+        +executeWorkflow(req) WorkflowOutcome
     }
     class ProviderActionAdapter {
         <<interface>>
@@ -377,6 +397,8 @@ classDiagram
     RecoveryWorkflowImpl --> RecoveryActivities
     RecoveryActivitiesImpl --> ProviderActionAdapter
     RecoveryActivitiesImpl --> CrossLayerValidator
+    RecoveryOrchestrationService --> TemporalRecoveryRunner
+    TemporalRecoveryRunner ..> RecoveryWorkflow
     RecoveryOrchestrationService --> ProviderActionAdapter
     RecoveryOrchestrationService --> CrossLayerValidator
     ProviderActionAdapter <|.. KubernetesLocalRollbackAdapter
@@ -462,6 +484,23 @@ classDiagram
     class ComplianceAssuranceService {
         +getComplianceCrosswalk(framework) List
         +createAssuranceRoom(req) CreatedAssuranceRoomResponse
+    }
+    class MeteringRecorder {
+        <<interface>>
+        +record(tenantId, envId, dimension, provider, qty, unit) void
+    }
+    class ReportingModuleConfig {
+        +meteringRecorder(service) MeteringRecorder
+    }
+    class OutboxPublisherScheduler {
+        +relayPendingOutboxes() void
+        +pollAuditConsumer() void
+    }
+    class PortalApiController {
+        -UacrfEdgeClient edge
+        +buildOverview(...) Map
+        +buildControl(...) Map
+        -computeJourneyHealthRows(...) List
     }
     class CommercialFinOpsService {
         +recordMetering(...)

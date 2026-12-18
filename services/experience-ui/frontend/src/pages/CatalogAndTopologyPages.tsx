@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useParams } from 'react-router-dom';
 import { CheckCircle2, Plus, Sparkles } from 'lucide-react';
-import { edgePost, formatEnumLabel, formatIso, riskTone, shortUrn } from '../lib/api';
+import { edgePost, edgePut, formatEnumLabel, formatIso, riskTone, shortUrn } from '../lib/api';
 import { PageProps } from './OverviewAndSetupPages';
 import {
   BTN_EMERALD,
@@ -21,10 +21,43 @@ import { TopologyFlow } from '../components/TopologyFlow';
 export function ServicesPage({ bootstrap, data, onRefresh, onNotify }: PageProps) {
   const services: any[] = data.services || [];
   const candidates: any[] = data.candidates || [];
+  const journeys: any[] = data.journeys || [];
+  const rollups: any[] = data.rollups || [];
   const [name, setName] = useState('');
   const [domain, setDomain] = useState('Payments');
   const [criticality, setCriticality] = useState('P1');
   const [domainFilter, setDomainFilter] = useState('ALL');
+  const [bindJourneyBySvc, setBindJourneyBySvc] = useState<Record<string, string>>({});
+
+  const journeysByServiceId = new Map<string, string[]>();
+  for (const r of rollups) {
+    const jName = String(r.journey?.name || '');
+    for (const c of r.capabilities || []) {
+      const tid = String(c.targetId || '');
+      if (tid && jName) {
+        journeysByServiceId.set(tid, [...(journeysByServiceId.get(tid) || []), jName]);
+      }
+    }
+  }
+
+  async function bindServiceToJourney(svc: any) {
+    const jId = bindJourneyBySvc[String(svc.serviceId)] || String(journeys[0]?.journeyId || '');
+    if (!jId || !svc.serviceId) return;
+    const res = await edgePost(`/v1/customer-journeys/${jId}/capabilities`, {
+      tenantId: bootstrap.tenantId,
+      environmentId: bootstrap.environmentId,
+      capabilityKind: 'SERVICE',
+      targetId: svc.serviceId,
+      participationCriticality: 'REQUIRED',
+      rationale: `Bound ${svc.name} to customer journey in Services catalog`,
+    }, crypto.randomUUID());
+    if (res.ok) {
+      onNotify('success', `Linked "${svc.name}" to customer journey.`);
+      onRefresh();
+    } else {
+      onNotify('error', res.error || 'Failed to bind service to journey');
+    }
+  }
 
   const uniqueDomains = ['ALL', ...Array.from(new Set(services.map((s) => String(s.domain || 'Core'))))];
   const visibleServices =
@@ -175,20 +208,51 @@ export function ServicesPage({ bootstrap, data, onRefresh, onNotify }: PageProps
                     <th className="py-2 pr-3 font-semibold">Name</th>
                     <th className="py-2 pr-3 font-semibold">Canonical ID</th>
                     <th className="py-2 pr-3 font-semibold">Domain</th>
-                    <th className="py-2 font-semibold">Criticality</th>
+                    <th className="py-2 pr-3 font-semibold">Criticality</th>
+                    <th className="py-2 font-semibold">Customer Journeys</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-100">
-                  {visibleServices.map((s) => (
-                    <tr key={String(s.serviceId || s.canonicalId)}>
-                      <td className="py-2.5 pr-3 font-semibold text-slate-950">{String(s.name)}</td>
-                      <td className="font-mono-code py-2.5 pr-3 text-slate-600" title={String(s.canonicalId)}>
-                        {shortUrn(s.canonicalId)}
-                      </td>
-                      <td className="py-2.5 pr-3">{String(s.domain)}</td>
-                      <td className="py-2.5"><Pill tone="slate">{String(s.criticality)}</Pill></td>
-                    </tr>
-                  ))}
+                  {visibleServices.map((s) => {
+                    const bound = journeysByServiceId.get(String(s.serviceId || '')) || [];
+                    return (
+                      <tr key={String(s.serviceId || s.canonicalId)}>
+                        <td className="py-2.5 pr-3 font-semibold text-slate-950">{String(s.name)}</td>
+                        <td className="font-mono-code py-2.5 pr-3 text-slate-600" title={String(s.canonicalId)}>
+                          {shortUrn(s.canonicalId)}
+                        </td>
+                        <td className="py-2.5 pr-3">{String(s.domain)}</td>
+                        <td className="py-2.5 pr-3"><Pill tone="slate">{String(s.criticality)}</Pill></td>
+                        <td className="py-2.5">
+                          {bound.length > 0 ? (
+                            <div className="flex flex-wrap gap-1">
+                              {bound.map((jn) => (
+                                <Pill key={jn} tone="emerald">{jn}</Pill>
+                              ))}
+                            </div>
+                          ) : journeys.length > 0 && s.serviceId ? (
+                            <div className="flex items-center gap-1.5">
+                              <select
+                                aria-label={`Assign ${s.name} to journey`}
+                                value={bindJourneyBySvc[String(s.serviceId)] || String(journeys[0]?.journeyId || '')}
+                                onChange={(e) => setBindJourneyBySvc((prev) => ({ ...prev, [String(s.serviceId)]: e.target.value }))}
+                                className="rounded-lg border border-slate-200 bg-white px-2 py-1 text-[11px] text-slate-800"
+                              >
+                                {journeys.map((j: any) => (
+                                  <option key={String(j.journeyId)} value={String(j.journeyId)}>{String(j.name)}</option>
+                                ))}
+                              </select>
+                              <button type="button" onClick={() => bindServiceToJourney(s)} className="rounded-lg bg-slate-900 px-2 py-1 text-[11px] font-semibold text-white hover:bg-slate-800">
+                                Bind
+                              </button>
+                            </div>
+                          ) : (
+                            <Pill tone="amber">Unmapped</Pill>
+                          )}
+                        </td>
+                      </tr>
+                    );
+                  })}
                 </tbody>
               </table>
             </div>
@@ -337,8 +401,14 @@ export function DependenciesPage({ bootstrap, data, onRefresh, onNotify }: PageP
 
 export function JourneysPage({ bootstrap, data, onRefresh, onNotify }: PageProps) {
   const journeys: any[] = data.journeys || [];
+  const rollups: any[] = data.rollups || [];
   const [name, setName] = useState('');
   const [crit, setCrit] = useState('P0');
+
+  const rollupById = new Map<string, any>();
+  for (const r of rollups) {
+    if (r.journey?.journeyId) rollupById.set(String(r.journey.journeyId), r);
+  }
 
   async function createJourney(e: React.FormEvent) {
     e.preventDefault();
@@ -391,19 +461,30 @@ export function JourneysPage({ bootstrap, data, onRefresh, onNotify }: PageProps
             <EmptyState title="No Customer Journeys Registered" description="Create your first business journey to anchor SLO budgets and path proofs." />
           ) : (
             <div className="grid gap-3 sm:grid-cols-2">
-              {journeys.map((j) => (
-                <Link
-                  key={String(j.journeyId)}
-                  to={`/journeys/${String(j.journeyId)}`}
-                  className="rounded-xl border border-slate-200 p-4 transition hover:border-emerald-400 hover:bg-emerald-50/30"
-                >
-                  <div className="flex items-center justify-between">
-                    <span className="font-bold text-slate-950">{String(j.name)}</span>
-                    <Pill tone="slate">{String(j.criticality || 'P1')}</Pill>
-                  </div>
-                  <div className="font-mono-code mt-1 text-[11px] text-slate-500">{String(j.canonicalId || j.journeyId)}</div>
-                </Link>
-              ))}
+              {journeys.map((j) => {
+                const ru = rollupById.get(String(j.journeyId));
+                const stepCount = (ru?.steps || []).length;
+                const capCount = (ru?.capabilities || []).length;
+                const imp = ru?.latestImpactProfile;
+                return (
+                  <Link
+                    key={String(j.journeyId)}
+                    to={`/journeys/${String(j.journeyId)}`}
+                    className="rounded-xl border border-slate-200 p-4 transition hover:border-emerald-400 hover:bg-emerald-50/30"
+                  >
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="font-bold text-slate-950">{String(j.name)}</span>
+                      <Pill tone={imp?.assessmentStatus === 'APPROVED' ? 'emerald' : 'slate'}>
+                        {imp ? `Impact: ${String(imp.assessmentStatus)}` : String(j.criticality || 'P1')}
+                      </Pill>
+                    </div>
+                    <div className="mt-1 text-[11px] text-slate-600">
+                      {stepCount} step{stepCount === 1 ? '' : 's'} · {capCount} linked capabilit{capCount === 1 ? 'y' : 'ies'}
+                    </div>
+                    <div className="font-mono-code mt-1 text-[10px] text-slate-500">{String(j.canonicalId || j.journeyId)}</div>
+                  </Link>
+                );
+              })}
             </div>
           )}
         </Card>
@@ -412,12 +493,163 @@ export function JourneysPage({ bootstrap, data, onRefresh, onNotify }: PageProps
   );
 }
 
-export function JourneyDetailPage({ data }: PageProps) {
+export function JourneyDetailPage({ bootstrap, data, onRefresh, onNotify }: PageProps) {
+  const { journeyId: routeJourneyId } = useParams();
   const detail = data.journey || {};
   const j = detail.journey || detail;
+  const journeyId = String(j.journeyId || routeJourneyId || '');
   const steps: any[] = detail.steps || [];
   const capabilities: any[] = detail.capabilities || [];
   const impact = detail.latestImpactProfile || null;
+  const services: any[] = data.services || [];
+  const agents: any[] = data.agents || [];
+
+  const svcNameById = new Map<string, string>();
+  for (const s of services) {
+    if (s.serviceId) svcNameById.set(String(s.serviceId), `${s.name} (${s.domain || 'Service'})`);
+  }
+  for (const a of agents) {
+    if (a.workloadProfileId) svcNameById.set(String(a.workloadProfileId), `${a.name} (AI Agent)`);
+  }
+
+  const [stepName, setStepName] = useState('');
+  const [stepCond, setStepCond] = useState('HTTP 200 & Ledger Commit < 800ms');
+  const [stepTimeout, setStepTimeout] = useState('10');
+  const [stepBehavior, setStepBehavior] = useState('FAIL_CLOSED_AND_RETRY');
+
+  const [capKind, setCapKind] = useState<'SERVICE' | 'AGENT'>('SERVICE');
+  const [capTargetId, setCapTargetId] = useState('');
+  const [capCrit, setCapCrit] = useState('REQUIRED');
+  const [capStepId, setCapStepId] = useState('');
+  const [capRationale, setCapRationale] = useState('Critical path execution dependency for customer outcome');
+
+  const [impText, setImpText] = useState(String(impact?.impactIfUnavailable || 'Revenue transaction halt and regulatory breach exposure'));
+  const [impPop, setImpPop] = useState(String(impact?.affectedPopulation || 'All active retail / commercial customers'));
+  const [impCrit, setImpCrit] = useState(String(impact?.criticalityAssessment || 'P0'));
+  const [impTolVal, setImpTolVal] = useState(String(impact?.businessToleranceValue ?? '250000'));
+  const [impTolUnit, setImpTolUnit] = useState(String(impact?.businessToleranceUnit || 'USD_PER_HOUR'));
+  const [impRationale, setImpRationale] = useState(String(impact?.rationale || 'Owner-assessed revenue & SLA impact baseline'));
+  const [reviewReason, setReviewReason] = useState('Independent impact validation confirmed');
+
+  const capabilityTargets = capKind === 'SERVICE'
+    ? services.map((s) => ({ id: String(s.serviceId || ''), label: `${s.name} (${s.domain || 'Core'})` })).filter((x) => x.id)
+    : agents.map((a) => ({ id: String(a.workloadProfileId || ''), label: `${a.name} (${a.workloadKind || 'Agent'})` })).filter((x) => x.id);
+
+  async function addStep(e: React.FormEvent) {
+    e.preventDefault();
+    if (!journeyId) return;
+    const res = await edgePost(`/v1/customer-journeys/${journeyId}/steps`, {
+      tenantId: bootstrap.tenantId,
+      environmentId: bootstrap.environmentId,
+      sequenceNum: steps.length + 1,
+      name: stepName,
+      successCondition: stepCond,
+      timeoutSeconds: Number(stepTimeout) || 10,
+      failureBehavior: stepBehavior,
+    });
+    if (res.ok) {
+      onNotify('success', `Added step "${stepName}".`);
+      setStepName('');
+      onRefresh();
+    } else {
+      onNotify('error', res.error || 'Failed to add journey step');
+    }
+  }
+
+  async function moveStep(index: number, delta: -1 | 1) {
+    if (!journeyId || index + delta < 0 || index + delta >= steps.length) return;
+    const ordered = [...steps];
+    const [picked] = ordered.splice(index, 1);
+    ordered.splice(index + delta, 0, picked);
+    const res = await edgePost(`/v1/customer-journeys/${journeyId}/steps:reorder`, {
+      tenantId: bootstrap.tenantId,
+      environmentId: bootstrap.environmentId,
+      stepIds: ordered.map((s) => String(s.stepId)),
+    });
+    if (res.ok) {
+      onNotify('success', 'Journey step sequence updated.');
+      onRefresh();
+    } else {
+      onNotify('error', res.error || 'Failed to reorder steps');
+    }
+  }
+
+  async function linkCapability(e: React.FormEvent) {
+    e.preventDefault();
+    const targetId = capTargetId || capabilityTargets[0]?.id || '';
+    if (!journeyId || !targetId) {
+      onNotify('error', 'Register a Service or AI Agent first before linking.');
+      return;
+    }
+    const res = await edgePost(`/v1/customer-journeys/${journeyId}/capabilities`, {
+      tenantId: bootstrap.tenantId,
+      environmentId: bootstrap.environmentId,
+      stepId: capStepId || null,
+      capabilityKind: capKind,
+      targetId,
+      participationCriticality: capCrit,
+      rationale: capRationale,
+    }, crypto.randomUUID());
+    if (res.ok) {
+      onNotify('success', `Linked ${capKind.toLowerCase()} capability to journey.`);
+      onRefresh();
+    } else {
+      onNotify('error', res.error || 'Capability link failed');
+    }
+  }
+
+  async function saveImpactDraft(e: React.FormEvent) {
+    e.preventDefault();
+    if (!journeyId) return;
+    const res = await edgePut(`/v1/customer-journeys/${journeyId}/impact-profile`, {
+      tenantId: bootstrap.tenantId,
+      environmentId: bootstrap.environmentId,
+      impactIfUnavailable: impText,
+      affectedPopulation: impPop,
+      criticalityAssessment: impCrit,
+      businessToleranceValue: Number(impTolVal) || 0,
+      businessToleranceUnit: impTolUnit,
+      businessToleranceBasis: 'OWNER_ASSESSED_BIA',
+      rationale: impRationale,
+      dimensions: [{ dimensionType: 'FINANCIAL', description: impText, severity: 'CRITICAL' }],
+    });
+    if (res.ok) {
+      onNotify('success', `Saved Impact Profile draft (Rev ${res.data?.revision || 1}).`);
+      onRefresh();
+    } else {
+      onNotify('error', res.error || 'Failed to save Impact Profile');
+    }
+  }
+
+  async function submitImpact(revision: number) {
+    if (!journeyId) return;
+    const res = await edgePost(
+      `/v1/customer-journeys/${journeyId}/impact-profiles/${revision}:submit?tenantId=${bootstrap.tenantId}&environmentId=${bootstrap.environmentId}`,
+      {},
+    );
+    if (res.ok) {
+      onNotify('success', `Impact Profile Rev ${revision} submitted for independent two-person review.`);
+      onRefresh();
+    } else {
+      onNotify('error', res.error || 'Submit failed');
+    }
+  }
+
+  async function reviewImpact(revision: number, decision: 'APPROVE' | 'REJECT') {
+    if (!journeyId) return;
+    const res = await edgePost(`/v1/customer-journeys/${journeyId}/impact-profiles/${revision}:review`, {
+      tenantId: bootstrap.tenantId,
+      environmentId: bootstrap.environmentId,
+      decision,
+      reason: reviewReason || `Independent review: ${decision}`,
+    });
+    if (res.ok) {
+      onNotify('success', `Impact Profile Rev ${revision} ${decision === 'APPROVE' ? 'approved' : 'rejected'}.`);
+      onRefresh();
+    } else {
+      onNotify('error', res.error || 'Review failed (switch Acting Operator Persona for two-person rule)');
+    }
+  }
 
   return (
     <div>
@@ -454,7 +686,7 @@ export function JourneyDetailPage({ data }: PageProps) {
             <EmptyState title="No Ordered Steps Attached" description="Define journey steps to bind service capabilities and SLO budgets." />
           ) : (
             <div className="space-y-2.5 text-xs">
-              {steps.map((s) => (
+              {steps.map((s, idx) => (
                 <div key={String(s.stepId || s.sequenceNum)} className="flex items-start gap-3 rounded-xl border border-slate-200 p-3.5">
                   <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-slate-950 text-[11px] font-bold text-white">
                     {String(s.sequenceNum)}
@@ -465,6 +697,8 @@ export function JourneyDetailPage({ data }: PageProps) {
                       <div className="flex items-center gap-1.5">
                         <Pill tone="slate">{String(s.timeoutSeconds ?? '--')}s timeout</Pill>
                         <Pill tone="amber">{formatEnumLabel(s.failureBehavior)}</Pill>
+                        <button type="button" onClick={() => moveStep(idx, -1)} disabled={idx === 0} className="rounded border border-slate-200 px-1.5 py-0.5 text-[10px] font-semibold text-slate-700 disabled:opacity-40">↑</button>
+                        <button type="button" onClick={() => moveStep(idx, 1)} disabled={idx === steps.length - 1} className="rounded border border-slate-200 px-1.5 py-0.5 text-[10px] font-semibold text-slate-700 disabled:opacity-40">↓</button>
                       </div>
                     </div>
                     <div className="mt-1 text-slate-600">{String(s.successCondition || '')}</div>
@@ -473,6 +707,22 @@ export function JourneyDetailPage({ data }: PageProps) {
               ))}
             </div>
           )}
+          <form onSubmit={addStep} className="mt-4 space-y-2.5 rounded-xl border border-slate-200 bg-slate-50/70 p-3.5 text-xs">
+            <div className="font-bold text-slate-900">Add Ordered Step</div>
+            <div className="grid gap-2 sm:grid-cols-2">
+              <input id="jrnStepName" aria-label="Step Name" value={stepName} onChange={(e) => setStepName(e.target.value)} className={INPUT_CLS} placeholder="e.g. Authorize Card &amp; Fraud Check" required />
+              <input id="jrnStepCond" aria-label="Success Condition" value={stepCond} onChange={(e) => setStepCond(e.target.value)} className={INPUT_CLS} placeholder="Success SLA condition" required />
+            </div>
+            <div className="grid gap-2 sm:grid-cols-3">
+              <input id="jrnStepTimeout" aria-label="Timeout Seconds" type="number" min="1" value={stepTimeout} onChange={(e) => setStepTimeout(e.target.value)} className={INPUT_CLS} />
+              <select id="jrnStepBehavior" aria-label="Failure Behavior" value={stepBehavior} onChange={(e) => setStepBehavior(e.target.value)} className={INPUT_CLS}>
+                <option value="FAIL_CLOSED_AND_RETRY">Zero-Assumption Retry</option>
+                <option value="FAIL_OPEN_DEGRADED">Deterministic Degraded Fallback</option>
+                <option value="HALT_JOURNEY">Halt Journey Cleanly</option>
+              </select>
+              <button type="submit" className={BTN_PRIMARY}>Add Step</button>
+            </div>
+          </form>
           <RawJsonToggle label="View Signed Journey JSON" data={detail} />
         </Card>
 
@@ -480,23 +730,101 @@ export function JourneyDetailPage({ data }: PageProps) {
           <h2 className="font-display mb-3 text-base font-bold text-slate-950">Capabilities &amp; Business Impact</h2>
           {impact && (
             <div className="mb-4 rounded-xl border border-emerald-200 bg-emerald-50/50 p-3.5 text-xs">
-              <div className="font-bold text-emerald-950">Impact Profile (Rev {String(impact.revision || 1)})</div>
+              <div className="flex items-center justify-between gap-2">
+                <div className="font-bold text-emerald-950">Impact Profile (Rev {String(impact.revision || 1)})</div>
+                <Pill tone={riskTone(impact.assessmentStatus)}>{String(impact.assessmentStatus || 'DRAFT')}</Pill>
+              </div>
               <div className="mt-1 text-slate-700">{String(impact.impactIfUnavailable || '')}</div>
-              <div className="mt-1 text-[11px] text-slate-500">Population: {String(impact.affectedPopulation || '--')}</div>
+              <div className="mt-1 text-[11px] text-slate-600">
+                Population: {String(impact.affectedPopulation || '--')} · Exposure: {String(impact.businessToleranceValue ?? '--')} {String(impact.businessToleranceUnit || '')}
+              </div>
+              <div className="mt-2.5 flex flex-wrap gap-2">
+                {String(impact.assessmentStatus) === 'DRAFT' && (
+                  <button type="button" onClick={() => submitImpact(Number(impact.revision))} className={BTN_PRIMARY}>
+                    Submit for Two-Person Review
+                  </button>
+                )}
+                {String(impact.assessmentStatus) === 'SUBMITTED' && (
+                  <>
+                    <input aria-label="Impact Review Reason" value={reviewReason} onChange={(e) => setReviewReason(e.target.value)} className={`${INPUT_CLS} max-w-[200px]`} />
+                    <button type="button" onClick={() => reviewImpact(Number(impact.revision), 'APPROVE')} className={BTN_EMERALD}>
+                      Approve Impact Profile
+                    </button>
+                  </>
+                )}
+              </div>
             </div>
           )}
+          <form onSubmit={saveImpactDraft} className="mb-4 space-y-2 rounded-xl border border-slate-200 bg-slate-50/70 p-3 text-xs">
+            <div className="font-bold text-slate-900">Author Business Impact Profile</div>
+            <input id="impUnavailableInput" aria-label="Impact If Unavailable" value={impText} onChange={(e) => setImpText(e.target.value)} className={INPUT_CLS} placeholder="Impact if unavailable" required />
+            <div className="grid grid-cols-2 gap-2">
+              <input id="impPopulationInput" aria-label="Affected Population" value={impPop} onChange={(e) => setImpPop(e.target.value)} className={INPUT_CLS} placeholder="Affected population" required />
+              <input id="impToleranceInput" aria-label="Exposure Loss Value" type="number" min="0" value={impTolVal} onChange={(e) => setImpTolVal(e.target.value)} className={INPUT_CLS} placeholder="250000" />
+            </div>
+            <div className="grid grid-cols-2 gap-2">
+              <select aria-label="Criticality Assessment" value={impCrit} onChange={(e) => setImpCrit(e.target.value)} className={INPUT_CLS}>
+                <option value="P0">P0 · Mission / Revenue Critical</option>
+                <option value="P1">P1 · High Priority</option>
+                <option value="P2">P2 · Standard</option>
+                <option value="P3">P3 · Low</option>
+              </select>
+              <select aria-label="Tolerance Unit" value={impTolUnit} onChange={(e) => setImpTolUnit(e.target.value)} className={INPUT_CLS}>
+                <option value="USD_PER_HOUR">USD / Hour</option>
+                <option value="TRANSACTIONS_PER_MIN">Tx / Min</option>
+                <option value="PATIENTS_AFFECTED">Patients Affected</option>
+              </select>
+            </div>
+            <input aria-label="Impact Rationale" value={impRationale} onChange={(e) => setImpRationale(e.target.value)} className={INPUT_CLS} placeholder="Assessed basis & rationale" required />
+            <button type="submit" className={`${BTN_SECONDARY} w-full`}>Save Impact Profile Draft</button>
+          </form>
+
           {capabilities.length === 0 ? (
-            <EmptyState title="No Capabilities Linked" description="Associate registered services or AI workloads to track blast-radius exposure." />
+            <EmptyState title="No Capabilities Linked" description="Associate registered services or AI workloads below to track blast-radius exposure." />
           ) : (
-            <div className="space-y-2 text-xs">
+            <div className="mb-4 space-y-2 text-xs">
               {capabilities.map((c) => (
-                <div key={String(c.linkId)} className="flex items-center justify-between rounded-xl border border-slate-200 p-3">
-                  <span className="font-mono-code truncate text-slate-800">{String(c.targetId)}</span>
+                <div key={String(c.linkId)} className="flex items-center justify-between gap-2 rounded-xl border border-slate-200 p-3">
+                  <div className="min-w-0">
+                    <div className="truncate font-bold text-slate-900">{svcNameById.get(String(c.targetId)) || String(c.targetId)}</div>
+                    <div className="font-mono-code truncate text-[10px] text-slate-500">{String(c.targetId)}</div>
+                  </div>
                   <Pill tone="cobalt">{String(c.participationCriticality || c.capabilityKind)}</Pill>
                 </div>
               ))}
             </div>
           )}
+
+          <form onSubmit={linkCapability} className="space-y-2 rounded-xl border border-slate-200 bg-slate-50/70 p-3 text-xs">
+            <div className="font-bold text-slate-900">Link Service or AI Agent to Journey</div>
+            <div className="grid grid-cols-2 gap-2">
+              <select aria-label="Capability Kind" value={capKind} onChange={(e) => { setCapKind(e.target.value as 'SERVICE' | 'AGENT'); setCapTargetId(''); }} className={INPUT_CLS}>
+                <option value="SERVICE">Service</option>
+                <option value="AGENT">AI Agent Workload</option>
+              </select>
+              <select aria-label="Participation Criticality" value={capCrit} onChange={(e) => setCapCrit(e.target.value)} className={INPUT_CLS}>
+                <option value="REQUIRED">REQUIRED</option>
+                <option value="OPTIONAL">OPTIONAL</option>
+              </select>
+            </div>
+            <select id="capTargetSelect" aria-label="Target Capability" value={capTargetId || capabilityTargets[0]?.id || ''} onChange={(e) => setCapTargetId(e.target.value)} className={INPUT_CLS}>
+              {capabilityTargets.length === 0 ? <option value="">No registered targets yet</option> : null}
+              {capabilityTargets.map((t) => (
+                <option key={t.id} value={t.id}>{t.label}</option>
+              ))}
+            </select>
+            {steps.length > 0 && (
+              <select aria-label="Optional Journey Step" value={capStepId} onChange={(e) => setCapStepId(e.target.value)} className={INPUT_CLS}>
+                <option value="">All Journey Steps (Whole Flow)</option>
+                {steps.map((s) => (
+                  <option key={String(s.stepId)} value={String(s.stepId)}>Step {s.sequenceNum}: {s.name}</option>
+                ))}
+              </select>
+            )}
+            <button type="submit" className={`${BTN_PRIMARY} w-full`} disabled={capabilityTargets.length === 0}>
+              Link Capability to Journey
+            </button>
+          </form>
         </Card>
       </div>
     </div>

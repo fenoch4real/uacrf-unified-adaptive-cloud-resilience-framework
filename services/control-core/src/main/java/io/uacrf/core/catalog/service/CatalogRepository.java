@@ -318,6 +318,15 @@ public class CatalogRepository {
         UUID stepId = UUID.randomUUID();
         String behavior = req.failureBehavior() == null || req.failureBehavior().isBlank() ? "DEGRADE" : req.failureBehavior();
         int timeout = req.timeoutSeconds() > 0 ? req.timeoutSeconds() : 30;
+        Integer maxSeq = jdbc.sql("""
+                SELECT COALESCE(MAX(sequence_num), 0)
+                FROM catalog.journey_step
+                WHERE journey_id = :journeyId
+                """)
+                .param("journeyId", journeyId)
+                .query(Integer.class)
+                .single();
+        int seq = Math.max(req.sequenceNum(), (maxSeq != null ? maxSeq : 0) + 1);
         jdbc.sql("""
                 INSERT INTO catalog.journey_step
                   (step_id, journey_id, tenant_id, environment_id, sequence_num, name, success_condition, timeout_seconds, failure_behavior)
@@ -328,17 +337,17 @@ public class CatalogRepository {
                 .param("journeyId", journeyId)
                 .param("tenantId", req.tenantId())
                 .param("envId", req.environmentId())
-                .param("seq", req.sequenceNum())
+                .param("seq", seq)
                 .param("name", req.name())
                 .param("success", req.successCondition())
                 .param("timeout", timeout)
                 .param("behavior", behavior)
                 .update();
 
-        JourneyStepView view = new JourneyStepView(stepId, journeyId, req.sequenceNum(), req.name(),
+        JourneyStepView view = new JourneyStepView(stepId, journeyId, seq, req.name(),
                 req.successCondition(), timeout, behavior);
         recordAuditAndOutbox(req.tenantId(), req.environmentId(), actorId, "JOURNEY_STEP_ADDED",
-                "CUSTOMER_JOURNEY", journeyId, "Journey step added: " + req.name(), view, req.sequenceNum());
+                "CUSTOMER_JOURNEY", journeyId, "Journey step added: " + req.name(), view, seq);
         return view;
     }
 

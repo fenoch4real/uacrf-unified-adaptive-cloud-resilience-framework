@@ -80,10 +80,10 @@ flowchart LR
 flowchart TB
     Visitor["Prospective Buyer / Security Reviewer"] --> WEB["uacrf-website (Next.js Light Theme :3000)\n/guide · Landscape · 2-Axis Readiness Check · 13 Crosswalks"]
     WEB -->|"Intake Form"| SQLite[("SQLite Ticket & Message Thread DB\n/request · /track · /ops")]
-    SQLite -.->|"Optional Promotion Webhook"| S14_Promo["S14 Engagement Lifecycle (control-core :8082)"]
+    SQLite -->|"Promotion Bridge (s14-bridge.ts -> :8080)"| S14_Promo["S14 Engagement Lifecycle + S02 Critical Journey Seeding (control-core :8082)"]
 
     Admin["Authenticated Tenant Admin"] -->|"OIDC Bearer JWT"| EDGE2["EDGE01 API Gateway (:8080)\n+ UX01 Product Portal (:8081)"]
-    EDGE2 -->|"PUT /v1/sectors/profile"| S02_Sec["S02 SectorProfileService (control-core :8082)\nFinance · Healthcare · Gov · Telecom · Energy"]
+    EDGE2 -->|"PUT /v1/sectors/profile + /rollups"| S02_Sec["S02 Catalog & SectorProfileService (control-core :8082)\nFinance · Healthcare · Gov · Telecom · Energy"]
     EDGE2 -->|"POST /v1/adaptations/*"| S08_Adapt["S08 AdaptationLifecycleService (:8091)\nDual-Approved Thresholds · Runbooks · Drills"]
     S02_Sec -->|"Autonomy Ceilings (0-4) & Dual Approval"| Rules["S05/S10 Deterministic Control & OPA Gate"]
 

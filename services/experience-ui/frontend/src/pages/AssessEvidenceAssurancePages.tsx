@@ -19,20 +19,54 @@ import {
 export function AssessPage({ bootstrap, data, onRefresh, onNotify }: PageProps) {
   const assessments: any[] = data.assessments || [];
   const journeys: any[] = data.journeys || [];
+  const rollups: any[] = data.rollups || [];
+  const services: any[] = data.services || [];
+  const sharedResources: any[] = data.sharedResources || [];
   const certifications: any[] = data.certifications || [];
+  const [selectedJourneyId, setSelectedJourneyId] = useState('');
   const [svcCid, setSvcCid] = useState(String(journeys[0]?.canonicalId || 'urn:uacrf:service:checkout'));
   const [scenario, setScenario] = useState('us-east-1 Primary Control-Plane Loss');
 
+  const svcById = new Map<string, any>();
+  for (const s of services) {
+    if (s.serviceId) svcById.set(String(s.serviceId), s);
+  }
+
+  function handleSelectJourney(jId: string) {
+    setSelectedJourneyId(jId);
+    const ru = rollups.find((r) => String(r.journey?.journeyId) === jId);
+    if (!ru) return;
+    const firstCap = (ru.capabilities || []).find((c: any) => svcById.has(String(c.targetId)));
+    const firstSvc = firstCap ? svcById.get(String(firstCap.targetId)) : null;
+    if (firstSvc?.canonicalId) {
+      setSvcCid(String(firstSvc.canonicalId));
+    } else if (ru.journey?.name) {
+      setSvcCid(`urn:uacrf:journey:${String(ru.journey.name).toLowerCase().replace(/[^a-z0-9-]+/g, '-')}`);
+    }
+  }
+
   async function runAssessment(e: React.FormEvent) {
     e.preventDefault();
-    const targetJourney = journeys.find((j) => String(j.canonicalId) === svcCid || String(j.journeyId) === svcCid) || journeys[0];
+    const targetRollup =
+      rollups.find((r) => String(r.journey?.journeyId) === selectedJourneyId) ||
+      rollups.find((r) =>
+        (r.capabilities || []).some((c: any) => String(svcById.get(String(c.targetId))?.canonicalId) === svcCid),
+      ) ||
+      rollups[0];
+    const targetJourney = targetRollup?.journey || journeys.find((j) => String(j.canonicalId) === svcCid || String(j.journeyId) === svcCid) || journeys[0];
+    const linkedCids = (targetRollup?.capabilities || [])
+      .map((c: any) => svcById.get(String(c.targetId))?.canonicalId)
+      .filter(Boolean)
+      .map(String);
+    const scoped = linkedCids.length > 0 ? linkedCids : [svcCid];
+
     const assessRes = await edgePost('/v1/assessments', {
       tenantId: bootstrap.tenantId,
       environmentId: bootstrap.environmentId,
-      journeyCanonicalId: String(targetJourney?.canonicalId || svcCid),
+      journeyCanonicalId: String(targetJourney?.canonicalId || `urn:uacrf:journey:${String(targetJourney?.name || svcCid).toLowerCase().replace(/[^a-z0-9-]+/g, '-')}`),
       journeyName: String(targetJourney?.name || svcCid),
       failureScenario: scenario,
-      scopedServices: [svcCid],
+      scopedServices: scoped,
       recoveryCandidate: 'alternate-secondary-region',
       serviceOwnerId: bootstrap.actorId,
       serviceOwnerName: bootstrap.actorName,
@@ -45,8 +79,8 @@ export function AssessPage({ bootstrap, data, onRefresh, onNotify }: PageProps) 
       serviceCanonicalId: svcCid,
       primaryPathId: `primary-${scenario.toLowerCase().replace(/[^a-z0-9]+/g, '-').slice(0, 20)}`,
       alternatePathId: 'alternate-secondary-region',
-      primaryCorrelationDomains: { REGION: 'us-east-1', ZONE: 'us-east-1a', KMS_KEY: 'kms-primary', IDP: 'idp-primary', DNS: 'dns-primary' },
-      alternateCorrelationDomains: { REGION: 'us-west-2', ZONE: 'us-west-2b', KMS_KEY: 'kms-secondary', IDP: 'idp-secondary', DNS: 'dns-secondary' },
+      primaryCorrelationDomains: { REGION: 'us-east-1', ZONE: 'us-east-1a' },
+      alternateCorrelationDomains: { REGION: 'us-west-2', ZONE: 'us-west-2b' },
       graphRevision: 'rev-1',
     });
     if (res.ok) {
@@ -62,18 +96,41 @@ export function AssessPage({ bootstrap, data, onRefresh, onNotify }: PageProps) 
       <PageHeader
         eyebrow="S07 Assessments & RS256 P1 Decision Envelopes"
         title="Resilience Assessments & Counterfactual Replay"
-        subtitle="Simulate failure scenarios across 9 failure domains and produce RS256-signed P1 envelopes with independent reviewer sign-off."
+        subtitle="Simulate failure scenarios across 9 failure domains (including live S06 Neo4j shared-SPOF lookup) and produce RS256-signed P1 envelopes with independent reviewer sign-off."
       />
       <div className="grid gap-6 lg:grid-cols-12">
         <Card className="p-5 lg:col-span-4">
           <h2 className="font-display mb-3 text-base font-bold text-slate-950">Run Bounded Assessment</h2>
           <form onSubmit={runAssessment} className="space-y-3">
+            {journeys.length > 0 && (
+              <Field label="Target Customer Journey" htmlFor="assessJourneySelect">
+                <select
+                  id="assessJourneySelect"
+                  aria-label="Target Customer Journey"
+                  value={selectedJourneyId}
+                  onChange={(e) => handleSelectJourney(e.target.value)}
+                  className={INPUT_CLS}
+                >
+                  <option value="">-- Select Registered Journey (Optional) --</option>
+                  {journeys.map((j: any) => (
+                    <option key={String(j.journeyId)} value={String(j.journeyId)}>
+                      {String(j.name)}
+                    </option>
+                  ))}
+                </select>
+              </Field>
+            )}
             <Field label="Service / Journey Canonical ID" htmlFor="assessJourneyCid">
               <input id="assessJourneyCid" aria-label="journeyCid" value={svcCid} onChange={(e) => setSvcCid(e.target.value)} className={INPUT_CLS} required />
             </Field>
             <Field label="Failure Scenario" htmlFor="assessScenario">
               <input id="assessScenario" aria-label="scenario" value={scenario} onChange={(e) => setScenario(e.target.value)} className={INPUT_CLS} required />
             </Field>
+            {sharedResources.length > 0 && (
+              <div className="rounded-lg border border-amber-200 bg-amber-50/70 px-3 py-2 text-[11px] text-amber-900">
+                {sharedResources.length} shared control plane(s) tracked in S06 will be verified automatically during P5 certification.
+              </div>
+            )}
             <button type="submit" className={`${BTN_PRIMARY} w-full`}>
               <FileCheck2 className="h-3.5 w-3.5" /> Execute Path Certification (P5)
             </button>

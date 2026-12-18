@@ -6,6 +6,7 @@ import io.uacrf.core.assessment.api.AssessmentDtos.*;
 import io.uacrf.crypto.CanonicalJson;
 import io.uacrf.crypto.EnvelopeSigner;
 import io.uacrf.core.graph.GraphTopologyQuery;
+import io.uacrf.core.reporting.MeteringRecorder;
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
@@ -32,11 +33,12 @@ public class AssessmentEngineService {
     private final AssessmentRepository repository;
     private final PathIndependenceCertifier certifier;
     private final GraphTopologyQuery graphTopologyQuery;
+    private final MeteringRecorder meteringRecorder;
     private final RSAKey rsaKey;
     private final EnvelopeSigner signer;
 
     public AssessmentEngineService(AssessmentRepository repository, PathIndependenceCertifier certifier) {
-        this(repository, certifier, "", "", false, false, (GraphTopologyQuery) null);
+        this(repository, certifier, "", "", false, false, (GraphTopologyQuery) null, (MeteringRecorder) null);
     }
 
     public AssessmentEngineService(
@@ -46,20 +48,8 @@ public class AssessmentEngineService {
             String signingKeyPath,
             boolean fipsMode,
             boolean requirePersistentKey) {
-        this(repository, certifier, signingKeyPem, signingKeyPath, fipsMode, requirePersistentKey, (GraphTopologyQuery) null);
-    }
-
-    @Autowired
-    public AssessmentEngineService(
-            AssessmentRepository repository,
-            PathIndependenceCertifier certifier,
-            @Value("${uacrf.assessment.signing-key-pem:}") String signingKeyPem,
-            @Value("${uacrf.assessment.signing-key-path:}") String signingKeyPath,
-            @Value("${uacrf.assessment.fips-mode:false}") boolean fipsMode,
-            @Value("${uacrf.assessment.require-persistent-key:false}") boolean requirePersistentKey,
-            ObjectProvider<GraphTopologyQuery> graphTopologyQueryProvider) {
         this(repository, certifier, signingKeyPem, signingKeyPath, fipsMode, requirePersistentKey,
-                graphTopologyQueryProvider != null ? graphTopologyQueryProvider.getIfAvailable() : null);
+                (GraphTopologyQuery) null, (MeteringRecorder) null);
     }
 
     public AssessmentEngineService(
@@ -70,9 +60,38 @@ public class AssessmentEngineService {
             boolean fipsMode,
             boolean requirePersistentKey,
             GraphTopologyQuery graphTopologyQuery) {
+        this(repository, certifier, signingKeyPem, signingKeyPath, fipsMode, requirePersistentKey,
+                graphTopologyQuery, (MeteringRecorder) null);
+    }
+
+    @Autowired
+    public AssessmentEngineService(
+            AssessmentRepository repository,
+            PathIndependenceCertifier certifier,
+            @Value("${uacrf.assessment.signing-key-pem:}") String signingKeyPem,
+            @Value("${uacrf.assessment.signing-key-path:}") String signingKeyPath,
+            @Value("${uacrf.assessment.fips-mode:false}") boolean fipsMode,
+            @Value("${uacrf.assessment.require-persistent-key:false}") boolean requirePersistentKey,
+            ObjectProvider<GraphTopologyQuery> graphTopologyQueryProvider,
+            ObjectProvider<MeteringRecorder> meteringRecorderProvider) {
+        this(repository, certifier, signingKeyPem, signingKeyPath, fipsMode, requirePersistentKey,
+                graphTopologyQueryProvider != null ? graphTopologyQueryProvider.getIfAvailable() : null,
+                meteringRecorderProvider != null ? meteringRecorderProvider.getIfAvailable() : null);
+    }
+
+    public AssessmentEngineService(
+            AssessmentRepository repository,
+            PathIndependenceCertifier certifier,
+            String signingKeyPem,
+            String signingKeyPath,
+            boolean fipsMode,
+            boolean requirePersistentKey,
+            GraphTopologyQuery graphTopologyQuery,
+            MeteringRecorder meteringRecorder) {
         this.repository = repository;
         this.certifier = certifier;
         this.graphTopologyQuery = graphTopologyQuery;
+        this.meteringRecorder = meteringRecorder;
         this.rsaKey = EnvelopeSigner.loadOrGeneratePersistentRsaKey(
                 "uacrf-s07-key-1", signingKeyPem, signingKeyPath, fipsMode, requirePersistentKey);
         this.signer = new EnvelopeSigner(rsaKey, Clock.systemUTC());
@@ -115,6 +134,9 @@ public class AssessmentEngineService {
                         "failureScenario", failureScenario
                 ))
         );
+        if (meteringRecorder != null) {
+            meteringRecorder.record(tenantId, environmentId, "ASSESSMENT_UNIT", "MULTI_CLOUD", 1L, "ASSESSMENT");
+        }
         return created;
     }
 

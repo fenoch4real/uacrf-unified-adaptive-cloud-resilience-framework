@@ -20,6 +20,7 @@
 | [`AD-13`](#ad-13-four-cloud-provider-onboarding-workload-identity--cross-cloud-recovery-selection-gcp-aws-azure-oci) | 4-Cloud Onboarding & Cross-Cloud Failover | `S03`, `S07` |
 | [`AD-14`](#ad-14-dual-gated-keras-3--ray-ml-training-promotion-gate--auto-drift-demotion-fr-adp-001-fr-adp-002) | Dual-Gated Keras 3 + Ray ML & Drift Demotion | `S08`, `ml-trainer` |
 | [`AD-15`](#ad-15-critical-sector-profile-binding--dual-approved-learn--adapt-workflow-s02-s08) | Sector Profile Ceilings & `Learn -> Adapt` Gate | `S02`, `S08`, `UX01` |
+| [`AD-16`](#ad-16-customer-journey-capability-binding-impact-approval--exposure-rollup-s02-s05-s07-s14) | Journey Capability Binding, Impact Review & Exposure Rollup | `S02`, `S05`, `S07`, `S14`, `UX01` |
 
 ---
 
@@ -305,14 +306,16 @@ flowchart LR
     QueryNeo --> Compare{"Digests\nMatch?"}
     Compare -- "Yes" --> Projected["Revision =\nPROJECTED"]
     Compare -- "No" --> Drifted["Revision = DRIFTED\n+ Security Alert"]
-    Drifted --> Freeze["Block P2 Approvals &\nS11 Execution Until Synced"]
+    Drifted --> AutoHeal{"Auto-Heal\nEnabled?"}
+    AutoHeal -- "Yes" --> Reproject["Re-Project PG Truth\n-> Verify PROJECTED"]
+    AutoHeal -- "No" --> Freeze["Block P2 Approvals &\nS11 Execution Until Synced"]
 
     classDef coreStyle fill:#ecfdf5,stroke:#059669,color:#064e3b,stroke-width:1.5px;
     classDef triggerStyle fill:#fffbeb,stroke:#d97706,color:#78350f,stroke-width:1.5px;
     classDef denyStyle fill:#fef2f2,stroke:#dc2626,color:#991b1b,stroke-width:1.5px;
     classDef storageStyle fill:#f8fafc,stroke:#475569,color:#0f172a,stroke-width:1.5px;
-    class Projected coreStyle;
-    class Drifted triggerStyle;
+    class Projected,Reproject coreStyle;
+    class Drifted,AutoHeal triggerStyle;
     class Freeze denyStyle;
     class LoadPG,QueryNeo storageStyle;
 ```
@@ -443,4 +446,30 @@ flowchart LR
     class LevelCheck,ValidType,Proposed gateStyle;
     class Block400,BlockType,DenySelf errStyle;
     class SaveSector,Decided okStyle;
+```
+
+---
+
+## `AD-16`: Customer Journey Capability Binding, Impact Approval & Exposure Rollup (`S02`, `S05`, `S07`, `S14`)
+*Shows how onboarding or promoted cloud services bind onto Customer Journey steps, pass two-person Business Impact approval, automatically record metering, and propagate risk & P5 SPOF posture upward onto `/control` and Overview.*
+
+```mermaid
+%%{init: {'theme': 'base', 'themeVariables': {'background': '#ffffff', 'fontFamily': '"SF Pro Text", -apple-system, BlinkMacSystemFont, "Inter", "Segoe UI", Roboto, sans-serif', 'fontSize': '12px', 'primaryColor': '#ffffff', 'primaryTextColor': '#0f172a', 'primaryBorderColor': '#cbd5e1', 'lineColor': '#64748b', 'secondaryColor': '#eff6ff', 'secondaryBorderColor': '#2563eb', 'tertiaryColor': '#f8fafc', 'tertiaryBorderColor': '#cbd5e1', 'clusterBkg': '#f8fafc', 'clusterBorder': '#cbd5e1', 'edgeLabelBackground': '#ffffff', 'classText': '#0f172a'}, 'flowchart': {'curve': 'basis', 'nodeSpacing': 22, 'rankSpacing': 30, 'padding': 10, 'htmlLabels': true}}}%%
+flowchart LR
+    Intake(["Website /ops Promote\nor /setup Step 3"]) --> RegSvc["S02 Register Service/Agent\n+ Auto-Meter MTR-SVC"]
+    RegSvc --> LinkCap["Bind REQUIRED Service/Agent\nto Ordered Journey Step"]
+    LinkCap --> ImpactDraft["Author Impact Profile\n($/hr Loss + Population)"]
+    ImpactDraft --> ReviewGate{"Distinct Reviewer\nApproved?"}
+    ReviewGate -- "Self-Review" --> Block403["403 SELF_REVIEW_\nPROHIBITED"]
+    ReviewGate -- "Approved" --> LiveRollup["Compute Worst-of Service Risk\n+ S06/S07 P5 SPOF Posture"]
+    LiveRollup --> Surfaced["Surface Journey Exposure on\nOverview, /control & /assess"]
+
+    classDef coreStyle fill:#ecfdf5,stroke:#059669,color:#064e3b,stroke-width:1.5px;
+    classDef advisoryStyle fill:#eff6ff,stroke:#2563eb,color:#1e3a8a,stroke-width:1.5px;
+    classDef triggerStyle fill:#fffbeb,stroke:#d97706,color:#78350f,stroke-width:1.5px;
+    classDef denyStyle fill:#fef2f2,stroke:#dc2626,color:#991b1b,stroke-width:1.5px;
+    class RegSvc,LiveRollup,Surfaced coreStyle;
+    class Intake,LinkCap,ImpactDraft advisoryStyle;
+    class ReviewGate triggerStyle;
+    class Block403 denyStyle;
 ```

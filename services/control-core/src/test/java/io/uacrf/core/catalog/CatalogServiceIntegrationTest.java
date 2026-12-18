@@ -35,6 +35,9 @@ class CatalogServiceIntegrationTest {
     @Autowired
     private io.uacrf.core.catalog.service.SectorProfileService sectorProfileService;
 
+    @Autowired
+    private io.uacrf.core.reporting.service.ComplianceAssuranceService assuranceService;
+
     private static final UUID TENANT_ID = UUID.fromString("11111111-1111-7111-8111-111111111111");
     private static final UUID ENV_ID = UUID.fromString("22222222-2222-7222-8222-222222222222");
     private static final UUID OWNER_ID = UUID.fromString("33333333-3333-7333-8333-333333333303");
@@ -157,5 +160,16 @@ class CatalogServiceIntegrationTest {
                         TENANT_ID, ENV_ID, "inventory-api-dup", "commerce", "Duplicate canonical ID", "P1", OWNER_ID,
                         "urn:uacrf:svc:inventory-api")));
         assertEquals("SERVICE_ALREADY_EXISTS", dupSvc.getCode());
+
+        // 6. Journey rollups & automatic metering emission for registered services and AI workloads
+        var rollups = catalogService.listJourneyRollups(TENANT_ID, ENV_ID);
+        assertFalse(rollups.isEmpty());
+        assertTrue(rollups.stream().anyMatch(r -> r.journey().journeyId().equals(journey.journeyId())
+                && r.capabilities().size() == 1
+                && r.latestImpactProfile() != null));
+
+        var meters = assuranceService.listMetering(TENANT_ID, ENV_ID);
+        assertTrue(meters.stream().anyMatch(m -> "PROTECTED_SERVICE_ASSET".equals(m.meterDimension())));
+        assertTrue(meters.stream().anyMatch(m -> "PROTECTED_AGENT_WORKLOAD".equals(m.meterDimension())));
     }
 }

@@ -6,11 +6,13 @@ sequenceDiagram
     actor Proposer as SRE Proposer (Luis)
     actor Owner as Service Owner (Maya)
     participant S05 as S05 Objectives & Rules
+    participant S04 as S04 Qualified Evidence
     participant S10 as S10 OPA & Authority
     participant P2 as P2 MaterialGraphDeltaClassifier
     participant S11 as S11 Downstream Recovery
 
-    S05->>S05: Evaluate SLI/Rules -> RiskState = ELEVATED
+    S05->>S04: Verify fresh qualified evidence (Production boundary GOV-TEL-001 -> UNKNOWN if stale)
+    S05->>S05: Evaluate SLI/Rules -> RiskState = ELEVATED (rolled up to /control Customer Journey Exposure)
     Proposer->>S10: Create RecoveryProposal (scope=1 deployment, reversible)
     S10->>S10: Evaluate OPA Rego -> APPROVAL_REQUIRED
     Owner->>S10: Approve Proposal (approverId != proposerId)

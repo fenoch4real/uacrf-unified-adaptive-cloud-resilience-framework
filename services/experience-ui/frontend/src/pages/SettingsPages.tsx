@@ -928,7 +928,28 @@ export function BillingPage({ bootstrap, data, onRefresh, onNotify }: PageProps)
 
 export function AdminSuitePage({ bootstrap, data, onRefresh, onNotify }: PageProps) {
   const engagements: any[] = data.engagements || [];
+  const metering: any[] = data.metering || [];
+  const pilots: any[] = data.pilots || [];
   const [engAccount, setEngAccount] = useState('Northbridge Clearing Corp');
+  const [targetSegment, setTargetSegment] = useState('Financial Services · EU DORA');
+  const [buyerName, setBuyerName] = useState('Claire Vance (VP Resilience)');
+  const [championName, setChampionName] = useState('Marcus Silva (Principal SRE)');
+  const [fundedProblem, setFundedProblem] = useState('Eliminate multi-cloud shared SPOFs and automate DORA audit proof');
+  const [criticalJourneyName, setCriticalJourneyName] = useState('Instant Settlement');
+  const [contractedRevenueUsd, setContractedRevenueUsd] = useState('95000');
+  const [raciOwner, setRaciOwner] = useState(String(bootstrap.actorName || 'Account Lead'));
+  const [raciDependency, setRaciDependency] = useState('S02/S06 Graph Steward');
+  const [raciAccess, setRaciAccess] = useState('S01 Security Admin');
+  const [raciEvidence, setRaciEvidence] = useState('S04 WORM Evidence Lead');
+  const [raciValidation, setRaciValidation] = useState('S07 Independent Reviewer');
+  const [raciApproval, setRaciApproval] = useState('S10 Two-Person Approver');
+
+  const STAGE_NEXT: Record<string, string> = {
+    QUALIFIED: 'ONBOARDING',
+    ONBOARDING: 'ACTIVE',
+    ACTIVE: 'QVR_SCHEDULED',
+    QVR_SCHEDULED: 'RENEWAL_REVIEW',
+  };
 
   async function addEngagement(e: React.FormEvent) {
     e.preventDefault();
@@ -936,23 +957,51 @@ export function AdminSuitePage({ bootstrap, data, onRefresh, onNotify }: PagePro
       tenantId: bootstrap.tenantId,
       environmentId: bootstrap.environmentId,
       accountName: engAccount,
-      onboardingStage: 'PRODUCTION_PILOT',
-      contractedRevenueUsd: 95000,
+      targetSegment,
+      buyerName,
+      championName,
+      fundedProblem,
+      criticalJourneyName,
+      currentTools: 'AWS/GCP, OTel, Terraform',
+      securityBlockers: 'Read-only IAM external-id handshake',
+      raciOwner,
+      raciDependency,
+      raciAccess,
+      raciEvidence,
+      raciValidation,
+      raciApproval,
+      laborHours: 32,
+      laborCostUsd: 4800,
+      partnerCostUsd: 0,
+      contractedRevenueUsd: Number(contractedRevenueUsd) || 95000,
     });
     if (res.ok) {
-      onNotify('success', `Saved commercial engagement for ${engAccount}.`);
+      onNotify('success', `Saved commercial engagement & 6-role RACI for ${engAccount}.`);
       onRefresh();
     } else {
       onNotify('error', res.error || 'Failed to save engagement');
     }
   }
 
+  async function advanceStage(engagementId: string, targetStage: string) {
+    const res = await edgePost(
+      `/v1/reporting/engagements/${engagementId}/advance?tenantId=${bootstrap.tenantId}&environmentId=${bootstrap.environmentId}&targetStage=${encodeURIComponent(targetStage)}`,
+      {},
+    );
+    if (res.ok) {
+      onNotify('success', `Engagement advanced to ${targetStage}.`);
+      onRefresh();
+    } else {
+      onNotify('error', res.error || 'Failed to advance engagement stage');
+    }
+  }
+
   return (
     <div>
       <PageHeader
-        eyebrow="Enterprise FinOps & OSCAL Compliance"
-        title="Admin Suite, P&L Exports & OSCAL 1.1.2"
-        subtitle="Download CSV ERP P&L reconciliation bundles and NIST OSCAL 1.1.2 System Security Plan JSON packages."
+        eyebrow="Enterprise FinOps, 6-Role RACI & OSCAL Compliance"
+        title="Admin Suite, Commercial Lifecycle & OSCAL 1.1.2"
+        subtitle="Track qualified engagements, 6-role onboarding RACI accountability, metered footprint, ERP P&L CSV reconciliation, and NIST OSCAL 1.1.2 System Security Plan bundles."
         actions={
           <>
             <a href="/settings/admin-suite/erp-export" className={BTN_SECONDARY}>
@@ -971,42 +1020,113 @@ export function AdminSuitePage({ bootstrap, data, onRefresh, onNotify }: PagePro
           { to: '/settings/admin-suite', label: 'Admin Suite & OSCAL' },
         ]}
       />
+      <div className="mb-5 grid gap-4 sm:grid-cols-3">
+        <Card className="p-4 text-xs">
+          <div className="font-semibold text-slate-500">Tracked Engagements</div>
+          <div className="mt-1 text-lg font-bold text-slate-950">{engagements.length}</div>
+        </Card>
+        <Card className="p-4 text-xs">
+          <div className="font-semibold text-slate-500">Auto-Metered Footprint Events</div>
+          <div className="mt-1 text-lg font-bold text-slate-950">{metering.length}</div>
+        </Card>
+        <Card className="p-4 text-xs">
+          <div className="font-semibold text-slate-500">Scoped Commercial Pilots</div>
+          <div className="mt-1 text-lg font-bold text-slate-950">{pilots.length}</div>
+        </Card>
+      </div>
       <div className="grid gap-6 lg:grid-cols-12">
-        <Card className="p-5 lg:col-span-4">
-          <h2 className="font-display mb-3 text-base font-bold text-slate-950">Add Commercial Engagement</h2>
-          <form onSubmit={addEngagement} className="space-y-3 text-xs">
+        <Card className="p-5 lg:col-span-5">
+          <h2 className="font-display mb-3 text-base font-bold text-slate-950">Add Commercial Engagement &amp; RACI</h2>
+          <form onSubmit={addEngagement} className="space-y-2.5 text-xs">
             <Field label="Enterprise Account Name" htmlFor="engAccount">
               <input id="engAccount" aria-label="Enterprise Account Name" value={engAccount} onChange={(e) => setEngAccount(e.target.value)} className={INPUT_CLS} required />
             </Field>
-            <button type="submit" className={`${BTN_PRIMARY} w-full`}>Save Engagement Entry</button>
+            <div className="grid grid-cols-2 gap-2">
+              <Field label="Segment / Regulation" htmlFor="engSegment">
+                <input id="engSegment" value={targetSegment} onChange={(e) => setTargetSegment(e.target.value)} className={INPUT_CLS} required />
+              </Field>
+              <Field label="Critical Journey" htmlFor="engJourney">
+                <input id="engJourney" value={criticalJourneyName} onChange={(e) => setCriticalJourneyName(e.target.value)} className={INPUT_CLS} required />
+              </Field>
+            </div>
+            <div className="grid grid-cols-2 gap-2">
+              <Field label="Executive Buyer" htmlFor="engBuyer">
+                <input id="engBuyer" value={buyerName} onChange={(e) => setBuyerName(e.target.value)} className={INPUT_CLS} required />
+              </Field>
+              <Field label="Champion" htmlFor="engChampion">
+                <input id="engChampion" value={championName} onChange={(e) => setChampionName(e.target.value)} className={INPUT_CLS} required />
+              </Field>
+            </div>
+            <Field label="Funded Problem" htmlFor="engProblem">
+              <input id="engProblem" value={fundedProblem} onChange={(e) => setFundedProblem(e.target.value)} className={INPUT_CLS} required />
+            </Field>
+            <div className="grid grid-cols-3 gap-2">
+              <Field label="ARR (USD)" htmlFor="engArr">
+                <input id="engArr" type="number" min="0" value={contractedRevenueUsd} onChange={(e) => setContractedRevenueUsd(e.target.value)} className={INPUT_CLS} required />
+              </Field>
+              <Field label="RACI Owner" htmlFor="raciOwner">
+                <input id="raciOwner" value={raciOwner} onChange={(e) => setRaciOwner(e.target.value)} className={INPUT_CLS} required />
+              </Field>
+              <Field label="RACI Approver" htmlFor="raciApproval">
+                <input id="raciApproval" value={raciApproval} onChange={(e) => setRaciApproval(e.target.value)} className={INPUT_CLS} required />
+              </Field>
+            </div>
+            <div className="grid grid-cols-2 gap-2">
+              <Field label="Dependency Steward" htmlFor="raciDependency">
+                <input id="raciDependency" value={raciDependency} onChange={(e) => setRaciDependency(e.target.value)} className={INPUT_CLS} required />
+              </Field>
+              <Field label="Access Admin" htmlFor="raciAccess">
+                <input id="raciAccess" value={raciAccess} onChange={(e) => setRaciAccess(e.target.value)} className={INPUT_CLS} required />
+              </Field>
+            </div>
+            <div className="grid grid-cols-2 gap-2">
+              <Field label="Evidence Lead" htmlFor="raciEvidence">
+                <input id="raciEvidence" value={raciEvidence} onChange={(e) => setRaciEvidence(e.target.value)} className={INPUT_CLS} required />
+              </Field>
+              <Field label="Validation Reviewer" htmlFor="raciValidation">
+                <input id="raciValidation" value={raciValidation} onChange={(e) => setRaciValidation(e.target.value)} className={INPUT_CLS} required />
+              </Field>
+            </div>
+            <button type="submit" className={`${BTN_PRIMARY} w-full`}>Save Engagement &amp; 6-Role RACI</button>
           </form>
         </Card>
-        <Card className="min-w-0 p-5 lg:col-span-8">
-          <h2 className="font-display mb-3 text-base font-bold text-slate-950">Commercial Engagements ({engagements.length})</h2>
+        <Card className="min-w-0 p-5 lg:col-span-7">
+          <h2 className="font-display mb-3 text-base font-bold text-slate-950">Commercial Engagements &amp; Value Lifecycle ({engagements.length})</h2>
           {engagements.length === 0 ? (
-            <EmptyState title="No Commercial Engagements Logged" description="Customer rollout stages and FinOps margin entries appear here." />
+            <EmptyState title="No Commercial Engagements Logged" description="Customer rollout stages, 6-role RACI accountability, and FinOps margin entries appear here." />
           ) : (
-            <div>
-              <div className="overflow-x-auto">
-                <table className="w-full text-left text-xs">
-                  <thead className="border-b border-slate-200 text-slate-500">
-                    <tr>
-                      <th className="py-2 pr-3 font-semibold">Account</th>
-                      <th className="py-2 pr-3 font-semibold">Stage</th>
-                      <th className="py-2 text-right font-semibold">ARR</th>
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-slate-100">
-                    {engagements.map((eng, i) => (
-                      <tr key={String(eng.engagementId || i)}>
-                        <td className="py-2.5 pr-3 font-semibold text-slate-950">{String(eng.accountName)}</td>
-                        <td className="py-2.5 pr-3"><Pill tone="cobalt">{formatEnumLabel(eng.onboardingStage)}</Pill></td>
-                        <td className="py-2.5 text-right font-mono-code text-slate-900">{formatUsd(eng.contractedRevenueUsd)}</td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
+            <div className="space-y-3 text-xs">
+              {engagements.map((eng, i) => {
+                const st = String(eng.onboardingStage || 'QUALIFIED');
+                const nextSt = STAGE_NEXT[st];
+                return (
+                  <div key={String(eng.engagementId || i)} className="rounded-xl border border-slate-200 p-3.5">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <div>
+                        <div className="font-bold text-slate-950">{String(eng.accountName)}</div>
+                        <div className="text-[11px] text-slate-600">
+                          Journey: <strong>{String(eng.criticalJourneyName || '--')}</strong> · Buyer: {String(eng.buyerName || '--')}
+                        </div>
+                      </div>
+                      <div className="flex items-center gap-2">
+                        <Pill tone="cobalt">{formatEnumLabel(st)}</Pill>
+                        {nextSt && (
+                          <button type="button" onClick={() => advanceStage(String(eng.engagementId), nextSt)} className={BTN_SECONDARY}>
+                            Advance → {formatEnumLabel(nextSt)}
+                          </button>
+                        )}
+                      </div>
+                    </div>
+                    <div className="mt-2 text-slate-700">{String(eng.fundedProblem || '')}</div>
+                    <div className="mt-2 flex flex-wrap items-center justify-between gap-2 border-t border-slate-100 pt-2 text-[11px] text-slate-600">
+                      <span>RACI: {String(eng.raciOwner)} · {String(eng.raciApproval)}</span>
+                      <span className="font-mono-code font-semibold text-slate-900">
+                        ARR {formatUsd(eng.contractedRevenueUsd)} · Margin {formatUsd(eng.netMarginUsd)}
+                      </span>
+                    </div>
+                  </div>
+                );
+              })}
               <RawJsonToggle label="View Engagement & FinOps JSON" data={engagements} />
             </div>
           )}

@@ -2,7 +2,10 @@ package io.uacrf.core.catalog.service;
 
 import io.uacrf.core.catalog.api.CatalogDomainException;
 import io.uacrf.core.catalog.api.CatalogDtos.*;
+import io.uacrf.core.reporting.MeteringRecorder;
 import io.uacrf.crypto.CanonicalJson;
+import org.springframework.beans.factory.ObjectProvider;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -19,10 +22,21 @@ import java.util.UUID;
 public class CatalogService {
 
     private final CatalogRepository repository;
+    private final MeteringRecorder meteringRecorder;
     private final Clock clock = Clock.systemUTC();
 
     public CatalogService(CatalogRepository repository) {
+        this(repository, (MeteringRecorder) null);
+    }
+
+    @Autowired
+    public CatalogService(CatalogRepository repository, ObjectProvider<MeteringRecorder> meteringRecorderProvider) {
+        this(repository, meteringRecorderProvider != null ? meteringRecorderProvider.getIfAvailable() : null);
+    }
+
+    public CatalogService(CatalogRepository repository, MeteringRecorder meteringRecorder) {
         this.repository = repository;
+        this.meteringRecorder = meteringRecorder;
     }
 
     public List<ServiceView> listServices(UUID tenantId, UUID environmentId) {
@@ -39,6 +53,10 @@ public class CatalogService {
         ServiceView created = repository.insertService(req, actorId, "CONVENTIONAL");
         repository.saveIdempotency(req.tenantId(), req.environmentId(), actorId, "CREATE_SERVICE",
                 idempotencyKey, digest, HttpStatus.CREATED.value(), created);
+        if (meteringRecorder != null) {
+            meteringRecorder.record(req.tenantId(), req.environmentId(),
+                    "PROTECTED_SERVICE_ASSET", req.domain(), 1L, "SERVICE");
+        }
         return created;
     }
 
@@ -73,6 +91,10 @@ public class CatalogService {
         AgentWorkloadView created = repository.insertAgentWorkload(req, anchor.serviceId(), actorId);
         repository.saveIdempotency(req.tenantId(), req.environmentId(), actorId, "REGISTER_AGENT",
                 idempotencyKey, digest, HttpStatus.CREATED.value(), created);
+        if (meteringRecorder != null) {
+            meteringRecorder.record(req.tenantId(), req.environmentId(),
+                    "PROTECTED_AGENT_WORKLOAD", "MULTI_CLOUD", 1L, "AGENT");
+        }
         return created;
     }
 
@@ -99,6 +121,17 @@ public class CatalogService {
 
     public List<JourneyView> listJourneys(UUID tenantId, UUID environmentId) {
         return repository.listJourneys(tenantId, environmentId);
+    }
+
+    public List<JourneyDetailView> listJourneyRollups(UUID tenantId, UUID environmentId) {
+        return repository.listJourneys(tenantId, environmentId).stream()
+                .map(j -> new JourneyDetailView(
+                        j,
+                        repository.listJourneySteps(j.journeyId()),
+                        repository.listJourneyCapabilities(j.journeyId()),
+                        repository.findLatestImpactProfile(j.journeyId()).orElse(null)
+                ))
+                .toList();
     }
 
     public JourneyDetailView getJourneyDetail(UUID tenantId, UUID environmentId, UUID journeyId) {
