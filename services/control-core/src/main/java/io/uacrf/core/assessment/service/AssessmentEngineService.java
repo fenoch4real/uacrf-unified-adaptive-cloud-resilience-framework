@@ -51,6 +51,42 @@ public class AssessmentEngineService {
         return repository.listAssessments(tenantId, environmentId);
     }
 
+    public List<PathCertificationDto> listPathCertifications(UUID tenantId, UUID environmentId) {
+        return repository.listAllPathCertifications(tenantId, environmentId);
+    }
+
+    public List<DecisionEnvelopeDto> listDecisionEnvelopes(UUID tenantId, UUID environmentId) {
+        return repository.listDecisionEnvelopes(tenantId, environmentId);
+    }
+
+    @Transactional
+    public AssessmentDto createAssessment(UUID tenantId, UUID environmentId, String journeyCanonicalId,
+                                          String journeyName, String failureScenario, List<String> scopedServices,
+                                          String recoveryCandidate, UUID assessorId, String assessorName,
+                                          UUID serviceOwnerId, String serviceOwnerName, String graphRevision) {
+        UUID resolvedOwnerId = serviceOwnerId != null ? serviceOwnerId : assessorId;
+        String resolvedOwnerName = (serviceOwnerName != null && !serviceOwnerName.isBlank()) ? serviceOwnerName : assessorName;
+        String resolvedCandidate = (recoveryCandidate != null && !recoveryCandidate.isBlank())
+                ? recoveryCandidate
+                : "alternate-secondary-region";
+        String resolvedRev = (graphRevision != null && !graphRevision.isBlank()) ? graphRevision : "rev-1";
+        UUID assessmentId = repository.insertAssessment(
+                tenantId, environmentId, journeyCanonicalId, journeyName, failureScenario,
+                scopedServices, resolvedCandidate, assessorId, assessorName,
+                resolvedOwnerId, resolvedOwnerName, resolvedRev);
+        AssessmentDto created = getAssessment(tenantId, environmentId, assessmentId);
+        repository.insertOutbox(
+                tenantId, environmentId, "assessment.resilience_assessment.created",
+                "ResilienceAssessment", assessmentId.toString(),
+                UUID.randomUUID(), CanonicalJson.toJson(Map.of(
+                        "assessmentId", assessmentId.toString(),
+                        "journeyCanonicalId", journeyCanonicalId,
+                        "failureScenario", failureScenario
+                ))
+        );
+        return created;
+    }
+
     public AssessmentDto getAssessment(UUID tenantId, UUID environmentId, UUID assessmentId) {
         return repository.findAssessment(tenantId, environmentId, assessmentId)
                 .orElseThrow(() -> new AssessmentDomainException(

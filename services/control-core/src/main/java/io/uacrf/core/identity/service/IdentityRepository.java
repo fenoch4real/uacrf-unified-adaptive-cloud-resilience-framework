@@ -339,6 +339,32 @@ public class IdentityRepository {
         return view;
     }
 
+    public List<GrantDecisionView> listGrantDecisions(UUID tenantId, UUID environmentId) {
+        return jdbc.sql("""
+                SELECT grant_decision_id, tenant_id, environment_id, target_principal_id, capability,
+                       service_scope, approver_principal_id, decision, rationale, expires_at, consumed_at
+                FROM foundation.grant_decision
+                WHERE tenant_id = :tenantId AND environment_id = :envId
+                ORDER BY expires_at DESC
+                """)
+                .param("tenantId", tenantId)
+                .param("envId", environmentId)
+                .query((rs, rowNum) -> new GrantDecisionView(
+                        rs.getObject("grant_decision_id", UUID.class),
+                        rs.getObject("tenant_id", UUID.class),
+                        rs.getObject("environment_id", UUID.class),
+                        rs.getObject("target_principal_id", UUID.class),
+                        rs.getString("capability"),
+                        rs.getString("service_scope"),
+                        rs.getObject("approver_principal_id", UUID.class),
+                        rs.getString("decision"),
+                        rs.getString("rationale"),
+                        rs.getTimestamp("expires_at").toInstant(),
+                        rs.getTimestamp("consumed_at") == null ? null : rs.getTimestamp("consumed_at").toInstant()
+                ))
+                .list();
+    }
+
     public Optional<GrantDecisionView> lockGrantDecision(UUID tenantId, UUID environmentId, UUID grantDecisionId) {
         return jdbc.sql("""
                 SELECT grant_decision_id, tenant_id, environment_id, target_principal_id, capability,

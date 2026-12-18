@@ -19,14 +19,29 @@ import {
 export function AssessPage({ bootstrap, data, onRefresh, onNotify }: PageProps) {
   const assessments: any[] = data.assessments || [];
   const journeys: any[] = data.journeys || [];
+  const certifications: any[] = data.certifications || [];
   const [svcCid, setSvcCid] = useState(String(journeys[0]?.canonicalId || 'urn:uacrf:service:checkout'));
   const [scenario, setScenario] = useState('us-east-1 Primary Control-Plane Loss');
 
   async function runAssessment(e: React.FormEvent) {
     e.preventDefault();
+    const targetJourney = journeys.find((j) => String(j.canonicalId) === svcCid || String(j.journeyId) === svcCid) || journeys[0];
+    const assessRes = await edgePost('/v1/assessments', {
+      tenantId: bootstrap.tenantId,
+      environmentId: bootstrap.environmentId,
+      journeyCanonicalId: String(targetJourney?.canonicalId || svcCid),
+      journeyName: String(targetJourney?.name || svcCid),
+      failureScenario: scenario,
+      scopedServices: [svcCid],
+      recoveryCandidate: 'alternate-secondary-region',
+      serviceOwnerId: bootstrap.actorId,
+      serviceOwnerName: bootstrap.actorName,
+      graphRevision: 'rev-1',
+    });
     const res = await edgePost('/v1/path-certifications', {
       tenantId: bootstrap.tenantId,
       environmentId: bootstrap.environmentId,
+      assessmentId: assessRes.ok ? assessRes.data?.assessmentId : undefined,
       serviceCanonicalId: svcCid,
       primaryPathId: `primary-${scenario.toLowerCase().replace(/[^a-z0-9]+/g, '-').slice(0, 20)}`,
       alternatePathId: 'alternate-secondary-region',
@@ -38,7 +53,7 @@ export function AssessPage({ bootstrap, data, onRefresh, onNotify }: PageProps) 
       onNotify('success', `9-Domain Failover Certification: ${res.data?.certificationStatus || 'CERTIFIED'}.`);
       onRefresh();
     } else {
-      onNotify('error', res.error || 'Path certification failed');
+      onNotify('error', res.error || assessRes.error || 'Path certification failed');
     }
   }
 
@@ -78,14 +93,27 @@ export function AssessPage({ bootstrap, data, onRefresh, onNotify }: PageProps) 
                 >
                   <div>
                     <div className="font-bold text-slate-950">{String(a.journeyName || a.failureScenario || a.journeyCanonicalId)}</div>
-                    <div className="font-mono-code text-slate-500">{String(a.assessmentId)} · {formatIso(a.assessedAt)}</div>
+                    <div className="font-mono-code text-slate-500">{String(a.assessmentId)} · {formatIso(a.updatedAt || a.assessedAt)}</div>
                   </div>
                   <div className="flex items-center gap-2">
-                    <Pill tone={riskTone(a.outcomeState)}>{String(a.outcomeState || 'EVALUATED')}</Pill>
-                    <span className="font-display text-sm font-bold text-slate-950">{String(a.overallScore ?? '--')}</span>
+                    <Pill tone={riskTone(a.conclusionStatus || a.outcomeState)}>{formatEnumLabel(a.conclusionStatus || a.reportStatus || 'DRAFT')}</Pill>
+                    <Pill tone="slate">{String(a.reportStatus || 'DRAFT_REVIEW_REQUIRED')}</Pill>
                   </div>
                 </Link>
               ))}
+            </div>
+          )}
+          {certifications.length > 0 && (
+            <div className="mt-5 border-t border-slate-200 pt-4">
+              <div className="mb-2 text-xs font-semibold text-slate-700">9-Domain Path Certifications ({certifications.length})</div>
+              <div className="space-y-1.5 text-xs">
+                {certifications.slice(0, 6).map((c) => (
+                  <div key={String(c.certificationId)} className="flex items-center justify-between rounded-lg bg-slate-50 px-3 py-2">
+                    <span className="font-mono-code text-slate-700">{String(c.serviceCanonicalId)} · {String(c.primaryPathId)} → {String(c.alternatePathId)}</span>
+                    <Pill tone={riskTone(c.certificationStatus)}>{formatEnumLabel(c.certificationStatus)}</Pill>
+                  </div>
+                ))}
+              </div>
             </div>
           )}
         </Card>
@@ -94,35 +122,88 @@ export function AssessPage({ bootstrap, data, onRefresh, onNotify }: PageProps) 
   );
 }
 
-export function AssessReportPage({ data }: PageProps) {
+export function AssessReportPage({ bootstrap, data, onRefresh, onNotify }: PageProps) {
   const assessment = data.assessment || {};
   const reviews: any[] = data.reviews || [];
   const certifications: any[] = data.certifications || [];
+  const assessmentId = String(assessment.assessmentId || '');
+
+  async function sealEnvelope() {
+    if (!assessmentId) return;
+    const res = await edgePost(`/v1/assessments/${assessmentId}/envelopes?tenantId=${bootstrap.tenantId}&environmentId=${bootstrap.environmentId}`, {});
+    if (res.ok) {
+      onNotify('success', `RS256 P1 Decision Envelope sealed (${String(res.data?.envelopeId || '').slice(0, 12)}).`);
+      onRefresh();
+    } else {
+      onNotify('error', res.error || 'Failed to seal decision envelope');
+    }
+  }
+
+  async function submitReview(reviewType: 'TECHNICAL' | 'INDEPENDENT') {
+    if (!assessmentId) return;
+    const res = await edgePost(`/v1/assessments/${assessmentId}/reviews`, {
+      tenantId: bootstrap.tenantId,
+      environmentId: bootstrap.environmentId,
+      reviewType,
+      reviewerName: bootstrap.actorName || 'Platform Reviewer',
+      outcome: 'APPROVED',
+      notes: `${reviewType} assessment review signed via portal`,
+    });
+    if (res.ok) {
+      onNotify('success', `${formatEnumLabel(reviewType)} review approved.`);
+      onRefresh();
+    } else {
+      onNotify('error', res.error || 'Review submission failed');
+    }
+  }
+
   return (
     <div>
       <PageHeader
         eyebrow="RS256 P1 Envelope Report"
         title={String(assessment.journeyName || assessment.failureScenario || 'Assessment Report')}
-        subtitle={String(assessment.assessmentId || '')}
-        actions={<Link to="/assess" className={BTN_SECONDARY}>← Back to Assessments</Link>}
+        subtitle={assessmentId}
+        actions={
+          <div className="flex flex-wrap gap-2">
+            <button type="button" onClick={() => submitReview('TECHNICAL')} className={BTN_SECONDARY}>
+              Approve Technical Review
+            </button>
+            <button type="button" onClick={() => submitReview('INDEPENDENT')} className={BTN_SECONDARY}>
+              Approve Independent Review
+            </button>
+            <button type="button" onClick={sealEnvelope} className={BTN_PRIMARY}>
+              Seal RS256 P1 Envelope
+            </button>
+            <Link to="/assess" className={BTN_SECONDARY}>← Back to Assessments</Link>
+          </div>
+        }
       />
       <div className="grid gap-6 lg:grid-cols-12">
         <Card className="min-w-0 p-5 lg:col-span-8">
           <h2 className="font-display mb-3 text-base font-bold text-slate-950">P1 Sealed Assessment Verdict</h2>
           <div className="grid gap-3 sm:grid-cols-3 text-xs">
             <div className="rounded-xl border border-slate-200 bg-slate-50 p-3.5">
-              <div className="text-slate-500">Overall Score</div>
-              <div className="font-display mt-1 text-2xl font-bold text-slate-950">{String(assessment.overallScore ?? '--')}</div>
+              <div className="text-slate-500">Report Status</div>
+              <div className="mt-1.5"><Pill tone={assessment.reportStatus === 'ISSUED' ? 'emerald' : 'amber'}>{formatEnumLabel(assessment.reportStatus || 'DRAFT_REVIEW_REQUIRED')}</Pill></div>
             </div>
             <div className="rounded-xl border border-slate-200 bg-slate-50 p-3.5">
-              <div className="text-slate-500">Outcome State</div>
-              <div className="mt-1.5"><Pill tone={riskTone(assessment.outcomeState)}>{formatEnumLabel(assessment.outcomeState || 'EVALUATED')}</Pill></div>
+              <div className="text-slate-500">Conclusion</div>
+              <div className="mt-1.5"><Pill tone={riskTone(assessment.conclusionStatus)}>{formatEnumLabel(assessment.conclusionStatus || 'INSUFFICIENT_EVIDENCE')}</Pill></div>
             </div>
             <div className="rounded-xl border border-slate-200 bg-slate-50 p-3.5">
-              <div className="text-slate-500">Assessed Timestamp</div>
-              <div className="mt-1.5 font-semibold text-slate-950">{formatIso(assessment.assessedAt)}</div>
+              <div className="text-slate-500">Updated Timestamp</div>
+              <div className="mt-1.5 font-semibold text-slate-950">{formatIso(assessment.updatedAt || assessment.assessedAt)}</div>
             </div>
           </div>
+
+          {assessment.latestEnvelope && (
+            <div className="mt-4 rounded-xl border border-emerald-200 bg-emerald-50/50 p-3.5 text-xs">
+              <div className="font-semibold text-emerald-950">RS256 P1 Decision Envelope Sealed</div>
+              <div className="font-mono-code mt-1 text-emerald-900 break-all">
+                SHA-256: {String(assessment.latestEnvelope.payloadSha256 || '')} · Sealed by {String(assessment.latestEnvelope.sealedBy || '')}
+              </div>
+            </div>
+          )}
 
           <div className="mt-4 rounded-xl border border-slate-200 p-4 text-xs">
             <div className="font-semibold text-slate-950">9-Domain Path Proofs ({certifications.length})</div>
@@ -143,19 +224,29 @@ export function AssessReportPage({ data }: PageProps) {
           <RawJsonToggle label="View Signed P1 Envelope JSON" data={assessment} />
         </Card>
         <Card className="p-5 lg:col-span-4">
-          <h2 className="font-display mb-3 text-base font-bold text-slate-950">Reviewer Sign-Offs ({reviews.length})</h2>
-          {reviews.length === 0 ? (
-            <EmptyState title="Awaiting Independent Review" description="No formal sign-off comments attached yet." />
-          ) : (
-            <div className="space-y-2 text-xs">
-              {reviews.map((r, i) => (
-                <div key={String(r.reviewId || i)} className="rounded-xl border border-slate-200 p-3">
-                  <div className="font-bold">{String(r.reviewerName || 'Reviewer')} · {String(r.decision)}</div>
-                  <div className="text-slate-600">{String(r.rationale || '')}</div>
-                </div>
-              ))}
+          <h2 className="font-display mb-3 text-base font-bold text-slate-950">Two-Person Reviewer Sign-Offs</h2>
+          <div className="space-y-2.5 text-xs">
+            <div className="rounded-xl border border-slate-200 p-3">
+              <div className="flex items-center justify-between font-bold text-slate-950">
+                <span>Technical Review</span>
+                <Pill tone={assessment.technicalReviewStatus === 'APPROVED' ? 'emerald' : 'amber'}>{formatEnumLabel(assessment.technicalReviewStatus || 'PENDING')}</Pill>
+              </div>
+              <div className="mt-1 text-slate-600">{String(assessment.technicalReviewerName || 'Awaiting technical reviewer')}</div>
             </div>
-          )}
+            <div className="rounded-xl border border-slate-200 p-3">
+              <div className="flex items-center justify-between font-bold text-slate-950">
+                <span>Independent Review</span>
+                <Pill tone={assessment.independentReviewStatus === 'APPROVED' ? 'emerald' : 'amber'}>{formatEnumLabel(assessment.independentReviewStatus || 'PENDING')}</Pill>
+              </div>
+              <div className="mt-1 text-slate-600">{String(assessment.independentReviewerName || 'Awaiting distinct independent reviewer')}</div>
+            </div>
+            {reviews.map((r, i) => (
+              <div key={String(r.reviewId || i)} className="rounded-xl border border-slate-200 p-3">
+                <div className="font-bold">{String(r.reviewerName || 'Reviewer')} · {String(r.decision)}</div>
+                <div className="text-slate-600">{String(r.rationale || '')}</div>
+              </div>
+            ))}
+          </div>
         </Card>
       </div>
     </div>

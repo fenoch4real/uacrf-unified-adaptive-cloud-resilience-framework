@@ -257,10 +257,24 @@ export function SetupWizardPage({ bootstrap, data, onRefresh, onBootstrapChange,
 
   async function handleRunBaselineAssessment(e: React.FormEvent) {
     e.preventDefault();
-    const svcTarget = String(services[0]?.canonicalId || `urn:uacrf:svc:${svcName.toLowerCase().replace(/[^a-z0-9-]+/g, '-')}`);
+    const svcTarget = String(services[0]?.canonicalId || `urn:uacrf:service:${svcName.toLowerCase().replace(/[^a-z0-9-]+/g, '-')}`);
+    const jrnTarget = String(journeys[0]?.canonicalId || svcTarget);
+    const assessRes = await edgePost('/v1/assessments', {
+      tenantId: bootstrap.tenantId,
+      environmentId: bootstrap.environmentId,
+      journeyCanonicalId: jrnTarget,
+      journeyName: String(journeys[0]?.name || jrnName || svcName),
+      failureScenario: assessScenario,
+      scopedServices: services.length > 0 ? services.map((s) => String(s.canonicalId)) : [svcTarget],
+      recoveryCandidate: 'alternate-secondary-region',
+      serviceOwnerId: bootstrap.actorId,
+      serviceOwnerName: bootstrap.actorName,
+      graphRevision: 'rev-1',
+    });
     const res = await edgePost('/v1/path-certifications', {
       tenantId: bootstrap.tenantId,
       environmentId: bootstrap.environmentId,
+      assessmentId: assessRes.ok ? assessRes.data?.assessmentId : undefined,
       serviceCanonicalId: svcTarget,
       primaryPathId: `primary-${assessScenario.toLowerCase().replace(/[^a-z0-9]+/g, '-').slice(0, 20)}`,
       alternatePathId: 'alternate-secondary-region',
@@ -272,7 +286,7 @@ export function SetupWizardPage({ bootstrap, data, onRefresh, onBootstrapChange,
       onNotify('success', `9-domain failover path proof: ${res.data?.certificationStatus || 'CERTIFIED'}.`);
       onRefresh();
     } else {
-      onNotify('error', res.error || 'Path certification failed');
+      onNotify('error', res.error || assessRes.error || 'Path certification failed');
     }
   }
 

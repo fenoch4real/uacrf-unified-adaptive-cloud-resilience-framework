@@ -103,6 +103,10 @@ public class IdentityAuthorityService {
         return repository.listMemberships(tenantId, environmentId);
     }
 
+    public List<GrantDecisionView> listGrantDecisions(UUID tenantId, UUID environmentId) {
+        return repository.listGrantDecisions(tenantId, environmentId);
+    }
+
     @Transactional
     public PrincipalView admitPrincipal(UUID actorId, String idempotencyKey, AdmitPrincipalRequest req) {
         String digest = CanonicalJson.digestObject(req);

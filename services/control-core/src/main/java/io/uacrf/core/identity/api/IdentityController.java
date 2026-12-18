@@ -71,6 +71,11 @@ public class IdentityController {
         return service.listEligibleOwners(tenantId, environmentId);
     }
 
+    @GetMapping("/v1/grants/decisions")
+    public List<GrantDecisionView> listGrantDecisions(@RequestParam UUID tenantId, @RequestParam UUID environmentId) {
+        return service.listGrantDecisions(tenantId, environmentId);
+    }
+
     @PostMapping("/v1/grants/decisions")
     public ResponseEntity<GrantDecisionView> createGrantDecision(
             @RequestHeader("X-UACRF-Actor-Id") UUID approverId,

@@ -74,6 +74,70 @@ public class AssessmentRepository {
                 """, this::mapCertification, assessmentId);
     }
 
+    public List<PathCertificationDto> listAllPathCertifications(UUID tenantId, UUID environmentId) {
+        return jdbc.query("""
+                SELECT certification_id, assessment_id, service_canonical_id, primary_path_id,
+                       alternate_path_id, certification_status, shared_domains_json::text AS shared_domains_json,
+                       witness_summary, graph_revision, certified_at
+                FROM assessment.path_certification
+                WHERE tenant_id = ? AND environment_id = ?
+                ORDER BY certified_at DESC
+                """, this::mapCertification, tenantId, environmentId);
+    }
+
+    public List<DecisionEnvelopeDto> listDecisionEnvelopes(UUID tenantId, UUID environmentId) {
+        return jdbc.query("""
+                SELECT envelope_id, assessment_id, graph_revision, payload_sha256, jws_token, sealed_by, sealed_at
+                FROM assessment.decision_envelope
+                WHERE tenant_id = ? AND environment_id = ?
+                ORDER BY sealed_at DESC
+                """, (rs, rowNum) -> new DecisionEnvelopeDto(
+                rs.getObject("envelope_id", UUID.class),
+                rs.getObject("assessment_id", UUID.class),
+                rs.getString("graph_revision"),
+                rs.getString("payload_sha256"),
+                rs.getString("jws_token"),
+                rs.getString("sealed_by"),
+                rs.getTimestamp("sealed_at").toInstant()
+        ), tenantId, environmentId);
+    }
+
+    public UUID insertAssessment(UUID tenantId, UUID environmentId, String journeyCanonicalId,
+                                 String journeyName, String failureScenario, List<String> scopedServices,
+                                 String recoveryCandidate, UUID assessorId, String assessorName,
+                                 UUID serviceOwnerId, String serviceOwnerName, String graphRevision) {
+        UUID assessmentId = UUID.randomUUID();
+        jdbc.update("""
+                INSERT INTO assessment.resilience_assessment (
+                    assessment_id, tenant_id, environment_id, journey_canonical_id, journey_name,
+                    failure_scenario, scoped_services_json, recovery_candidate,
+                    assessor_id, assessor_name, service_owner_id, service_owner_name,
+                    technical_review_status, independent_review_status, report_status,
+                    conclusion_status, conclusion_headline, conclusion_detail, limitations_text,
+                    recommended_next_step, graph_revision, impact_status, impacted_customer_rate
+                ) VALUES (?, ?, ?, ?, ?, ?, ?::jsonb, ?, ?, ?, ?, ?, 'PENDING', 'PENDING', 'DRAFT_REVIEW_REQUIRED',
+                          'INSUFFICIENT_EVIDENCE', ?, ?, ?, ?, ?, 'PENDING_LIVE_VERIFICATION', 'Pending live telemetry verification')
+                """,
+                assessmentId,
+                tenantId,
+                environmentId,
+                journeyCanonicalId,
+                journeyName,
+                failureScenario,
+                CanonicalJson.toJson(scopedServices != null ? scopedServices : List.of()),
+                recoveryCandidate,
+                assessorId,
+                assessorName,
+                serviceOwnerId,
+                serviceOwnerName,
+                "Draft created for " + failureScenario + " (Zero-Assumption: awaiting technical & independent review).",
+                "Assessment initialized cleanly without synthetic failover assumptions; seal RS256 P1 envelope and complete two-person review before issuing.",
+                "Nonproduction/live path proof must be verified against live telemetry and WORM evidence.",
+                "Certify 9-domain path independence and obtain independent reviewer sign-off.",
+                graphRevision);
+        return assessmentId;
+    }
+
     public PathCertificationDto insertCertification(UUID tenantId, UUID environmentId, UUID assessmentId,
                                                     String serviceCanonicalId, String primaryPathId,
                                                     String alternatePathId, String status,

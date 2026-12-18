@@ -58,16 +58,20 @@ function RoutedWorkspace({
   const [refreshTick, setRefreshTick] = useState(0);
 
   const pageKey = routeToPageKey(location.pathname);
+  const journeyMatch = location.pathname.match(/^\/journeys\/([^/]+)$/);
+  const assessMatch = location.pathname.match(/^\/assess\/([^/]+)\/report$/);
+  const journeyIdParam = params.journeyId || (journeyMatch ? decodeURIComponent(journeyMatch[1]) : undefined);
+  const assessmentIdParam = params.assessmentId || (assessMatch ? decodeURIComponent(assessMatch[1]) : undefined);
 
   const load = useCallback(async () => {
     const query = new URLSearchParams(location.search);
     const payload = await getPageData(pageKey, {
-      journeyId: params.journeyId,
-      assessmentId: params.assessmentId,
+      journeyId: journeyIdParam,
+      assessmentId: assessmentIdParam,
       service: query.get('service') || undefined,
     });
     setData({ ...payload, approvalsMode: pageKey === 'control-approvals' });
-  }, [pageKey, location.search, params.journeyId, params.assessmentId, bootstrap.environmentId, bootstrap.actorId]);
+  }, [pageKey, location.search, journeyIdParam, assessmentIdParam, bootstrap.environmentId, bootstrap.actorId]);
 
   useEffect(() => {
     load();

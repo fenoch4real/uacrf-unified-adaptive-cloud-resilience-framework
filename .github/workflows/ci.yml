@@ -109,7 +109,7 @@ jobs:
       - name: Run Python tests (Chaos workbench & Terraform CI parser)
         run: |
           python -m venv .ci-venv
-          .ci-venv/bin/pip install --upgrade pip pytest httpx fastapi pydantic
+          .ci-venv/bin/pip install --upgrade pip -r infra/chaos/requirements.txt
           .ci-venv/bin/pytest -q infra/chaos/tests/ infra/scripts/tests/
 
       - name: Install Playwright & Chromium

@@ -335,11 +335,12 @@ public class PortalApiController {
             case "assess" -> Map.of(
                     "assessments", edge.getList("/v1/assessments" + qs, Map.class),
                     "journeys", edge.getList("/v1/customer-journeys" + qs, Map.class),
+                    "certifications", edge.getList("/v1/path-certifications" + qs, Map.class),
                     "replays", edge.getList("/v1/decision-replays" + qs, Map.class)
             );
             case "assess-report" -> Map.of(
                     "assessment", assessmentId != null ? edge.getObjectOrEmpty("/v1/assessments/" + assessmentId + qs) : Map.of(),
-                    "reviews", assessmentId != null ? edge.getList("/v1/assessments/" + assessmentId + "/reviews" + qs, Map.class) : List.of(),
+                    "reviews", List.of(),
                     "certifications", edge.getList("/v1/path-certifications" + qs, Map.class)
             );
             case "control", "control-approvals" -> buildControl(tid, eid, qs, service);
@@ -401,8 +402,8 @@ public class PortalApiController {
             );
             case "settings-webhooks" -> Map.of(
                     "webhooks", edge.getList("/v1/reporting/webhooks" + qs, Map.class),
-                    "deliveries", edge.getList("/v1/reporting/webhook-deliveries" + qs, Map.class),
-                    "freezeState", edge.getObjectOrEmpty("/v1/reporting/oncall-freeze" + qs)
+                    "deliveries", edge.getList("/v1/reporting/webhooks/deliveries" + qs, Map.class),
+                    "freezeState", edge.getObjectOrEmpty("/v1/reporting/integrations/oncall-freeze" + qs)
             );
             case "settings-billing" -> Map.of(
                     "billingPlans", edge.getList("/v1/reporting/billing/plans", Map.class),
