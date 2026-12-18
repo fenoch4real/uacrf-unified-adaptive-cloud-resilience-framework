@@ -8,7 +8,7 @@ from fastapi.testclient import TestClient
 from run_sandbox import run_suite
 from uacrf_chaos.actions import inject_dns_fault
 from uacrf_chaos.probes import ensure_safe_target
-from uacrf_chaos.profiles import CASE_STUDIES, get_case_study
+from uacrf_chaos.profiles import CASE_STUDIES, TERRAFORM_PROFILES, build_sample_edges, get_case_study, profile_nodes
 from uacrf_chaos.target_server import _is_simulator_catalog_service, app
 
 
@@ -20,6 +20,9 @@ def test_interactive_workbench_ui_and_scorecard_routes() -> None:
     assert "How Backend Mode" in home.text
     assert "if (lockCount > 0) setControlsLocked(true)" in home.text
     assert "if (busyCount > 0) setControlsLocked(true)" not in home.text
+    assert 'id="tfGrid"' in home.text
+    assert 'id="applyCustomTopoBtn"' in home.text
+    assert "Purge UACRF Workspace" in home.text
 
     score = client.get("/admin/scorecard")
     assert score.status_code == 200
@@ -131,3 +134,65 @@ def test_all_12_chaos_toolkit_experiments_execute_and_pass(tmp_path) -> None:
 
     parsed = json.loads((tmp_path / "scorecard.json").read_text(encoding="utf-8"))
     assert len(parsed["results"]) == 12
+
+
+def test_terraform_profiles_and_custom_spof_configurator() -> None:
+    assert "tf-lab-all" in TERRAFORM_PROFILES
+    tf_all = get_case_study("tf-lab-all")
+    assert len(profile_nodes(tf_all)) == 16
+    assert len(build_sample_edges(tf_all)) >= 16
+
+    client = TestClient(app)
+    client.post("/admin/target-mode", json={"mode": "standalone"})
+    client.post("/admin/reset")
+
+    tf_list = client.get("/terraform-profiles")
+    assert tf_list.status_code == 200
+    assert {p["key"] for p in tf_list.json()} == set(TERRAFORM_PROFILES.keys())
+
+    # Custom Terraform config with shared SPOFs -> standalone P5 NOT_INDEPENDENT
+    res_spof = client.post(
+        "/admin/custom-terraform",
+        json={
+            "aws": True,
+            "gcp": True,
+            "azure": False,
+            "oci": False,
+            "k8sDb": True,
+            "sharedKms": True,
+            "sharedIdp": False,
+            "sharedDns": False,
+            "initialSliPct": 94.5,
+            "pushToLive": False,
+        },
+    )
+    assert res_spof.status_code == 200
+    assert res_spof.json()["profile"]["cloudProvider"] == "MULTI_CLOUD"
+    p5_shared = client.get("/sandbox/uacrf/s07/path-independence")
+    assert p5_shared.status_code == 200
+    assert p5_shared.json()["pathIndependenceStatus"] == "NOT_INDEPENDENT"
+    assert client.get("/admin/workbench-state").json()["sliPct"] == 94.5
+
+    # Disable all shared SPOFs + healthy SLI -> P5 flips to INDEPENDENT
+    res_clean = client.post(
+        "/admin/custom-terraform",
+        json={
+            "aws": True,
+            "gcp": True,
+            "azure": True,
+            "oci": True,
+            "k8sDb": True,
+            "sharedKms": False,
+            "sharedIdp": False,
+            "sharedDns": False,
+            "initialSliPct": 99.8,
+            "pushToLive": False,
+        },
+    )
+    assert res_clean.status_code == 200
+    p5_ind = client.get("/sandbox/uacrf/s07/path-independence")
+    assert p5_ind.status_code == 200
+    assert p5_ind.json()["pathIndependenceStatus"] == "INDEPENDENT"
+    assert client.get("/admin/workbench-state").json()["sliPct"] == 99.8
+
+    client.post("/admin/reset")

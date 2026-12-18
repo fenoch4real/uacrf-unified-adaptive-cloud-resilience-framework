@@ -60,6 +60,18 @@ DASHBOARD_HTML = """<!DOCTYPE html>
     .case-name { font-size: 13px; font-weight: 700; margin-top: 6px; color: var(--text); }
     .case-sub { font-size: 11.5px; color: var(--subtle); margin-top: 3px; line-height: 1.38; }
     .presets { display: flex; flex-wrap: wrap; gap: 7px; margin-top: 8px; }
+    .tf-panel { margin-top: 10px; background: #fff; border: 1px solid var(--border); border-radius: 14px; padding: 14px 16px; }
+    .tf-grid { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 10px; margin-top: 8px; }
+    @media (max-width: 1100px) { .tf-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+    @media (max-width: 720px) { .tf-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+    @media (max-width: 520px) { .tf-grid { grid-template-columns: 1fr; } }
+    .tf-controls { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; margin-top: 12px; padding-top: 12px; border-top: 1px solid #f1f5f9; font-size: 12px; }
+    .chk-pill { display: inline-flex; align-items: center; gap: 6px; padding: 5px 10px; border-radius: 999px; border: 1px solid var(--border); background: var(--bg); font-weight: 600; cursor: pointer; user-select: none; }
+    .chk-pill input { accent-color: var(--emerald); }
+    .btn-primary { background: #0f172a; color: #fff; border-color: #0f172a; }
+    .btn-primary:hover { background: #1e293b; color: #fff; }
+    .btn-danger { color: var(--rose); border-color: var(--rose-bd); background: var(--rose-bg); }
+    .btn-danger:hover { background: #fee2e2; }
     .preset-btn { border: 1px solid var(--border); background: #fff; color: #334155; border-radius: 999px; padding: 6px 13px; font-size: 12px; font-weight: 600; cursor: pointer; }
     .preset-btn:hover { background: #f1f5f9; }
     .preset-btn.active { background: #0f172a; color: #fff; border-color: #0f172a; }
@@ -153,7 +165,11 @@ DASHBOARD_HTML = """<!DOCTYPE html>
         <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">
           <span style="font-size:12px;font-weight:700">Live UACRF Edge Gateway:</span>
           <input id="liveUrlInput" type="text" value="http://127.0.0.1:8080" />
+          <span style="font-size:12px;font-weight:700">Workspace ID:</span>
+          <input id="liveEnvIdInput" type="text" value="22222222-2222-7222-8222-222222222222" style="width:270px" />
           <button class="btn" onclick="applyLiveUrl()">Connect</button>
+          <button class="btn btn-primary" id="pushUacrfBtn" onclick="pushActiveToUacrf()">Push Config → UACRF</button>
+          <button class="btn btn-danger" id="purgeUacrfBtn" onclick="purgeUacrf()">Purge UACRF Workspace</button>
         </div>
         <span id="liveConnBadge" class="pill amber">Checking Gateway...</span>
       </div>
@@ -189,12 +205,46 @@ DASHBOARD_HTML = """<!DOCTYPE html>
       </details>
 
       <div class="sec-label">
-        <span>1 · Choose Target Cloud Case Study</span>
+        <span>1 · Sample Application Profiles</span>
         <span id="complianceLine" style="text-transform:none;letter-spacing:0;font-weight:500"></span>
       </div>
       <div class="cases" id="caseGrid"></div>
 
-      <div class="sec-label"><span>2 · One-Click Fault Drills</span></div>
+      <div class="sec-label">
+        <span>2 · Terraform Multi-Cloud Lab Presets &amp; Custom Topology Configurator</span>
+        <span style="text-transform:none;letter-spacing:0;font-weight:500">Pushes live topology, connectors, SPOFs &amp; P5 certification to UACRF when Live mode is active</span>
+      </div>
+      <div class="tf-grid" id="tfGrid"></div>
+      <div class="tf-panel" id="customTfPanel">
+        <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px">
+          <div>
+            <span class="card-title">Custom Terraform &amp; Shared-Fate SPOF Builder</span>
+            <span id="customActivePill" class="pill blue" style="margin-left:8px;display:none">Custom Topology Active</span>
+          </div>
+          <div style="display:flex;gap:8px;flex-wrap:wrap">
+            <button id="applyCustomTopoBtn" class="btn btn-primary" onclick="applyCustomTerraform()">Apply &amp; Push Terraform Config</button>
+            <a class="btn portal-deep" data-path="/dependencies" href="http://127.0.0.1:8081/dependencies" target="_blank" rel="noreferrer">View Dependency Graph →</a>
+            <a class="btn portal-deep" data-path="/assess" href="http://127.0.0.1:8081/assess" target="_blank" rel="noreferrer">View P4/P5 Assessment →</a>
+          </div>
+        </div>
+        <div class="tf-controls">
+          <label class="chk-pill"><input id="cfgAws" type="checkbox" checked /> AWS (EKS + RDS + DynamoDB)</label>
+          <label class="chk-pill"><input id="cfgGcp" type="checkbox" checked /> GCP (GKE + CloudSQL + Vertex AI)</label>
+          <label class="chk-pill"><input id="cfgAzure" type="checkbox" checked /> Azure (AKS + Cosmos)</label>
+          <label class="chk-pill"><input id="cfgOci" type="checkbox" /> OCI (OKE + Autonomous DB)</label>
+          <label class="chk-pill"><input id="cfgK8sDb" type="checkbox" checked /> Include K8s &amp; DB Stores</label>
+          <label class="chk-pill"><input id="cfgSharedKms" type="checkbox" checked /> Shared KMS SPOF</label>
+          <label class="chk-pill"><input id="cfgSharedIdp" type="checkbox" checked /> Shared IdP SPOF</label>
+          <label class="chk-pill"><input id="cfgSharedDns" type="checkbox" /> Shared DNS SPOF</label>
+          <label class="chk-pill">
+            <span>Initial SLI %</span>
+            <input id="cfgInitialSli" type="number" min="50" max="100" step="0.1" value="99.6" style="width:68px;border:1px solid var(--border);border-radius:6px;padding:2px 6px;font-size:12px" />
+          </label>
+        </div>
+        <div id="provisionBanner" class="combo-active" style="display:none;margin-top:10px;padding:9px 12px;border-radius:10px;background:var(--emerald-bg);border:1px solid var(--emerald-bd);color:var(--emerald);font-weight:600"></div>
+      </div>
+
+      <div class="sec-label"><span>3 · One-Click Fault Drills</span></div>
       <div class="presets" id="presetGrid"></div>
 
       <div class="split">
@@ -263,6 +313,7 @@ DASHBOARD_HTML = """<!DOCTYPE html>
           <div id="portalLinksBar" style="display:none;margin-top:14px;padding:12px 14px;border-radius:14px;border:1px solid var(--emerald-bd);background:var(--emerald-bg);align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px">
             <span style="font-size:11px;font-weight:700;color:var(--emerald)">Inspect live state created in UACRF Portal:</span>
             <div style="display:flex;gap:6px;flex-wrap:wrap">
+              <a class="btn portal-deep" data-path="/dependencies" href="http://127.0.0.1:8081/dependencies" target="_top">Dependency Graph</a>
               <a class="btn portal-deep" data-path="/control" href="http://127.0.0.1:8081/control" target="_top">Control Evaluations</a>
               <a class="btn portal-deep" data-path="/control/approvals" href="http://127.0.0.1:8081/control/approvals" target="_top">Policy Proposals</a>
               <a class="btn portal-deep" data-path="/assess" href="http://127.0.0.1:8081/assess" target="_top">Path Assessments</a>
@@ -350,7 +401,9 @@ DASHBOARD_HTML = """<!DOCTYPE html>
       const qs = force ? "?force=true" : "";
       const state = await fetch(API_BASE + "/admin/workbench-state" + qs).then(r => r.json());
       const faults = state.faults || {};
-      const activeStudy = state.caseStudies.find(c => c.key === state.activeCaseStudy) || state.caseStudies[0];
+      const allProfiles = [...(state.caseStudies || []), ...(state.terraformProfiles || [])];
+      if (state.activeProfile) allProfiles.push(state.activeProfile);
+      const activeStudy = allProfiles.find(c => c.key === state.activeCaseStudy) || state.caseStudies[0];
 
       // Mode controls (Nonproduction / Staging only)
       const isLive = state.mode === "live";
@@ -360,6 +413,10 @@ DASHBOARD_HTML = """<!DOCTYPE html>
       document.getElementById("liveBar").style.display = isLive ? "flex" : "none";
       document.getElementById("connectivityPanel").style.display = isLive ? "block" : "none";
       document.getElementById("portalLinksBar").style.display = isLive ? "flex" : "none";
+      const envInput = document.getElementById("liveEnvIdInput");
+      if (envInput && state.environmentId && document.activeElement !== envInput) {
+        envInput.value = state.environmentId;
+      }
       if (isLive) {
         const conns = state.liveConnections || [];
         const svcs = state.liveServices || [];
@@ -422,7 +479,7 @@ DASHBOARD_HTML = """<!DOCTYPE html>
         </div>
       `).join("");
 
-      // Case studies
+      // Case studies & Terraform presets
       document.getElementById("complianceLine").textContent = "Compliance: " + (activeStudy.complianceTags || []).join(" · ");
       document.getElementById("caseGrid").innerHTML = state.caseStudies.map(c => `
         <button class="case-btn ${c.key === state.activeCaseStudy ? 'active' : ''}" onclick="selectCase('${c.key}')">
@@ -434,6 +491,48 @@ DASHBOARD_HTML = """<!DOCTYPE html>
           <div class="case-sub">${c.summary || c.dataStores.slice(0,3).join(" · ")}</div>
         </button>
       `).join("");
+
+      const tfProfiles = state.terraformProfiles || [];
+      document.getElementById("tfGrid").innerHTML = tfProfiles.map(c => `
+        <button class="case-btn ${c.key === state.activeCaseStudy ? 'active' : ''}" data-profile="${c.key}" onclick="selectCase('${c.key}')">
+          <div class="case-top">
+            <span class="cloud-pill">${c.cloudProvider}</span>
+            <span style="font-size:11px;color:var(--subtle)">${(c.services.length + c.dataStores.length)} nodes</span>
+          </div>
+          <div class="case-name">${c.title}</div>
+          <div class="case-sub">${c.summary || c.referenceRepo}</div>
+        </button>
+      `).join("");
+
+      const customPill = document.getElementById("customActivePill");
+      if (customPill) customPill.style.display = state.activeCaseStudy === "custom-terraform" ? "inline-flex" : "none";
+      if (state.customTerraform) {
+        const cfg = state.customTerraform;
+        if (document.activeElement !== document.getElementById("cfgInitialSli")) {
+          document.getElementById("cfgAws").checked = !!cfg.aws;
+          document.getElementById("cfgGcp").checked = !!cfg.gcp;
+          document.getElementById("cfgAzure").checked = !!cfg.azure;
+          document.getElementById("cfgOci").checked = !!cfg.oci;
+          document.getElementById("cfgK8sDb").checked = !!cfg.k8sDb;
+          document.getElementById("cfgSharedKms").checked = !!cfg.sharedKms;
+          document.getElementById("cfgSharedIdp").checked = !!cfg.sharedIdp;
+          document.getElementById("cfgSharedDns").checked = !!cfg.sharedDns;
+          document.getElementById("cfgInitialSli").value = cfg.initialSliPct ?? 99.6;
+        }
+      }
+      const provBanner = document.getElementById("provisionBanner");
+      if (provBanner) {
+        if (state.lastProvision && state.lastProvision.detail) {
+          provBanner.style.display = "block";
+          provBanner.textContent = state.lastProvision.detail;
+          const isWarn = state.lastProvision.purged || state.lastProvision.pathCertificationStatus === "NOT_INDEPENDENT" || state.lastProvision.controlRiskState === "CRITICAL";
+          provBanner.style.background = isWarn ? "var(--amber-bg)" : "var(--emerald-bg)";
+          provBanner.style.borderColor = isWarn ? "var(--amber-bd)" : "var(--emerald-bd)";
+          provBanner.style.color = isWarn ? "var(--amber)" : "var(--emerald)";
+        } else {
+          provBanner.style.display = "none";
+        }
+      }
 
       // Presets
       document.getElementById("presetGrid").innerHTML = PRESETS.map(p => `
@@ -507,7 +606,7 @@ DASHBOARD_HTML = """<!DOCTYPE html>
     let lockCount = 0;
 
     function setControlsLocked(locked) {
-      document.querySelectorAll(".seg-btn, .controls-row .btn, #liveBar .btn, .case-btn, .preset-btn, .fault-btn").forEach(el => {
+      document.querySelectorAll(".seg-btn, .controls-row .btn, #liveBar .btn, #customTfPanel .btn, .case-btn, .preset-btn, .fault-btn").forEach(el => {
         el.disabled = locked;
       });
     }
@@ -557,8 +656,46 @@ DASHBOARD_HTML = """<!DOCTYPE html>
     }
     async function applyLiveUrl() {
       const liveEdgeUrl = document.getElementById("liveUrlInput").value.trim();
+      const envInput = document.getElementById("liveEnvIdInput");
+      const environmentId = envInput ? envInput.value.trim() : "";
+      const payload = { mode: "live", liveEdgeUrl };
+      if (environmentId) payload.environmentId = environmentId;
       await runBusy("Connecting live gateway…", async () => {
-        await fetch(API_BASE + "/admin/target-mode", { method: "POST", headers: {"Content-Type":"application/json"}, body: JSON.stringify({ mode: "live", liveEdgeUrl }) });
+        await fetch(API_BASE + "/admin/target-mode", { method: "POST", headers: {"Content-Type":"application/json"}, body: JSON.stringify(payload) });
+        await refreshAll(true);
+      });
+    }
+    async function pushActiveToUacrf() {
+      await runBusy("Pushing topology & evaluations to live UACRF…", async () => {
+        await fetch(API_BASE + "/admin/provision-uacrf", { method: "POST" });
+        await refreshAll(true);
+      });
+    }
+    async function purgeUacrf() {
+      await runBusy("Purging UACRF workspace…", async () => {
+        await fetch(API_BASE + "/admin/purge-uacrf", { method: "POST" });
+        await refreshAll(true);
+      });
+    }
+    async function applyCustomTerraform() {
+      const payload = {
+        aws: document.getElementById("cfgAws").checked,
+        gcp: document.getElementById("cfgGcp").checked,
+        azure: document.getElementById("cfgAzure").checked,
+        oci: document.getElementById("cfgOci").checked,
+        k8sDb: document.getElementById("cfgK8sDb").checked,
+        sharedKms: document.getElementById("cfgSharedKms").checked,
+        sharedIdp: document.getElementById("cfgSharedIdp").checked,
+        sharedDns: document.getElementById("cfgSharedDns").checked,
+        initialSliPct: Number(document.getElementById("cfgInitialSli").value || 99.6),
+        pushToLive: true
+      };
+      await runBusy("Applying Terraform SPOF topology & pushing to UACRF…", async () => {
+        await fetch(API_BASE + "/admin/custom-terraform", {
+          method: "POST",
+          headers: {"Content-Type":"application/json"},
+          body: JSON.stringify(payload)
+        });
         await refreshAll(true);
       });
     }
@@ -644,7 +781,25 @@ DASHBOARD_HTML = """<!DOCTYPE html>
         </tr>
       `).join("");
     }
-    runBusy("Loading sandbox state…", () => refreshAll(), { lockButtons: false });
+    async function bootstrapFromQuery() {
+      const params = new URLSearchParams(window.location.search);
+      const mode = params.get("mode");
+      const tenantId = params.get("tenantId");
+      const environmentId = params.get("environmentId");
+      if (mode || tenantId || environmentId) {
+        const patch = {};
+        if (mode) patch.mode = mode;
+        if (tenantId) patch.tenantId = tenantId;
+        if (environmentId) patch.environmentId = environmentId;
+        await fetch(API_BASE + "/admin/target-mode", {
+          method: "POST",
+          headers: {"Content-Type":"application/json"},
+          body: JSON.stringify(patch)
+        });
+      }
+      await refreshAll();
+    }
+    runBusy("Loading sandbox state…", bootstrapFromQuery, { lockButtons: false });
     loadScorecard();
   </script>
 </body>

@@ -79,7 +79,7 @@ const NAV_SECTIONS: Array<{ title: string; items: NavItem[] }> = [
   {
     title: 'Onboarding & Admin',
     items: [
-      { to: '/setup', label: 'Setup & Samples', icon: ChevronRight, keywords: 'wizard sample app purge' },
+      { to: '/setup', label: 'Setup & Onboarding', icon: ChevronRight, keywords: 'wizard environment purge' },
       { to: '/settings/connections', label: 'Cloud & Telemetry', icon: Cloud, keywords: 'prometheus datadog pagerduty iac' },
       { to: '/settings/webhooks', label: 'Webhooks & CI Gate', icon: Webhook, keywords: 'terraform tfplan spof' },
       { to: '/settings/access', label: 'Access, Roles & Audit', icon: Users, keywords: 'invites roles matrix audit' },

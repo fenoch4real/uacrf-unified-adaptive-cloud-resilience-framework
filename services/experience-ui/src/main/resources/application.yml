@@ -30,6 +30,8 @@ uacrf:
     default-environment-id: 22222222-2222-7222-8222-222222222222
     security:
       oidc-enabled: ${UACRF_UX_OIDC_ENABLED:false}
+  sandbox:
+    chaos-url: ${UACRF_CHAOS_SANDBOX_URL:}
 
 management:
   endpoints:

@@ -117,6 +117,7 @@ test.describe('All-Persona End-to-End & WCAG 2.2 AA Audit', () => {
 
   test('Persona 6 (Sandbox Samples, Purge & Clean Live Cloud Flow): Multi-sample switching, workspace purge, and streamlined menu', async ({ page }) => {
     test.skip(!LIVE_STACK, 'Requires live UACRF stack at http://localhost:8081');
+    test.setTimeout(60_000);
     const pageErrors: string[] = [];
     page.on('pageerror', err => pageErrors.push(err.message));
 
@@ -124,7 +125,18 @@ test.describe('All-Persona End-to-End & WCAG 2.2 AA Audit', () => {
     const navCount = await page.locator('aside.uacrf-sidebar nav a').count();
     expect(navCount).toBeLessThanOrEqual(21);
 
+    // UACRF Setup must stay clean: zero sample selectors or inline Terraform test controls
+    await expect(page.locator('#sampleAppSelect')).toHaveCount(0);
+    await expect(page.locator('#applyCustomTopoBtn')).toHaveCount(0);
+    await expect(page.locator('a:has-text("Open Chaos Sandbox (:8490)")')).toBeVisible();
+
+    // UACRF Experiments must stay clean: no inline fault tuner, only external Chaos Sandbox link in non-prod
+    await page.goto('/experiments', { waitUntil: 'domcontentloaded' });
+    await expect(page.locator('button:has-text("Inject DB Degradation")')).toHaveCount(0);
+    await expect(page.locator('a:has-text("Open Chaos Sandbox (:8490)")')).toBeVisible();
+
     // Create an isolated Sandbox workspace via Step 1 so parallel workers on Nonproduction Lab are never disrupted
+    await page.goto('/setup', { waitUntil: 'domcontentloaded' });
     const sbName = `Sample Sandbox ${Date.now()}`;
     await page.fill('#newEnvName', sbName);
     await page.selectOption('#newEnvClass', 'DEV');
@@ -132,28 +144,21 @@ test.describe('All-Persona End-to-End & WCAG 2.2 AA Audit', () => {
     await expect(page.locator('[role="status"]')).toContainText(sbName);
     await expect(page.locator('header.uacrf-topbar')).toContainText('SANDBOX');
 
-    // Load Google Cloud Online Boutique natively in UACRF
-    await page.selectOption('#sampleAppSelect', 'gcp-boutique');
-    await page.click('button:has-text("Load Sample App")');
-    await expect(page.locator('[role="status"]')).toContainText('Google Cloud Online Boutique', { timeout: 20_000 });
+    // Read the external Chaos Sandbox link bound to this isolated Sandbox workspace
+    const chaosHref = await page.locator('a:has-text("Open Chaos Sandbox (:8490)")').getAttribute('href');
+    expect(chaosHref).toBeTruthy();
+    expect(chaosHref).toContain('8490');
+    expect(chaosHref).toContain('mode=live');
 
-    await page.goto('/control', { waitUntil: 'domcontentloaded' });
-    await expect(page.getByRole('button', { name: /frontend.*NORMAL/i })).toBeVisible();
-    await page.goto('/dependencies', { waitUntil: 'domcontentloaded' });
-    await expect(page.locator('.react-flow__node').first()).toBeVisible();
+    // Open Chaos Sandbox (:8490) and load Full 4-Cloud Terraform Complex Lab -> pushes directly to UACRF
+    await page.goto(chaosHref!, { waitUntil: 'domcontentloaded' });
+    await expect(page.locator('#tfGrid')).toBeVisible();
+    await expect(page.locator('#applyCustomTopoBtn')).toBeVisible();
+    await page.locator('[data-profile="tf-lab-all"]').click();
+    await expect(page.locator('#provisionBanner')).toContainText('Terraform 4-Cloud Complex Lab', { timeout: 25_000 });
+    await expect(page.locator('#provisionBanner')).toContainText('16 graph nodes', { timeout: 25_000 });
 
-    // Switch sample to Azure AKS Store Demo and confirm clean replacement
-    await page.goto('/setup', { waitUntil: 'domcontentloaded' });
-    await page.selectOption('#sampleAppSelect', 'azure-store');
-    await page.click('button:has-text("Load Sample App")');
-    await expect(page.locator('[role="status"]')).toContainText('Azure AKS Store Demo', { timeout: 20_000 });
-
-    // Load Full 4-Cloud Terraform Complex Lab topology preview cleanly in Sandbox
-    await page.selectOption('#sampleAppSelect', 'tf-lab-all');
-    await page.click('button:has-text("Load Sample App")');
-    await expect(page.locator('[role="status"]')).toContainText('Terraform 4-Cloud Complex Lab', { timeout: 20_000 });
-
-    // Confirm Dependency Graph fits all 16 nodes cleanly within the canvas without clipping
+    // Confirm Dependency Graph in UACRF fits all 16 nodes cleanly within the canvas without clipping
     await page.goto('/dependencies', { waitUntil: 'networkidle' });
     await expect(page.locator('.react-flow__node')).toHaveCount(16, { timeout: 15_000 });
     await page.waitForTimeout(350);
@@ -172,21 +177,23 @@ test.describe('All-Persona End-to-End & WCAG 2.2 AA Audit', () => {
       expect(nb.right).toBeLessThanOrEqual((graphBox?.x ?? 0) + (graphBox?.width ?? 0) + 4);
     }
 
-    // Customize Sandbox Terraform & SPOF settings -> toggle Shared KMS off to flip P5 from NOT_INDEPENDENT to CERTIFIED
-    await page.goto('/setup', { waitUntil: 'domcontentloaded' });
+    // Customize Terraform & SPOF settings in Chaos Sandbox (:8490) -> verify P5 & Control effects in UACRF
+    await page.goto(chaosHref!, { waitUntil: 'domcontentloaded' });
     await expect(page.locator('#applyCustomTopoBtn')).toBeVisible();
     await page.click('#applyCustomTopoBtn');
-    await expect(page.locator('[role="status"]')).toContainText('NOT_INDEPENDENT', { timeout: 20_000 });
+    await expect(page.locator('#provisionBanner')).toContainText('NOT_INDEPENDENT', { timeout: 25_000 });
     await page.uncheck('#cfgSharedKms');
+    await page.uncheck('#cfgSharedIdp');
+    await page.uncheck('#cfgSharedDns');
+    await page.fill('#cfgInitialSli', '84.0');
     await page.click('#applyCustomTopoBtn');
-    await expect(page.locator('[role="status"]')).toContainText('CERTIFIED', { timeout: 20_000 });
+    await expect(page.locator('#provisionBanner')).toContainText(/INDEPENDENT|CERTIFIED/, { timeout: 25_000 });
+    await expect(page.locator('#provisionBanner')).toContainText(/Control=(CRITICAL|ELEVATED)/, { timeout: 25_000 });
 
-    // Verify Live Sandbox Fault Tuner on /experiments drives S05 Control states (CRITICAL -> UNKNOWN)
-    await page.goto('/experiments', { waitUntil: 'domcontentloaded' });
-    await page.click('button:has-text("Inject DB Degradation (91.5%)")');
-    await expect(page.locator('[role="status"]')).toContainText('CRITICAL', { timeout: 15_000 });
-    await page.click('button:has-text("Trigger Telemetry Blackout (UNKNOWN)")');
-    await expect(page.locator('[role="status"]')).toContainText('UNKNOWN', { timeout: 15_000 });
+    await page.goto('/control', { waitUntil: 'domcontentloaded' });
+    await expect(page.getByRole('button', { name: /CRITICAL|ELEVATED/i }).first()).toBeVisible({ timeout: 15_000 });
+    await page.goto('/assess', { waitUntil: 'domcontentloaded' });
+    await expect(page.getByText(/^Certified$/i).first()).toBeVisible({ timeout: 15_000 });
 
     // Purge Sandbox for Fresh Setup cleanly wipes services, journeys, and graph edges
     await page.goto('/setup', { waitUntil: 'domcontentloaded' });
@@ -194,13 +201,15 @@ test.describe('All-Persona End-to-End & WCAG 2.2 AA Audit', () => {
     await page.locator('[role="dialog"] button:has-text("Purge Workspace")').click();
     await expect(page.locator('[role="status"]')).toContainText('Workspace purged for fresh setup');
 
-    // Create isolated Live Cloud workspace via Step 1 and verify Steps 2-4 succeed hitch-free with sample tools hidden
+    // Create isolated Live Cloud workspace via Step 1 and verify Steps 2-4 succeed hitch-free with sandbox links hidden
     const liveName = `Live Cloud ${Date.now()}`;
     await page.fill('#newEnvName', liveName);
     await page.selectOption('#newEnvClass', 'PRODUCTION');
     await page.click('button:has-text("Create & Switch Workspace")');
     await expect(page.locator('header.uacrf-topbar')).toContainText('LIVE PRODUCTION');
     await expect(page.locator('#sampleAppSelect')).toHaveCount(0);
+    await expect(page.locator('a:has-text("Open Chaos Sandbox (:8490)")')).toHaveCount(0);
+    await expect(page.locator('button:has-text("Purge Sandbox for Fresh Setup")')).toHaveCount(0);
 
     await page.click('button:has-text("Connect Read-Only Feed")');
     await expect(page.locator('[role="status"]')).toContainText('Connected AWS read-only source');

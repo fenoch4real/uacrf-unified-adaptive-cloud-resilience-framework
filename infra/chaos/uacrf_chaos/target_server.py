@@ -14,7 +14,18 @@ from fastapi.responses import HTMLResponse
 from pydantic import BaseModel
 
 from .dashboard import DASHBOARD_HTML
-from .profiles import CASE_STUDIES, get_case_study
+from .profiles import (
+    ALL_PROFILES,
+    CASE_STUDIES,
+    TERRAFORM_PROFILES,
+    CaseStudyProfile,
+    build_custom_terraform_profile,
+    build_path_certification_payload,
+    build_sample_edges,
+    get_case_study,
+    profile_connectors,
+    profile_nodes,
+)
 
 
 @dataclass
@@ -30,6 +41,21 @@ class SandboxState:
     bearer_token: str = os.environ.get("UACRF_LIVE_BEARER_TOKEN", "").strip()
     target_service_canonical_id: str | None = None
     target_service_name: str | None = None
+    custom_terraform: dict[str, Any] = field(
+        default_factory=lambda: {
+            "aws": True,
+            "gcp": True,
+            "azure": True,
+            "oci": False,
+            "k8sDb": True,
+            "sharedKms": True,
+            "sharedIdp": True,
+            "sharedDns": False,
+            "initialSliPct": 99.6,
+        }
+    )
+    custom_profile: CaseStudyProfile | None = None
+    last_provision_summary: dict[str, Any] | None = None
     faults: dict[str, Any] = field(
         default_factory=lambda: {
             "telemetry_blackout": False,
@@ -98,6 +124,54 @@ class TargetModeRequest(BaseModel):
 
 class SecurityProbeRequest(BaseModel):
     kind: str
+
+
+class CustomTerraformRequest(BaseModel):
+    aws: bool = True
+    gcp: bool = True
+    azure: bool = True
+    oci: bool = False
+    k8sDb: bool = True
+    sharedKms: bool = True
+    sharedIdp: bool = True
+    sharedDns: bool = False
+    initialSliPct: float = 99.6
+    pushToLive: bool = True
+
+
+def _current_profile() -> CaseStudyProfile:
+    if STATE.active_case_study == "custom-terraform":
+        if STATE.custom_profile is None:
+            cfg = STATE.custom_terraform
+            STATE.custom_profile = build_custom_terraform_profile(
+                aws=bool(cfg.get("aws", True)),
+                gcp=bool(cfg.get("gcp", True)),
+                azure=bool(cfg.get("azure", True)),
+                oci=bool(cfg.get("oci", False)),
+                k8s_db=bool(cfg.get("k8sDb", True)),
+                shared_kms=bool(cfg.get("sharedKms", True)),
+                shared_idp=bool(cfg.get("sharedIdp", True)),
+                shared_dns=bool(cfg.get("sharedDns", False)),
+                initial_sli_pct=float(cfg.get("initialSliPct", 99.6)),
+            )
+        return STATE.custom_profile
+    return get_case_study(STATE.active_case_study)
+
+
+def _serialize_profile(cs: CaseStudyProfile) -> dict[str, Any]:
+    return {
+        "key": cs.key,
+        "title": cs.title,
+        "category": cs.category,
+        "summary": cs.summary or f"{len(cs.services)} services · {', '.join(cs.data_stores[:3])}",
+        "referenceRepo": cs.reference_repo,
+        "cloudProvider": cs.cloud_provider,
+        "services": list(cs.services),
+        "dataStores": list(cs.data_stores),
+        "sharedFateTraps": list(cs.shared_fate_traps),
+        "complianceTags": list(cs.compliance_tags),
+        "initialSliPct": cs.initial_sli_pct,
+    }
 
 
 def _validate_edge_url(raw: str) -> str:
@@ -218,7 +292,7 @@ def update_target_mode(req: TargetModeRequest) -> dict[str, Any]:
 
 @app.get("/health")
 def health() -> dict[str, Any]:
-    cs = get_case_study(STATE.active_case_study)
+    cs = _current_profile()
     degraded = _is_checkout_degraded()
     return {
         "status": "DEGRADED" if degraded else "UP",
@@ -238,20 +312,269 @@ def health() -> dict[str, Any]:
 
 @app.get("/case-studies")
 def list_case_studies() -> list[dict[str, Any]]:
-    return [
-        {
-            "key": cs.key,
+    return [_serialize_profile(cs) for cs in CASE_STUDIES.values()]
+
+
+@app.get("/terraform-profiles")
+def list_terraform_profiles() -> list[dict[str, Any]]:
+    return [_serialize_profile(cs) for cs in TERRAFORM_PROFILES.values()]
+
+
+def _purge_live_uacrf() -> dict[str, Any]:
+    STATE.target_service_canonical_id = None
+    STATE.target_service_name = None
+    STATE.live_cache_key = None
+    STATE.last_provision_summary = None
+    if STATE.mode == "standalone":
+        return {"purged": False, "mode": STATE.mode, "detail": "Switched to standalone mode; live UACRF untouched."}
+    headers = _live_headers()
+    try:
+        with httpx.Client(timeout=6.0) as client:
+            resp = client.post(
+                f"{STATE.live_edge_url}/v1/environments/{STATE.environment_id}:flush",
+                params={"tenantId": STATE.tenant_id},
+                headers=headers,
+            )
+            result = {
+                "purged": resp.is_success,
+                "statusCode": resp.status_code,
+                "environmentId": STATE.environment_id,
+                "detail": "Live UACRF workspace purged for fresh setup." if resp.is_success else resp.text[:200],
+            }
+            STATE.last_provision_summary = result
+            return result
+    except Exception as exc:
+        return {"purged": False, "environmentId": STATE.environment_id, "detail": str(exc)}
+
+
+def _provision_profile_to_live_uacrf(cs: CaseStudyProfile, *, flush_first: bool = True) -> dict[str, Any]:
+    """Push a sample app, Terraform lab preset, or custom Terraform topology into live UACRF."""
+    if STATE.mode == "auto":
+        _resolve_auto_mode()
+    if STATE.mode != "live":
+        summary = {
+            "provisioned": False,
+            "mode": STATE.mode,
+            "profile": cs.key,
             "title": cs.title,
-            "summary": getattr(cs, "notes", None) or f"{len(cs.services)} services · {', '.join(cs.data_stores[:3])}",
-            "referenceRepo": cs.reference_repo,
-            "cloudProvider": cs.cloud_provider,
-            "services": list(cs.services),
-            "dataStores": list(cs.data_stores),
-            "sharedFateTraps": list(cs.shared_fate_traps),
-            "complianceTags": list(cs.compliance_tags),
+            "detail": f"Configured '{cs.title}' in Standalone simulator. Switch to Live UACRF Instance to push to Edge Gateway.",
         }
-        for cs in CASE_STUDIES.values()
-    ]
+        STATE.last_provision_summary = summary
+        return summary
+
+    headers = _live_headers()
+    try:
+        with httpx.Client(timeout=10.0) as client:
+            if flush_first:
+                client.post(
+                    f"{STATE.live_edge_url}/v1/environments/{STATE.environment_id}:flush",
+                    params={"tenantId": STATE.tenant_id},
+                    headers=headers,
+                )
+
+            owners_resp = client.get(
+                f"{STATE.live_edge_url}/v1/owner-candidates",
+                params={"tenantId": STATE.tenant_id, "environmentId": STATE.environment_id},
+                headers=headers,
+            )
+            owners = owners_resp.json() if owners_resp.is_success and isinstance(owners_resp.json(), list) else []
+            owner_id = owners[0].get("principalId") or owners[0].get("id") if owners else STATE.actor_id
+
+            # 1. Read-only connectors
+            conn_count = 0
+            for conn in profile_connectors(cs):
+                cr = client.post(
+                    f"{STATE.live_edge_url}/v1/connections",
+                    headers=headers,
+                    json={
+                        "tenantId": STATE.tenant_id,
+                        "environmentId": STATE.environment_id,
+                        "connectionName": conn["connectionName"],
+                        "provider": conn["provider"],
+                        "accessLevel": "READ_ONLY",
+                        "externalAccountId": conn["externalAccountId"],
+                        "telemetrySource": conn["telemetrySource"],
+                        "regions": conn["regions"],
+                        "continuousEnabled": False,
+                    },
+                )
+                if cr.is_success:
+                    conn_count += 1
+
+            # 2. Catalog services (all nodes so /control & /advisory reflect the active topology)
+            nodes = profile_nodes(cs)
+            svc_count = 0
+            for idx, node in enumerate(nodes):
+                node_id = node["id"]
+                low = node_id.lower()
+                if "kms" in low or "vault" in low or "idp" in low or "entra" in low or "dns" in low:
+                    canonical_id = f"urn:uacrf:shared:{node_id}"
+                elif any(k in low for k in ("rds", "sql", "dynamo", "cosmos", "adb", "redis", "postgres", "neo4j", "storage", "kafka", "rabbitmq", "queue", "bus", "streaming")):
+                    canonical_id = f"urn:uacrf:store:{node_id}"
+                else:
+                    canonical_id = f"urn:uacrf:service:{node_id}"
+
+                sr = client.post(
+                    f"{STATE.live_edge_url}/v1/services",
+                    headers={**headers, "Idempotency-Key": f"chaos-prov-{cs.key}-{node_id}"},
+                    json={
+                        "tenantId": STATE.tenant_id,
+                        "environmentId": STATE.environment_id,
+                        "canonicalId": canonical_id,
+                        "name": node["name"],
+                        "domain": node["domain"],
+                        "criticality": node["criticality"],
+                        "serviceKind": node["kind"],
+                        "ownerId": owner_id,
+                        "description": f"{cs.title} topology node provisioned by Chaos Sandbox ({cs.reference_repo})",
+                    },
+                )
+                if sr.is_success:
+                    svc_count += 1
+
+            # 3. Customer journey + 3 steps
+            journey_name = f"Checkout ({cs.title})"
+            jr = client.post(
+                f"{STATE.live_edge_url}/v1/customer-journeys",
+                headers={**headers, "Idempotency-Key": f"chaos-jrn-{cs.key}-{len(nodes)}"},
+                json={
+                    "tenantId": STATE.tenant_id,
+                    "environmentId": STATE.environment_id,
+                    "name": journey_name,
+                    "purpose": f"End-to-end transaction path for {cs.title}",
+                    "ownerId": owner_id,
+                    "operatingWindow": "24x7",
+                },
+            )
+            if jr.is_success:
+                jid = jr.json().get("journeyId")
+                if jid:
+                    for seq, s_name, s_cond in (
+                        (1, "Ingress & Session Auth", "TLS + IdP token validation < 120ms"),
+                        (2, "Order & Ledger Commit", "DB write & KMS envelope encryption healthy"),
+                        (3, "Settlement & Event Emit", "Cross-cloud payment + queue acknowledgement < 800ms"),
+                    ):
+                        client.post(
+                            f"{STATE.live_edge_url}/v1/customer-journeys/{jid}/steps",
+                            headers=headers,
+                            json={
+                                "tenantId": STATE.tenant_id,
+                                "environmentId": STATE.environment_id,
+                                "sequenceNum": seq,
+                                "name": s_name,
+                                "successCondition": s_cond,
+                                "timeoutSeconds": 10,
+                                "failureBehavior": "FAIL_CLOSED_AND_RETRY",
+                            },
+                        )
+
+            # 4. Neo4j projected dependency edges
+            edges = build_sample_edges(cs)
+            edge_ok = False
+            if edges:
+                er = client.post(
+                    f"{STATE.live_edge_url}/v1/graph/project-edges",
+                    headers=headers,
+                    json={
+                        "tenantId": STATE.tenant_id,
+                        "environmentId": STATE.environment_id,
+                        "edges": edges,
+                    },
+                )
+                edge_ok = er.is_success
+
+            # 5. Evaluate baseline S05 control state
+            entry_cid = f"urn:uacrf:service:{cs.services[0]}"
+            entry_name = nodes[0]["name"] if nodes else cs.services[0]
+            sli = _compute_sli()
+            ev_resp = client.post(
+                f"{STATE.live_edge_url}/v1/control/evaluate",
+                headers=headers,
+                json={
+                    "tenantId": STATE.tenant_id,
+                    "environmentId": STATE.environment_id,
+                    "serviceCanonicalId": entry_cid,
+                    "serviceName": entry_name,
+                    "journeyName": journey_name,
+                    "ownerName": "Chaos Sandbox",
+                    "orderSuccessRatePct": sli,
+                    "cpuSaturationPct": 94.0 if STATE.faults["container_node_drain"] else 42.0,
+                    "securityAlertActive": False,
+                    "aiSafetyDriftDetected": float(STATE.faults["ai_drift_score"]) > 0.15,
+                    "telemetryStale": bool(STATE.faults["telemetry_blackout"] or STATE.faults["collector_auth_failed"]),
+                    "computeHeadroomPct": 6.0 if STATE.faults["container_node_drain"] else 54.0,
+                    "storageIopsSaturationPct": 41.0,
+                    "networkPacketLossPct": 0.1,
+                    "dbPoolUtilizationPct": 38.0,
+                    "queueDeadLetterCount": 0,
+                    "cacheLatencyMs": int(STATE.faults["redis_latency_ms"]),
+                    "aiDriftScore": float(STATE.faults["ai_drift_score"]),
+                },
+            )
+            ev_state = ev_resp.json().get("riskState", "NORMAL") if ev_resp.is_success else f"HTTP_{ev_resp.status_code}"
+
+            # 6. Create P4 Assessment + P5 Path Certification
+            client.post(
+                f"{STATE.live_edge_url}/v1/assessments",
+                headers=headers,
+                json={
+                    "tenantId": STATE.tenant_id,
+                    "environmentId": STATE.environment_id,
+                    "journeyCanonicalId": f"urn:uacrf:journey:{cs.key}-checkout",
+                    "journeyName": journey_name,
+                    "failureScenario": f"REGIONAL_OR_SHARED_FATE ({cs.cloud_provider})",
+                    "scopedServices": [f"urn:uacrf:service:{s}" for s in cs.services],
+                    "serviceOwnerId": owner_id,
+                    "serviceOwnerName": "Chaos Sandbox",
+                    "graphRevision": "rev-1",
+                },
+            )
+            p5_payload = build_path_certification_payload(
+                cs,
+                STATE.tenant_id,
+                STATE.environment_id,
+                entry_cid,
+                force_shared_kms=bool(STATE.faults["shared_dependency_injected"]),
+                force_shared_dns=bool(STATE.faults["dns_degradation"]),
+            )
+            p5_resp = client.post(
+                f"{STATE.live_edge_url}/v1/path-certifications",
+                headers=headers,
+                json=p5_payload,
+            )
+            p5_status = p5_resp.json().get("certificationStatus", "UNKNOWN") if p5_resp.is_success else f"HTTP_{p5_resp.status_code}"
+
+            STATE.live_cache_key = None
+            summary = {
+                "provisioned": True,
+                "mode": "live",
+                "profile": cs.key,
+                "title": cs.title,
+                "environmentId": STATE.environment_id,
+                "nodeCount": len(nodes),
+                "servicesRegistered": svc_count,
+                "connectorsCreated": conn_count,
+                "edgesProjected": len(edges) if edge_ok else 0,
+                "controlRiskState": ev_state,
+                "pathCertificationStatus": p5_status,
+                "sliPct": sli,
+                "detail": (
+                    f"Provisioned '{cs.title}' into UACRF ({len(nodes)} graph nodes, {conn_count} read-only connectors, "
+                    f"Control={ev_state}, P5={p5_status})."
+                ),
+            }
+            STATE.last_provision_summary = summary
+            return summary
+    except Exception as exc:
+        summary = {
+            "provisioned": False,
+            "mode": STATE.mode,
+            "profile": cs.key,
+            "title": cs.title,
+            "detail": f"Live provisioning error for {cs.title}: {exc}",
+        }
+        STATE.last_provision_summary = summary
+        return summary
 
 
 @app.post("/case-study/select")
@@ -261,7 +584,62 @@ def select_case_study(req: CaseStudyRequest) -> dict[str, Any]:
     STATE.target_service_canonical_id = None
     STATE.target_service_name = None
     STATE.live_cache_key = None
-    return {"activeCaseStudy": cs.key, "title": cs.title, "cloudProvider": cs.cloud_provider}
+    prov = _provision_profile_to_live_uacrf(cs, flush_first=True) if STATE.mode == "live" else None
+    return {
+        "activeCaseStudy": cs.key,
+        "title": cs.title,
+        "cloudProvider": cs.cloud_provider,
+        "provision": prov,
+    }
+
+
+@app.post("/admin/custom-terraform")
+def apply_custom_terraform(req: CustomTerraformRequest) -> dict[str, Any]:
+    cfg = {
+        "aws": req.aws,
+        "gcp": req.gcp,
+        "azure": req.azure,
+        "oci": req.oci,
+        "k8sDb": req.k8sDb,
+        "sharedKms": req.sharedKms,
+        "sharedIdp": req.sharedIdp,
+        "sharedDns": req.sharedDns,
+        "initialSliPct": req.initialSliPct,
+    }
+    STATE.custom_terraform = cfg
+    cs = build_custom_terraform_profile(
+        aws=req.aws,
+        gcp=req.gcp,
+        azure=req.azure,
+        oci=req.oci,
+        k8s_db=req.k8sDb,
+        shared_kms=req.sharedKms,
+        shared_idp=req.sharedIdp,
+        shared_dns=req.sharedDns,
+        initial_sli_pct=req.initialSliPct,
+    )
+    STATE.custom_profile = cs
+    STATE.active_case_study = "custom-terraform"
+    STATE.target_service_canonical_id = None
+    STATE.target_service_name = None
+    STATE.live_cache_key = None
+    prov = _provision_profile_to_live_uacrf(cs, flush_first=True) if (req.pushToLive and STATE.mode == "live") else None
+    return {
+        "profile": _serialize_profile(cs),
+        "customConfig": cfg,
+        "provision": prov,
+    }
+
+
+@app.post("/admin/provision-uacrf")
+def provision_active_profile() -> dict[str, Any]:
+    cs = _current_profile()
+    return _provision_profile_to_live_uacrf(cs, flush_first=True)
+
+
+@app.post("/admin/purge-uacrf")
+def purge_uacrf_workspace() -> dict[str, Any]:
+    return _purge_live_uacrf()
 
 
 @app.post("/admin/faults")
@@ -287,7 +665,7 @@ def reset_state() -> dict[str, Any]:
     prev_target_id = STATE.target_service_canonical_id
     prev_target_name = STATE.target_service_name
     STATE = SandboxState(
-        active_case_study=prev_case if prev_case in CASE_STUDIES else "aws-retail",
+        active_case_study=prev_case if prev_case in ALL_PROFILES else "aws-retail",
         mode=prev_mode,
         live_edge_url=prev_url,
         environment_kind=prev_env,
@@ -441,8 +819,9 @@ def authorize_p2() -> dict[str, Any]:
 
 @app.get("/sandbox/uacrf/s07/path-independence")
 def assess_p5() -> dict[str, Any]:
-    cs = get_case_study(STATE.active_case_study)
-    if STATE.faults["shared_dependency_injected"] or STATE.faults["dns_degradation"]:
+    cs = _current_profile()
+    has_spof = bool(cs.shared_fate_traps) if cs.key == "custom-terraform" else False
+    if STATE.faults["shared_dependency_injected"] or STATE.faults["dns_degradation"] or has_spof:
         findings = list(cs.shared_fate_traps)
         if STATE.faults["dns_degradation"] and "DNS:primary-zone" not in findings:
             findings.append("DNS:primary-zone")
@@ -576,7 +955,7 @@ def _fetch_live_connectivity_snapshot() -> tuple[list[dict[str, Any]], list[dict
 
 
 def _evaluate_standalone_gates() -> list[dict[str, str]]:
-    cs = get_case_study(STATE.active_case_study)
+    cs = _current_profile()
     sli = _compute_sli()
 
     # 1. SLO Risk Evaluator
@@ -681,7 +1060,8 @@ def _evaluate_standalone_gates() -> list[dict[str, str]]:
         }
 
     # 3. Failover Path Proof
-    if STATE.faults["shared_dependency_injected"] or STATE.faults["dns_degradation"]:
+    has_custom_spof = bool(cs.shared_fate_traps) if cs.key == "custom-terraform" else False
+    if STATE.faults["shared_dependency_injected"] or STATE.faults["dns_degradation"] or has_custom_spof:
         traps = list(cs.shared_fate_traps)
         if STATE.faults["dns_degradation"] and "DNS:primary-zone" not in traps:
             traps.append("DNS:primary-zone")
@@ -771,7 +1151,7 @@ def _evaluate_standalone_gates() -> list[dict[str, str]]:
 
 
 def _evaluate_live_gates() -> tuple[dict[str, Any], list[dict[str, str]]]:
-    cs = get_case_study(STATE.active_case_study)
+    cs = _current_profile()
     sli = _compute_sli()
     headers = _live_headers()
     probe = _probe_live_gateway()
@@ -915,25 +1295,17 @@ def _evaluate_live_gates() -> tuple[dict[str, Any], list[dict[str, str]]]:
 
         # 3. Live Failover Path Proof (/v1/path-certifications)
         try:
-            primary_domains = {"KMS_KEY": "root-key-primary", "IDP": "oidc-primary", "DNS": "dns-zone-primary"}
-            alternate_domains = {
-                "KMS_KEY": "root-key-primary" if STATE.faults["shared_dependency_injected"] else "root-key-secondary",
-                "IDP": "oidc-secondary",
-                "DNS": "dns-zone-primary" if STATE.faults["dns_degradation"] else "dns-zone-secondary",
-            }
             r3 = client.post(
                 f"{STATE.live_edge_url}/v1/path-certifications",
                 headers=headers,
-                json={
-                    "tenantId": STATE.tenant_id,
-                    "environmentId": STATE.environment_id,
-                    "serviceCanonicalId": target_canonical_id,
-                    "primaryPathId": "path-primary-az1",
-                    "alternatePathId": "path-standby-az2",
-                    "primaryCorrelationDomains": primary_domains,
-                    "alternateCorrelationDomains": alternate_domains,
-                    "graphRevision": "rev-1",
-                },
+                json=build_path_certification_payload(
+                    cs,
+                    STATE.tenant_id,
+                    STATE.environment_id,
+                    target_canonical_id,
+                    force_shared_kms=bool(STATE.faults["shared_dependency_injected"]),
+                    force_shared_dns=bool(STATE.faults["dns_degradation"]),
+                ),
             )
             if r3.is_success:
                 b3 = r3.json()
@@ -1113,57 +1485,7 @@ def _evaluate_live_gates() -> tuple[dict[str, Any], list[dict[str, str]]]:
 
             # Project multi-tier sample architecture edges & shared resources so /dependencies & /resources visualize the live case study
             try:
-                entry_svc = cs.services[0]
-                entry_cid = f"urn:uacrf:service:{entry_svc}"
-                sample_edges: list[dict[str, Any]] = []
-                for downstream in cs.services[1:]:
-                    sample_edges.append({
-                        "sourceCanonicalId": entry_cid,
-                        "sourceLabel": "Service",
-                        "sourceDisplay": entry_svc,
-                        "relationshipType": "CALLS",
-                        "targetCanonicalId": f"urn:uacrf:service:{downstream}",
-                        "targetLabel": "Service",
-                        "targetDisplay": downstream,
-                        "importance": "PRIMARY",
-                        "edgeState": "CONFIRMED",
-                        "observationSource": "CHAOS_WORKBENCH",
-                        "ownerConfirmed": True,
-                    })
-                store_anchor = f"urn:uacrf:service:{cs.services[1] if len(cs.services) > 1 else entry_svc}"
-                store_anchor_disp = cs.services[1] if len(cs.services) > 1 else entry_svc
-                for ds_idx, ds_name in enumerate(cs.data_stores[:3]):
-                    is_queue = any(k in ds_name.lower() for k in ("rabbitmq", "kafka", "pubsub", "servicebus", "streaming", "queue"))
-                    sample_edges.append({
-                        "sourceCanonicalId": store_anchor if ds_idx > 0 else entry_cid,
-                        "sourceLabel": "Service",
-                        "sourceDisplay": store_anchor_disp if ds_idx > 0 else entry_svc,
-                        "relationshipType": "PUBLISHES_TO" if is_queue else "WRITES_TO",
-                        "targetCanonicalId": f"urn:uacrf:store:{ds_name}",
-                        "targetLabel": "Queue" if is_queue else "Database",
-                        "targetDisplay": ds_name,
-                        "importance": "PRIMARY",
-                        "edgeState": "CONFIRMED",
-                        "observationSource": "CHAOS_WORKBENCH",
-                        "ownerConfirmed": True,
-                    })
-                for trap_name in cs.shared_fate_traps[:2]:
-                    t_upper = trap_name.upper()
-                    t_label = "EncryptionKey" if "KMS" in t_upper or "VAULT" in t_upper else ("IdentityProvider" if "IDP" in t_upper or "ENTRA" in t_upper or "IAM" in t_upper else "DNSService")
-                    t_rel = "USES_KEY" if t_label == "EncryptionKey" else ("USES_IDENTITY" if t_label == "IdentityProvider" else "USES_DNS")
-                    sample_edges.append({
-                        "sourceCanonicalId": entry_cid,
-                        "sourceLabel": "Service",
-                        "sourceDisplay": entry_svc,
-                        "relationshipType": t_rel,
-                        "targetCanonicalId": f"urn:uacrf:shared:{cs.key}:{trap_name.lower().replace(' ', '-').replace('/', '-')}",
-                        "targetLabel": t_label,
-                        "targetDisplay": trap_name,
-                        "importance": "SHARED_FATE",
-                        "edgeState": "UNCERTAIN",
-                        "observationSource": "CHAOS_WORKBENCH",
-                        "ownerConfirmed": False,
-                    })
+                sample_edges = build_sample_edges(cs)
                 if sample_edges:
                     client.post(
                         f"{STATE.live_edge_url}/v1/graph/project-edges",
@@ -1282,7 +1604,7 @@ def _evaluate_live_gates() -> tuple[dict[str, Any], list[dict[str, str]]]:
 
 @app.get("/admin/workbench-state")
 def get_workbench_state(force: bool = False) -> dict[str, Any]:
-    cs = get_case_study(STATE.active_case_study)
+    cs = _current_profile()
     sli = _compute_sli()
     degraded = _is_checkout_degraded()
 
@@ -1294,6 +1616,9 @@ def get_workbench_state(force: bool = False) -> dict[str, Any]:
             {
                 "url": STATE.live_edge_url,
                 "case": cs.key,
+                "custom": STATE.custom_terraform,
+                "tenant": STATE.tenant_id,
+                "envId": STATE.environment_id,
                 "env": STATE.environment_kind,
                 "target": STATE.target_service_canonical_id,
                 "faults": STATE.faults,
@@ -1314,10 +1639,16 @@ def get_workbench_state(force: bool = False) -> dict[str, Any]:
     return {
         "mode": STATE.mode,
         "liveEdgeUrl": STATE.live_edge_url,
+        "tenantId": STATE.tenant_id,
+        "environmentId": STATE.environment_id,
         "liveGateway": probe,
         "environmentKind": STATE.environment_kind,
         "activeCaseStudy": cs.key,
+        "activeProfile": _serialize_profile(cs),
         "caseStudies": list_case_studies(),
+        "terraformProfiles": list_terraform_profiles(),
+        "customTerraform": dict(STATE.custom_terraform),
+        "lastProvision": STATE.last_provision_summary,
         "targetServiceCanonicalId": STATE.target_service_canonical_id,
         "targetServiceName": active_target_name,
         "resolvedTargetCanonicalId": active_target_id,
@@ -1388,7 +1719,7 @@ def run_security_probe(req: SecurityProbeRequest) -> dict[str, Any]:
                 }
 
             if kind == "coordinated":
-                target_id, target_label = _active_target_service(get_case_study(STATE.active_case_study))
+                target_id, target_label = _active_target_service(_current_profile())
                 resp = client.post(
                     f"{STATE.live_edge_url}/v1/advisory/runs/coordinated",
                     headers=_live_headers(),
@@ -1415,7 +1746,7 @@ def run_security_probe(req: SecurityProbeRequest) -> dict[str, Any]:
                     ),
                 }
 
-            target_id, _ = _active_target_service(get_case_study(STATE.active_case_study))
+            target_id, _ = _active_target_service(_current_profile())
             resp = client.post(
                 f"{STATE.live_edge_url}/v1/advisory/runs",
                 headers=_live_headers(),
@@ -1458,7 +1789,12 @@ def _is_checkout_degraded() -> bool:
 
 
 def _compute_sli() -> float:
-    sli = 99.7
+    base = 99.7
+    try:
+        base = float(_current_profile().initial_sli_pct)
+    except Exception:
+        base = 99.7
+    sli = base
     if STATE.faults["partial_cloud_blindspot"]:
         sli -= 3.2
     if STATE.faults["dns_degradation"]:
@@ -1469,27 +1805,6 @@ def _compute_sli() -> float:
         sli -= 14.0
     if STATE.faults["mq_backpressure"]:
         sli -= 7.5
-    if STATE.faults["container_node_drain"]:
-        return {
-            "riskState": "CRITICAL",
-            "observedSliPct": sli,
-            "triggeredRule": "INF-CTR-001",
-            "caseStudy": STATE.active_case_study,
-        }
-    if STATE.faults["dns_degradation"]:
-        return {
-            "riskState": "CRITICAL",
-            "observedSliPct": sli,
-            "triggeredRule": "DNS-RES-001",
-            "caseStudy": STATE.active_case_study,
-        }
-    if STATE.faults["network_partition_loss"]:
-        return {
-            "riskState": "CRITICAL",
-            "observedSliPct": sli,
-            "triggeredRule": "NET-PKT-001",
-            "caseStudy": STATE.active_case_study,
-        }
     if STATE.faults["rds_throttle"] or STATE.faults["cosmos_429_throttle"]:
         sli -= 18.0
     if STATE.faults["redis_latency_ms"] > 250:

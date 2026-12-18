@@ -7,6 +7,7 @@ export interface BootstrapData {
   oidcEnabled: boolean;
   oidcRoles: string[];
   sandboxFlushEnabled: boolean;
+  chaosSandboxUrl?: string | null;
   environments: Array<Record<string, any>>;
   activeEnvironment: Record<string, any>;
   actors: Array<Record<string, any>>;
@@ -108,50 +109,10 @@ export async function createEnvironment(payload: { name: string; slug?: string; 
   });
 }
 
-export async function getSandboxSamples() {
-  return requestJson<{
-    sandboxFlushEnabled: boolean;
-    isProduction: boolean;
-    activeEnvironmentId: string;
-    samples: Array<Record<string, any>>;
-  }>('/api/sandbox/samples');
-}
-
-export async function applySandboxSample(sampleKey: string) {
-  return requestJson('/api/sandbox/sample-app', {
-    method: 'POST',
-    body: JSON.stringify({ sampleKey }),
-  });
-}
-
 export async function purgeSandboxWorkspace() {
   return requestJson('/api/sandbox/purge', {
     method: 'POST',
     body: JSON.stringify({}),
-  });
-}
-
-export async function applyCustomSandboxTopology(payload: {
-  enableAws: boolean;
-  enableGcp: boolean;
-  enableAzure: boolean;
-  enableOci: boolean;
-  includeK8sDb: boolean;
-  sharedKmsKey: boolean;
-  sharedIdp: boolean;
-  sharedDns: boolean;
-  initialSliPct: number;
-}) {
-  return requestJson('/api/sandbox/custom-topology', {
-    method: 'POST',
-    body: JSON.stringify(payload),
-  });
-}
-
-export async function applySandboxFaults(payload: Record<string, any>) {
-  return requestJson('/api/sandbox/faults', {
-    method: 'POST',
-    body: JSON.stringify(payload),
   });
 }
 

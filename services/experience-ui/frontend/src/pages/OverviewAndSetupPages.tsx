@@ -12,8 +12,6 @@ import {
   ShieldCheck,
 } from 'lucide-react';
 import {
-  applyCustomSandboxTopology,
-  applySandboxSample,
   BootstrapData,
   createEnvironment,
   edgePost,
@@ -211,25 +209,13 @@ export function SetupWizardPage({ bootstrap, data, onRefresh, onBootstrapChange,
   const [svcName, setSvcName] = useState('payments-gateway');
   const [jrnName, setJrnName] = useState('Instant Settlement');
   const [assessScenario, setAssessScenario] = useState('us-east-1 Control-Plane Loss');
-  const [selectedSample, setSelectedSample] = useState('gcp-boutique');
-  const [sampleBusy, setSampleBusy] = useState(false);
+  const [purgeBusy, setPurgeBusy] = useState(false);
   const [confirmPurgeOpen, setConfirmPurgeOpen] = useState(false);
-  const [cfgAws, setCfgAws] = useState(true);
-  const [cfgGcp, setCfgGcp] = useState(true);
-  const [cfgAzure, setCfgAzure] = useState(false);
-  const [cfgOci, setCfgOci] = useState(false);
-  const [cfgK8sDb, setCfgK8sDb] = useState(true);
-  const [cfgSharedKms, setCfgSharedKms] = useState(true);
-  const [cfgSharedIdp, setCfgSharedIdp] = useState(false);
-  const [cfgSharedDns, setCfgSharedDns] = useState(false);
-  const [cfgSliPct, setCfgSliPct] = useState('99.6');
-  const [customResult, setCustomResult] = useState<Record<string, any> | null>(null);
 
   const conns: any[] = data.connections || [];
   const services: any[] = data.services || [];
   const journeys: any[] = data.journeys || [];
   const assessments: any[] = data.assessments || [];
-  const samples: any[] = data.samples || [];
 
   const activeEnv = bootstrap.activeEnvironment || {};
   const isProd = Boolean(
@@ -238,60 +224,15 @@ export function SetupWizardPage({ bootstrap, data, onRefresh, onBootstrapChange,
       String(activeEnv.envClass || activeEnv.kind || '').toUpperCase() === 'REGULATED',
   );
 
-  async function handleApplySample(e?: React.FormEvent) {
-    if (e) e.preventDefault();
-    setSampleBusy(true);
-    const res = await applySandboxSample(selectedSample);
-    setSampleBusy(false);
-    if (res.ok) {
-      onNotify(
-        'success',
-        `Loaded sample "${res.data?.title || selectedSample}" (${res.data?.servicesCreated ?? 0} services & multi-tier graph).`,
-      );
-      onRefresh();
-    } else {
-      onNotify('error', res.error || 'Failed to apply sample application');
-    }
-  }
-
   async function handlePurgeSandbox() {
-    setSampleBusy(true);
+    setPurgeBusy(true);
     const res = await purgeSandboxWorkspace();
-    setSampleBusy(false);
+    setPurgeBusy(false);
     if (res.ok) {
-      setCustomResult(null);
       onNotify('success', `Workspace purged for fresh setup (${res.data?.totalDeletedRows ?? 0} rows removed).`);
       onRefresh();
     } else {
       onNotify('error', res.error || 'Purge blocked on production boundary');
-    }
-  }
-
-  async function handleApplyCustomTopology(e: React.FormEvent) {
-    e.preventDefault();
-    setSampleBusy(true);
-    const res = await applyCustomSandboxTopology({
-      enableAws: cfgAws,
-      enableGcp: cfgGcp,
-      enableAzure: cfgAzure,
-      enableOci: cfgOci,
-      includeK8sDb: cfgK8sDb,
-      sharedKmsKey: cfgSharedKms,
-      sharedIdp: cfgSharedIdp,
-      sharedDns: cfgSharedDns,
-      initialSliPct: Number(cfgSliPct) || 99.6,
-    });
-    setSampleBusy(false);
-    if (res.ok) {
-      setCustomResult(res.data || null);
-      const cert = String(res.data?.certificationStatus || 'EVALUATED');
-      onNotify(
-        'success',
-        `Applied custom topology (${res.data?.servicesCreated ?? 0} services, P5 Path Proof: ${cert}).`,
-      );
-      onRefresh();
-    } else {
-      onNotify('error', res.error || 'Failed to apply custom sandbox settings');
     }
   }
 
@@ -413,24 +354,34 @@ export function SetupWizardPage({ bootstrap, data, onRefresh, onBootstrapChange,
     { label: 'Baseline Assessment Signed (P1)', done: assessments.length > 0 },
   ];
 
-  const pickedSampleMeta = samples.find((s) => String(s.key) === selectedSample) || samples[0];
-
   return (
     <div>
       <PageHeader
-        eyebrow="Guided Onboarding · Sandbox Samples & Live Cloud Setup"
+        eyebrow="Guided Cloud Onboarding"
         title="Platform Setup Wizard"
-        subtitle="Switch between multi-cloud reference samples in Sandbox, purge workspace data for a clean slate, or onboard a real production cloud estate step by step."
+        subtitle="Onboard isolated cloud workspaces, read-only connectors, services, customer journeys, and P1/P5 path certifications step by step."
         actions={
           !isProd && bootstrap.sandboxFlushEnabled ? (
-            <button
-              type="button"
-              disabled={sampleBusy}
-              onClick={() => setConfirmPurgeOpen(true)}
-              className={BTN_DANGER}
-            >
-              Purge Sandbox for Fresh Setup
-            </button>
+            <div className="flex flex-wrap gap-2">
+              {bootstrap.chaosSandboxUrl && (
+                <a
+                  href={`${bootstrap.chaosSandboxUrl.replace(/\/$/, '')}/?mode=live&tenantId=${encodeURIComponent(bootstrap.tenantId)}&environmentId=${encodeURIComponent(bootstrap.environmentId)}`}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className={BTN_SECONDARY}
+                >
+                  Open Chaos Sandbox (:8490) →
+                </a>
+              )}
+              <button
+                type="button"
+                disabled={purgeBusy}
+                onClick={() => setConfirmPurgeOpen(true)}
+                className={BTN_DANGER}
+              >
+                Purge Sandbox for Fresh Setup
+              </button>
+            </div>
           ) : undefined
         }
       />
@@ -439,185 +390,34 @@ export function SetupWizardPage({ bootstrap, data, onRefresh, onBootstrapChange,
         open={confirmPurgeOpen}
         onOpenChange={setConfirmPurgeOpen}
         title="Purge Sandbox for Fresh Setup"
-        description="Removes all sample applications, registered services, journeys, telemetry evaluations, policy proposals, and graph edges from this non-production workspace."
-        confirmLabel={sampleBusy ? 'Purging...' : 'Purge Workspace'}
+        description="Removes all services, journeys, telemetry evaluations, policy proposals, and graph edges from this non-production workspace."
+        confirmLabel={purgeBusy ? 'Purging...' : 'Purge Workspace'}
         danger
         onConfirm={handlePurgeSandbox}
       />
 
-      {!isProd && bootstrap.sandboxFlushEnabled ? (
-        <Card className="mb-6 border-emerald-200 bg-gradient-to-br from-white to-emerald-50/40 p-5">
-          <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-            <div>
-              <h2 className="font-display text-base font-bold text-slate-950">
-                Sandbox Reference Sample Selector
-              </h2>
-              <p className="text-xs text-slate-600">
-                Switch cleanly between AWS, GCP, Azure, OCI, or Northstar reference topologies—or purge to start fresh for a real cloud setup.
-              </p>
-            </div>
-            <Pill tone="amber">SANDBOX ONLY</Pill>
+      {!isProd && bootstrap.sandboxFlushEnabled && bootstrap.chaosSandboxUrl ? (
+        <Card className="mb-6 flex flex-wrap items-center justify-between gap-3 border-slate-200 bg-slate-50/80 p-4 text-xs">
+          <div>
+            <strong className="text-slate-950">Sandbox Testing &amp; Terraform Demo Scenarios Separated:</strong>{' '}
+            <span className="text-slate-600">
+              UACRF stays free of demo fixtures. To load sample apps, customize Terraform multi-cloud topologies, or trigger fault drills into this sandbox workspace, use the standalone Chaos Sandbox.
+            </span>
           </div>
-          <form onSubmit={handleApplySample} className="grid gap-4 lg:grid-cols-12 lg:items-end">
-            <div className="lg:col-span-5">
-              <Field label="Sample Application or Terraform Lab Profile" htmlFor="sampleAppSelect">
-                <select
-                  id="sampleAppSelect"
-                  aria-label="Sample Application Profile"
-                  value={selectedSample}
-                  onChange={(e) => setSelectedSample(e.target.value)}
-                  className={INPUT_CLS}
-                >
-                  <optgroup label="Reference Application Samples">
-                    {samples
-                      .filter((s) => String(s.category || 'APP_SAMPLE') !== 'TERRAFORM_LAB')
-                      .map((s) => (
-                        <option key={String(s.key)} value={String(s.key)}>
-                          [{String(s.provider)}] {String(s.title)}
-                        </option>
-                      ))}
-                  </optgroup>
-                  <optgroup label="Terraform Multi-Cloud Lab Topologies">
-                    {samples
-                      .filter((s) => String(s.category) === 'TERRAFORM_LAB')
-                      .map((s) => (
-                        <option key={String(s.key)} value={String(s.key)}>
-                          [{String(s.provider)}] {String(s.title)}
-                        </option>
-                      ))}
-                  </optgroup>
-                </select>
-              </Field>
-            </div>
-            <div className="text-xs text-slate-600 lg:col-span-4">
-              {pickedSampleMeta ? (
-                <div className="rounded-lg border border-slate-200 bg-white px-3 py-2">
-                  <div className="font-semibold text-slate-950">
-                    {(pickedSampleMeta.services || []).length} services · {(pickedSampleMeta.dataStores || []).length} stores
-                    {(pickedSampleMeta.previewConnectors || []).length > 0
-                      ? ` · ${(pickedSampleMeta.previewConnectors || []).length} cloud feed(s)`
-                      : ''}
-                  </div>
-                  <div className="mt-0.5 truncate text-[11px] text-slate-500">
-                    {(pickedSampleMeta.services || []).join(', ')}
-                  </div>
-                  {String(pickedSampleMeta.category) === 'TERRAFORM_LAB' && (
-                    <div className="mt-1 truncate text-[11px] font-medium text-emerald-800">
-                      Preview of {String(pickedSampleMeta.referenceRepo)} (run run-lab.sh apply later for live clouds)
-                    </div>
-                  )}
-                </div>
-              ) : null}
-            </div>
-            <div className="flex gap-2 lg:col-span-3">
-              <button
-                type="submit"
-                disabled={sampleBusy}
-                className={`${BTN_EMERALD} w-full`}
-              >
-                {sampleBusy ? 'Applying Sample...' : 'Load Sample App'}
-              </button>
-            </div>
-          </form>
-
-          <form onSubmit={handleApplyCustomTopology} className="mt-5 border-t border-emerald-200/80 pt-4">
-            <div className="mb-2.5 flex flex-wrap items-center justify-between gap-2">
-              <div className="text-xs font-bold text-slate-950">
-                Customize Sandbox Terraform &amp; SPOF Settings (See Effects Live in UACRF)
-              </div>
-              <span className="text-[11px] text-slate-600">
-                Toggle clouds, Kubernetes/DB tier, shared SPOF traps, or initial SLI %
-              </span>
-            </div>
-            <div className="grid gap-3 lg:grid-cols-12 lg:items-end">
-              <div className="lg:col-span-4">
-                <div className="mb-1 text-[11px] font-semibold text-slate-600">Enabled Clouds</div>
-                <div className="flex flex-wrap gap-2 text-xs">
-                  <label className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 font-medium">
-                    <input type="checkbox" id="cfgAws" checked={cfgAws} onChange={(e) => setCfgAws(e.target.checked)} /> AWS
-                  </label>
-                  <label className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 font-medium">
-                    <input type="checkbox" id="cfgGcp" checked={cfgGcp} onChange={(e) => setCfgGcp(e.target.checked)} /> GCP
-                  </label>
-                  <label className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 font-medium">
-                    <input type="checkbox" id="cfgAzure" checked={cfgAzure} onChange={(e) => setCfgAzure(e.target.checked)} /> Azure
-                  </label>
-                  <label className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 font-medium">
-                    <input type="checkbox" id="cfgOci" checked={cfgOci} onChange={(e) => setCfgOci(e.target.checked)} /> OCI
-                  </label>
-                </div>
-              </div>
-              <div className="lg:col-span-4">
-                <div className="mb-1 text-[11px] font-semibold text-slate-600">Architecture &amp; Shared-Fate SPOF Traps (P5)</div>
-                <div className="flex flex-wrap gap-2 text-xs">
-                  <label className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 font-medium">
-                    <input type="checkbox" id="cfgK8sDb" checked={cfgK8sDb} onChange={(e) => setCfgK8sDb(e.target.checked)} /> K8s &amp; DB
-                  </label>
-                  <label className="inline-flex items-center gap-1.5 rounded-lg border border-amber-300 bg-amber-50/70 px-2.5 py-1.5 font-medium text-amber-950">
-                    <input type="checkbox" id="cfgSharedKms" checked={cfgSharedKms} onChange={(e) => setCfgSharedKms(e.target.checked)} /> Shared KMS
-                  </label>
-                  <label className="inline-flex items-center gap-1.5 rounded-lg border border-amber-300 bg-amber-50/70 px-2.5 py-1.5 font-medium text-amber-950">
-                    <input type="checkbox" id="cfgSharedIdp" checked={cfgSharedIdp} onChange={(e) => setCfgSharedIdp(e.target.checked)} /> Shared IdP
-                  </label>
-                  <label className="inline-flex items-center gap-1.5 rounded-lg border border-amber-300 bg-amber-50/70 px-2.5 py-1.5 font-medium text-amber-950">
-                    <input type="checkbox" id="cfgSharedDns" checked={cfgSharedDns} onChange={(e) => setCfgSharedDns(e.target.checked)} /> Shared DNS
-                  </label>
-                </div>
-              </div>
-              <div className="lg:col-span-2">
-                <Field label="Initial SLI %" htmlFor="cfgSliInput">
-                  <input
-                    id="cfgSliInput"
-                    aria-label="Initial SLI %"
-                    type="number"
-                    step="0.1"
-                    min={0}
-                    max={100}
-                    value={cfgSliPct}
-                    onChange={(e) => setCfgSliPct(e.target.value)}
-                    className={INPUT_CLS}
-                  />
-                </Field>
-              </div>
-              <div className="lg:col-span-2">
-                <button
-                  id="applyCustomTopoBtn"
-                  type="submit"
-                  disabled={sampleBusy}
-                  className={`${BTN_PRIMARY} w-full`}
-                >
-                  Apply Settings
-                </button>
-              </div>
-            </div>
-
-            {customResult && (
-              <div className="mt-3 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-slate-200 bg-white px-3.5 py-2.5 text-xs">
-                <div className="flex flex-wrap items-center gap-2">
-                  <span className="font-semibold text-slate-950">{String(customResult.title)}</span>
-                  <Pill tone={customResult.certificationStatus === 'CERTIFIED' ? 'emerald' : 'rose'}>
-                    P5: {String(customResult.certificationStatus || 'EVALUATED')}
-                  </Pill>
-                  {(customResult.sharedDomains || []).length > 0 && (
-                    <span className="font-mono-code text-[11px] text-rose-700">
-                      Shared SPOFs: {(customResult.sharedDomains || []).join(', ')}
-                    </span>
-                  )}
-                </div>
-                <div className="flex flex-wrap gap-2">
-                  <Link to="/dependencies" className="font-semibold text-emerald-700 hover:underline">View Graph →</Link>
-                  <Link to="/control" className="font-semibold text-emerald-700 hover:underline">View Control →</Link>
-                  <Link to="/assess" className="font-semibold text-emerald-700 hover:underline">View P5 Report →</Link>
-                </div>
-              </div>
-            )}
-          </form>
+          <a
+            href={`${bootstrap.chaosSandboxUrl.replace(/\/$/, '')}/?mode=live&tenantId=${encodeURIComponent(bootstrap.tenantId)}&environmentId=${encodeURIComponent(bootstrap.environmentId)}`}
+            target="_blank"
+            rel="noopener noreferrer"
+            className={BTN_SECONDARY}
+          >
+            Launch Chaos Sandbox (:8490) →
+          </a>
         </Card>
-      ) : (
+      ) : isProd ? (
         <Card className="mb-6 border-emerald-200 bg-emerald-50/50 p-4 text-xs text-emerald-950">
-          <strong>Production Boundary Active:</strong> Sandbox sample loaders and workspace purge tools are disabled on production/regulated environments. Use Steps 2–4 below for real read-only cloud onboarding.
+          <strong>Production Boundary Active:</strong> Non-production purge and external test links are disabled on production/regulated environments. Use Steps 1–4 below for real read-only cloud onboarding.
         </Card>
-      )}
+      ) : null}
 
       <Card className="mb-6 p-5">
         <h2 className="font-display mb-3 text-sm font-bold text-slate-950">Readiness Checklist</h2>
