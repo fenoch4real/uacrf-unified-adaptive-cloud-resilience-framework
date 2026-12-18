@@ -108,6 +108,29 @@ export async function createEnvironment(payload: { name: string; slug?: string; 
   });
 }
 
+export async function getSandboxSamples() {
+  return requestJson<{
+    sandboxFlushEnabled: boolean;
+    isProduction: boolean;
+    activeEnvironmentId: string;
+    samples: Array<Record<string, any>>;
+  }>('/api/sandbox/samples');
+}
+
+export async function applySandboxSample(sampleKey: string) {
+  return requestJson('/api/sandbox/sample-app', {
+    method: 'POST',
+    body: JSON.stringify({ sampleKey }),
+  });
+}
+
+export async function purgeSandboxWorkspace() {
+  return requestJson('/api/sandbox/purge', {
+    method: 'POST',
+    body: JSON.stringify({}),
+  });
+}
+
 export async function edgeGet<T = any>(v1Path: string) {
   return requestJson<T>(`/api${v1Path}`);
 }

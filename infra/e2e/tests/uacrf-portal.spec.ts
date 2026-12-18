@@ -135,7 +135,7 @@ test('self-serve billing workflow supports plan change, metered invoice generati
   const markPaidBtn = page.locator('button:has-text("Mark Paid (Sandbox)")').first();
   if (await markPaidBtn.isVisible()) {
     await markPaidBtn.click();
-    await expect(page.locator('text=PAID').first()).toBeVisible();
+    await expect(page.locator('[role="status"]')).toContainText('Invoice marked PAID.');
   }
 
   await page.click('button:has-text("Push Unsynced Invoices to ERP Webhook")');

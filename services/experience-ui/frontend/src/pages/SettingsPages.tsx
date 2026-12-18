@@ -24,6 +24,7 @@ import {
   PageHeader,
   Pill,
   RawJsonToggle,
+  SubNavTabs,
 } from '../components/UiPrimitives';
 
 export function ConnectionsPage({ bootstrap, data, onRefresh, onNotify }: PageProps) {
@@ -466,6 +467,7 @@ export function AccessRolesAuditPage({ bootstrap, data, onRefresh, onNotify }: P
   const grants: any[] = data.grants || [];
   const [email, setEmail] = useState('');
   const [role, setRole] = useState('AUDITOR');
+  const activePath = typeof window !== 'undefined' ? window.location.pathname : '/settings/access';
 
   async function sendInvite(e: React.FormEvent) {
     e.preventDefault();
@@ -491,6 +493,14 @@ export function AccessRolesAuditPage({ bootstrap, data, onRefresh, onNotify }: P
         eyebrow="S01 Identity & Separation of Duties"
         title="Team Access, Invites & Audit Trail"
         subtitle="Enforce independent reviewer and approver boundaries across sandboxes and production boundaries."
+      />
+      <SubNavTabs
+        activeTo={activePath}
+        tabs={[
+          { to: '/settings/access', label: 'Team & Invites' },
+          { to: '/settings/roles', label: 'Role Matrix' },
+          { to: '/settings/audit', label: 'Authorization Audit' },
+        ]}
       />
       <div className="grid gap-6 lg:grid-cols-12">
         <Card className="p-5 lg:col-span-4">
@@ -795,6 +805,13 @@ export function BillingPage({ bootstrap, data, onRefresh, onNotify }: PageProps)
         title="Billing, Entitlements & Stripe Gateway"
         subtitle="Manage SKU entitlements, AES-GCM encrypted Stripe credentials, metered invoices, and automated ERP ledger webhooks."
       />
+      <SubNavTabs
+        activeTo="/settings/billing"
+        tabs={[
+          { to: '/settings/billing', label: 'Billing & Stripe' },
+          { to: '/settings/admin-suite', label: 'Admin Suite & OSCAL' },
+        ]}
+      />
 
       <div className="mb-6 grid gap-6 lg:grid-cols-2">
         <Card className="p-5">
@@ -946,6 +963,13 @@ export function AdminSuitePage({ bootstrap, data, onRefresh, onNotify }: PagePro
             </a>
           </>
         }
+      />
+      <SubNavTabs
+        activeTo="/settings/admin-suite"
+        tabs={[
+          { to: '/settings/billing', label: 'Billing & Stripe' },
+          { to: '/settings/admin-suite', label: 'Admin Suite & OSCAL' },
+        ]}
       />
       <div className="grid gap-6 lg:grid-cols-12">
         <Card className="p-5 lg:col-span-4">

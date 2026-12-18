@@ -112,4 +112,61 @@ test.describe('All-Persona End-to-End & WCAG 2.2 AA Audit', () => {
     const oscalJson = await oscalRes.json();
     expect(JSON.stringify(oscalJson)).toContain('1.1.2');
   });
+
+  test('Persona 6 (Sandbox Samples, Purge & Clean Live Cloud Flow): Multi-sample switching, workspace purge, and streamlined menu', async ({ page }) => {
+    test.skip(!LIVE_STACK, 'Requires live UACRF stack at http://localhost:8081');
+    const pageErrors: string[] = [];
+    page.on('pageerror', err => pageErrors.push(err.message));
+
+    await page.goto('/setup', { waitUntil: 'domcontentloaded' });
+    const navCount = await page.locator('aside.uacrf-sidebar nav a').count();
+    expect(navCount).toBeLessThanOrEqual(21);
+
+    // Create an isolated Sandbox workspace via Step 1 so parallel workers on Nonproduction Lab are never disrupted
+    const sbName = `Sample Sandbox ${Date.now()}`;
+    await page.fill('#newEnvName', sbName);
+    await page.selectOption('#newEnvClass', 'DEV');
+    await page.click('button:has-text("Create & Switch Workspace")');
+    await expect(page.locator('[role="status"]')).toContainText(sbName);
+    await expect(page.locator('header.uacrf-topbar')).toContainText('SANDBOX');
+
+    // Load Google Cloud Online Boutique natively in UACRF
+    await page.selectOption('#sampleAppSelect', 'gcp-boutique');
+    await page.click('button:has-text("Load Sample App")');
+    await expect(page.locator('[role="status"]')).toContainText('Google Cloud Online Boutique');
+
+    await page.goto('/control', { waitUntil: 'domcontentloaded' });
+    await expect(page.getByRole('button', { name: /frontend.*NORMAL/i })).toBeVisible();
+    await page.goto('/dependencies', { waitUntil: 'domcontentloaded' });
+    await expect(page.locator('.react-flow__node').first()).toBeVisible();
+
+    // Switch sample to Azure AKS Store Demo and confirm clean replacement
+    await page.goto('/setup', { waitUntil: 'domcontentloaded' });
+    await page.selectOption('#sampleAppSelect', 'azure-store');
+    await page.click('button:has-text("Load Sample App")');
+    await expect(page.locator('[role="status"]')).toContainText('Azure AKS Store Demo');
+
+    // Purge Sandbox for Fresh Setup cleanly wipes services, journeys, and graph edges
+    await page.click('button:has-text("Purge Sandbox for Fresh Setup")');
+    await page.locator('[role="dialog"] button:has-text("Purge Workspace")').click();
+    await expect(page.locator('[role="status"]')).toContainText('Workspace purged for fresh setup');
+
+    // Create isolated Live Cloud workspace via Step 1 and verify Steps 2-4 succeed hitch-free with sample tools hidden
+    const liveName = `Live Cloud ${Date.now()}`;
+    await page.fill('#newEnvName', liveName);
+    await page.selectOption('#newEnvClass', 'PRODUCTION');
+    await page.click('button:has-text("Create & Switch Workspace")');
+    await expect(page.locator('header.uacrf-topbar')).toContainText('LIVE PRODUCTION');
+    await expect(page.locator('#sampleAppSelect')).toHaveCount(0);
+
+    await page.click('button:has-text("Connect Read-Only Feed")');
+    await expect(page.locator('[role="status"]')).toContainText('Connected AWS read-only source');
+
+    await page.click('button:has-text("Register Baseline Service & Journey")');
+    await expect(page.locator('[role="status"]')).toContainText('Registered service');
+
+    await page.click('button:has-text("Execute Signed P1 Assessment")');
+    await expect(page.locator('[role="status"]')).toContainText('9-domain failover path proof');
+    expect(pageErrors).toEqual([]);
+  });
 });

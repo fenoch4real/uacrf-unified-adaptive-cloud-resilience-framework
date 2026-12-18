@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { Link } from 'react-router-dom';
 import * as Dialog from '@radix-ui/react-dialog';
 import { X, AlertCircle, CheckCircle2, Info, ChevronDown, ChevronRight, Code2 } from 'lucide-react';
 
@@ -333,6 +334,35 @@ export function RawJsonToggle({
           {JSON.stringify(data, null, 2)}
         </pre>
       )}
+    </div>
+  );
+}
+
+export function SubNavTabs({
+  tabs,
+  activeTo,
+}: {
+  tabs: Array<{ to: string; label: string }>;
+  activeTo: string;
+}) {
+  return (
+    <div className="mb-5 flex flex-wrap gap-2 border-b border-slate-200 pb-3">
+      {tabs.map((tab) => {
+        const active = activeTo === tab.to;
+        return (
+          <Link
+            key={tab.to}
+            to={tab.to}
+            className={`rounded-lg px-3 py-1.5 text-xs font-semibold transition ${
+              active
+                ? 'bg-slate-950 text-white'
+                : 'border border-slate-200 bg-white text-slate-700 hover:bg-slate-50'
+            }`}
+          >
+            {tab.label}
+          </Link>
+        );
+      })}
     </div>
   );
 }

@@ -92,13 +92,15 @@ public class PortalContextService {
 
         var actors = edge.getList("/v1/principals?tenantId=" + tenantId + "&environmentId=" + envId, Map.class);
         if (!oidcAuthenticated && actorId == null) {
-            if (!actors.isEmpty()) {
+            var eligibleOwners = edge.getList("/v1/owner-candidates?tenantId=" + tenantId + "&environmentId=" + envId, Map.class);
+            var pool = !eligibleOwners.isEmpty() ? eligibleOwners : actors;
+            if (!pool.isEmpty()) {
                 final UUID targetEnvId = envId;
-                var preferred = actors.stream()
+                var preferred = pool.stream()
                         .filter(a -> "Maya Chen".equals(a.get("displayName"))
                                 || targetEnvId.toString().equals(String.valueOf(a.get("environmentId"))))
                         .findFirst()
-                        .orElse(actors.getFirst());
+                        .orElse(pool.getFirst());
                 actorId = UUID.fromString(String.valueOf(preferred.get("principalId")));
                 actorName = String.valueOf(preferred.get("displayName"));
             } else {

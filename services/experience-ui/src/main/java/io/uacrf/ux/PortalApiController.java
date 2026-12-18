@@ -2,6 +2,7 @@ package io.uacrf.ux;
 
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpSession;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.HttpMethod;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
@@ -9,6 +10,8 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.security.oauth2.client.authentication.OAuth2AuthenticationToken;
 import org.springframework.web.bind.annotation.*;
+import org.springframework.web.client.RestClient;
+import org.springframework.web.client.RestClientResponseException;
 import org.springframework.web.server.ResponseStatusException;
 
 import java.util.*;
@@ -19,6 +22,9 @@ public class PortalApiController {
 
     private final UacrfEdgeClient edge;
     private final PortalContextService contextService;
+
+    @Value("${uacrf.sandbox.chaos-workbench-url:}")
+    private String chaosWorkbenchUrl = "";
 
     public PortalApiController(UacrfEdgeClient edge, PortalContextService contextService) {
         this.edge = edge;
@@ -57,8 +63,15 @@ public class PortalApiController {
     public Map<String, Object> createEnvironment(@RequestBody Map<String, Object> body, HttpSession session) {
         var ctx = contextService.resolve(session);
         String name = String.valueOf(body.getOrDefault("name", "")).trim();
-        String slug = String.valueOf(body.getOrDefault("slug", name)).trim();
-        String envClass = String.valueOf(body.getOrDefault("envClass", "STAGING"));
+        String rawSlug = String.valueOf(body.getOrDefault("slug", name)).trim();
+        String slug = rawSlug.toLowerCase(Locale.ROOT)
+                .replaceAll("[^a-z0-9-]+", "-")
+                .replaceAll("^-+|-+$", "");
+        if (slug.isBlank()) {
+            slug = "env-" + UUID.randomUUID().toString().substring(0, 8);
+        }
+        String rawClass = String.valueOf(body.getOrDefault("envClass", "STAGING")).trim().toUpperCase(Locale.ROOT);
+        String envClass = "SANDBOX".equals(rawClass) ? "DEV" : rawClass;
         var created = edge.postJson("/v1/tenants/" + ctx.tenantId() + "/environments", ctx.actorId(), null, Map.of(
                 "slug", slug,
                 "name", name,
@@ -70,6 +83,182 @@ public class PortalApiController {
             session.removeAttribute("actorName");
         }
         return Map.of("created", created != null ? created : Map.of(), "bootstrap", toBootstrapMap(contextService.resolve(session)));
+    }
+
+    @ExceptionHandler(RestClientResponseException.class)
+    public ResponseEntity<byte[]> handleUpstreamRestError(RestClientResponseException ex) {
+        byte[] body = ex.getResponseBodyAsByteArray();
+        MediaType contentType = ex.getResponseHeaders() != null && ex.getResponseHeaders().getContentType() != null
+                ? ex.getResponseHeaders().getContentType()
+                : MediaType.APPLICATION_JSON;
+        if (body == null || body.length == 0) {
+            String msg = ex.getStatusText() != null ? ex.getStatusText() : "Upstream request failed";
+            body = ("{\"code\":\"UPSTREAM_ERROR\",\"message\":\"" + msg.replace("\"", "'") + "\"}").getBytes();
+        }
+        return ResponseEntity.status(ex.getStatusCode()).contentType(contentType).body(body);
+    }
+
+    @GetMapping("/sandbox/samples")
+    public Map<String, Object> listSandboxSamples(HttpSession session) {
+        var ctx = contextService.resolve(session);
+        boolean isProd = isProductionEnvironment(ctx.activeEnvironment());
+        return Map.of(
+                "sandboxFlushEnabled", contextService.isSandboxFlushEnabled(),
+                "isProduction", isProd,
+                "activeEnvironmentId", ctx.environmentId(),
+                "samples", SandboxSampleCatalog.listMetadata()
+        );
+    }
+
+    @PostMapping("/sandbox/purge")
+    public Map<String, Object> purgeSandboxWorkspace(HttpSession session) {
+        var ctx = contextService.resolve(session);
+        assertSandboxWritable(ctx);
+        Map<String, Object> flushResult = edge.postJson(
+                "/v1/environments/" + ctx.environmentId() + ":flush?tenantId=" + ctx.tenantId(),
+                ctx.actorId(),
+                null,
+                Map.of()
+        );
+        syncChaosWorkbench("/admin/reset", Map.of());
+        Map<String, Object> out = new LinkedHashMap<>();
+        out.put("status", "FLUSHED");
+        out.put("environmentId", ctx.environmentId());
+        out.put("totalDeletedRows", flushResult != null && flushResult.get("totalDeletedRows") != null
+                ? flushResult.get("totalDeletedRows") : 0);
+        if (flushResult != null && flushResult.get("services") != null) {
+            out.put("services", flushResult.get("services"));
+        }
+        return out;
+    }
+
+    @PostMapping("/sandbox/sample-app")
+    public Map<String, Object> loadSandboxSampleApp(
+            @RequestBody Map<String, String> body,
+            HttpSession session) {
+        var ctx = contextService.resolve(session);
+        assertSandboxWritable(ctx);
+        String key = body.getOrDefault("sampleKey", "");
+        SandboxSampleCatalog.SampleProfile profile = SandboxSampleCatalog.find(key);
+        if (profile == null) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Unknown sandbox sampleKey: " + key);
+        }
+
+        // Flush existing non-production workspace data first so sample switches leave zero leftover services
+        edge.postJson("/v1/environments/" + ctx.environmentId() + ":flush?tenantId=" + ctx.tenantId(),
+                ctx.actorId(), null, Map.of());
+
+        UUID tid = ctx.tenantId();
+        UUID eid = ctx.environmentId();
+        UUID ownerId = ctx.actorId();
+        String qs = "?tenantId=" + tid + "&environmentId=" + eid;
+        try {
+            List<Map> owners = edge.getList("/v1/owner-candidates" + qs, Map.class);
+            if (!owners.isEmpty() && owners.getFirst().get("principalId") != null) {
+                ownerId = UUID.fromString(String.valueOf(owners.getFirst().get("principalId")));
+            }
+        } catch (Exception ignored) {
+            // Fall back to active session actorId
+        }
+
+        for (int i = 0; i < profile.services().size(); i++) {
+            String svcName = profile.services().get(i);
+            edge.postJson("/v1/services", ctx.actorId(), "ui-sample-" + profile.key() + "-" + i + "-" + UUID.randomUUID(), Map.of(
+                    "tenantId", tid,
+                    "environmentId", eid,
+                    "canonicalId", "urn:uacrf:service:" + svcName,
+                    "name", svcName,
+                    "domain", profile.provider(),
+                    "criticality", i == 0 ? "P0" : "P1",
+                    "ownerId", ownerId,
+                    "description", profile.title() + " microservice (" + profile.referenceRepo() + ")"
+            ));
+        }
+
+        String journeyName = "Checkout (" + profile.title() + ")";
+        Map<String, Object> journey = edge.postJson("/v1/customer-journeys", ctx.actorId(),
+                "ui-sample-jrn-" + profile.key() + "-" + UUID.randomUUID(), Map.of(
+                        "tenantId", tid,
+                        "environmentId", eid,
+                        "name", journeyName,
+                        "purpose", profile.summary(),
+                        "ownerId", ownerId,
+                        "operatingWindow", "24x7"
+                ));
+        if (journey != null && journey.get("journeyId") != null) {
+            String jid = String.valueOf(journey.get("journeyId"));
+            List<Map<String, Object>> steps = List.of(
+                    Map.of("sequenceNum", 1, "name", "Ingress & Storefront", "successCondition", "HTTP 200 <= 250ms"),
+                    Map.of("sequenceNum", 2, "name", "Payment & Inventory Lock", "successCondition", "Transaction committed < 800ms"),
+                    Map.of("sequenceNum", 3, "name", "Order Dispatch", "successCondition", "Order event persisted reliably")
+            );
+            for (Map<String, Object> step : steps) {
+                Map<String, Object> stepBody = new LinkedHashMap<>(step);
+                stepBody.put("tenantId", tid);
+                stepBody.put("environmentId", eid);
+                stepBody.put("timeoutSeconds", 10);
+                stepBody.put("failureBehavior", "FAIL_CLOSED_AND_RETRY");
+                edge.postJson("/v1/customer-journeys/" + jid + "/steps", ctx.actorId(), null, stepBody);
+            }
+        }
+
+        edge.postJson("/v1/graph/project-edges", ctx.actorId(), null, Map.of(
+                "tenantId", tid,
+                "environmentId", eid,
+                "edges", SandboxSampleCatalog.buildGraphEdges(profile)
+        ));
+
+        for (String svcName : profile.services()) {
+            edge.postJson("/v1/control/evaluate", ctx.actorId(), null, Map.of(
+                    "tenantId", tid,
+                    "environmentId", eid,
+                    "serviceCanonicalId", "urn:uacrf:service:" + svcName,
+                    "serviceName", svcName,
+                    "journeyName", journeyName,
+                    "ownerName", ctx.actorName(),
+                    "orderSuccessRatePct", 99.6,
+                    "telemetryStale", false
+            ));
+        }
+
+        syncChaosWorkbench("/admin/reset", Map.of());
+        syncChaosWorkbench("/case-study/select", Map.of("case_study", profile.key()));
+
+        return Map.of(
+                "status", "LOADED",
+                "sampleKey", profile.key(),
+                "title", profile.title(),
+                "provider", profile.provider(),
+                "servicesCreated", profile.services().size(),
+                "journeyName", journeyName
+        );
+    }
+
+    private void assertSandboxWritable(PortalContextService.ResolvedContext ctx) {
+        if (!contextService.isSandboxFlushEnabled()) {
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN, "SANDBOX_FLUSH_DISABLED: Sandbox mutations are disabled.");
+        }
+        if (isProductionEnvironment(ctx.activeEnvironment())) {
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN, "PRODUCTION_FLUSH_FORBIDDEN: Cannot seed or purge sample data in a PRODUCTION environment.");
+        }
+    }
+
+    private static boolean isProductionEnvironment(Map<String, Object> env) {
+        if (env == null) return false;
+        if (Boolean.TRUE.equals(env.get("production"))) return true;
+        String kind = String.valueOf(env.getOrDefault("envClass", env.getOrDefault("kind", ""))).toUpperCase(Locale.ROOT);
+        return "PRODUCTION".equals(kind) || "REGULATED".equals(kind);
+    }
+
+    private void syncChaosWorkbench(String path, Map<String, Object> payload) {
+        if (chaosWorkbenchUrl == null || chaosWorkbenchUrl.isBlank()) return;
+        try {
+            RestClient.builder().baseUrl(chaosWorkbenchUrl.trim()).build()
+                    .post().uri(path).contentType(MediaType.APPLICATION_JSON).body(payload)
+                    .retrieve().toBodilessEntity();
+        } catch (Exception ignored) {
+            // Chaos Workbench sync is optional; UACRF remains fully functional standalone
+        }
     }
 
     @GetMapping("/pages/{page}")
@@ -93,7 +282,8 @@ public class PortalApiController {
                     "services", edge.getList("/v1/services" + qs, Map.class),
                     "journeys", edge.getList("/v1/customer-journeys" + qs, Map.class),
                     "owners", edge.getList("/v1/owner-candidates" + qs, Map.class),
-                    "assessments", edge.getList("/v1/assessments" + qs, Map.class)
+                    "assessments", edge.getList("/v1/assessments" + qs, Map.class),
+                    "samples", SandboxSampleCatalog.listMetadata()
             );
             case "journeys" -> Map.of(
                     "journeys", edge.getList("/v1/customer-journeys" + qs, Map.class),

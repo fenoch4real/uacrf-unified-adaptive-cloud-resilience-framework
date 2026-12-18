@@ -337,6 +337,7 @@ services:
       UACRF_SANDBOX_FLUSH_ENABLED: ${UACRF_SANDBOX_FLUSH_ENABLED:-true}
       UACRF_EDGE_URL: http://edge-gateway:8080
       UACRF_UX_OIDC_ENABLED: ${UACRF_UX_OIDC_ENABLED:-false}
+      UACRF_CHAOS_WORKBENCH_URL: ${UACRF_CHAOS_WORKBENCH_URL:-http://chaos-workbench:8490}
     ports:
       - "8081:8081"
 

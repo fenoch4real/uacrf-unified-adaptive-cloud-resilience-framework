@@ -14,6 +14,7 @@ import {
   PageHeader,
   Pill,
   RawJsonToggle,
+  SubNavTabs,
 } from '../components/UiPrimitives';
 import { TopologyFlow } from '../components/TopologyFlow';
 
@@ -34,11 +35,12 @@ export function ServicesPage({ bootstrap, data, onRefresh, onNotify }: PageProps
     const res = await edgePost('/v1/services', {
       tenantId: bootstrap.tenantId,
       environmentId: bootstrap.environmentId,
-      canonicalId: `urn:uacrf:svc:${name.toLowerCase().replace(/[^a-z0-9-]+/g, '-')}`,
+      canonicalId: `urn:uacrf:service:${name.toLowerCase().replace(/[^a-z0-9-]+/g, '-')}`,
       name,
       domain,
       criticality,
-      ownerName: bootstrap.actorName,
+      ownerId: bootstrap.actorId,
+      description: `Owner-confirmed ${domain} workload`,
     }, crypto.randomUUID());
     if (res.ok) {
       onNotify('success', `Service "${name}" registered cleanly.`);
@@ -57,7 +59,8 @@ export function ServicesPage({ bootstrap, data, onRefresh, onNotify }: PageProps
       name: cand.suggestedName,
       domain: 'Discovered Cloud',
       criticality: 'P1',
-      ownerName: bootstrap.actorName,
+      ownerId: bootstrap.actorId,
+      description: 'Promoted from read-only cloud/telemetry discovery inbox',
     }, crypto.randomUUID());
     if (res.ok) {
       onNotify('success', `Promoted ${cand.suggestedName} into owner-confirmed catalog.`);
@@ -73,6 +76,13 @@ export function ServicesPage({ bootstrap, data, onRefresh, onNotify }: PageProps
         eyebrow="S02 Service & Capability Catalog"
         title="Services & Cloud Promotion Inbox"
         subtitle="Confirm ownership on cloud-discovered workloads before UACRF allows automated recovery proposals."
+      />
+      <SubNavTabs
+        activeTo="/services"
+        tabs={[
+          { to: '/services', label: 'Registered Services & Inbox' },
+          { to: '/compute', label: 'Compute Placements & Aliases' },
+        ]}
       />
 
       <Card id="promotion-inbox" className="mb-6 p-5">
@@ -336,8 +346,9 @@ export function JourneysPage({ bootstrap, data, onRefresh, onNotify }: PageProps
       tenantId: bootstrap.tenantId,
       environmentId: bootstrap.environmentId,
       name,
-      criticality: crit,
-      ownerName: bootstrap.actorName,
+      purpose: `${crit} customer resilience journey (${name})`,
+      ownerId: bootstrap.actorId,
+      operatingWindow: '24x7',
     }, crypto.randomUUID());
     if (res.ok) {
       onNotify('success', `Customer journey "${name}" created.`);
@@ -526,6 +537,13 @@ export function AgentsPage({ bootstrap, data, onRefresh, onNotify }: PageProps) 
         title="AI Agents & Autonomous Workloads"
         subtitle="Track model endpoints, tool-calling permissions, and fallback deterministic modes."
       />
+      <SubNavTabs
+        activeTo="/agents"
+        tabs={[
+          { to: '/agents', label: 'AI Workloads' },
+          { to: '/ai-dependencies', label: 'AI Model Dependencies' },
+        ]}
+      />
       <div className="grid gap-6 lg:grid-cols-12">
         <Card className="p-5 lg:col-span-4">
           <h2 className="font-display mb-3 text-base font-bold text-slate-950">Register AI Workload</h2>
@@ -670,6 +688,13 @@ export function AiDependenciesPage({ data }: PageProps) {
         eyebrow="AI Supply-Chain & Model Provenance"
         title="AI Dependencies & Model Aspect Lineage"
         subtitle="Audit upstream foundation model APIs, vector stores, and deterministic fallback posture."
+      />
+      <SubNavTabs
+        activeTo="/ai-dependencies"
+        tabs={[
+          { to: '/agents', label: 'AI Workloads' },
+          { to: '/ai-dependencies', label: 'AI Model Dependencies' },
+        ]}
       />
       <Card className="p-5">
         {aspects.length === 0 ? (

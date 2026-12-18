@@ -12,20 +12,25 @@ import {
   ShieldCheck,
 } from 'lucide-react';
 import {
+  applySandboxSample,
   BootstrapData,
   createEnvironment,
   edgePost,
+  edgePut,
   formatEnumLabel,
   formatIso,
   plural,
+  purgeSandboxWorkspace,
   riskTone,
   shortUrn,
 } from '../lib/api';
 import {
+  BTN_DANGER,
   BTN_EMERALD,
   BTN_PRIMARY,
   BTN_SECONDARY,
   Card,
+  ConfirmDialog,
   EmptyState,
   Field,
   INPUT_CLS,
@@ -205,26 +210,69 @@ export function SetupWizardPage({ bootstrap, data, onRefresh, onBootstrapChange,
   const [svcName, setSvcName] = useState('payments-gateway');
   const [jrnName, setJrnName] = useState('Instant Settlement');
   const [assessScenario, setAssessScenario] = useState('us-east-1 Control-Plane Loss');
+  const [selectedSample, setSelectedSample] = useState('gcp-boutique');
+  const [sampleBusy, setSampleBusy] = useState(false);
+  const [confirmPurgeOpen, setConfirmPurgeOpen] = useState(false);
 
   const conns: any[] = data.connections || [];
   const services: any[] = data.services || [];
   const journeys: any[] = data.journeys || [];
   const assessments: any[] = data.assessments || [];
+  const samples: any[] = data.samples || [];
+
+  const activeEnv = bootstrap.activeEnvironment || {};
+  const isProd = Boolean(
+    activeEnv.production ||
+      String(activeEnv.envClass || activeEnv.kind || '').toUpperCase() === 'PRODUCTION' ||
+      String(activeEnv.envClass || activeEnv.kind || '').toUpperCase() === 'REGULATED',
+  );
+
+  async function handleApplySample(e?: React.FormEvent) {
+    if (e) e.preventDefault();
+    setSampleBusy(true);
+    const res = await applySandboxSample(selectedSample);
+    setSampleBusy(false);
+    if (res.ok) {
+      onNotify(
+        'success',
+        `Loaded sample "${res.data?.title || selectedSample}" (${res.data?.servicesCreated ?? 0} services & multi-tier graph).`,
+      );
+      onRefresh();
+    } else {
+      onNotify('error', res.error || 'Failed to apply sample application');
+    }
+  }
+
+  async function handlePurgeSandbox() {
+    setSampleBusy(true);
+    const res = await purgeSandboxWorkspace();
+    setSampleBusy(false);
+    if (res.ok) {
+      onNotify('success', `Workspace purged for fresh setup (${res.data?.totalDeletedRows ?? 0} rows removed).`);
+      onRefresh();
+    } else {
+      onNotify('error', res.error || 'Purge blocked on production boundary');
+    }
+  }
 
   async function handleRunBaselineAssessment(e: React.FormEvent) {
     e.preventDefault();
-    const targetJourney = String(journeys[0]?.canonicalId || 'urn:uacrf:journey:instant-settlement');
-    const res = await edgePost('/v1/assessments/run', {
+    const svcTarget = String(services[0]?.canonicalId || `urn:uacrf:svc:${svcName.toLowerCase().replace(/[^a-z0-9-]+/g, '-')}`);
+    const res = await edgePost('/v1/path-certifications', {
       tenantId: bootstrap.tenantId,
       environmentId: bootstrap.environmentId,
-      journeyCanonicalId: targetJourney,
-      failureScenario: assessScenario,
-    }, crypto.randomUUID());
+      serviceCanonicalId: svcTarget,
+      primaryPathId: `primary-${assessScenario.toLowerCase().replace(/[^a-z0-9]+/g, '-').slice(0, 20)}`,
+      alternatePathId: 'alternate-secondary-region',
+      primaryCorrelationDomains: { REGION: 'us-east-1', ZONE: 'us-east-1a', KMS_KEY: 'kms-primary', IDP: 'idp-primary', DNS: 'dns-primary' },
+      alternateCorrelationDomains: { REGION: 'us-west-2', ZONE: 'us-west-2b', KMS_KEY: 'kms-secondary', IDP: 'idp-secondary', DNS: 'dns-secondary' },
+      graphRevision: 'rev-1',
+    });
     if (res.ok) {
-      onNotify('success', `Signed P1 baseline assessment (${res.data?.overallScore ?? 'RECORDED'}).`);
+      onNotify('success', `9-domain failover path proof: ${res.data?.certificationStatus || 'CERTIFIED'}.`);
       onRefresh();
     } else {
-      onNotify('error', res.error || 'Baseline assessment failed');
+      onNotify('error', res.error || 'Path certification failed');
     }
   }
 
@@ -263,14 +311,22 @@ export function SetupWizardPage({ bootstrap, data, onRefresh, onBootstrapChange,
 
   async function handleQuickJourney(e: React.FormEvent) {
     e.preventDefault();
+    const slug = svcName.toLowerCase().replace(/[^a-z0-9-]+/g, '-');
+    await edgePut('/v1/sectors/profile', {
+      tenantId: bootstrap.tenantId,
+      environmentId: bootstrap.environmentId,
+      sectorCode: wizSector,
+    }).catch(() => null);
+
     const svcRes = await edgePost('/v1/services', {
       tenantId: bootstrap.tenantId,
       environmentId: bootstrap.environmentId,
-      canonicalId: `urn:uacrf:svc:${svcName.toLowerCase().replace(/[^a-z0-9-]+/g, '-')}`,
+      canonicalId: `urn:uacrf:service:${slug}`,
       name: svcName,
-      domain: 'Payments',
+      domain: provider || 'Cloud',
       criticality: 'P1',
-      ownerName: bootstrap.actorName,
+      ownerId: bootstrap.actorId,
+      description: `Live cloud service registered via Setup Wizard (${wizSector})`,
     }, crypto.randomUUID());
 
     if (!svcRes.ok && svcRes.status !== 409) {
@@ -282,12 +338,13 @@ export function SetupWizardPage({ bootstrap, data, onRefresh, onBootstrapChange,
       tenantId: bootstrap.tenantId,
       environmentId: bootstrap.environmentId,
       name: jrnName,
-      criticality: 'P1',
-      ownerName: bootstrap.actorName,
+      purpose: `Critical cloud customer journey anchoring ${svcName} (${wizSector})`,
+      ownerId: bootstrap.actorId,
+      operatingWindow: '24x7',
     }, crypto.randomUUID());
 
     if (jRes.ok) {
-      onNotify('success', `Registered journey "${jrnName}" and linked service baseline.`);
+      onNotify('success', `Registered service "${svcName}" and journey "${jrnName}" cleanly.`);
       onRefresh();
     } else {
       onNotify('error', jRes.error || 'Journey creation failed');
@@ -302,13 +359,97 @@ export function SetupWizardPage({ bootstrap, data, onRefresh, onBootstrapChange,
     { label: 'Baseline Assessment Signed (P1)', done: assessments.length > 0 },
   ];
 
+  const pickedSampleMeta = samples.find((s) => String(s.key) === selectedSample) || samples[0];
+
   return (
     <div>
       <PageHeader
-        eyebrow="Guided Onboarding"
+        eyebrow="Guided Onboarding · Sandbox Samples & Live Cloud Setup"
         title="Platform Setup Wizard"
-        subtitle="Isolate a clean workspace, attach read-only cloud connectors, map critical journeys, and certify resilience objectives before automated execution."
+        subtitle="Switch between multi-cloud reference samples in Sandbox, purge workspace data for a clean slate, or onboard a real production cloud estate step by step."
+        actions={
+          !isProd && bootstrap.sandboxFlushEnabled ? (
+            <button
+              type="button"
+              disabled={sampleBusy}
+              onClick={() => setConfirmPurgeOpen(true)}
+              className={BTN_DANGER}
+            >
+              Purge Sandbox for Fresh Setup
+            </button>
+          ) : undefined
+        }
       />
+
+      <ConfirmDialog
+        open={confirmPurgeOpen}
+        onOpenChange={setConfirmPurgeOpen}
+        title="Purge Sandbox for Fresh Setup"
+        description="Removes all sample applications, registered services, journeys, telemetry evaluations, policy proposals, and graph edges from this non-production workspace."
+        confirmLabel={sampleBusy ? 'Purging...' : 'Purge Workspace'}
+        danger
+        onConfirm={handlePurgeSandbox}
+      />
+
+      {!isProd && bootstrap.sandboxFlushEnabled ? (
+        <Card className="mb-6 border-emerald-200 bg-gradient-to-br from-white to-emerald-50/40 p-5">
+          <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <h2 className="font-display text-base font-bold text-slate-950">
+                Sandbox Reference Sample Selector
+              </h2>
+              <p className="text-xs text-slate-600">
+                Switch cleanly between AWS, GCP, Azure, OCI, or Northstar reference topologies—or purge to start fresh for a real cloud setup.
+              </p>
+            </div>
+            <Pill tone="amber">SANDBOX ONLY</Pill>
+          </div>
+          <form onSubmit={handleApplySample} className="grid gap-4 lg:grid-cols-12 lg:items-end">
+            <div className="lg:col-span-5">
+              <Field label="Sample Application Profile" htmlFor="sampleAppSelect">
+                <select
+                  id="sampleAppSelect"
+                  aria-label="Sample Application Profile"
+                  value={selectedSample}
+                  onChange={(e) => setSelectedSample(e.target.value)}
+                  className={INPUT_CLS}
+                >
+                  {samples.map((s) => (
+                    <option key={String(s.key)} value={String(s.key)}>
+                      [{String(s.provider)}] {String(s.title)}
+                    </option>
+                  ))}
+                </select>
+              </Field>
+            </div>
+            <div className="text-xs text-slate-600 lg:col-span-4">
+              {pickedSampleMeta ? (
+                <div className="rounded-lg border border-slate-200 bg-white px-3 py-2">
+                  <div className="font-semibold text-slate-950">
+                    {(pickedSampleMeta.services || []).length} services · {(pickedSampleMeta.dataStores || []).length} stores
+                  </div>
+                  <div className="mt-0.5 truncate text-[11px] text-slate-500">
+                    {(pickedSampleMeta.services || []).join(', ')}
+                  </div>
+                </div>
+              ) : null}
+            </div>
+            <div className="flex gap-2 lg:col-span-3">
+              <button
+                type="submit"
+                disabled={sampleBusy}
+                className={`${BTN_EMERALD} w-full`}
+              >
+                {sampleBusy ? 'Applying Sample...' : 'Load Sample App'}
+              </button>
+            </div>
+          </form>
+        </Card>
+      ) : (
+        <Card className="mb-6 border-emerald-200 bg-emerald-50/50 p-4 text-xs text-emerald-950">
+          <strong>Production Boundary Active:</strong> Sandbox sample loaders and workspace purge tools are disabled on production/regulated environments. Use Steps 2–4 below for real read-only cloud onboarding.
+        </Card>
+      )}
 
       <Card className="mb-6 p-5">
         <h2 className="font-display mb-3 text-sm font-bold text-slate-950">Readiness Checklist</h2>
@@ -349,8 +490,9 @@ export function SetupWizardPage({ bootstrap, data, onRefresh, onBootstrapChange,
             </Field>
             <Field label="Classification" htmlFor="newEnvClass">
               <select aria-label="newEnvClass" id="newEnvClass" value={envClass} onChange={(e) => setEnvClass(e.target.value)} className={INPUT_CLS}>
-                <option value="SANDBOX">SANDBOX</option>
+                <option value="DEV">SANDBOX (DEV)</option>
                 <option value="STAGING">STAGING</option>
+                <option value="PREPROD">PREPROD</option>
                 <option value="PRODUCTION">PRODUCTION</option>
                 <option value="REGULATED">REGULATED</option>
               </select>

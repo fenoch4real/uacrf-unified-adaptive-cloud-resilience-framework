@@ -416,7 +416,7 @@ public class IdentityRepository {
                 ORDER BY created_at DESC
                 """)
                 .param("tenantId", tenantId)
-                .param("environmentId", environmentId)
+                .param("envId", environmentId)
                 .query((rs, rowNum) -> mapMembership(rs))
                 .list();
     }

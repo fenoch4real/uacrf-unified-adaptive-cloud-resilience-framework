@@ -11,6 +11,7 @@ import {
   PageHeader,
   Pill,
   RawJsonToggle,
+  SubNavTabs,
 } from '../components/UiPrimitives';
 
 export function AdvisoryPage({ bootstrap, data, onRefresh, onNotify }: PageProps) {
@@ -41,6 +42,13 @@ export function AdvisoryPage({ bootstrap, data, onRefresh, onNotify }: PageProps
         title="Grounded Advisory Inbox"
         subtitle="AI-generated remediation hypotheses grounded strictly against S04 evidence and S06 graph digests. Never executes infrastructure mutations directly."
         actions={<Pill tone={toggle.enabled ? 'emerald' : 'slate'}>{toggle.enabled ? 'AI Advisory Enabled' : 'Deterministic Only'}</Pill>}
+      />
+      <SubNavTabs
+        activeTo="/advisory"
+        tabs={[
+          { to: '/advisory', label: 'Advisory Inbox & Triage' },
+          { to: '/orchestration', label: 'Coordinated Orchestration Runs' },
+        ]}
       />
       <div className="grid gap-6 lg:grid-cols-12">
         <Card className="p-5 lg:col-span-4">
@@ -242,6 +250,13 @@ export function OrchestrationPage({ data }: PageProps) {
   return (
     <div>
       <PageHeader eyebrow="Multi-Agent Coordinator" title="Coordinated Orchestration Runs" subtitle="Audit ledger of multi-agent grounding runs." />
+      <SubNavTabs
+        activeTo="/orchestration"
+        tabs={[
+          { to: '/advisory', label: 'Advisory Inbox & Triage' },
+          { to: '/orchestration', label: 'Coordinated Orchestration Runs' },
+        ]}
+      />
       <Card className="p-5">
         {runs.length === 0 ? (
           <EmptyState title="No Orchestration Runs" description="Launch an advisory run in Advisory Inbox to inspect multi-step grounding traces." />
@@ -271,6 +286,13 @@ export function ComputePage({ data }: PageProps) {
   return (
     <div>
       <PageHeader eyebrow="Multi-Cloud Infrastructure Mapping" title="Compute Placements & Provider Aliases" subtitle="Track EKS, GKE, AKS, OKE, and serverless placement distribution." />
+      <SubNavTabs
+        activeTo="/compute"
+        tabs={[
+          { to: '/services', label: 'Registered Services & Inbox' },
+          { to: '/compute', label: 'Compute Placements & Aliases' },
+        ]}
+      />
       <Card className="p-5">
         {placements.length === 0 ? (
           <EmptyState title="No Compute Placements Mapped" description="Poll cloud inventory in Connections to normalize Kubernetes and VM placements." />

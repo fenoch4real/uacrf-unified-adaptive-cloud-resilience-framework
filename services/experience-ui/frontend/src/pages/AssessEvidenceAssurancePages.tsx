@@ -13,27 +13,32 @@ import {
   PageHeader,
   Pill,
   RawJsonToggle,
+  SubNavTabs,
 } from '../components/UiPrimitives';
 
 export function AssessPage({ bootstrap, data, onRefresh, onNotify }: PageProps) {
   const assessments: any[] = data.assessments || [];
   const journeys: any[] = data.journeys || [];
-  const [journeyCid, setJourneyCid] = useState(String(journeys[0]?.canonicalId || 'urn:uacrf:journey:place-order'));
+  const [svcCid, setSvcCid] = useState(String(journeys[0]?.canonicalId || 'urn:uacrf:service:checkout'));
   const [scenario, setScenario] = useState('us-east-1 Primary Control-Plane Loss');
 
   async function runAssessment(e: React.FormEvent) {
     e.preventDefault();
-    const res = await edgePost('/v1/assessments/run', {
+    const res = await edgePost('/v1/path-certifications', {
       tenantId: bootstrap.tenantId,
       environmentId: bootstrap.environmentId,
-      journeyCanonicalId: journeyCid,
-      failureScenario: scenario,
-    }, crypto.randomUUID());
+      serviceCanonicalId: svcCid,
+      primaryPathId: `primary-${scenario.toLowerCase().replace(/[^a-z0-9]+/g, '-').slice(0, 20)}`,
+      alternatePathId: 'alternate-secondary-region',
+      primaryCorrelationDomains: { REGION: 'us-east-1', ZONE: 'us-east-1a', KMS_KEY: 'kms-primary', IDP: 'idp-primary', DNS: 'dns-primary' },
+      alternateCorrelationDomains: { REGION: 'us-west-2', ZONE: 'us-west-2b', KMS_KEY: 'kms-secondary', IDP: 'idp-secondary', DNS: 'dns-secondary' },
+      graphRevision: 'rev-1',
+    });
     if (res.ok) {
-      onNotify('success', `Signed P1 Resilience Assessment (${res.data?.overallScore ?? '--'}).`);
+      onNotify('success', `9-Domain Failover Certification: ${res.data?.certificationStatus || 'CERTIFIED'}.`);
       onRefresh();
     } else {
-      onNotify('error', res.error || 'Assessment failed');
+      onNotify('error', res.error || 'Path certification failed');
     }
   }
 
@@ -48,14 +53,14 @@ export function AssessPage({ bootstrap, data, onRefresh, onNotify }: PageProps) 
         <Card className="p-5 lg:col-span-4">
           <h2 className="font-display mb-3 text-base font-bold text-slate-950">Run Bounded Assessment</h2>
           <form onSubmit={runAssessment} className="space-y-3">
-            <Field label="Journey Canonical ID" htmlFor="assessJourneyCid">
-              <input id="assessJourneyCid" aria-label="journeyCid" value={journeyCid} onChange={(e) => setJourneyCid(e.target.value)} className={INPUT_CLS} required />
+            <Field label="Service / Journey Canonical ID" htmlFor="assessJourneyCid">
+              <input id="assessJourneyCid" aria-label="journeyCid" value={svcCid} onChange={(e) => setSvcCid(e.target.value)} className={INPUT_CLS} required />
             </Field>
             <Field label="Failure Scenario" htmlFor="assessScenario">
               <input id="assessScenario" aria-label="scenario" value={scenario} onChange={(e) => setScenario(e.target.value)} className={INPUT_CLS} required />
             </Field>
             <button type="submit" className={`${BTN_PRIMARY} w-full`}>
-              <FileCheck2 className="h-3.5 w-3.5" /> Execute Signed Assessment
+              <FileCheck2 className="h-3.5 w-3.5" /> Execute Path Certification (P5)
             </button>
           </form>
         </Card>
@@ -165,6 +170,13 @@ export function EvidencePage({ data }: PageProps) {
         eyebrow="S04 Evidence Integrity · WORM Object Lock"
         title="Immutable Evidence Vault & Quality"
         subtitle="Cryptographically sealed artifacts stored with S3 Object Lock COMPLIANCE retention and RFC 8785 canonical digests."
+      />
+      <SubNavTabs
+        activeTo="/evidence"
+        tabs={[
+          { to: '/evidence', label: 'Evidence Vault (WORM)' },
+          { to: '/evidence/quality', label: 'Qualification Gates' },
+        ]}
       />
       <Card className="p-5">
         {packages.length === 0 ? (

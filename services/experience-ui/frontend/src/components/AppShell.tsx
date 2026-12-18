@@ -34,7 +34,8 @@ import {
   Workflow,
   X,
 } from 'lucide-react';
-import { BootstrapData, postContextActor, postContextEnvironment } from '../lib/api';
+import { BootstrapData, postContextActor, postContextEnvironment, purgeSandboxWorkspace } from '../lib/api';
+import { ConfirmDialog } from './UiPrimitives';
 
 interface NavItem {
   to: string;
@@ -55,43 +56,46 @@ const NAV_SECTIONS: Array<{ title: string; items: NavItem[] }> = [
     ],
   },
   {
-    title: 'Topology & Evidence',
+    title: 'Catalog & Topology',
     items: [
       { to: '/journeys', label: 'Customer Journeys', icon: Compass },
-      { to: '/services', label: 'Services & Inbox', icon: ServerCog, keywords: 'promotion inbox' },
+      { to: '/services', label: 'Services & Compute', icon: ServerCog, keywords: 'promotion inbox compute placement' },
       { to: '/dependencies', label: 'Dependency Graph', icon: Network, keywords: 'react flow neo4j spof' },
       { to: '/resources', label: 'Shared Resources', icon: Boxes, keywords: 'kms idp dns p5' },
-      { to: '/agents', label: 'AI Workloads', icon: Bot },
-      { to: '/ai-dependencies', label: 'AI Dependencies', icon: GitBranch },
-      { to: '/evidence', label: 'Evidence Vault', icon: ShieldCheck, keywords: 'worm s3' },
-      { to: '/evidence/quality', label: 'Evidence Quality', icon: Lock },
+      { to: '/evidence', label: 'Evidence Vault & Quality', icon: ShieldCheck, keywords: 'worm s3 quality' },
     ],
   },
   {
-    title: 'Advisors & Assurance',
+    title: 'Intelligence & Assurance',
     items: [
-      { to: '/advisory', label: 'Advisory Inbox', icon: Sparkles },
-      { to: '/knowledge', label: 'Knowledge & Self-Adapt', icon: Workflow },
+      { to: '/agents', label: 'AI Workloads & Lineage', icon: Bot, keywords: 'ai dependencies' },
+      { to: '/advisory', label: 'Advisory & Orchestration', icon: Sparkles, keywords: 'triage runs' },
+      { to: '/knowledge', label: 'Knowledge & Adapt', icon: Workflow },
       { to: '/models', label: 'ML Model Governance', icon: Cpu },
       { to: '/experiments', label: 'Chaos Experiments', icon: FlaskConical },
-      { to: '/orchestration', label: 'Orchestration Runs', icon: Play },
       { to: '/assurance', label: 'Assurance Rooms', icon: ShieldAlert, keywords: 'dora soc2' },
-      { to: '/compute', label: 'Compute Placement', icon: Cloud },
     ],
   },
   {
-    title: 'Onboarding & Settings',
+    title: 'Onboarding & Admin',
     items: [
-      { to: '/setup', label: 'Setup Wizard', icon: ChevronRight },
-      { to: '/settings/connections', label: 'Connections & Telemetry', icon: Cloud, keywords: 'prometheus datadog pagerduty iac' },
+      { to: '/setup', label: 'Setup & Samples', icon: ChevronRight, keywords: 'wizard sample app purge' },
+      { to: '/settings/connections', label: 'Cloud & Telemetry', icon: Cloud, keywords: 'prometheus datadog pagerduty iac' },
       { to: '/settings/webhooks', label: 'Webhooks & CI Gate', icon: Webhook, keywords: 'terraform tfplan spof' },
-      { to: '/settings/access', label: 'Team & Invites', icon: Users },
-      { to: '/settings/roles', label: 'Role Matrix', icon: KeyRound },
-      { to: '/settings/audit', label: 'Authorization Audit', icon: History },
-      { to: '/settings/billing', label: 'Billing & Stripe', icon: CreditCard },
-      { to: '/settings/admin-suite', label: 'Admin Suite & OSCAL', icon: Settings2 },
+      { to: '/settings/access', label: 'Access, Roles & Audit', icon: Users, keywords: 'invites roles matrix audit' },
+      { to: '/settings/billing', label: 'Billing & Admin Suite', icon: CreditCard, keywords: 'stripe oscal finops erp' },
     ],
   },
+];
+
+const EXTRA_CMD_ITEMS: NavItem[] = [
+  { to: '/compute', label: 'Compute Placements', icon: Cloud, keywords: 'eks gke aks' },
+  { to: '/evidence/quality', label: 'Evidence Quality Gates', icon: Lock, keywords: 'worm freshness' },
+  { to: '/ai-dependencies', label: 'AI Dependency Lineage', icon: GitBranch, keywords: 'llm vector fallback' },
+  { to: '/orchestration', label: 'Orchestration Runs', icon: Play, keywords: 'multi-agent ledger' },
+  { to: '/settings/roles', label: 'Role Matrix', icon: KeyRound, keywords: 'rbac permissions' },
+  { to: '/settings/audit', label: 'Authorization Audit', icon: History, keywords: 'grants ledger' },
+  { to: '/settings/admin-suite', label: 'Admin Suite & OSCAL', icon: Settings2, keywords: 'oscal erp finops' },
 ];
 
 export function AppShell({
@@ -109,6 +113,8 @@ export function AppShell({
   const [cmdOpen, setCmdOpen] = useState(false);
   const [cmdQuery, setCmdQuery] = useState('');
   const [cmdIdx, setCmdIdx] = useState(0);
+  const [purgeConfirmOpen, setPurgeConfirmOpen] = useState(false);
+  const [purging, setPurging] = useState(false);
   const [ssePulse, setSsePulse] = useState<{ riskState: string; observedSliValue: string; timestamp?: string } | null>(null);
   const location = useLocation();
   const navigate = useNavigate();
@@ -145,7 +151,7 @@ export function AppShell({
     return () => es.close();
   }, [bootstrap?.environmentId]);
 
-  const flatItems = useMemo(() => NAV_SECTIONS.flatMap((s) => s.items), []);
+  const flatItems = useMemo(() => [...NAV_SECTIONS.flatMap((s) => s.items), ...EXTRA_CMD_ITEMS], []);
   const filteredCmd = useMemo(() => {
     const q = cmdQuery.trim().toLowerCase();
     if (!q) return flatItems.slice(0, 12);
@@ -183,6 +189,18 @@ export function AppShell({
       onNotify('info', `Acting as ${actorName}`);
     } else {
       onNotify('error', res.error || 'Actor switch blocked');
+    }
+  }
+
+  async function handleGlobalPurge() {
+    setPurging(true);
+    const res = await purgeSandboxWorkspace();
+    setPurging(false);
+    if (res.ok) {
+      onNotify('success', `Purged sandbox for fresh setup (${res.data?.totalDeletedRows ?? 0} rows cleared).`);
+      navigate('/setup');
+    } else {
+      onNotify('error', res.error || 'Purge blocked on production boundary');
     }
   }
 
@@ -314,6 +332,18 @@ export function AppShell({
               />
               {isProd ? 'LIVE PRODUCTION' : 'SANDBOX'}
             </span>
+
+            {!isProd && bootstrap?.sandboxFlushEnabled && (
+              <button
+                type="button"
+                disabled={purging}
+                onClick={() => setPurgeConfirmOpen(true)}
+                title="Purge active sandbox for a completely clean setup"
+                className="hidden items-center gap-1 rounded-lg border border-rose-200 bg-rose-50 px-2.5 py-1 text-[11px] font-semibold text-rose-800 hover:bg-rose-100 lg:inline-flex"
+              >
+                <RotateCcw className="h-3 w-3" /> Purge Sandbox
+              </button>
+            )}
           </div>
 
           <div className="flex min-w-0 items-center gap-1.5 sm:gap-2.5">
@@ -387,6 +417,16 @@ export function AppShell({
           <div className="mx-auto max-w-7xl">{children}</div>
         </main>
       </div>
+
+      <ConfirmDialog
+        open={purgeConfirmOpen}
+        onOpenChange={setPurgeConfirmOpen}
+        title="Purge Sandbox for Fresh Setup"
+        description="Deletes all services, sample applications, telemetry, graph edges, and proposals in the active non-production workspace so you can start completely clean."
+        confirmLabel={purging ? 'Purging...' : 'Purge Workspace'}
+        danger
+        onConfirm={handleGlobalPurge}
+      />
 
       {/* Cmd+K Command Palette */}
       <Dialog.Root open={cmdOpen} onOpenChange={setCmdOpen}>
