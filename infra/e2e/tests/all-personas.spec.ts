@@ -153,7 +153,43 @@ test.describe('All-Persona End-to-End & WCAG 2.2 AA Audit', () => {
     await page.click('button:has-text("Load Sample App")');
     await expect(page.locator('[role="status"]')).toContainText('Terraform 4-Cloud Complex Lab', { timeout: 20_000 });
 
+    // Confirm Dependency Graph fits all 16 nodes cleanly within the canvas without clipping
+    await page.goto('/dependencies', { waitUntil: 'networkidle' });
+    await expect(page.locator('.react-flow__node')).toHaveCount(16, { timeout: 15_000 });
+    await page.waitForTimeout(350);
+    const graphBox = await page.locator('.react-flow').boundingBox();
+    const nodeBoxes = await page.locator('.react-flow__node').evaluateAll((els) =>
+      els.map((el) => {
+        const r = el.getBoundingClientRect();
+        return { top: r.top, bottom: r.bottom, left: r.left, right: r.right };
+      }),
+    );
+    expect(graphBox).not.toBeNull();
+    for (const nb of nodeBoxes) {
+      expect(nb.top).toBeGreaterThanOrEqual((graphBox?.y ?? 0) - 4);
+      expect(nb.bottom).toBeLessThanOrEqual((graphBox?.y ?? 0) + (graphBox?.height ?? 0) + 4);
+      expect(nb.left).toBeGreaterThanOrEqual((graphBox?.x ?? 0) - 4);
+      expect(nb.right).toBeLessThanOrEqual((graphBox?.x ?? 0) + (graphBox?.width ?? 0) + 4);
+    }
+
+    // Customize Sandbox Terraform & SPOF settings -> toggle Shared KMS off to flip P5 from NOT_INDEPENDENT to CERTIFIED
+    await page.goto('/setup', { waitUntil: 'domcontentloaded' });
+    await expect(page.locator('#applyCustomTopoBtn')).toBeVisible();
+    await page.click('#applyCustomTopoBtn');
+    await expect(page.locator('[role="status"]')).toContainText('NOT_INDEPENDENT', { timeout: 20_000 });
+    await page.uncheck('#cfgSharedKms');
+    await page.click('#applyCustomTopoBtn');
+    await expect(page.locator('[role="status"]')).toContainText('CERTIFIED', { timeout: 20_000 });
+
+    // Verify Live Sandbox Fault Tuner on /experiments drives S05 Control states (CRITICAL -> UNKNOWN)
+    await page.goto('/experiments', { waitUntil: 'domcontentloaded' });
+    await page.click('button:has-text("Inject DB Degradation (91.5%)")');
+    await expect(page.locator('[role="status"]')).toContainText('CRITICAL', { timeout: 15_000 });
+    await page.click('button:has-text("Trigger Telemetry Blackout (UNKNOWN)")');
+    await expect(page.locator('[role="status"]')).toContainText('UNKNOWN', { timeout: 15_000 });
+
     // Purge Sandbox for Fresh Setup cleanly wipes services, journeys, and graph edges
+    await page.goto('/setup', { waitUntil: 'domcontentloaded' });
     await page.click('button:has-text("Purge Sandbox for Fresh Setup")');
     await page.locator('[role="dialog"] button:has-text("Purge Workspace")').click();
     await expect(page.locator('[role="status"]')).toContainText('Workspace purged for fresh setup');

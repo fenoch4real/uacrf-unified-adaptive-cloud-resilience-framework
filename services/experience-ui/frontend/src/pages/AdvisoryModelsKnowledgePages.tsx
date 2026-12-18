@@ -1,5 +1,6 @@
-import React, { useState } from 'react';
-import { edgePost, formatEnumLabel, formatIso, riskTone } from '../lib/api';
+import React, { useEffect, useState } from 'react';
+import { Link } from 'react-router-dom';
+import { applySandboxFaults, edgePost, formatEnumLabel, formatIso, riskTone } from '../lib/api';
 import { PageProps } from './OverviewAndSetupPages';
 import {
   BTN_PRIMARY,
@@ -183,8 +184,41 @@ export function ModelsPage({ bootstrap, data, onRefresh, onNotify }: PageProps) 
 
 export function ExperimentsPage({ bootstrap, data, onRefresh, onNotify }: PageProps) {
   const experiments: any[] = data.experiments || [];
+  const sandboxFaultsData: Record<string, any> = data.sandboxFaults || {};
+  const activeEnv = bootstrap.activeEnvironment || {};
+  const isProd = Boolean(
+    activeEnv.production ||
+      String(activeEnv.envClass || activeEnv.kind || '').toUpperCase() === 'PRODUCTION' ||
+      String(activeEnv.envClass || activeEnv.kind || '').toUpperCase() === 'REGULATED',
+  );
   const [expName, setExpName] = useState('Multi-AZ DB Connection Pool Exhaustion Drill');
   const [expBlast, setExpBlast] = useState('1');
+  const [faults, setFaults] = useState<Record<string, any>>(sandboxFaultsData.faults || {});
+  const [faultBusy, setFaultBusy] = useState(false);
+  const [faultEffect, setFaultEffect] = useState<Record<string, any> | null>(null);
+
+  useEffect(() => {
+    if (sandboxFaultsData.faults) {
+      setFaults(sandboxFaultsData.faults);
+    }
+  }, [sandboxFaultsData.faults]);
+
+  async function triggerFaultUpdate(payload: Record<string, any>, label: string) {
+    setFaultBusy(true);
+    const res = await applySandboxFaults(payload);
+    setFaultBusy(false);
+    if (res.ok) {
+      if (res.data?.faults) setFaults(res.data.faults);
+      setFaultEffect(res.data || null);
+      onNotify(
+        'success',
+        `${label}: Control state -> ${res.data?.resultingRiskState || 'UPDATED'} (${res.data?.evaluatedServices ?? 0} services evaluated).`,
+      );
+      onRefresh();
+    } else {
+      onNotify('error', res.error || 'Failed to apply sandbox fault settings');
+    }
+  }
 
   async function runExperiment(e: React.FormEvent) {
     e.preventDefault();
@@ -203,13 +237,115 @@ export function ExperimentsPage({ bootstrap, data, onRefresh, onNotify }: PagePr
     }
   }
 
+  const faultFlags: Array<[string, string]> = [
+    ['telemetry_blackout', 'Telemetry Blackout (UNKNOWN)'],
+    ['rds_throttle', 'Database Throttle (SLI Breach)'],
+    ['dns_degradation', 'DNS Resolution Degradation'],
+    ['network_partition_loss', 'Cross-Region Network Partition'],
+    ['mq_backpressure', 'Queue / Event Spine Backpressure'],
+    ['graph_widened', 'Mid-Approval Graph Widening'],
+    ['shared_dependency_injected', 'Inject Shared KMS SPOF'],
+  ];
+
   return (
     <div>
       <PageHeader
         eyebrow="Chaos & Continuous Verification"
         title="Controlled Chaos Experiments"
-        subtitle="Pair with UACRF Chaos Workbench (:8490) to validate Zero-Assumption telemetry blackout and P5/P6 resilience."
+        subtitle="Tune live sandbox faults, inject SPOF drift, or record formal chaos experiments to observe UACRF S05/S06/S07/S10 reactions."
       />
+
+      {!isProd && bootstrap.sandboxFlushEnabled && (
+        <Card className="mb-6 border-amber-200 bg-gradient-to-br from-white to-amber-50/40 p-5">
+          <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <h2 className="font-display text-base font-bold text-slate-950">
+                Live Sandbox Application Fault Tuner
+              </h2>
+              <p className="text-xs text-slate-600">
+                Toggle infrastructure conditions below to immediately drive S05 Zero-Assumption Control, Neo4j SPOFs, and P1–P7 approvals.
+              </p>
+            </div>
+            <div className="flex flex-wrap gap-2">
+              <button
+                type="button"
+                disabled={faultBusy}
+                onClick={() => triggerFaultUpdate({ preset: 'HEALTHY' }, 'Healthy Baseline')}
+                className={BTN_SECONDARY}
+              >
+                Reset Healthy (99.7%)
+              </button>
+              <button
+                type="button"
+                disabled={faultBusy}
+                onClick={() => triggerFaultUpdate({ preset: 'DEGRADE_DB_SLI' }, 'Degraded DB SLI')}
+                className={BTN_PRIMARY}
+              >
+                Inject DB Degradation (91.5%)
+              </button>
+              <button
+                type="button"
+                disabled={faultBusy}
+                onClick={() => triggerFaultUpdate({ preset: 'STALE_TELEMETRY' }, 'Telemetry Blackout')}
+                className={BTN_SECONDARY}
+              >
+                Trigger Telemetry Blackout (UNKNOWN)
+              </button>
+              <button
+                type="button"
+                disabled={faultBusy}
+                onClick={() => triggerFaultUpdate({ preset: 'SHARED_SPOF_WIDENED' }, 'Shared KMS SPOF')}
+                className={BTN_SECONDARY}
+              >
+                Inject Shared KMS SPOF
+              </button>
+            </div>
+          </div>
+          <div className="grid gap-2.5 sm:grid-cols-2 lg:grid-cols-4 text-xs">
+            {faultFlags.map(([key, label]) => (
+              <label key={key} className="flex items-center gap-2 rounded-lg border border-slate-200 bg-white px-3 py-2 font-medium text-slate-800">
+                <input
+                  type="checkbox"
+                  checked={Boolean(faults[key])}
+                  onChange={(e) => setFaults((prev) => ({ ...prev, [key]: e.target.checked }))}
+                />
+                <span>{label}</span>
+              </label>
+            ))}
+            <div className="flex items-center gap-2">
+              <button
+                type="button"
+                disabled={faultBusy}
+                onClick={() => triggerFaultUpdate({ updates: faults }, 'Custom Fault Matrix')}
+                className={`${BTN_PRIMARY} w-full`}
+              >
+                Apply Toggles to UACRF
+              </button>
+            </div>
+          </div>
+          {faultEffect && (
+            <div className="mt-3 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-slate-200 bg-white px-3.5 py-2.5 text-xs">
+              <div className="flex flex-wrap items-center gap-2">
+                <span className="font-semibold text-slate-950">Live UACRF Effect:</span>
+                <Pill tone={riskTone(faultEffect.resultingRiskState)}>
+                  {String(faultEffect.resultingRiskState || 'UPDATED')}
+                </Pill>
+                {faultEffect.certificationStatus && (
+                  <Pill tone={faultEffect.certificationStatus === 'CERTIFIED' ? 'emerald' : 'rose'}>
+                    P5: {String(faultEffect.certificationStatus)}
+                  </Pill>
+                )}
+              </div>
+              <div className="flex gap-3">
+                <Link to="/control" className="font-semibold text-emerald-700 hover:underline">Control Heatmap →</Link>
+                <Link to="/control/approvals" className="font-semibold text-emerald-700 hover:underline">Approvals →</Link>
+                <Link to="/dependencies" className="font-semibold text-emerald-700 hover:underline">Dependency Graph →</Link>
+              </div>
+            </div>
+          )}
+        </Card>
+      )}
+
       <div className="grid gap-6 lg:grid-cols-12">
         <Card className="p-5 lg:col-span-4">
           <h2 className="font-display mb-3 text-base font-bold text-slate-950">Log Chaos Experiment</h2>

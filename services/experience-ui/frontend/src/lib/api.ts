@@ -131,6 +131,30 @@ export async function purgeSandboxWorkspace() {
   });
 }
 
+export async function applyCustomSandboxTopology(payload: {
+  enableAws: boolean;
+  enableGcp: boolean;
+  enableAzure: boolean;
+  enableOci: boolean;
+  includeK8sDb: boolean;
+  sharedKmsKey: boolean;
+  sharedIdp: boolean;
+  sharedDns: boolean;
+  initialSliPct: number;
+}) {
+  return requestJson('/api/sandbox/custom-topology', {
+    method: 'POST',
+    body: JSON.stringify(payload),
+  });
+}
+
+export async function applySandboxFaults(payload: Record<string, any>) {
+  return requestJson('/api/sandbox/faults', {
+    method: 'POST',
+    body: JSON.stringify(payload),
+  });
+}
+
 export async function edgeGet<T = any>(v1Path: string) {
   return requestJson<T>(`/api${v1Path}`);
 }

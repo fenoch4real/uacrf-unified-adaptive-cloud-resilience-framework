@@ -12,6 +12,7 @@ import {
   ShieldCheck,
 } from 'lucide-react';
 import {
+  applyCustomSandboxTopology,
   applySandboxSample,
   BootstrapData,
   createEnvironment,
@@ -213,6 +214,16 @@ export function SetupWizardPage({ bootstrap, data, onRefresh, onBootstrapChange,
   const [selectedSample, setSelectedSample] = useState('gcp-boutique');
   const [sampleBusy, setSampleBusy] = useState(false);
   const [confirmPurgeOpen, setConfirmPurgeOpen] = useState(false);
+  const [cfgAws, setCfgAws] = useState(true);
+  const [cfgGcp, setCfgGcp] = useState(true);
+  const [cfgAzure, setCfgAzure] = useState(false);
+  const [cfgOci, setCfgOci] = useState(false);
+  const [cfgK8sDb, setCfgK8sDb] = useState(true);
+  const [cfgSharedKms, setCfgSharedKms] = useState(true);
+  const [cfgSharedIdp, setCfgSharedIdp] = useState(false);
+  const [cfgSharedDns, setCfgSharedDns] = useState(false);
+  const [cfgSliPct, setCfgSliPct] = useState('99.6');
+  const [customResult, setCustomResult] = useState<Record<string, any> | null>(null);
 
   const conns: any[] = data.connections || [];
   const services: any[] = data.services || [];
@@ -248,10 +259,39 @@ export function SetupWizardPage({ bootstrap, data, onRefresh, onBootstrapChange,
     const res = await purgeSandboxWorkspace();
     setSampleBusy(false);
     if (res.ok) {
+      setCustomResult(null);
       onNotify('success', `Workspace purged for fresh setup (${res.data?.totalDeletedRows ?? 0} rows removed).`);
       onRefresh();
     } else {
       onNotify('error', res.error || 'Purge blocked on production boundary');
+    }
+  }
+
+  async function handleApplyCustomTopology(e: React.FormEvent) {
+    e.preventDefault();
+    setSampleBusy(true);
+    const res = await applyCustomSandboxTopology({
+      enableAws: cfgAws,
+      enableGcp: cfgGcp,
+      enableAzure: cfgAzure,
+      enableOci: cfgOci,
+      includeK8sDb: cfgK8sDb,
+      sharedKmsKey: cfgSharedKms,
+      sharedIdp: cfgSharedIdp,
+      sharedDns: cfgSharedDns,
+      initialSliPct: Number(cfgSliPct) || 99.6,
+    });
+    setSampleBusy(false);
+    if (res.ok) {
+      setCustomResult(res.data || null);
+      const cert = String(res.data?.certificationStatus || 'EVALUATED');
+      onNotify(
+        'success',
+        `Applied custom topology (${res.data?.servicesCreated ?? 0} services, P5 Path Proof: ${cert}).`,
+      );
+      onRefresh();
+    } else {
+      onNotify('error', res.error || 'Failed to apply custom sandbox settings');
     }
   }
 
@@ -478,6 +518,99 @@ export function SetupWizardPage({ bootstrap, data, onRefresh, onBootstrapChange,
                 {sampleBusy ? 'Applying Sample...' : 'Load Sample App'}
               </button>
             </div>
+          </form>
+
+          <form onSubmit={handleApplyCustomTopology} className="mt-5 border-t border-emerald-200/80 pt-4">
+            <div className="mb-2.5 flex flex-wrap items-center justify-between gap-2">
+              <div className="text-xs font-bold text-slate-950">
+                Customize Sandbox Terraform &amp; SPOF Settings (See Effects Live in UACRF)
+              </div>
+              <span className="text-[11px] text-slate-600">
+                Toggle clouds, Kubernetes/DB tier, shared SPOF traps, or initial SLI %
+              </span>
+            </div>
+            <div className="grid gap-3 lg:grid-cols-12 lg:items-end">
+              <div className="lg:col-span-4">
+                <div className="mb-1 text-[11px] font-semibold text-slate-600">Enabled Clouds</div>
+                <div className="flex flex-wrap gap-2 text-xs">
+                  <label className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 font-medium">
+                    <input type="checkbox" id="cfgAws" checked={cfgAws} onChange={(e) => setCfgAws(e.target.checked)} /> AWS
+                  </label>
+                  <label className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 font-medium">
+                    <input type="checkbox" id="cfgGcp" checked={cfgGcp} onChange={(e) => setCfgGcp(e.target.checked)} /> GCP
+                  </label>
+                  <label className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 font-medium">
+                    <input type="checkbox" id="cfgAzure" checked={cfgAzure} onChange={(e) => setCfgAzure(e.target.checked)} /> Azure
+                  </label>
+                  <label className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 font-medium">
+                    <input type="checkbox" id="cfgOci" checked={cfgOci} onChange={(e) => setCfgOci(e.target.checked)} /> OCI
+                  </label>
+                </div>
+              </div>
+              <div className="lg:col-span-4">
+                <div className="mb-1 text-[11px] font-semibold text-slate-600">Architecture &amp; Shared-Fate SPOF Traps (P5)</div>
+                <div className="flex flex-wrap gap-2 text-xs">
+                  <label className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 font-medium">
+                    <input type="checkbox" id="cfgK8sDb" checked={cfgK8sDb} onChange={(e) => setCfgK8sDb(e.target.checked)} /> K8s &amp; DB
+                  </label>
+                  <label className="inline-flex items-center gap-1.5 rounded-lg border border-amber-300 bg-amber-50/70 px-2.5 py-1.5 font-medium text-amber-950">
+                    <input type="checkbox" id="cfgSharedKms" checked={cfgSharedKms} onChange={(e) => setCfgSharedKms(e.target.checked)} /> Shared KMS
+                  </label>
+                  <label className="inline-flex items-center gap-1.5 rounded-lg border border-amber-300 bg-amber-50/70 px-2.5 py-1.5 font-medium text-amber-950">
+                    <input type="checkbox" id="cfgSharedIdp" checked={cfgSharedIdp} onChange={(e) => setCfgSharedIdp(e.target.checked)} /> Shared IdP
+                  </label>
+                  <label className="inline-flex items-center gap-1.5 rounded-lg border border-amber-300 bg-amber-50/70 px-2.5 py-1.5 font-medium text-amber-950">
+                    <input type="checkbox" id="cfgSharedDns" checked={cfgSharedDns} onChange={(e) => setCfgSharedDns(e.target.checked)} /> Shared DNS
+                  </label>
+                </div>
+              </div>
+              <div className="lg:col-span-2">
+                <Field label="Initial SLI %" htmlFor="cfgSliInput">
+                  <input
+                    id="cfgSliInput"
+                    aria-label="Initial SLI %"
+                    type="number"
+                    step="0.1"
+                    min={0}
+                    max={100}
+                    value={cfgSliPct}
+                    onChange={(e) => setCfgSliPct(e.target.value)}
+                    className={INPUT_CLS}
+                  />
+                </Field>
+              </div>
+              <div className="lg:col-span-2">
+                <button
+                  id="applyCustomTopoBtn"
+                  type="submit"
+                  disabled={sampleBusy}
+                  className={`${BTN_PRIMARY} w-full`}
+                >
+                  Apply Settings
+                </button>
+              </div>
+            </div>
+
+            {customResult && (
+              <div className="mt-3 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-slate-200 bg-white px-3.5 py-2.5 text-xs">
+                <div className="flex flex-wrap items-center gap-2">
+                  <span className="font-semibold text-slate-950">{String(customResult.title)}</span>
+                  <Pill tone={customResult.certificationStatus === 'CERTIFIED' ? 'emerald' : 'rose'}>
+                    P5: {String(customResult.certificationStatus || 'EVALUATED')}
+                  </Pill>
+                  {(customResult.sharedDomains || []).length > 0 && (
+                    <span className="font-mono-code text-[11px] text-rose-700">
+                      Shared SPOFs: {(customResult.sharedDomains || []).join(', ')}
+                    </span>
+                  )}
+                </div>
+                <div className="flex flex-wrap gap-2">
+                  <Link to="/dependencies" className="font-semibold text-emerald-700 hover:underline">View Graph →</Link>
+                  <Link to="/control" className="font-semibold text-emerald-700 hover:underline">View Control →</Link>
+                  <Link to="/assess" className="font-semibold text-emerald-700 hover:underline">View P5 Report →</Link>
+                </div>
+              </div>
+            )}
           </form>
         </Card>
       ) : (

@@ -214,6 +214,139 @@ final class SandboxSampleCatalog {
         return PROFILES.stream().filter(p -> p.key().equals(norm)).findFirst().orElse(null);
     }
 
+    static SampleProfile buildCustomTerraformProfile(
+            boolean enableAws,
+            boolean enableGcp,
+            boolean enableAzure,
+            boolean enableOci,
+            boolean includeK8sDb,
+            boolean sharedKmsKey,
+            boolean sharedIdp,
+            boolean sharedDns) {
+        List<String> services = new ArrayList<>();
+        List<String> stores = new ArrayList<>();
+        List<String> traps = new ArrayList<>();
+        List<ConnectorPreview> connectors = new ArrayList<>();
+        List<String> providers = new ArrayList<>();
+
+        if (enableAws) {
+            providers.add("AWS");
+            services.add("checkout-api");
+            services.add("payments-core");
+            stores.add("dynamodb-orders");
+            stores.add("sqs-orders-dlq");
+            stores.add("s3-worm-ledger");
+            connectors.add(new ConnectorPreview("AWS", "tf-custom-aws", "us-east-1,us-west-2", "sandbox-tf-aws-001"));
+            if (includeK8sDb) {
+                services.add("eks-checkout-cluster");
+            }
+        }
+        if (enableGcp) {
+            providers.add("GCP");
+            if (!services.contains("payments-core")) services.add("payments-core");
+            services.add("settlement-worker");
+            services.add("ai-concierge");
+            stores.add("pubsub-settlement-events");
+            stores.add("gcs-artifacts-worm");
+            connectors.add(new ConnectorPreview("GCP", "tf-custom-gcp", "us-central1,us-east1", "sandbox-tf-gcp-001"));
+            if (includeK8sDb) {
+                services.add("gke-autopilot-payments");
+                stores.add("cloud-sql-orders-pg16");
+            }
+        }
+        if (enableAzure) {
+            providers.add("AZURE");
+            services.add("claims-gateway");
+            if (!services.contains("settlement-worker")) services.add("settlement-worker");
+            stores.add("azure-servicebus-claims");
+            stores.add("azure-grs-storage");
+            connectors.add(new ConnectorPreview("AZURE", "tf-custom-azure", "eastus2,westus2", "sandbox-tf-azure-001"));
+            if (includeK8sDb) {
+                services.add("aks-claims-cluster");
+            }
+        }
+        if (enableOci) {
+            providers.add("OCI");
+            services.add("ledger-archive");
+            if (!services.contains("settlement-worker")) services.add("settlement-worker");
+            stores.add("oci-streaming-ledger");
+            stores.add("oci-worm-retention-bucket");
+            connectors.add(new ConnectorPreview("OCI", "tf-custom-oci", "us-ashburn-1,us-phoenix-1", "sandbox-tf-oci-001"));
+        }
+
+        if (services.isEmpty()) {
+            services.add("checkout-api");
+            providers.add("AWS");
+            connectors.add(new ConnectorPreview("AWS", "tf-custom-aws", "us-east-1,us-west-2", "sandbox-tf-aws-001"));
+        }
+        if (sharedKmsKey) traps.add("KMS_KEY:shared-settlement-cmk");
+        if (sharedIdp) traps.add("IDP:shared-runtime-service-account");
+        if (sharedDns) traps.add("DNS:global-shared-hosted-zone");
+
+        String providerLabel = providers.size() > 1 ? "MULTI_CLOUD" : providers.getFirst();
+        String chaosKey = providers.size() > 1 ? "northstar"
+                : switch (providers.getFirst()) {
+            case "AWS" -> "aws-retail";
+            case "GCP" -> "gcp-boutique";
+            case "AZURE" -> "azure-store";
+            case "OCI" -> "oci-cloud";
+            default -> "northstar";
+        };
+        String title = "Custom Terraform Sandbox (" + String.join(" + ", providers) + (includeK8sDb ? " · K8s/DB" : "") + ")";
+        String summary = "Custom Sandbox topology (" + services.size() + " services, "
+                + (traps.isEmpty() ? "isolated P5 paths" : "active SPOFs: " + String.join(", ", traps)) + ").";
+
+        return new SampleProfile(
+                "tf-custom",
+                "TERRAFORM_LAB",
+                title,
+                providerLabel,
+                "infra/terraform/complex-multicloud-lab",
+                summary,
+                chaosKey,
+                List.copyOf(services),
+                List.copyOf(stores),
+                List.copyOf(traps),
+                List.copyOf(connectors),
+                99.95
+        );
+    }
+
+    static Map<String, Object> buildPathCertificationPayload(
+            java.util.UUID tenantId,
+            java.util.UUID environmentId,
+            java.util.UUID assessmentId,
+            String serviceCanonicalId,
+            boolean sharedKmsKey,
+            boolean sharedIdp,
+            boolean sharedDns) {
+        Map<String, String> primary = new LinkedHashMap<>();
+        primary.put("REGION", "primary-region");
+        primary.put("ZONE", "primary-az-a");
+        primary.put("KMS_KEY", sharedKmsKey ? "kms-shared-settlement-cmk" : "kms-primary-isolated");
+        primary.put("IDP", sharedIdp ? "idp-shared-runtime-sa" : "idp-primary-isolated");
+        primary.put("DNS", sharedDns ? "dns-shared-global-zone" : "dns-primary-isolated");
+
+        Map<String, String> alternate = new LinkedHashMap<>();
+        alternate.put("REGION", "secondary-region");
+        alternate.put("ZONE", "secondary-az-b");
+        alternate.put("KMS_KEY", sharedKmsKey ? "kms-shared-settlement-cmk" : "kms-secondary-isolated");
+        alternate.put("IDP", sharedIdp ? "idp-shared-runtime-sa" : "idp-secondary-isolated");
+        alternate.put("DNS", sharedDns ? "dns-shared-global-zone" : "dns-secondary-isolated");
+
+        Map<String, Object> out = new LinkedHashMap<>();
+        out.put("tenantId", tenantId);
+        out.put("environmentId", environmentId);
+        if (assessmentId != null) out.put("assessmentId", assessmentId);
+        out.put("serviceCanonicalId", serviceCanonicalId);
+        out.put("primaryPathId", "primary-multicloud-path");
+        out.put("alternatePathId", "alternate-dr-path");
+        out.put("primaryCorrelationDomains", primary);
+        out.put("alternateCorrelationDomains", alternate);
+        out.put("graphRevision", "rev-custom-1");
+        return out;
+    }
+
     static List<Map<String, Object>> buildGraphEdges(SampleProfile profile) {
         List<Map<String, Object>> edges = new ArrayList<>();
         String entry = profile.services().getFirst();

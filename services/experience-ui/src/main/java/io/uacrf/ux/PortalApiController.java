@@ -143,8 +143,187 @@ public class PortalApiController {
         if (profile == null) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Unknown sandbox sampleKey: " + key);
         }
+        List<String> trapsUpper = profile.sharedFateTraps().stream().map(t -> t.toUpperCase(Locale.ROOT)).toList();
+        boolean hasKms = trapsUpper.stream().anyMatch(t -> t.contains("KMS") || t.contains("VAULT"));
+        boolean hasIdp = trapsUpper.stream().anyMatch(t -> t.contains("IDP") || t.contains("ENTRA"));
+        boolean hasDns = trapsUpper.stream().anyMatch(t -> t.contains("DNS"));
+        return applyCatalogProfile(ctx, profile, 99.6, false, hasKms, hasIdp, hasDns);
+    }
 
-        // Flush existing non-production workspace data first so sample switches leave zero leftover services
+    @PostMapping("/sandbox/custom-topology")
+    public Map<String, Object> applyCustomSandboxTopology(
+            @RequestBody Map<String, Object> body,
+            HttpSession session) {
+        var ctx = contextService.resolve(session);
+        assertSandboxWritable(ctx);
+        boolean aws = !Boolean.FALSE.equals(body.get("enableAws"));
+        boolean gcp = Boolean.TRUE.equals(body.get("enableGcp"));
+        boolean azure = Boolean.TRUE.equals(body.get("enableAzure"));
+        boolean oci = Boolean.TRUE.equals(body.get("enableOci"));
+        boolean k8sDb = Boolean.TRUE.equals(body.get("includeK8sDb"));
+        boolean sharedKms = Boolean.TRUE.equals(body.get("sharedKmsKey"));
+        boolean sharedIdp = Boolean.TRUE.equals(body.get("sharedIdp"));
+        boolean sharedDns = Boolean.TRUE.equals(body.get("sharedDns"));
+        double sliPct = 99.6;
+        if (body.get("initialSliPct") != null) {
+            try {
+                sliPct = Math.max(0.0, Math.min(100.0, Double.parseDouble(String.valueOf(body.get("initialSliPct")))));
+            } catch (NumberFormatException ignored) {
+                sliPct = 99.6;
+            }
+        }
+        var profile = SandboxSampleCatalog.buildCustomTerraformProfile(aws, gcp, azure, oci, k8sDb, sharedKms, sharedIdp, sharedDns);
+        return applyCatalogProfile(ctx, profile, sliPct, true, sharedKms, sharedIdp, sharedDns);
+    }
+
+    @GetMapping("/sandbox/faults")
+    public Map<String, Object> getSandboxFaults(HttpSession session) {
+        var ctx = contextService.resolve(session);
+        if (!contextService.isSandboxFlushEnabled() || isProductionEnvironment(ctx.activeEnvironment())) {
+            return Map.of("enabled", false, "faults", defaultSandboxFaults());
+        }
+        return readChaosFaults();
+    }
+
+    @PostMapping("/sandbox/faults")
+    public Map<String, Object> updateSandboxFaults(
+            @RequestBody Map<String, Object> body,
+            HttpSession session) {
+        var ctx = contextService.resolve(session);
+        assertSandboxWritable(ctx);
+
+        Map<String, Object> updates = new LinkedHashMap<>();
+        Object rawUpdates = body.get("updates");
+        if (rawUpdates instanceof Map<?, ?> m) {
+            for (var entry : m.entrySet()) {
+                updates.put(String.valueOf(entry.getKey()), entry.getValue());
+            }
+        } else {
+            for (var entry : body.entrySet()) {
+                if (!"preset".equals(entry.getKey())) {
+                    updates.put(entry.getKey(), entry.getValue());
+                }
+            }
+        }
+
+        String preset = body.get("preset") != null ? String.valueOf(body.get("preset")) : "";
+        if ("HEALTHY".equalsIgnoreCase(preset)) {
+            updates.putAll(defaultSandboxFaults());
+        } else if ("DEGRADE_DB_SLI".equalsIgnoreCase(preset)) {
+            updates.put("telemetry_blackout", false);
+            updates.put("rds_throttle", true);
+            updates.put("redis_latency_ms", 240);
+        } else if ("STALE_TELEMETRY".equalsIgnoreCase(preset)) {
+            updates.put("telemetry_blackout", true);
+        } else if ("SHARED_SPOF_WIDENED".equalsIgnoreCase(preset)) {
+            updates.put("graph_widened", true);
+            updates.put("shared_dependency_injected", true);
+        }
+
+        if (!updates.isEmpty()) {
+            syncChaosWorkbench("/admin/faults", Map.of("updates", updates));
+        }
+        Map<String, Object> current = readChaosFaults();
+        @SuppressWarnings("unchecked")
+        Map<String, Object> mergedFaults = new LinkedHashMap<>((Map<String, Object>) current.getOrDefault("faults", defaultSandboxFaults()));
+        mergedFaults.putAll(updates);
+
+        UUID tid = ctx.tenantId();
+        UUID eid = ctx.environmentId();
+        String qs = "?tenantId=" + tid + "&environmentId=" + eid;
+        List<Map> services = edge.getList("/v1/services" + qs, Map.class);
+        List<Map> journeys = edge.getList("/v1/customer-journeys" + qs, Map.class);
+        String journeyName = !journeys.isEmpty() && journeys.getFirst().get("name") != null
+                ? String.valueOf(journeys.getFirst().get("name"))
+                : "Sandbox Resilience Flow";
+
+        boolean stale = Boolean.TRUE.equals(mergedFaults.get("telemetry_blackout"))
+                || Boolean.TRUE.equals(mergedFaults.get("collector_auth_failed"));
+        double redisLatency = 32.0;
+        try {
+            if (mergedFaults.get("redis_latency_ms") != null) {
+                redisLatency = Double.parseDouble(String.valueOf(mergedFaults.get("redis_latency_ms")));
+            }
+        } catch (NumberFormatException ignored) {}
+
+        boolean degraded = Boolean.TRUE.equals(mergedFaults.get("rds_throttle"))
+                || Boolean.TRUE.equals(mergedFaults.get("dns_degradation"))
+                || Boolean.TRUE.equals(mergedFaults.get("network_partition_loss"))
+                || Boolean.TRUE.equals(mergedFaults.get("mq_backpressure"))
+                || Boolean.TRUE.equals(mergedFaults.get("cosmos_429_throttle"))
+                || Boolean.TRUE.equals(mergedFaults.get("container_node_drain"))
+                || redisLatency > 150.0;
+
+        double targetSli = stale ? 0.0 : (degraded ? 91.5 : 99.7);
+        int evaluatedServices = 0;
+        for (int i = 0; i < services.size(); i++) {
+            Map<?, ?> svc = services.get(i);
+            String cid = String.valueOf(svc.get("canonicalId"));
+            String sname = String.valueOf(svc.get("name"));
+            double sli = (i == 0 || stale || !degraded) ? targetSli : 99.4;
+            edge.postJson("/v1/control/evaluate", ctx.actorId(), null, Map.of(
+                    "tenantId", tid,
+                    "environmentId", eid,
+                    "serviceCanonicalId", cid,
+                    "serviceName", sname,
+                    "journeyName", journeyName,
+                    "ownerName", ctx.actorName(),
+                    "orderSuccessRatePct", sli,
+                    "telemetryStale", stale
+            ));
+            evaluatedServices++;
+        }
+
+        boolean widened = Boolean.TRUE.equals(mergedFaults.get("graph_widened"))
+                || Boolean.TRUE.equals(mergedFaults.get("shared_dependency_injected"));
+        String certificationStatus = null;
+        if (!services.isEmpty() && widened) {
+            String primaryCid = String.valueOf(services.getFirst().get("canonicalId"));
+            String primaryName = String.valueOf(services.getFirst().get("name"));
+            edge.postJson("/v1/graph/project-edges", ctx.actorId(), null, Map.of(
+                    "tenantId", tid,
+                    "environmentId", eid,
+                    "edges", List.of(Map.ofEntries(
+                            Map.entry("sourceCanonicalId", primaryCid),
+                            Map.entry("sourceLabel", "Service"),
+                            Map.entry("sourceDisplay", primaryName),
+                            Map.entry("relationshipType", "USES_KEY"),
+                            Map.entry("targetCanonicalId", "urn:uacrf:shared:injected-fault-cmk"),
+                            Map.entry("targetLabel", "EncryptionKey"),
+                            Map.entry("targetDisplay", "KMS_KEY:injected-widened-cmk"),
+                            Map.entry("importance", "SHARED_FATE"),
+                            Map.entry("edgeState", "UNCERTAIN"),
+                            Map.entry("observationSource", "SANDBOX_FAULT_SIMULATOR"),
+                            Map.entry("ownerConfirmed", false)
+                    ))
+            ));
+            Map<String, Object> cert = edge.postJson("/v1/path-certifications", ctx.actorId(), null,
+                    SandboxSampleCatalog.buildPathCertificationPayload(tid, eid, null, primaryCid, true, false, false));
+            if (cert != null && cert.get("certificationStatus") != null) {
+                certificationStatus = String.valueOf(cert.get("certificationStatus"));
+            }
+        }
+
+        String resultingRisk = stale ? "UNKNOWN" : (degraded ? "CRITICAL" : "NORMAL");
+        Map<String, Object> out = new LinkedHashMap<>();
+        out.put("status", "APPLIED");
+        out.put("resultingRiskState", resultingRisk);
+        out.put("evaluatedServices", evaluatedServices);
+        out.put("targetSliPct", stale ? null : targetSli);
+        out.put("telemetryStale", stale);
+        if (certificationStatus != null) out.put("certificationStatus", certificationStatus);
+        out.put("faults", mergedFaults);
+        return out;
+    }
+
+    private Map<String, Object> applyCatalogProfile(
+            PortalContextService.ResolvedContext ctx,
+            SandboxSampleCatalog.SampleProfile profile,
+            double initialSliPct,
+            boolean runPathCertification,
+            boolean sharedKms,
+            boolean sharedIdp,
+            boolean sharedDns) {
         edge.postJson("/v1/environments/" + ctx.environmentId() + ":flush?tenantId=" + ctx.tenantId(),
                 ctx.actorId(), null, Map.of());
 
@@ -158,7 +337,6 @@ public class PortalApiController {
                 ownerId = UUID.fromString(String.valueOf(owners.getFirst().get("principalId")));
             }
         } catch (Exception ignored) {
-            // Fall back to active session actorId
         }
 
         for (int i = 0; i < profile.services().size(); i++) {
@@ -176,6 +354,7 @@ public class PortalApiController {
         }
 
         String journeyName = "Checkout (" + profile.title() + ")";
+        String journeyCanonical = "urn:uacrf:service:" + profile.services().getFirst();
         Map<String, Object> journey = edge.postJson("/v1/customer-journeys", ctx.actorId(),
                 "ui-sample-jrn-" + profile.key() + "-" + UUID.randomUUID(), Map.of(
                         "tenantId", tid,
@@ -187,6 +366,9 @@ public class PortalApiController {
                 ));
         if (journey != null && journey.get("journeyId") != null) {
             String jid = String.valueOf(journey.get("journeyId"));
+            if (journey.get("canonicalId") != null) {
+                journeyCanonical = String.valueOf(journey.get("canonicalId"));
+            }
             List<Map<String, Object>> steps = List.of(
                     Map.of("sequenceNum", 1, "name", "Ingress & Storefront", "successCondition", "HTTP 200 <= 250ms"),
                     Map.of("sequenceNum", 2, "name", "Payment & Inventory Lock", "successCondition", "Transaction committed < 800ms"),
@@ -208,7 +390,9 @@ public class PortalApiController {
                 "edges", SandboxSampleCatalog.buildGraphEdges(profile)
         ));
 
-        for (String svcName : profile.services()) {
+        for (int i = 0; i < profile.services().size(); i++) {
+            String svcName = profile.services().get(i);
+            double sli = (i == 0 || initialSliPct >= 99.0) ? initialSliPct : 99.6;
             edge.postJson("/v1/control/evaluate", ctx.actorId(), null, Map.of(
                     "tenantId", tid,
                     "environmentId", eid,
@@ -216,7 +400,7 @@ public class PortalApiController {
                     "serviceName", svcName,
                     "journeyName", journeyName,
                     "ownerName", ctx.actorName(),
-                    "orderSuccessRatePct", 99.6,
+                    "orderSuccessRatePct", sli,
                     "telemetryStale", false
             ));
         }
@@ -237,18 +421,91 @@ public class PortalApiController {
             connectorsCreated++;
         }
 
+        String certificationStatus = null;
+        List<String> sharedDomains = List.of();
+        if (runPathCertification) {
+            Map<String, Object> assessment = edge.postJson("/v1/assessments", ctx.actorId(), null, Map.of(
+                    "tenantId", tid,
+                    "environmentId", eid,
+                    "journeyCanonicalId", journeyCanonical,
+                    "journeyName", journeyName,
+                    "failureScenario", "Sandbox Config Proof: KMS/IdP/DNS Path Independence",
+                    "scopedServices", profile.services().stream().map(s -> "urn:uacrf:service:" + s).toList(),
+                    "serviceOwnerId", ownerId,
+                    "serviceOwnerName", ctx.actorName(),
+                    "graphRevision", "rev-custom-1"
+            ));
+            UUID assessmentId = assessment != null && assessment.get("assessmentId") != null
+                    ? UUID.fromString(String.valueOf(assessment.get("assessmentId")))
+                    : null;
+            Map<String, Object> cert = edge.postJson("/v1/path-certifications", ctx.actorId(), null,
+                    SandboxSampleCatalog.buildPathCertificationPayload(
+                            tid, eid, assessmentId, "urn:uacrf:service:" + profile.services().getFirst(),
+                            sharedKms, sharedIdp, sharedDns));
+            if (cert != null) {
+                certificationStatus = cert.get("certificationStatus") != null ? String.valueOf(cert.get("certificationStatus")) : null;
+                if (cert.get("sharedDomains") instanceof List<?> sd) {
+                    sharedDomains = sd.stream().map(String::valueOf).toList();
+                }
+            }
+        }
+
         syncChaosWorkbench("/admin/reset", Map.of());
         syncChaosWorkbench("/case-study/select", Map.of("case_study", profile.chaosCaseStudyKey()));
 
-        return Map.of(
-                "status", "LOADED",
-                "sampleKey", profile.key(),
-                "title", profile.title(),
-                "provider", profile.provider(),
-                "servicesCreated", profile.services().size(),
-                "connectorsCreated", connectorsCreated,
-                "journeyName", journeyName
-        );
+        Map<String, Object> res = new LinkedHashMap<>();
+        res.put("status", "LOADED");
+        res.put("sampleKey", profile.key());
+        res.put("title", profile.title());
+        res.put("provider", profile.provider());
+        res.put("servicesCreated", profile.services().size());
+        res.put("connectorsCreated", connectorsCreated);
+        res.put("journeyName", journeyName);
+        res.put("appliedSliPct", initialSliPct);
+        if (certificationStatus != null) res.put("certificationStatus", certificationStatus);
+        res.put("sharedDomains", sharedDomains);
+        return res;
+    }
+
+    private Map<String, Object> readChaosFaults() {
+        Map<String, Object> defaults = defaultSandboxFaults();
+        if (chaosWorkbenchUrl == null || chaosWorkbenchUrl.isBlank()) {
+            return Map.of("enabled", true, "chaosReachable", false, "faults", defaults);
+        }
+        try {
+            @SuppressWarnings("unchecked")
+            Map<String, Object> wb = RestClient.builder().baseUrl(chaosWorkbenchUrl.trim()).build()
+                    .get().uri("/admin/workbench-state").retrieve().body(Map.class);
+            if (wb != null && wb.get("faults") instanceof Map<?, ?> f) {
+                Map<String, Object> merged = new LinkedHashMap<>(defaults);
+                for (var e : f.entrySet()) merged.put(String.valueOf(e.getKey()), e.getValue());
+                return Map.of(
+                        "enabled", true,
+                        "chaosReachable", true,
+                        "activeCaseStudy", String.valueOf(wb.getOrDefault("activeCaseStudy", "northstar")),
+                        "faults", merged
+                );
+            }
+        } catch (Exception ignored) {
+        }
+        return Map.of("enabled", true, "chaosReachable", false, "faults", defaults);
+    }
+
+    private static Map<String, Object> defaultSandboxFaults() {
+        Map<String, Object> m = new LinkedHashMap<>();
+        m.put("telemetry_blackout", false);
+        m.put("collector_auth_failed", false);
+        m.put("dns_degradation", false);
+        m.put("network_partition_loss", false);
+        m.put("container_node_drain", false);
+        m.put("rds_throttle", false);
+        m.put("mq_backpressure", false);
+        m.put("cosmos_429_throttle", false);
+        m.put("graph_widened", false);
+        m.put("shared_dependency_injected", false);
+        m.put("redis_latency_ms", 32);
+        m.put("ai_drift_score", 0.04);
+        return m;
     }
 
     private void assertSandboxWritable(PortalContextService.ResolvedContext ctx) {
@@ -400,7 +657,10 @@ public class PortalApiController {
             );
             case "experiments" -> Map.of(
                     "experiments", edge.getList("/v1/experiments" + qs, Map.class),
-                    "services", edge.getList("/v1/services" + qs, Map.class)
+                    "services", edge.getList("/v1/services" + qs, Map.class),
+                    "sandboxFaults", !contextService.isSandboxFlushEnabled() || isProductionEnvironment(ctx.activeEnvironment())
+                            ? Map.of("enabled", false, "faults", defaultSandboxFaults())
+                            : readChaosFaults()
             );
             case "settings-connections" -> Map.of(
                     "connections", edge.getList("/v1/connections" + qs, Map.class),

@@ -1,4 +1,4 @@
-import { useMemo } from 'react';
+import { useEffect, useMemo, useRef } from 'react';
 import { Link } from 'react-router-dom';
 import {
   ReactFlow,
@@ -7,11 +7,32 @@ import {
   MiniMap,
   Handle,
   Position,
+  useReactFlow,
   type Node,
   type Edge,
   MarkerType,
 } from '@xyflow/react';
 import { shortUrn } from '../lib/api';
+
+function FitViewHelper({ graphKey, containerRef }: { graphKey: string; containerRef: React.RefObject<HTMLDivElement | null> }) {
+  const { fitView } = useReactFlow();
+  useEffect(() => {
+    const run = () => fitView({ padding: 0.14, duration: 150 });
+    const t1 = window.setTimeout(run, 50);
+    const t2 = window.setTimeout(run, 220);
+    let ro: ResizeObserver | null = null;
+    if (typeof ResizeObserver !== 'undefined' && containerRef.current) {
+      ro = new ResizeObserver(run);
+      ro.observe(containerRef.current);
+    }
+    return () => {
+      window.clearTimeout(t1);
+      window.clearTimeout(t2);
+      ro?.disconnect();
+    };
+  }, [fitView, graphKey, containerRef]);
+  return null;
+}
 
 function ServiceNode({
   data,
@@ -71,7 +92,7 @@ export function TopologyFlow({
   onSelectEdge?: (edge: Record<string, any>) => void;
   onSelectNode?: (node: Record<string, any>) => void;
 }) {
-  const { flowNodes, flowEdges } = useMemo(() => {
+  const { flowNodes, flowEdges, maxRows } = useMemo(() => {
     const nodeMeta = new Map<string, { display: string; label: string; healthState?: string; subtitle?: string }>();
     for (const rn of rawNodes) {
       const cid = String(rn.canonicalId || '');
@@ -145,8 +166,9 @@ export function TopologyFlow({
       const isShared = sharedIds.has(id) || SHARED_LABELS.has(meta.label);
       const isData = DATA_LABELS.has(meta.label);
       let col = rank.get(id) ?? 1;
-      if (isShared) col = Math.max(col, 2);
-      if (isData && col < 1) col = 1;
+      if (isShared) col = 3;
+      else if (isData) col = Math.max(col, 2);
+      else if (col > 1) col = 1;
 
       const row = colCounters.get(col) || 0;
       colCounters.set(col, row + 1);
@@ -162,7 +184,7 @@ export function TopologyFlow({
       builtNodes.push({
         id,
         type: 'serviceNode',
-        position: { x: 30 + col * 290, y: 25 + row * 98 },
+        position: { x: 30 + col * 280, y: 24 + row * 94 },
         data: {
           label: meta.display,
           badge: isShared ? 'SHARED/SPOF' : meta.label,
@@ -173,6 +195,8 @@ export function TopologyFlow({
         },
       });
     }
+
+    const maxRowsInCol = Math.max(1, ...Array.from(colCounters.values()));
 
     const builtEdges: Edge[] = [];
     combined.slice(0, 40).forEach((e, i) => {
@@ -198,14 +222,19 @@ export function TopologyFlow({
       });
     });
 
-    return { flowNodes: builtNodes, flowEdges: builtEdges };
+    return { flowNodes: builtNodes, flowEdges: builtEdges, maxRows: maxRowsInCol };
   }, [rawNodes, edges, discoveredEdges, sharedResources, selectedId]);
 
+  const canvasHeight = Math.min(680, Math.max(460, 110 + maxRows * 92));
+  const graphKey = `${flowNodes.map((n) => n.id).join('|')}::${flowEdges.length}`;
   const hasData = flowNodes.length > 0;
+  const containerRef = useRef<HTMLDivElement>(null);
 
   return (
     <div
-      className="relative h-[430px] w-full overflow-hidden rounded-xl border border-slate-200 bg-slate-50"
+      ref={containerRef}
+      style={{ height: `${canvasHeight}px` }}
+      className="relative w-full overflow-hidden rounded-xl border border-slate-200 bg-slate-50"
       role="region"
       aria-label="Interactive Cloud Dependency Topology Graph"
     >
@@ -213,8 +242,10 @@ export function TopologyFlow({
         nodes={flowNodes}
         edges={flowEdges}
         nodeTypes={nodeTypes}
+        minZoom={0.12}
+        maxZoom={2.2}
         fitView
-        fitViewOptions={{ padding: 0.2 }}
+        fitViewOptions={{ padding: 0.14 }}
         onEdgeClick={(_, edge) => {
           if (onSelectEdge && edge.data) onSelectEdge(edge.data as Record<string, any>);
         }}
@@ -222,6 +253,7 @@ export function TopologyFlow({
           if (onSelectNode && (node.data as any)?.raw) onSelectNode((node.data as any).raw);
         }}
       >
+        <FitViewHelper graphKey={graphKey} containerRef={containerRef} />
         <Background color="#cbd5e1" gap={20} size={1} />
         {hasData && <Controls />}
         {hasData && <MiniMap zoomable pannable className="!border !border-slate-200 !bg-white" />}
