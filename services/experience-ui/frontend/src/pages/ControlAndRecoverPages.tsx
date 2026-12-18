@@ -40,11 +40,11 @@ export function ControlPage({ bootstrap, data, onRefresh, onNotify }: PageProps 
   const evaluation: Record<string, any> = data.evaluation || {};
 
   const [evalService, setEvalService] = useState(
-    String(evaluation.serviceCanonicalId || services[0]?.canonicalId || 'urn:uacrf:svc:checkout'),
+    String(evaluation.serviceCanonicalId || services[0]?.canonicalId || ''),
   );
   const serviceEditedRef = useRef(false);
-  const [sliValue, setSliValue] = useState('98.4');
-  const [telemetryAge, setTelemetryAge] = useState('20');
+  const [sliValue, setSliValue] = useState('');
+  const [telemetryAge, setTelemetryAge] = useState('');
   const [sseLive, setSseLive] = useState(true);
   const [domainFilter, setDomainFilter] = useState('ALL');
   const [inspectProposal, setInspectProposal] = useState<any | null>(null);
@@ -93,7 +93,7 @@ export function ControlPage({ bootstrap, data, onRefresh, onNotify }: PageProps 
         journeys[0]?.name ||
         'Core Resilience Journey',
     );
-    const ageNum = Number(telemetryAge);
+    const ageNum = telemetryAge.trim() ? Number(telemetryAge) : 0;
     const res = await edgePost('/v1/control/evaluate', {
       tenantId: bootstrap.tenantId,
       environmentId: bootstrap.environmentId,
@@ -232,14 +232,14 @@ export function ControlPage({ bootstrap, data, onRefresh, onNotify }: PageProps 
       </p>
       <form onSubmit={runEvaluate} className="space-y-3">
         <Field label="Service Canonical ID" htmlFor="evalService">
-          <input id="evalService" aria-label="evalService" value={evalService} onChange={(e) => { serviceEditedRef.current = true; setEvalService(e.target.value); }} className={INPUT_CLS} required />
+          <input id="evalService" aria-label="evalService" value={evalService} onChange={(e) => { serviceEditedRef.current = true; setEvalService(e.target.value); }} placeholder="e.g. urn:uacrf:service:payments-gateway" className={INPUT_CLS} required />
         </Field>
         <div className="grid grid-cols-2 gap-2">
           <Field label="SLI Success %" htmlFor="sliValue">
-            <input id="sliValue" aria-label="sliValue" value={sliValue} onChange={(e) => setSliValue(e.target.value)} className={INPUT_CLS} />
+            <input id="sliValue" aria-label="sliValue" value={sliValue} onChange={(e) => setSliValue(e.target.value)} placeholder="e.g. 98.4" className={INPUT_CLS} required />
           </Field>
           <Field label="Age (s)" htmlFor="telemetryAge">
-            <input id="telemetryAge" aria-label="telemetryAge" value={telemetryAge} onChange={(e) => setTelemetryAge(e.target.value)} className={INPUT_CLS} />
+            <input id="telemetryAge" aria-label="telemetryAge" value={telemetryAge} onChange={(e) => setTelemetryAge(e.target.value)} placeholder="0 (stale if >300s)" className={INPUT_CLS} />
           </Field>
         </div>
         <button type="submit" className={`${BTN_PRIMARY} w-full`}>
@@ -492,7 +492,7 @@ export function RecoverPage({ bootstrap, data, onRefresh, onNotify }: PageProps)
     Boolean(liveMode.tenantToggleEnabled);
   const [confirmKillOpen, setConfirmKillOpen] = useState(false);
   const [confirmLiveOpen, setConfirmLiveOpen] = useState(false);
-  const [killReason, setKillReason] = useState('Operator emergency brake engaged');
+  const [killReason, setKillReason] = useState('');
 
   async function toggleKillSwitch() {
     const res = await edgePost('/v1/recovery/kill-switch', {

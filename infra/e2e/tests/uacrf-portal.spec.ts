@@ -220,7 +220,11 @@ test('customer journey steps, capabilities, impact review, rollup & RACI engagem
   await page.click('button:has-text("Create & Switch Workspace")');
   await expect(page.locator('[role="status"]')).toContainText(sb);
 
-  // Step 3 creates service + journey and auto-links capability + initial step
+  // Step 3 creates service + journey and auto-links capability + initial step (also assert placeholder hints instead of prefilled defaults)
+  await expect(page.locator('#wizSvcName')).toHaveValue('');
+  await expect(page.locator('#wizJourneyName')).toHaveValue('');
+  await page.fill('#wizSvcName', 'payments-gateway');
+  await page.fill('#wizJourneyName', 'Instant Settlement');
   await page.click('button:has-text("Register Baseline Service & Journey")');
   await expect(page.locator('[role="status"]')).toContainText('Registered service');
 
@@ -230,9 +234,14 @@ test('customer journey steps, capabilities, impact review, rollup & RACI engagem
   await page.click('a:has-text("Instant Settlement")');
   await expect(page.locator('#jrnStepName')).toBeVisible();
   await page.fill('#jrnStepName', 'Settle Clearing Batch');
+  await page.fill('#jrnStepCond', 'HTTP 200 & Ledger Commit < 800ms');
   await page.click('button:has-text("Add Step")');
   await expect(page.locator('[role="status"]')).toContainText('Added step');
 
+  await page.fill('#impUnavailableInput', 'Revenue transaction halt and regulatory exposure');
+  await page.fill('#impPopulationInput', 'All active retail / commercial customers');
+  await page.fill('#impToleranceInput', '250000');
+  await page.fill('input[aria-label="Impact Rationale"]', 'Owner-assessed revenue & SLA impact baseline');
   await page.click('button:has-text("Save Impact Profile Draft")');
   await expect(page.locator('[role="status"]')).toContainText('Impact Profile draft');
   await page.click('button:has-text("Submit for Two-Person Review")');
@@ -248,6 +257,18 @@ test('customer journey steps, capabilities, impact review, rollup & RACI engagem
 
   // Save full Commercial Engagement + 6-Role RACI & advance stage on AdminSuitePage
   await page.goto('/settings/admin-suite', { waitUntil: 'domcontentloaded' });
+  await page.fill('#engAccount', 'Northbridge Clearing Corp');
+  await page.fill('#engSegment', 'Financial Services · EU DORA');
+  await page.fill('#engJourney', 'Instant Settlement');
+  await page.fill('#engBuyer', 'Claire Vance (VP Resilience)');
+  await page.fill('#engChampion', 'Marcus Silva (Principal SRE)');
+  await page.fill('#engProblem', 'Eliminate multi-cloud shared SPOFs and automate DORA audit proof');
+  await page.fill('#engArr', '95000');
+  await page.fill('#raciApproval', 'S10 Two-Person Approver');
+  await page.fill('#raciDependency', 'S02/S06 Graph Steward');
+  await page.fill('#raciAccess', 'S01 Security Admin');
+  await page.fill('#raciEvidence', 'S04 WORM Evidence Lead');
+  await page.fill('#raciValidation', 'S07 Independent Reviewer');
   await page.click('button:has-text("Save Engagement & 6-Role RACI")');
   await expect(page.locator('[role="status"]')).toContainText('Saved commercial engagement & 6-role RACI');
   await page.click('button:has-text("Advance → Onboarding")');
@@ -273,6 +294,8 @@ test('recovery HITL confirm-manual, advisory coordinated run, invite, freeze, ex
   await page.selectOption('#newEnvClass', 'DEV');
   await page.click('button:has-text("Create & Switch Workspace")');
   await expect(page.locator('[role="status"]')).toContainText(envLabel);
+  await page.fill('#wizSvcName', 'payments-gateway');
+  await page.fill('#wizJourneyName', 'Instant Settlement');
   await page.click('button:has-text("Register Baseline Service & Journey")');
   await expect(page.locator('[role="status"]')).toContainText('Registered service');
 
@@ -286,7 +309,9 @@ test('recovery HITL confirm-manual, advisory coordinated run, invite, freeze, ex
 
   // 2. Control -> Breach evaluation -> Mint JWS Auth -> Recover Dispatch & HITL confirm-manual
   await page.goto('/control', { waitUntil: 'domcontentloaded' });
+  await expect(page.locator('#evalService')).not.toHaveValue('');
   await page.fill('#sliValue', '92.0');
+  await page.fill('#telemetryAge', '20');
   await page.click('button:has-text("Evaluate Control State")');
   await expect(page.locator('[role="status"]')).toContainText('Evaluated');
   if (await page.locator('button:has-text("Mint JWS Auth")').count() > 0) {
@@ -313,6 +338,8 @@ test('recovery HITL confirm-manual, advisory coordinated run, invite, freeze, ex
   await page.goto('/advisory', { waitUntil: 'domcontentloaded' });
   await page.click('button:has-text("Enable AI Advisory")');
   await expect(page.locator('[role="status"]')).toContainText('AI Advisory enabled');
+  await page.fill('#advContextRef', 'urn:uacrf:service:payments-gateway');
+  await page.fill('#advPromptGoal', 'Validate failover independence across payment KMS keys');
   await page.click('button:has-text("Generate Grounded Hypotheses")');
   await expect(page.locator('[role="status"]')).toContainText('Coordinated P7 advisory run completed');
 
@@ -321,6 +348,8 @@ test('recovery HITL confirm-manual, advisory coordinated run, invite, freeze, ex
   await expect(page.locator('[role="status"]')).toContainText('ML training policy updated');
 
   await page.goto('/experiments', { waitUntil: 'domcontentloaded' });
+  await page.fill('#expName', 'Multi-AZ DB Connection Pool Exhaustion Drill');
+  await page.fill('#expTargetSvc', 'urn:uacrf:service:payments-gateway');
   await page.click('button:has-text("Record Chaos Experiment")');
   await expect(page.locator('[role="status"]')).toContainText('Chaos experiment');
 

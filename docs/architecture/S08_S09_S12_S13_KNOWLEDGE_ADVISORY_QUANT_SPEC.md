@@ -8,7 +8,7 @@
 
 | Service | Module | Port | Owned Store | Exclusive Authority |
 |---|---|---|---|---|
-| **S08 / S12 / S13** Knowledge, Learning & Quant | `services/knowledge-service` | `8091` | `uacrf_knowledge` | Governed runbooks, learning closure, guarded drills, `Learn -> Adapt` proposals, Model Cards, §10.5 shadow math |
+| **S08 / S12 / S13** Knowledge, Learning & Quant | `services/control-core` (`knowledge` module) | `8082` | `uacrf_core` (`knowledge` schema) | Governed runbooks, learning closure, guarded drills, `Learn -> Adapt` proposals, Model Cards, §10.5 shadow math |
 | **MLT01** ML Trainer Sidecar *(Optional)* | `services/ml-trainer` | `8094` | Stateless / Parquet & SQL read | Toggle-gated Keras `3.15+` + Ray `2.60+` (`Data`, `Tune`, `Train`, `Serve`) `SHADOW` forecasters |
 | **S09** AI Advisors & Dissent Arbiter | `services/advisory-service` | `8092` | `uacrf_advisory` | Sandboxed LLM triage, PII/SSRF firewall, permutation-invariant Dissent Arbiter (`P7`), orchestration ledgers |
 

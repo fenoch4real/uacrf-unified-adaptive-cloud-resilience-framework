@@ -29,19 +29,19 @@ Think of UACRF as having four non-negotiable engineering rules. Each pillar belo
 
 ### Pillar 1 — Advice Is NOT Authority (`ADR-002`)
 - **Novice Picture:** A GPS co-pilot suggests turning left, **but** only the deterministic brakes and steering rules actually touch the road. Even the smartest co-pilot is never allowed to yank the wheel mid-highway without passing safety checks.
-- **Engineered Reality:** AI agents (`S09 advisory-service`) and statistical forecasters (`S13` inside `knowledge-service`) are read-only advisors. Deterministic policy rules (`S05 objectives-service`, `S10 policy-service`, `S11 recovery-service`) hold execution authority. An AI agent can recommend a root cause—it can **never** bypass OPA policy, skip two-person approval, or send raw cloud commands.
+- **Engineered Reality:** AI agents (`S09 advisory-service`) and statistical forecasters (`S13` inside `control-core` `knowledge`) are read-only advisors. Deterministic policy rules (`S05 objectives`, `S10 policy` in `control-core`, plus `S11 recovery-service`) hold execution authority. An AI agent can recommend a root cause—it can **never** bypass OPA policy, skip two-person approval, or send raw cloud commands.
 
 ### Pillar 2 — Never Guess When Blind ("Zero-Assumption Unknowns")
 - **Novice Picture:** If a smoke detector loses battery power, a safe building system rings a trouble alarm—it does *not* blink green pretending there is no smoke.
-- **Engineered Reality:** In `S04 evidence-service` (`QualificationEngine`) and `S05 objectives-service` (`CoreRuleEvaluator`), missing, synthetic, or stale data **never** quietly degrades into a cozy green `"OK"`.
+- **Engineered Reality:** In `S04` (`control-core` `evidence` `QualificationEngine`) and `S05` (`control-core` `objectives` `CoreRuleEvaluator`), missing, synthetic, or stale data **never** quietly degrades into a cozy green `"OK"`.
   - If required telemetry is missing or stale, `CoreRuleEvaluator` immediately triggers rule **`GOV-TEL-001`** and forces **`RiskState = UNKNOWN`**.
-  - In `evidence-service`, fabricated or unverified signals fail qualification (`REJECTED` or `PROVISIONAL`) under **No-Synthetic-Fallback (Patent 4)**.
+  - In `S04 evidence`, fabricated or unverified signals fail qualification (`REJECTED` or `PROVISIONAL`) under **No-Synthetic-Fallback (Patent 4)**.
 
 ### Pillar 3 — Right Database for the Right Job ("Polyglot Persistence")
 - **Novice Picture:** You wouldn't track family photos inside a financial ledger or draw a city subway map inside a spreadsheet. UACRF uses four specialized vaults instead of cramming everything into one database:
 - **Engineered Reality:**
-  - **PostgreSQL 17 (`12` stateful services)** holds tenant-isolated records under **`FORCE ROW LEVEL SECURITY`** (`V2__enable_rls.sql`) and atomic outbox events (`V3__outbox.sql`).
-  - **Neo4j `5.26`** stores deep multi-hop dependency graphs—and **only `S06 graph-service`** is allowed to write to it (`Neo4jGraphGateway`), checking every label against the `58`-node / `55`-relationship ontology in `uacrf-contracts`.
+  - **PostgreSQL 17 (`12` RLS schemas)** holds tenant-isolated records under **`FORCE ROW LEVEL SECURITY`** (`V2__enable_rls.sql`) and atomic outbox events (`V3__outbox.sql`).
+  - **Neo4j `5.26`** stores deep multi-hop dependency graphs—and **only `S06` (`control-core` `graph`)** is allowed to write to it (`Neo4jGraphGateway`), checking every label against the `58`-node / `55`-relationship ontology in `uacrf-contracts`.
   - **WORM Object Storage (S3 Object Lock / GCS / Azure / OCI / MinIO)** locks immutable evidence blobs so neither hackers nor administrators can silently rewrite history.
   - **Temporal `1.25`** executes recovery steps as crash-resilient durable sagas with automatic undo (`compensate`).
 
@@ -72,7 +72,7 @@ flowchart LR
     class Quant,Adapt advisoryStyle;
 ```
 
-Externally, the platform maps onto **commercial product SKUs** tracked by `S14 reporting-service` (4 primary pillars plus enterprise add-ons in [Platform Reference](../Platform-reference.md)):
+Externally, the platform maps onto **commercial product SKUs** tracked by `S14` (`control-core` `reporting` module, covering 4 primary pillars plus enterprise add-ons in [Platform Reference](../Platform-reference.md)):
 
 | SKU | What Customers Get | Main Services Involved | Where to See It in `UX01` (`:8081`) |
 |---|---|---|---|

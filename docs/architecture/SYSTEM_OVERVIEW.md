@@ -73,7 +73,7 @@ flowchart LR
     class PG,Relay,NEO,S3 storageStyle;
 ```
 
-## 4. Ecosystem Boundary: Public Website (`uacrf-website`), 5 Sector Profiles & Closed-Loop Adapt (`S02`/`S08`)
+## 4. Ecosystem Boundary: Public Website (`uacrf-website`), 6 Sector Profiles & Closed-Loop Adapt (`S02`/`S08`)
 
 ```mermaid
 %%{init: {'theme': 'base', 'themeVariables': {'background': '#ffffff', 'fontFamily': '"SF Pro Text", -apple-system, BlinkMacSystemFont, "Inter", "Segoe UI", Roboto, sans-serif', 'fontSize': '13px', 'primaryColor': '#ffffff', 'primaryTextColor': '#0f172a', 'primaryBorderColor': '#cbd5e1', 'lineColor': '#64748b', 'secondaryColor': '#eff6ff', 'secondaryBorderColor': '#2563eb', 'tertiaryColor': '#f8fafc', 'tertiaryBorderColor': '#cbd5e1', 'clusterBkg': '#f8fafc', 'clusterBorder': '#cbd5e1', 'edgeLabelBackground': '#ffffff', 'actorBkg': '#ffffff', 'actorBorder': '#059669', 'actorTextColor': '#0f172a', 'activationBkgColor': '#ecfdf5', 'activationBorderColor': '#059669', 'signalColor': '#334155', 'signalTextColor': '#0f172a', 'noteBkgColor': '#fffbeb', 'noteBorderColor': '#d97706', 'noteTextColor': '#78350f', 'labelBoxBkgColor': '#eff6ff', 'labelBoxBorderColor': '#bfdbfe', 'labelTextColor': '#1e3a8a', 'loopTextColor': '#065f46', 'classText': '#0f172a'}, 'flowchart': {'curve': 'basis', 'nodeSpacing': 40, 'rankSpacing': 48, 'padding': 16, 'htmlLabels': true}, 'sequence': {'mirrorActors': false, 'actorMargin': 44, 'messageMargin': 32, 'boxMargin': 10, 'noteMargin': 12}}}%%
@@ -83,8 +83,8 @@ flowchart TB
     SQLite -->|"Promotion Bridge (s14-bridge.ts -> :8080)"| S14_Promo["S14 Engagement Lifecycle + S02 Critical Journey Seeding (control-core :8082)"]
 
     Admin["Authenticated Tenant Admin"] -->|"OIDC Bearer JWT"| EDGE2["EDGE01 API Gateway (:8080)\n+ UX01 Product Portal (:8081)"]
-    EDGE2 -->|"PUT /v1/sectors/profile + /rollups"| S02_Sec["S02 Catalog & SectorProfileService (control-core :8082)\nFinance · Healthcare · Gov · Telecom · Energy"]
-    EDGE2 -->|"POST /v1/adaptations/*"| S08_Adapt["S08 AdaptationLifecycleService (:8091)\nDual-Approved Thresholds · Runbooks · Drills"]
+    EDGE2 -->|"PUT /v1/sectors/profile + /rollups"| S02_Sec["S02 Catalog & SectorProfileService (control-core :8082)\nFinance · Healthcare · Gov · Telecom · Energy · Enterprise"]
+    EDGE2 -->|"POST /v1/adaptations/*"| S08_Adapt["S08 AdaptationLifecycleService (control-core :8082)\nDual-Approved Thresholds · Runbooks · Drills"]
     S02_Sec -->|"Autonomy Ceilings (0-4) & Dual Approval"| Rules["S05/S10 Deterministic Control & OPA Gate"]
 
     classDef webStyle fill:#eff6ff,stroke:#2563eb,color:#1e3a8a,stroke-width:1.5px;

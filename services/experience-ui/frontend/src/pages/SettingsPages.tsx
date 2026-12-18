@@ -41,19 +41,19 @@ export function ConnectionsPage({ bootstrap, data, onRefresh, onNotify }: PagePr
 
   const [packProvider, setPackProvider] = useState('AWS');
   const [packData, setPackData] = useState<Record<string, any> | null>(null);
-  const [connName, setConnName] = useState('AWS Multi-Account Connector');
+  const [connName, setConnName] = useState('');
   const [connProvider, setConnProvider] = useState('AWS');
-  const [connAccount, setConnAccount] = useState('123456789012');
-  const [connRegions, setConnRegions] = useState('us-east-1,us-west-2');
-  const [connRole, setConnRole] = useState('arn:aws:iam::123456789012:role/UacrfReadOnlyAudit');
-  const [pollRegion, setPollRegion] = useState('us-east-1');
-  const [pollAccount, setPollAccount] = useState('123456789012');
+  const [connAccount, setConnAccount] = useState('');
+  const [connRegions, setConnRegions] = useState('');
+  const [connRole, setConnRole] = useState('');
+  const [pollRegion, setPollRegion] = useState('');
+  const [pollAccount, setPollAccount] = useState('');
   const [continuousStream, setContinuousStream] = useState(Boolean(streamPolicy.continuousEnabled));
-  const [promService, setPromService] = useState('urn:uacrf:svc:checkout');
-  const [promAvail, setPromAvail] = useState('99.2');
-  const [promErr, setPromErr] = useState('2.1');
-  const [promAge, setPromAge] = useState('25');
-  const [pdTitle, setPdTitle] = useState('Elevated 502s across us-east-1 payment gateway');
+  const [promService, setPromService] = useState('');
+  const [promAvail, setPromAvail] = useState('');
+  const [promErr, setPromErr] = useState('');
+  const [promAge, setPromAge] = useState('');
+  const [pdTitle, setPdTitle] = useState('');
   const [sectionTab, setSectionTab] = useState<'all' | 'cloud' | 'obs' | 'feeds'>('all');
   const [confirmFlushOpen, setConfirmFlushOpen] = useState(false);
 
@@ -130,7 +130,7 @@ export function ConnectionsPage({ bootstrap, data, onRefresh, onNotify }: PagePr
       availabilityPct: Number(promAvail),
       errorRatePct: Number(promErr),
       p99LatencyMs: 145,
-      freshnessAgeSeconds: Number(promAge),
+      freshnessAgeSeconds: Number(promAge || 0),
       maxFreshnessSeconds: 300,
     });
     if (res.ok) {
@@ -145,6 +145,11 @@ export function ConnectionsPage({ bootstrap, data, onRefresh, onNotify }: PagePr
   }
 
   async function sendIncidentWebhook(kind: 'pagerduty' | 'traversal') {
+    if (!promService.trim() && kind === 'pagerduty' && !pdTitle.trim()) {
+      onNotify('error', 'Enter a Target Service Canonical ID and Incident Title first.');
+      return;
+    }
+    const targetCid = promService.trim() || 'urn:uacrf:svc:checkout';
     const res =
       kind === 'pagerduty'
         ? await edgePost('/v1/telemetry/webhooks/pagerduty', {
@@ -152,16 +157,16 @@ export function ConnectionsPage({ bootstrap, data, onRefresh, onNotify }: PagePr
             environmentId: bootstrap.environmentId,
             eventType: 'incident.triggered',
             incidentId: 'PD-LIVE-101',
-            serviceCanonicalId: promService,
+            serviceCanonicalId: targetCid,
             urgency: 'HIGH',
             status: 'triggered',
-            title: pdTitle,
+            title: pdTitle.trim() || 'Elevated 502s incident webhook test',
           })
         : await edgePost('/v1/telemetry/webhooks/traversal', {
             tenantId: bootstrap.tenantId,
             environmentId: bootstrap.environmentId,
             incidentId: 'TRV-AI-209',
-            serviceCanonicalId: promService,
+            serviceCanonicalId: targetCid,
             suspectedDependencyCanonicalId: 'urn:uacrf:cloud:aws:kms:shared-cmk',
             rootCauseHypothesis: 'Traversal AI-SRE flagged cross-region KMS throttle during traffic spike',
             confidence: 0.89,
@@ -263,7 +268,7 @@ export function ConnectionsPage({ bootstrap, data, onRefresh, onNotify }: PagePr
               <form id="createConnectionForm" onSubmit={createMultiRegionConn} className="space-y-3 text-xs">
                 <div className="grid grid-cols-2 gap-2.5">
                   <Field label="Connection Name" htmlFor="connNameInput">
-                    <input id="connNameInput" aria-label="connName" value={connName} onChange={(e) => setConnName(e.target.value)} className={INPUT_CLS} placeholder="AWS Multi-Account Connector" required />
+                    <input id="connNameInput" aria-label="connName" value={connName} onChange={(e) => setConnName(e.target.value)} className={INPUT_CLS} placeholder="e.g. AWS Multi-Account Connector" required />
                   </Field>
                   <Field label="Cloud Provider" htmlFor="connProviderSelect">
                     <select id="connProviderSelect" aria-label="connProvider" value={connProvider} onChange={(e) => setConnProvider(e.target.value)} className={INPUT_CLS}>
@@ -276,14 +281,14 @@ export function ConnectionsPage({ bootstrap, data, onRefresh, onNotify }: PagePr
                 </div>
                 <div className="grid grid-cols-2 gap-2.5">
                   <Field label="Account / Project ID" htmlFor="connAccount">
-                    <input aria-label="connAccount" id="connAccount" value={connAccount} onChange={(e) => setConnAccount(e.target.value)} className={INPUT_CLS} placeholder="123456789012" />
+                    <input aria-label="connAccount" id="connAccount" value={connAccount} onChange={(e) => setConnAccount(e.target.value)} className={INPUT_CLS} placeholder="e.g. 123456789012" />
                   </Field>
                   <Field label="Target Regions" htmlFor="connRegions">
-                    <input aria-label="connRegions" id="connRegions" value={connRegions} onChange={(e) => setConnRegions(e.target.value)} className={INPUT_CLS} placeholder="us-east-1,us-west-2" />
+                    <input aria-label="connRegions" id="connRegions" value={connRegions} onChange={(e) => setConnRegions(e.target.value)} className={INPUT_CLS} placeholder="e.g. us-east-1,us-west-2" />
                   </Field>
                 </div>
                 <Field label="Read-Only Role ARN / Service Account" htmlFor="connRole">
-                  <input aria-label="connRole" id="connRole" value={connRole} onChange={(e) => setConnRole(e.target.value)} className={INPUT_CLS} placeholder="arn:aws:iam::123456789012:role/UacrfReadOnlyAudit" />
+                  <input aria-label="connRole" id="connRole" value={connRole} onChange={(e) => setConnRole(e.target.value)} className={INPUT_CLS} placeholder="e.g. arn:aws:iam::123456789012:role/UacrfReadOnlyAudit" />
                 </Field>
                 <button type="submit" className={`${BTN_PRIMARY} w-full`}>Attach Read-Only Cloud Account</button>
               </form>
@@ -300,10 +305,10 @@ export function ConnectionsPage({ bootstrap, data, onRefresh, onNotify }: PagePr
               <form onSubmit={runInventoryPoll} className="space-y-3 text-xs">
                 <div className="grid grid-cols-2 gap-2.5">
                   <Field label="Poll Account / Subscription" htmlFor="pollAccount">
-                    <input aria-label="pollAccount" id="pollAccount" value={pollAccount} onChange={(e) => setPollAccount(e.target.value)} className={INPUT_CLS} placeholder="Target Account" />
+                    <input aria-label="pollAccount" id="pollAccount" value={pollAccount} onChange={(e) => setPollAccount(e.target.value)} className={INPUT_CLS} placeholder="e.g. 123456789012" required />
                   </Field>
                   <Field label="Target Region" htmlFor="pollRegion">
-                    <input aria-label="pollRegion" id="pollRegion" value={pollRegion} onChange={(e) => setPollRegion(e.target.value)} className={INPUT_CLS} placeholder="Target Region" />
+                    <input aria-label="pollRegion" id="pollRegion" value={pollRegion} onChange={(e) => setPollRegion(e.target.value)} className={INPUT_CLS} placeholder="e.g. us-east-1" required />
                   </Field>
                 </div>
                 <button type="submit" className={`${BTN_EMERALD} w-full`}>Run Live Read-Only Inventory Poll</button>
@@ -357,17 +362,17 @@ export function ConnectionsPage({ bootstrap, data, onRefresh, onNotify }: PagePr
             </p>
             <form onSubmit={runPrometheusImport} className="space-y-3">
               <Field label="Target Service Canonical ID" htmlFor="promServiceInput">
-                <input id="promServiceInput" aria-label="promService" value={promService} onChange={(e) => setPromService(e.target.value)} className={INPUT_CLS} required />
+                <input id="promServiceInput" aria-label="promService" value={promService} onChange={(e) => setPromService(e.target.value)} placeholder="e.g. urn:uacrf:service:checkout-api" className={INPUT_CLS} required />
               </Field>
               <div className="grid grid-cols-3 gap-2">
                 <Field label="Avail %" htmlFor="promAvailInput">
-                  <input id="promAvailInput" aria-label="promAvail" value={promAvail} onChange={(e) => setPromAvail(e.target.value)} className={INPUT_CLS} />
+                  <input id="promAvailInput" aria-label="promAvail" value={promAvail} onChange={(e) => setPromAvail(e.target.value)} placeholder="e.g. 99.2" className={INPUT_CLS} required />
                 </Field>
                 <Field label="5xx %" htmlFor="promErrInput">
-                  <input id="promErrInput" aria-label="promErr" value={promErr} onChange={(e) => setPromErr(e.target.value)} className={INPUT_CLS} />
+                  <input id="promErrInput" aria-label="promErr" value={promErr} onChange={(e) => setPromErr(e.target.value)} placeholder="e.g. 2.1" className={INPUT_CLS} required />
                 </Field>
                 <Field label="Age (s)" htmlFor="promAgeInput">
-                  <input id="promAgeInput" aria-label="promAge" value={promAge} onChange={(e) => setPromAge(e.target.value)} className={INPUT_CLS} />
+                  <input id="promAgeInput" aria-label="promAge" value={promAge} onChange={(e) => setPromAge(e.target.value)} placeholder="e.g. 25" className={INPUT_CLS} />
                 </Field>
               </div>
               <button type="submit" className={`${BTN_EMERALD} w-full`}>
@@ -385,7 +390,7 @@ export function ConnectionsPage({ bootstrap, data, onRefresh, onNotify }: PagePr
             </p>
             <div className="space-y-3">
               <Field label="Incident Title / Hypothesis Summary" htmlFor="pdTitleInput">
-                <input id="pdTitleInput" aria-label="pdTitle" value={pdTitle} onChange={(e) => setPdTitle(e.target.value)} className={INPUT_CLS} />
+                <input id="pdTitleInput" aria-label="pdTitle" value={pdTitle} onChange={(e) => setPdTitle(e.target.value)} placeholder="e.g. Elevated 502s across us-east-1 payment gateway" className={INPUT_CLS} />
               </Field>
               <div className="flex flex-wrap gap-2">
                 <button type="button" onClick={() => sendIncidentWebhook('pagerduty')} className={`${BTN_PRIMARY} flex-1`}>
@@ -577,11 +582,11 @@ export function WebhooksAndGatePage({ bootstrap, data, onRefresh, onNotify }: Pa
   const deliveries: any[] = data.deliveries || [];
   const freezeState = data.freezeState || {};
   const freezeActive = Boolean(freezeState.freezeActive ?? freezeState.frozen);
-  const [whName, setWhName] = useState('SRE On-Call Incident Feed');
+  const [whName, setWhName] = useState('');
   const [whChannel, setWhChannel] = useState('SLACK');
-  const [whUrl, setWhUrl] = useState('https://hooks.slack.example/services/T000/B000/XXXX');
+  const [whUrl, setWhUrl] = useState('');
   const [freezeProvider, setFreezeProvider] = useState(String(freezeState.provider || 'PAGERDUTY'));
-  const [ciService, setCiService] = useState('urn:uacrf:svc:checkout');
+  const [ciService, setCiService] = useState('');
   const [ciSharedKms, setCiSharedKms] = useState(true);
   const [ciResult, setCiResult] = useState<any | null>(null);
 
@@ -623,10 +628,14 @@ export function WebhooksAndGatePage({ bootstrap, data, onRefresh, onNotify }: Pa
   }
 
   async function testCiGate() {
+    if (!ciService.trim()) {
+      onNotify('error', 'Enter a Target Service Canonical ID to evaluate.');
+      return;
+    }
     const res = await edgePost('/v1/policy/ci-gate', {
       tenantId: bootstrap.tenantId,
       environmentId: bootstrap.environmentId,
-      serviceCanonicalId: ciService,
+      serviceCanonicalId: ciService.trim(),
       environmentKind: 'PRODUCTION',
       declaredDependencies: ['urn:uacrf:tf:aws_kms_key.shared'],
       sharedResources: ciSharedKms ? ['KMS_KEY:urn:uacrf:tf:aws_kms_key.shared'] : [],
@@ -659,7 +668,7 @@ export function WebhooksAndGatePage({ bootstrap, data, onRefresh, onNotify }: Pa
           </p>
           <div className="space-y-3 text-xs">
             <Field label="Target Service Canonical ID" htmlFor="ciServiceInput">
-              <input id="ciServiceInput" aria-label="ciService" value={ciService} onChange={(e) => setCiService(e.target.value)} className={INPUT_CLS} />
+              <input id="ciServiceInput" aria-label="ciService" value={ciService} onChange={(e) => setCiService(e.target.value)} placeholder="e.g. urn:uacrf:service:checkout-api" className={INPUT_CLS} />
             </Field>
             <label className="flex items-center gap-2 font-medium text-slate-800">
               <input
@@ -685,7 +694,7 @@ export function WebhooksAndGatePage({ bootstrap, data, onRefresh, onNotify }: Pa
           <h2 className="font-display mb-3 text-base font-bold text-slate-950">Outbound Webhooks & On-Call Freeze</h2>
           <form id="webhookSubscribeForm" onSubmit={addWebhook} className="space-y-3">
             <Field label="Subscription Name" htmlFor="whName">
-              <input id="whName" aria-label="Webhook Subscription Name" value={whName} onChange={(e) => setWhName(e.target.value)} className={INPUT_CLS} required />
+              <input id="whName" aria-label="Webhook Subscription Name" value={whName} onChange={(e) => setWhName(e.target.value)} placeholder="e.g. SRE On-Call Incident Feed" className={INPUT_CLS} required />
             </Field>
             <Field label="Delivery Channel" htmlFor="whChannel">
               <select id="whChannel" aria-label="Webhook Channel" value={whChannel} onChange={(e) => setWhChannel(e.target.value)} className={INPUT_CLS}>
@@ -696,7 +705,7 @@ export function WebhooksAndGatePage({ bootstrap, data, onRefresh, onNotify }: Pa
               </select>
             </Field>
             <Field label="HTTPS Endpoint URL" htmlFor="whUrl">
-              <input id="whUrl" aria-label="Webhook Target URL" value={whUrl} onChange={(e) => setWhUrl(e.target.value)} className={INPUT_CLS} required />
+              <input id="whUrl" aria-label="Webhook Target URL" value={whUrl} onChange={(e) => setWhUrl(e.target.value)} placeholder="e.g. https://hooks.slack.com/services/T000/B000/XXXX" className={INPUT_CLS} required />
             </Field>
             <button type="submit" className={`${BTN_EMERALD} w-full`}>Subscribe Webhook</button>
           </form>
@@ -744,7 +753,7 @@ export function BillingPage({ bootstrap, data, onRefresh, onNotify }: PageProps)
 
   const [skuCode, setSkuCode] = useState(String(sub.skuCode || 'SKU-CONTROL'));
   const [editionCode, setEditionCode] = useState(String(sub.editionCode || 'ENTERPRISE'));
-  const [billEmail, setBillEmail] = useState(String(sub.billingEmail || 'finance@company.com'));
+  const [billEmail, setBillEmail] = useState(String(sub.billingEmail || ''));
   const dirtyRef = useRef(false);
   const envRef = useRef(bootstrap.environmentId);
 
@@ -882,7 +891,7 @@ export function BillingPage({ bootstrap, data, onRefresh, onNotify }: PageProps)
             </div>
             <div>
               <label htmlFor="billEmail" className="mb-1 block text-xs font-semibold text-slate-700">Finance Billing Email</label>
-              <input aria-label="billEmail" id="billEmail" type="email" value={billEmail} onChange={(e) => { dirtyRef.current = true; setBillEmail(e.target.value); }} className={INPUT_CLS} required />
+              <input aria-label="billEmail" id="billEmail" type="email" value={billEmail} onChange={(e) => { dirtyRef.current = true; setBillEmail(e.target.value); }} placeholder="e.g. finance@company.com" className={INPUT_CLS} required />
             </div>
             <button type="submit" className={`${BTN_PRIMARY} w-full`}>Save Plan & Entitlement</button>
           </form>
@@ -977,19 +986,19 @@ export function AdminSuitePage({ bootstrap, data, onRefresh, onNotify }: PagePro
   const engagements: any[] = data.engagements || [];
   const metering: any[] = data.metering || [];
   const pilots: any[] = data.pilots || [];
-  const [engAccount, setEngAccount] = useState('Northbridge Clearing Corp');
-  const [targetSegment, setTargetSegment] = useState('Financial Services · EU DORA');
-  const [buyerName, setBuyerName] = useState('Claire Vance (VP Resilience)');
-  const [championName, setChampionName] = useState('Marcus Silva (Principal SRE)');
-  const [fundedProblem, setFundedProblem] = useState('Eliminate multi-cloud shared SPOFs and automate DORA audit proof');
-  const [criticalJourneyName, setCriticalJourneyName] = useState('Instant Settlement');
-  const [contractedRevenueUsd, setContractedRevenueUsd] = useState('95000');
-  const [raciOwner, setRaciOwner] = useState(String(bootstrap.actorName || 'Account Lead'));
-  const [raciDependency, setRaciDependency] = useState('S02/S06 Graph Steward');
-  const [raciAccess, setRaciAccess] = useState('S01 Security Admin');
-  const [raciEvidence, setRaciEvidence] = useState('S04 WORM Evidence Lead');
-  const [raciValidation, setRaciValidation] = useState('S07 Independent Reviewer');
-  const [raciApproval, setRaciApproval] = useState('S10 Two-Person Approver');
+  const [engAccount, setEngAccount] = useState('');
+  const [targetSegment, setTargetSegment] = useState('');
+  const [buyerName, setBuyerName] = useState('');
+  const [championName, setChampionName] = useState('');
+  const [fundedProblem, setFundedProblem] = useState('');
+  const [criticalJourneyName, setCriticalJourneyName] = useState('');
+  const [contractedRevenueUsd, setContractedRevenueUsd] = useState('');
+  const [raciOwner, setRaciOwner] = useState(String(bootstrap.actorName || ''));
+  const [raciDependency, setRaciDependency] = useState('');
+  const [raciAccess, setRaciAccess] = useState('');
+  const [raciEvidence, setRaciEvidence] = useState('');
+  const [raciValidation, setRaciValidation] = useState('');
+  const [raciApproval, setRaciApproval] = useState('');
 
   const STAGE_NEXT: Record<string, string> = {
     QUALIFIED: 'ONBOARDING',
@@ -1086,52 +1095,52 @@ export function AdminSuitePage({ bootstrap, data, onRefresh, onNotify }: PagePro
           <h2 className="font-display mb-3 text-base font-bold text-slate-950">Add Commercial Engagement &amp; RACI</h2>
           <form onSubmit={addEngagement} className="space-y-2.5 text-xs">
             <Field label="Enterprise Account Name" htmlFor="engAccount">
-              <input id="engAccount" aria-label="Enterprise Account Name" value={engAccount} onChange={(e) => setEngAccount(e.target.value)} className={INPUT_CLS} required />
+              <input id="engAccount" aria-label="Enterprise Account Name" value={engAccount} onChange={(e) => setEngAccount(e.target.value)} placeholder="e.g. Northbridge Clearing Corp" className={INPUT_CLS} required />
             </Field>
             <div className="grid grid-cols-2 gap-2">
               <Field label="Segment / Regulation" htmlFor="engSegment">
-                <input id="engSegment" value={targetSegment} onChange={(e) => setTargetSegment(e.target.value)} className={INPUT_CLS} required />
+                <input id="engSegment" value={targetSegment} onChange={(e) => setTargetSegment(e.target.value)} placeholder="e.g. Financial Services · EU DORA" className={INPUT_CLS} required />
               </Field>
               <Field label="Critical Journey" htmlFor="engJourney">
-                <input id="engJourney" value={criticalJourneyName} onChange={(e) => setCriticalJourneyName(e.target.value)} className={INPUT_CLS} required />
+                <input id="engJourney" value={criticalJourneyName} onChange={(e) => setCriticalJourneyName(e.target.value)} placeholder="e.g. Instant Settlement" className={INPUT_CLS} required />
               </Field>
             </div>
             <div className="grid grid-cols-2 gap-2">
               <Field label="Executive Buyer" htmlFor="engBuyer">
-                <input id="engBuyer" value={buyerName} onChange={(e) => setBuyerName(e.target.value)} className={INPUT_CLS} required />
+                <input id="engBuyer" value={buyerName} onChange={(e) => setBuyerName(e.target.value)} placeholder="e.g. Claire Vance (VP Resilience)" className={INPUT_CLS} required />
               </Field>
               <Field label="Champion" htmlFor="engChampion">
-                <input id="engChampion" value={championName} onChange={(e) => setChampionName(e.target.value)} className={INPUT_CLS} required />
+                <input id="engChampion" value={championName} onChange={(e) => setChampionName(e.target.value)} placeholder="e.g. Marcus Silva (Principal SRE)" className={INPUT_CLS} required />
               </Field>
             </div>
             <Field label="Funded Problem" htmlFor="engProblem">
-              <input id="engProblem" value={fundedProblem} onChange={(e) => setFundedProblem(e.target.value)} className={INPUT_CLS} required />
+              <input id="engProblem" value={fundedProblem} onChange={(e) => setFundedProblem(e.target.value)} placeholder="e.g. Eliminate multi-cloud shared SPOFs and automate DORA proof" className={INPUT_CLS} required />
             </Field>
             <div className="grid grid-cols-3 gap-2">
               <Field label="ARR (USD)" htmlFor="engArr">
-                <input id="engArr" type="number" min="0" value={contractedRevenueUsd} onChange={(e) => setContractedRevenueUsd(e.target.value)} className={INPUT_CLS} required />
+                <input id="engArr" type="number" min="0" value={contractedRevenueUsd} onChange={(e) => setContractedRevenueUsd(e.target.value)} placeholder="e.g. 95000" className={INPUT_CLS} required />
               </Field>
               <Field label="RACI Owner" htmlFor="raciOwner">
-                <input id="raciOwner" value={raciOwner} onChange={(e) => setRaciOwner(e.target.value)} className={INPUT_CLS} required />
+                <input id="raciOwner" value={raciOwner} onChange={(e) => setRaciOwner(e.target.value)} placeholder="e.g. Account Lead" className={INPUT_CLS} required />
               </Field>
               <Field label="RACI Approver" htmlFor="raciApproval">
-                <input id="raciApproval" value={raciApproval} onChange={(e) => setRaciApproval(e.target.value)} className={INPUT_CLS} required />
+                <input id="raciApproval" value={raciApproval} onChange={(e) => setRaciApproval(e.target.value)} placeholder="e.g. S10 Two-Person Approver" className={INPUT_CLS} required />
               </Field>
             </div>
             <div className="grid grid-cols-2 gap-2">
               <Field label="Dependency Steward" htmlFor="raciDependency">
-                <input id="raciDependency" value={raciDependency} onChange={(e) => setRaciDependency(e.target.value)} className={INPUT_CLS} required />
+                <input id="raciDependency" value={raciDependency} onChange={(e) => setRaciDependency(e.target.value)} placeholder="e.g. S02/S06 Graph Steward" className={INPUT_CLS} required />
               </Field>
               <Field label="Access Admin" htmlFor="raciAccess">
-                <input id="raciAccess" value={raciAccess} onChange={(e) => setRaciAccess(e.target.value)} className={INPUT_CLS} required />
+                <input id="raciAccess" value={raciAccess} onChange={(e) => setRaciAccess(e.target.value)} placeholder="e.g. S01 Security Admin" className={INPUT_CLS} required />
               </Field>
             </div>
             <div className="grid grid-cols-2 gap-2">
               <Field label="Evidence Lead" htmlFor="raciEvidence">
-                <input id="raciEvidence" value={raciEvidence} onChange={(e) => setRaciEvidence(e.target.value)} className={INPUT_CLS} required />
+                <input id="raciEvidence" value={raciEvidence} onChange={(e) => setRaciEvidence(e.target.value)} placeholder="e.g. S04 WORM Evidence Lead" className={INPUT_CLS} required />
               </Field>
               <Field label="Validation Reviewer" htmlFor="raciValidation">
-                <input id="raciValidation" value={raciValidation} onChange={(e) => setRaciValidation(e.target.value)} className={INPUT_CLS} required />
+                <input id="raciValidation" value={raciValidation} onChange={(e) => setRaciValidation(e.target.value)} placeholder="e.g. S07 Independent Reviewer" className={INPUT_CLS} required />
               </Field>
             </div>
             <button type="submit" className={`${BTN_PRIMARY} w-full`}>Save Engagement &amp; 6-Role RACI</button>

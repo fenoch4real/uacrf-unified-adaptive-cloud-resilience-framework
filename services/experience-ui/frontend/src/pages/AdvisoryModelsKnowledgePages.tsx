@@ -19,9 +19,9 @@ export function AdvisoryPage({ bootstrap, data, onRefresh, onNotify }: PageProps
   const services: any[] = data.services || [];
   const advisoryConfig = data.advisoryConfig || data.toggle || {};
   const advisoryEnabled = Boolean(advisoryConfig.advisoryEnabled ?? advisoryConfig.enabled);
-  const [promptGoal, setPromptGoal] = useState('Validate failover independence across payment KMS keys');
+  const [promptGoal, setPromptGoal] = useState('');
   const [contextRef, setContextRef] = useState(
-    String(services[0]?.canonicalId || 'urn:uacrf:service:checkout-api'),
+    String(services[0]?.canonicalId || ''),
   );
 
   async function toggleAdvisoryConfig() {
@@ -99,10 +99,10 @@ export function AdvisoryPage({ bootstrap, data, onRefresh, onNotify }: PageProps
           <h2 className="font-display mb-3 text-base font-bold text-slate-950">Run Grounded Triage</h2>
           <form onSubmit={launchAdvisoryRun} className="space-y-3">
             <Field label="Target Context / Service Ref" htmlFor="advContextRef">
-              <input id="advContextRef" value={contextRef} onChange={(e) => setContextRef(e.target.value)} className={INPUT_CLS} required />
+              <input id="advContextRef" value={contextRef} onChange={(e) => setContextRef(e.target.value)} placeholder="e.g. urn:uacrf:service:checkout-api" className={INPUT_CLS} required />
             </Field>
             <Field label="Triage Hypothesis Goal" htmlFor="advPromptGoal">
-              <textarea id="advPromptGoal" aria-label="promptGoal" rows={3} value={promptGoal} onChange={(e) => setPromptGoal(e.target.value)} className={INPUT_CLS} required />
+              <textarea id="advPromptGoal" aria-label="promptGoal" rows={3} value={promptGoal} onChange={(e) => setPromptGoal(e.target.value)} placeholder="e.g. Validate failover independence across payment KMS keys" className={INPUT_CLS} required />
             </Field>
             <button type="submit" className={`${BTN_PRIMARY} w-full`}>Generate Grounded Hypotheses</button>
           </form>
@@ -260,10 +260,10 @@ export function ExperimentsPage({ bootstrap, data, onRefresh, onNotify }: PagePr
       String(activeEnv.envClass || activeEnv.kind || '').toUpperCase() === 'PRODUCTION' ||
       String(activeEnv.envClass || activeEnv.kind || '').toUpperCase() === 'REGULATED',
   );
-  const [expName, setExpName] = useState('Multi-AZ DB Connection Pool Exhaustion Drill');
+  const [expName, setExpName] = useState('');
   const [faultType, setFaultType] = useState('LATENCY_INJECTION');
-  const [targetSvc, setTargetSvc] = useState(String(services[0]?.canonicalId || 'urn:uacrf:svc:checkout'));
-  const [expBlast, setExpBlast] = useState('1');
+  const [targetSvc, setTargetSvc] = useState(String(services[0]?.canonicalId || ''));
+  const [expBlast, setExpBlast] = useState('');
 
   async function runExperiment(e: React.FormEvent) {
     e.preventDefault();
@@ -310,7 +310,7 @@ export function ExperimentsPage({ bootstrap, data, onRefresh, onNotify }: PagePr
           <h2 className="font-display mb-3 text-base font-bold text-slate-950">Log Chaos Experiment</h2>
           <form onSubmit={runExperiment} className="space-y-3 text-xs">
             <Field label="Experiment Title" htmlFor="expName">
-              <input id="expName" aria-label="Experiment Title" value={expName} onChange={(e) => setExpName(e.target.value)} className={INPUT_CLS} required />
+              <input id="expName" aria-label="Experiment Title" value={expName} onChange={(e) => setExpName(e.target.value)} placeholder="e.g. Multi-AZ DB Connection Pool Exhaustion Drill" className={INPUT_CLS} required />
             </Field>
             <div className="grid grid-cols-2 gap-2">
               <Field label="Fault Type" htmlFor="expFaultType">
@@ -322,11 +322,11 @@ export function ExperimentsPage({ bootstrap, data, onRefresh, onNotify }: PagePr
                 </select>
               </Field>
               <Field label="Max Blast Radius (Services)" htmlFor="expBlast">
-                <input id="expBlast" aria-label="Blast Radius Count" type="number" min={1} max={10} value={expBlast} onChange={(e) => setExpBlast(e.target.value)} className={INPUT_CLS} required />
+                <input id="expBlast" aria-label="Blast Radius Count" type="number" min={1} max={10} value={expBlast} onChange={(e) => setExpBlast(e.target.value)} placeholder="e.g. 1" className={INPUT_CLS} />
               </Field>
             </div>
             <Field label="Target Service Canonical ID" htmlFor="expTargetSvc">
-              <input id="expTargetSvc" value={targetSvc} onChange={(e) => setTargetSvc(e.target.value)} className={INPUT_CLS} required />
+              <input id="expTargetSvc" value={targetSvc} onChange={(e) => setTargetSvc(e.target.value)} placeholder="e.g. urn:uacrf:service:checkout-api" className={INPUT_CLS} required />
             </Field>
             <button type="submit" className={`${BTN_PRIMARY} w-full`}>Record Chaos Experiment</button>
           </form>

@@ -1,6 +1,6 @@
 # S02 Catalog, Protected Agent Workloads & Customer Journeys Specification
 
-> **Purpose:** Models what an enterprise runs and what business outcomes must survive failure—keeping conventional services separate from autonomous customer AI agents and binding 5 critical sector resilience profiles.
+> **Purpose:** Models what an enterprise runs and what business outcomes must survive failure—keeping conventional services separate from autonomous customer AI agents and binding 6 critical sector resilience profiles.
 
 ---
 
@@ -8,7 +8,7 @@
 
 | Service | Module | Port | Owned Database | Exclusive Authority |
 |---|---|---|---|---|
-| **S02** Catalog & Journeys | `services/control-core` (`catalog` module) | `8082` | `uacrf_core` (`catalog` schema) | Services, Protected AI Agents, shared resources, Customer Journeys, `/rollups`, compute aliases, 5 Sector Profiles |
+| **S02** Catalog & Journeys | `services/control-core` (`catalog` module) | `8082` | `uacrf_core` (`catalog` schema) | Services, Protected AI Agents, shared resources, Customer Journeys, `/rollups`, compute aliases, 6 Sector Profiles |
 
 ---
 

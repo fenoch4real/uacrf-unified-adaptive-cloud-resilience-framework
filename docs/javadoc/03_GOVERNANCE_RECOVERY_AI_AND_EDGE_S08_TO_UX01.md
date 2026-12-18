@@ -4,9 +4,9 @@
 
 ---
 
-## 1. `S10` — `policy-service` (`:8089`)
+## 1. `S10` — `policy` module (`control-core :8082`)
 
-**Module:** [`services/policy-service`](../../services/policy-service) · **Package:** `io.uacrf.policy`  
+**Module:** [`services/control-core`](../../services/control-core) (`policy` module) · **Package:** `io.uacrf.core.policy`  
 **Core Concept:** *Deterministic policy gates, material delta checks, two-person approvals, and time-boxed emergency glass breaking.*
 
 Before any automated recovery runs, three hard gates protect production:
@@ -33,7 +33,7 @@ Before any automated recovery runs, three hard gates protect production:
 ```mermaid
 %%{init: {'theme': 'base', 'themeVariables': {'background': '#ffffff', 'fontFamily': '"SF Pro Text", -apple-system, BlinkMacSystemFont, "Inter", "Segoe UI", Roboto, sans-serif', 'fontSize': '13px', 'primaryColor': '#ffffff', 'primaryTextColor': '#0f172a', 'primaryBorderColor': '#cbd5e1', 'lineColor': '#64748b', 'secondaryColor': '#eff6ff', 'secondaryBorderColor': '#2563eb', 'tertiaryColor': '#f8fafc', 'tertiaryBorderColor': '#cbd5e1', 'clusterBkg': '#f8fafc', 'clusterBorder': '#cbd5e1', 'edgeLabelBackground': '#ffffff', 'actorBkg': '#ffffff', 'actorBorder': '#059669', 'actorTextColor': '#0f172a', 'activationBkgColor': '#ecfdf5', 'activationBorderColor': '#059669', 'signalColor': '#334155', 'signalTextColor': '#0f172a', 'noteBkgColor': '#fffbeb', 'noteBorderColor': '#d97706', 'noteTextColor': '#78350f', 'labelBoxBkgColor': '#eff6ff', 'labelBoxBorderColor': '#bfdbfe', 'labelTextColor': '#1e3a8a', 'loopTextColor': '#065f46', 'classText': '#0f172a'}, 'flowchart': {'curve': 'basis', 'nodeSpacing': 40, 'rankSpacing': 48, 'padding': 16, 'htmlLabels': true}, 'sequence': {'mirrorActors': false, 'actorMargin': 44, 'messageMargin': 32, 'boxMargin': 10, 'noteMargin': 12}}}%%
 sequenceDiagram
-    participant S10 as "S10 policy-service"
+    participant S10 as "S10 policy (control-core)"
     participant WF as "Temporal RecoveryWorkflowImpl"
     participant Act as "RecoveryActivitiesImpl"
     participant DB as "recovery.consumed_nonce"
@@ -71,9 +71,9 @@ sequenceDiagram
 
 ---
 
-## 3. `S08 / S12 / S13` — `knowledge-service` (`:8091`)
+## 3. `S08 / S12 / S13` — `knowledge` module (`control-core :8082`)
 
-**Module:** [`services/knowledge-service`](../../services/knowledge-service) · **Package:** `io.uacrf.knowledge`  
+**Module:** [`services/control-core`](../../services/control-core) (`knowledge` module) · **Package:** `io.uacrf.core.knowledge`  
 **Core Concept:** *Turn incidents into verified lessons, test changes via guarded experiments, govern AI models, and calculate quantitative risk in shadow mode.*
 
 Why are `S08`, `S12`, and `S13` together here? They share the learning, experimentation, model-governance, and quantitative mathematics domain without holding runtime write authority over production workloads.
@@ -114,7 +114,7 @@ Large Language Models help triage root causes quickly, **but** they can hallucin
 
 ---
 
-## 5. `S14` — `reporting-service` (`:8093`)
+## 5. `S14` — `reporting` module (`control-core :8082`)
 
 **Module:** [`services/control-core`](../../services/control-core) (`:8082`, `reporting` module) · **Package:** `io.uacrf.core.reporting`  
 **Core Concept:** *Proof for auditors, clean cloud billing, and customer assurance rooms.*

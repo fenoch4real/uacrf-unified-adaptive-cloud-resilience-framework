@@ -24,8 +24,8 @@ export function AssessPage({ bootstrap, data, onRefresh, onNotify }: PageProps) 
   const sharedResources: any[] = data.sharedResources || [];
   const certifications: any[] = data.certifications || [];
   const [selectedJourneyId, setSelectedJourneyId] = useState('');
-  const [svcCid, setSvcCid] = useState(String(journeys[0]?.canonicalId || 'urn:uacrf:service:checkout'));
-  const [scenario, setScenario] = useState('us-east-1 Primary Control-Plane Loss');
+  const [svcCid, setSvcCid] = useState(String(journeys[0]?.canonicalId || ''));
+  const [scenario, setScenario] = useState('');
 
   const svcById = new Map<string, any>();
   for (const s of services) {
@@ -121,10 +121,10 @@ export function AssessPage({ bootstrap, data, onRefresh, onNotify }: PageProps) 
               </Field>
             )}
             <Field label="Service / Journey Canonical ID" htmlFor="assessJourneyCid">
-              <input id="assessJourneyCid" aria-label="journeyCid" value={svcCid} onChange={(e) => setSvcCid(e.target.value)} className={INPUT_CLS} required />
+              <input id="assessJourneyCid" aria-label="journeyCid" value={svcCid} onChange={(e) => setSvcCid(e.target.value)} placeholder="e.g. urn:uacrf:service:checkout" className={INPUT_CLS} required />
             </Field>
             <Field label="Failure Scenario" htmlFor="assessScenario">
-              <input id="assessScenario" aria-label="scenario" value={scenario} onChange={(e) => setScenario(e.target.value)} className={INPUT_CLS} required />
+              <input id="assessScenario" aria-label="scenario" value={scenario} onChange={(e) => setScenario(e.target.value)} placeholder="e.g. us-east-1 Primary Control-Plane Loss" className={INPUT_CLS} required />
             </Field>
             {sharedResources.length > 0 && (
               <div className="rounded-lg border border-amber-200 bg-amber-50/70 px-3 py-2 text-[11px] text-amber-900">
@@ -357,8 +357,8 @@ export function EvidencePage({ data }: PageProps) {
 
 export function AssurancePage({ bootstrap, data, onRefresh, onNotify }: PageProps) {
   const rooms: any[] = data.rooms || [];
-  const [auditorOrg, setAuditorOrg] = useState('Q4 External DORA Audit Firm');
-  const [auditorEmail, setAuditorEmail] = useState('auditor@external-firm.example');
+  const [auditorOrg, setAuditorOrg] = useState('');
+  const [auditorEmail, setAuditorEmail] = useState('');
   const [framework, setFramework] = useState('DORA');
 
   async function createRoom(e: React.FormEvent) {
@@ -392,10 +392,10 @@ export function AssurancePage({ bootstrap, data, onRefresh, onNotify }: PageProp
           <h2 className="font-display mb-3 text-base font-bold text-slate-950">Open Assurance Room</h2>
           <form onSubmit={createRoom} className="space-y-3">
             <Field label="Audit Firm / Organization" htmlFor="assureOrgInput">
-              <input id="assureOrgInput" aria-label="auditorOrg" value={auditorOrg} onChange={(e) => setAuditorOrg(e.target.value)} className={INPUT_CLS} placeholder="Audit Organization" required />
+              <input id="assureOrgInput" aria-label="auditorOrg" value={auditorOrg} onChange={(e) => setAuditorOrg(e.target.value)} className={INPUT_CLS} placeholder="e.g. Q4 External DORA Audit Firm" required />
             </Field>
             <Field label="External Auditor Email" htmlFor="assureEmailInput">
-              <input id="assureEmailInput" aria-label="auditorEmail" type="email" value={auditorEmail} onChange={(e) => setAuditorEmail(e.target.value)} className={INPUT_CLS} placeholder="auditor@firm.com" required />
+              <input id="assureEmailInput" aria-label="auditorEmail" type="email" value={auditorEmail} onChange={(e) => setAuditorEmail(e.target.value)} className={INPUT_CLS} placeholder="e.g. auditor@firm.com" required />
             </Field>
             <Field label="Compliance Framework" htmlFor="assureFwSelect">
               <select id="assureFwSelect" aria-label="framework" value={framework} onChange={(e) => setFramework(e.target.value)} className={INPUT_CLS}>

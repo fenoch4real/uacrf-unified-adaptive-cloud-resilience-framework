@@ -14,7 +14,7 @@
 %%{init: {'theme': 'base', 'themeVariables': {'background': '#ffffff', 'fontFamily': '"SF Pro Text", -apple-system, BlinkMacSystemFont, "Inter", "Segoe UI", Roboto, sans-serif', 'fontSize': '13px', 'primaryColor': '#ffffff', 'primaryTextColor': '#0f172a', 'primaryBorderColor': '#cbd5e1', 'lineColor': '#64748b', 'secondaryColor': '#eff6ff', 'secondaryBorderColor': '#2563eb', 'tertiaryColor': '#f8fafc', 'tertiaryBorderColor': '#cbd5e1', 'clusterBkg': '#f8fafc', 'clusterBorder': '#cbd5e1', 'edgeLabelBackground': '#ffffff', 'actorBkg': '#ffffff', 'actorBorder': '#059669', 'actorTextColor': '#0f172a', 'activationBkgColor': '#ecfdf5', 'activationBorderColor': '#059669', 'signalColor': '#334155', 'signalTextColor': '#0f172a', 'noteBkgColor': '#fffbeb', 'noteBorderColor': '#d97706', 'noteTextColor': '#78350f', 'labelBoxBkgColor': '#eff6ff', 'labelBoxBorderColor': '#bfdbfe', 'labelTextColor': '#1e3a8a', 'loopTextColor': '#065f46', 'classText': '#0f172a'}, 'flowchart': {'curve': 'basis', 'nodeSpacing': 40, 'rankSpacing': 48, 'padding': 16, 'htmlLabels': true}, 'sequence': {'mirrorActors': false, 'actorMargin': 44, 'messageMargin': 32, 'boxMargin': 10, 'noteMargin': 12}}}%%
 flowchart TB
     Auth["S01 Identity\nTwo-Person Grants & 30s Delegation JWT"] -.-> Cat
-    Cat["S02 Catalog & Sectors\nServices, Journeys, AI Workloads & 5 Sector Ceilings"] --> Disc["S03 Discovery\nPoll 4 Clouds & Scrub PII/PHI"]
+    Cat["S02 Catalog & Sectors\nServices, Journeys, AI Workloads & 6 Sector Ceilings"] --> Disc["S03 Discovery\nPoll 4 Clouds & Scrub PII/PHI"]
     Disc -->|"Correlated telemetry batch"| Ev["S04 Evidence\nNo-Synthetic-Fallback & WORM Lock"]
     Ev -->|"VERIFIED batches only"| Graph["S06 Graph\nSole Neo4j Writer (58 Nodes / 55 Edges)\n& Drift Reconciler"]
 
@@ -30,7 +30,7 @@ flowchart TB
 
 ## 2. Step 1 — Zero-Trust Identity & Short-Lived Delegation (`S01`)
 
-**Code:** `services/identity-service` (`:8082`) · **Schema:** `foundation.*` · **UI:** `/access`
+**Code:** `services/control-core` (`identity` module, `:8082`) · **Schema:** `foundation.*` · **UI:** `/settings/access`
 
 ### Plain-English Idea
 Suppose an engineer tries to promote themselves to full `ORG_ADMIN`, or deletes the only remaining administrator account. In a naive system, that takes one API click and breaks governance.
@@ -45,7 +45,7 @@ Suppose an engineer tries to promote themselves to full `ORG_ADMIN`, or deletes 
 
 ## 3. Step 2 — Registering Services, Journeys, AI Workloads & Critical Sectors (`S02`)
 
-**Code:** `services/catalog-service` (`:8083`) · **Schema:** `catalog.*` · **UI:** `/services`, `/journeys`, `/agents`, `/compute`, `/resources`
+**Code:** `services/control-core` (`catalog` module, `:8082`) · **Schema:** `catalog.*` · **UI:** `/services`, `/journeys`, `/agents`, `/compute`, `/resources`
 
 Cloud providers see raw machine IDs like `arn:aws:ecs:...` or `projects/demo/instances/...`. Business leaders care about **Customer Journeys** (like *"Checkout & Payment"* or *"AI Claims Review"*).
 
@@ -55,7 +55,7 @@ Cloud providers see raw machine IDs like `arn:aws:ecs:...` or `projects/demo/ins
 - **Protected AI Agent Workloads (`catalog.agent_workload_profile`, `catalog.agent_workload_version`):** Tracks versioned AI agents running in production so they receive the same resilience protection and kill-switch boundaries as classic databases (`UI`: `/agents`).
 - **Compute Placements & Multi-Cloud Aliases (`ComputeAndAliasService`):** Maps each canonical asset to concrete **compute placements** (`GCP`, `AWS`, `Azure`, `OCI`, `K8S`) and **provider resource aliases** (`catalog.provider_resource_alias`), making cross-cloud deduplication automatic (`UI`: `/compute`).
 
-### First-Class 5-Sector Resilience Profiles (`SectorProfileService`)
+### First-Class 6-Sector Resilience Profiles (`SectorProfileService`)
 An online gaming site does not share the same risk tolerance as a **hospital clinical system** or an **electrical grid operator**. `SectorProfileService` (`V4__sector_resilience_profiles.sql`) assigns every tenant environment to a sector template that sets concrete **governed autonomy ceilings (`0..4`)** and **mandatory two-person approval**—with **zero subjective numeric weights**:
 
 | Sector Code | Critical Outcome | Max Autonomy | Dual Approval | Regulatory Baseline Frameworks |
@@ -90,7 +90,7 @@ An online gaming site does not share the same risk tolerance as a **hospital cli
 
 ## 5. Step 4 — Qualification & WORM Evidence Locking (`S04`)
 
-**Code:** `services/evidence-service` (`:8085`) · **Schema:** `evidence.*` · **UI:** `/evidence`, `/ai-dependencies`
+**Code:** `services/control-core` (`evidence` module, `:8082`) · **Schema:** `evidence.*` · **UI:** `/evidence`, `/ai-dependencies`
 
 Once telemetry arrives at `/v1/evidence/telemetry-batch`, `QualificationEngine` enforces **Patent 4 (No-Synthetic-Fallback)**:
 

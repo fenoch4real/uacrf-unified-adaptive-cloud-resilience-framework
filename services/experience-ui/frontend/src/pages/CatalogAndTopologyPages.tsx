@@ -24,7 +24,7 @@ export function ServicesPage({ bootstrap, data, onRefresh, onNotify }: PageProps
   const journeys: any[] = data.journeys || [];
   const rollups: any[] = data.rollups || [];
   const [name, setName] = useState('');
-  const [domain, setDomain] = useState('Payments');
+  const [domain, setDomain] = useState('');
   const [criticality, setCriticality] = useState('P1');
   const [domainFilter, setDomainFilter] = useState('ALL');
   const [bindJourneyBySvc, setBindJourneyBySvc] = useState<Record<string, string>>({});
@@ -70,10 +70,10 @@ export function ServicesPage({ bootstrap, data, onRefresh, onNotify }: PageProps
       environmentId: bootstrap.environmentId,
       canonicalId: `urn:uacrf:service:${name.toLowerCase().replace(/[^a-z0-9-]+/g, '-')}`,
       name,
-      domain,
+      domain: domain.trim() || 'Core',
       criticality,
       ownerId: bootstrap.actorId,
-      description: `Owner-confirmed ${domain} workload`,
+      description: `Owner-confirmed ${domain.trim() || 'Core'} workload`,
     }, crypto.randomUUID());
     if (res.ok) {
       onNotify('success', `Service "${name}" registered cleanly.`);
@@ -163,7 +163,7 @@ export function ServicesPage({ bootstrap, data, onRefresh, onNotify }: PageProps
               <input id="svcRegName" aria-label="name" value={name} onChange={(e) => setName(e.target.value)} className={INPUT_CLS} placeholder="checkout-api" required />
             </Field>
             <Field label="Domain / App Group" htmlFor="svcRegDomain">
-              <input id="svcRegDomain" aria-label="domain" value={domain} onChange={(e) => setDomain(e.target.value)} className={INPUT_CLS} />
+              <input id="svcRegDomain" aria-label="domain" value={domain} onChange={(e) => setDomain(e.target.value)} placeholder="e.g. Payments" className={INPUT_CLS} />
             </Field>
             <Field label="Criticality" htmlFor="svcRegCrit">
               <select id="svcRegCrit" aria-label="criticality" value={criticality} onChange={(e) => setCriticality(e.target.value)} className={INPUT_CLS}>
@@ -513,23 +513,23 @@ export function JourneyDetailPage({ bootstrap, data, onRefresh, onNotify }: Page
   }
 
   const [stepName, setStepName] = useState('');
-  const [stepCond, setStepCond] = useState('HTTP 200 & Ledger Commit < 800ms');
-  const [stepTimeout, setStepTimeout] = useState('10');
+  const [stepCond, setStepCond] = useState('');
+  const [stepTimeout, setStepTimeout] = useState('');
   const [stepBehavior, setStepBehavior] = useState('FAIL_CLOSED_AND_RETRY');
 
   const [capKind, setCapKind] = useState<'SERVICE' | 'AGENT'>('SERVICE');
   const [capTargetId, setCapTargetId] = useState('');
   const [capCrit, setCapCrit] = useState('REQUIRED');
   const [capStepId, setCapStepId] = useState('');
-  const [capRationale, setCapRationale] = useState('Critical path execution dependency for customer outcome');
+  const [capRationale, setCapRationale] = useState('');
 
-  const [impText, setImpText] = useState(String(impact?.impactIfUnavailable || 'Revenue transaction halt and regulatory breach exposure'));
-  const [impPop, setImpPop] = useState(String(impact?.affectedPopulation || 'All active retail / commercial customers'));
+  const [impText, setImpText] = useState(String(impact?.impactIfUnavailable || ''));
+  const [impPop, setImpPop] = useState(String(impact?.affectedPopulation || ''));
   const [impCrit, setImpCrit] = useState(String(impact?.criticalityAssessment || 'P0'));
-  const [impTolVal, setImpTolVal] = useState(String(impact?.businessToleranceValue ?? '250000'));
+  const [impTolVal, setImpTolVal] = useState(impact?.businessToleranceValue != null ? String(impact.businessToleranceValue) : '');
   const [impTolUnit, setImpTolUnit] = useState(String(impact?.businessToleranceUnit || 'USD_PER_HOUR'));
-  const [impRationale, setImpRationale] = useState(String(impact?.rationale || 'Owner-assessed revenue & SLA impact baseline'));
-  const [reviewReason, setReviewReason] = useState('Independent impact validation confirmed');
+  const [impRationale, setImpRationale] = useState(String(impact?.rationale || ''));
+  const [reviewReason, setReviewReason] = useState('');
 
   const capabilityTargets = capKind === 'SERVICE'
     ? services.map((s) => ({ id: String(s.serviceId || ''), label: `${s.name} (${s.domain || 'Core'})` })).filter((x) => x.id)
@@ -543,7 +543,7 @@ export function JourneyDetailPage({ bootstrap, data, onRefresh, onNotify }: Page
       environmentId: bootstrap.environmentId,
       sequenceNum: steps.length + 1,
       name: stepName,
-      successCondition: stepCond,
+      successCondition: stepCond.trim() || 'Target step completes within SLA',
       timeoutSeconds: Number(stepTimeout) || 10,
       failureBehavior: stepBehavior,
     });
@@ -588,7 +588,7 @@ export function JourneyDetailPage({ bootstrap, data, onRefresh, onNotify }: Page
       capabilityKind: capKind,
       targetId,
       participationCriticality: capCrit,
-      rationale: capRationale,
+      rationale: capRationale.trim() || 'Critical path execution dependency for customer outcome',
     }, crypto.randomUUID());
     if (res.ok) {
       onNotify('success', `Linked ${capKind.toLowerCase()} capability to journey.`);
@@ -711,10 +711,10 @@ export function JourneyDetailPage({ bootstrap, data, onRefresh, onNotify }: Page
             <div className="font-bold text-slate-900">Add Ordered Step</div>
             <div className="grid gap-2 sm:grid-cols-2">
               <input id="jrnStepName" aria-label="Step Name" value={stepName} onChange={(e) => setStepName(e.target.value)} className={INPUT_CLS} placeholder="e.g. Authorize Card &amp; Fraud Check" required />
-              <input id="jrnStepCond" aria-label="Success Condition" value={stepCond} onChange={(e) => setStepCond(e.target.value)} className={INPUT_CLS} placeholder="Success SLA condition" required />
+              <input id="jrnStepCond" aria-label="Success Condition" value={stepCond} onChange={(e) => setStepCond(e.target.value)} className={INPUT_CLS} placeholder="e.g. HTTP 200 &amp; Ledger Commit &lt; 800ms" required />
             </div>
             <div className="grid gap-2 sm:grid-cols-3">
-              <input id="jrnStepTimeout" aria-label="Timeout Seconds" type="number" min="1" value={stepTimeout} onChange={(e) => setStepTimeout(e.target.value)} className={INPUT_CLS} />
+              <input id="jrnStepTimeout" aria-label="Timeout Seconds" type="number" min="1" value={stepTimeout} onChange={(e) => setStepTimeout(e.target.value)} placeholder="e.g. 10 (sec)" className={INPUT_CLS} />
               <select id="jrnStepBehavior" aria-label="Failure Behavior" value={stepBehavior} onChange={(e) => setStepBehavior(e.target.value)} className={INPUT_CLS}>
                 <option value="FAIL_CLOSED_AND_RETRY">Zero-Assumption Retry</option>
                 <option value="FAIL_OPEN_DEGRADED">Deterministic Degraded Fallback</option>
@@ -746,7 +746,7 @@ export function JourneyDetailPage({ bootstrap, data, onRefresh, onNotify }: Page
                 )}
                 {String(impact.assessmentStatus) === 'SUBMITTED' && (
                   <>
-                    <input aria-label="Impact Review Reason" value={reviewReason} onChange={(e) => setReviewReason(e.target.value)} className={`${INPUT_CLS} max-w-[200px]`} />
+                    <input aria-label="Impact Review Reason" value={reviewReason} onChange={(e) => setReviewReason(e.target.value)} placeholder="e.g. Independent impact validation confirmed" className={`${INPUT_CLS} max-w-[200px]`} />
                     <button type="button" onClick={() => reviewImpact(Number(impact.revision), 'APPROVE')} className={BTN_EMERALD}>
                       Approve Impact Profile
                     </button>
@@ -757,10 +757,10 @@ export function JourneyDetailPage({ bootstrap, data, onRefresh, onNotify }: Page
           )}
           <form onSubmit={saveImpactDraft} className="mb-4 space-y-2 rounded-xl border border-slate-200 bg-slate-50/70 p-3 text-xs">
             <div className="font-bold text-slate-900">Author Business Impact Profile</div>
-            <input id="impUnavailableInput" aria-label="Impact If Unavailable" value={impText} onChange={(e) => setImpText(e.target.value)} className={INPUT_CLS} placeholder="Impact if unavailable" required />
+            <input id="impUnavailableInput" aria-label="Impact If Unavailable" value={impText} onChange={(e) => setImpText(e.target.value)} className={INPUT_CLS} placeholder="e.g. Revenue transaction halt and regulatory exposure" required />
             <div className="grid grid-cols-2 gap-2">
-              <input id="impPopulationInput" aria-label="Affected Population" value={impPop} onChange={(e) => setImpPop(e.target.value)} className={INPUT_CLS} placeholder="Affected population" required />
-              <input id="impToleranceInput" aria-label="Exposure Loss Value" type="number" min="0" value={impTolVal} onChange={(e) => setImpTolVal(e.target.value)} className={INPUT_CLS} placeholder="250000" />
+              <input id="impPopulationInput" aria-label="Affected Population" value={impPop} onChange={(e) => setImpPop(e.target.value)} className={INPUT_CLS} placeholder="e.g. All active retail &amp; commercial customers" required />
+              <input id="impToleranceInput" aria-label="Exposure Loss Value" type="number" min="0" value={impTolVal} onChange={(e) => setImpTolVal(e.target.value)} className={INPUT_CLS} placeholder="e.g. 250000" />
             </div>
             <div className="grid grid-cols-2 gap-2">
               <select aria-label="Criticality Assessment" value={impCrit} onChange={(e) => setImpCrit(e.target.value)} className={INPUT_CLS}>

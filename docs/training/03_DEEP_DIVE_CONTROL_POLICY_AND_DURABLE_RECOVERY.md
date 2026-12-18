@@ -27,7 +27,7 @@ flowchart LR
 
 ## 2. Step 1 — Deterministic Stoplights & Safe Objective Imports (`S05`)
 
-**Code:** `services/objectives-service` (`:8088`) · **Schema:** `objectives.*` · **UI:** `/control`
+**Code:** `services/control-core` (`objectives` module, `:8082`) · **Schema:** `objectives.*` · **UI:** `/control`
 
 ### Plain-English Idea
 Think of `S05` as a hospital ICU triage nurse holding strict printed clinical thresholds—zero intuition guessing. Teams set target SLO/RTO/RPO objectives in `objectives.service_objective`. When live telemetry hits `/v1/control/evaluate` or `/v1/control/evaluate-telemetry`, `CoreRuleEvaluator` runs transparent, reproducible multi-layer rules (**zero AI guesswork**):
@@ -45,7 +45,7 @@ Ever had an external CSV import overwrite carefully tuned production SLOs by mis
 
 ## 3. Step 2 — Fault-Domain Independence & Tamper-Proof Receipts (`S07`)
 
-**Code:** `services/assessment-service` (`:8087`) · **Schema:** `assessment.*` · **UI:** `/assess`
+**Code:** `services/control-core` (`assessment` module, `:8082`) · **Schema:** `assessment.*` · **UI:** `/assess`
 
 ### Why Backups Still Fail (`PathIndependenceCertifier` — Patent 5)
 Imagine a bank boasting *"Primary runs in `us-east-1` and backup runs in `us-west-2`!"*—except both regions authenticate against the same cloud **IdP** or wrap secrets with the same **KMS Key**. When that shared IdP goes down, both regions collapse together.
@@ -68,7 +68,7 @@ Weeks or years later, calling `/v1/decision-replays` re-runs the exact determini
 
 ## 4. Step 3 — Policy, Material Delta & Two-Person Authorization (`S10`)
 
-**Code:** `services/policy-service` (`:8089`) · **Schema:** `policy.*` · **OPA `1.0.0` (`:8181`)** · **UI:** `/control`, `/control/approvals`
+**Code:** `services/control-core` (`policy` module, `:8082`) · **Schema:** `policy.*` · **OPA `1.0.0` (`:8181`)** · **UI:** `/control`, `/control/approvals`
 
 Suppose someone proposes restarting a fleet or shifting 40% of traffic during an incident. `S10` acts like a strict airport security checkpoint:
 
@@ -127,7 +127,7 @@ Look at everything protecting production inside `recovery-service`:
 <details>
 <summary><strong>Click to reveal Module 3 Answer Key</strong></summary>
 
-1. **A1:** `S07` (`assessment-service` -> **`PathIndependenceCertifier`**, **Patent 5**) systematically tests **9 shared-fate axes** including `IDP`, `KMS_KEY`, `DNS`, `DATA_STORE`, `REGION`, `ZONE`, `CLUSTER`, `RELEASE`, and `VENDOR`, blocking false independence certification until separated.
+1. **A1:** `S07` (`control-core` `assessment` -> **`PathIndependenceCertifier`**, **Patent 5**) systematically tests **9 shared-fate axes** including `IDP`, `KMS_KEY`, `DNS`, `DATA_STORE`, `REGION`, `ZONE`, `CLUSTER`, `RELEASE`, and `VENDOR`, blocking false independence certification until separated.
 2. **A2:** **`DENY`** (`BLAST_RADIUS_OR_IRREVERSIBILITY_EXCEEDED`). Rule 1 checks irreversibility first; non-reversible automated mutations are blocked even in non-production staging.
 3. **A3:** Zero-assumption **`422 OPA_UNAVAILABLE_FAIL_CLOSED`** / `DENY`. Production (`strictFailClosed = true`) never waves changes through when OPA is unreachable.
 4. **A4:** Requires **MFA step-up verification**, enforces a hard bounded expiration (**`TTL <= 120` minutes**), and flags the action inside `policy.break_glass_grant` for mandatory post-incident audit review.

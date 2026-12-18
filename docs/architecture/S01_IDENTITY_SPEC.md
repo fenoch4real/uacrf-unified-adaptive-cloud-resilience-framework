@@ -8,7 +8,7 @@
 
 | Service | Module | Port | Owned Database | Exclusive Authority |
 |---|---|---|---|---|
-| **S01** Identity & Delegation | `services/identity-service` | `8082` | `uacrf_identity` | Principal admission, two-person grant decisions, `30s` RS256 delegation JWTs |
+| **S01** Identity & Delegation | `services/control-core` (`identity` module) | `8082` | `uacrf_core` (`foundation` schema) | Principal admission, two-person grant decisions, `30s` RS256 delegation JWTs |
 
 ---
 

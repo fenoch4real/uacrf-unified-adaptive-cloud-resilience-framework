@@ -243,13 +243,13 @@ export function OverviewPage({ bootstrap, data }: PageProps) {
 export function SetupWizardPage({ bootstrap, data, onRefresh, onBootstrapChange, onNotify }: PageProps) {
   const [envName, setEnvName] = useState('');
   const [envClass, setEnvClass] = useState('STAGING');
-  const [connName, setConnName] = useState('AWS Prod Read-Only');
+  const [connName, setConnName] = useState('');
   const [provider, setProvider] = useState('AWS');
-  const [extAcct, setExtAcct] = useState('123456789012');
+  const [extAcct, setExtAcct] = useState('');
   const [wizSector, setWizSector] = useState('FINANCIAL_SERVICES');
-  const [svcName, setSvcName] = useState('payments-gateway');
-  const [jrnName, setJrnName] = useState('Instant Settlement');
-  const [assessScenario, setAssessScenario] = useState('us-east-1 Control-Plane Loss');
+  const [svcName, setSvcName] = useState('');
+  const [jrnName, setJrnName] = useState('');
+  const [assessScenario, setAssessScenario] = useState('');
   const [purgeBusy, setPurgeBusy] = useState(false);
   const [confirmPurgeOpen, setConfirmPurgeOpen] = useState(false);
 
@@ -542,7 +542,7 @@ export function SetupWizardPage({ bootstrap, data, onRefresh, onBootstrapChange,
           </p>
           <form onSubmit={handleConnectCloud} className="space-y-3">
             <Field label="Connection Name" htmlFor="wizConnName">
-              <input id="wizConnName" aria-label="connName" value={connName} onChange={(e) => setConnName(e.target.value)} className={INPUT_CLS} required />
+              <input id="wizConnName" aria-label="connName" value={connName} onChange={(e) => setConnName(e.target.value)} placeholder="e.g. AWS Prod Read-Only" className={INPUT_CLS} required />
             </Field>
             <div className="grid grid-cols-2 gap-2">
               <Field label="Provider" htmlFor="wizProvider">
@@ -555,7 +555,7 @@ export function SetupWizardPage({ bootstrap, data, onRefresh, onBootstrapChange,
                 </select>
               </Field>
               <Field label="Account / Project" htmlFor="wizExtAcct">
-                <input id="wizExtAcct" aria-label="extAcct" value={extAcct} onChange={(e) => setExtAcct(e.target.value)} className={INPUT_CLS} />
+                <input id="wizExtAcct" aria-label="extAcct" value={extAcct} onChange={(e) => setExtAcct(e.target.value)} placeholder="e.g. 123456789012" className={INPUT_CLS} />
               </Field>
             </div>
             <button type="submit" className={`${BTN_EMERALD} w-full`}>
@@ -581,10 +581,10 @@ export function SetupWizardPage({ bootstrap, data, onRefresh, onBootstrapChange,
               </select>
             </Field>
             <Field label="Service Name" htmlFor="wizSvcName">
-              <input id="wizSvcName" aria-label="svcName" value={svcName} onChange={(e) => setSvcName(e.target.value)} className={INPUT_CLS} required />
+              <input id="wizSvcName" aria-label="svcName" value={svcName} onChange={(e) => setSvcName(e.target.value)} placeholder="e.g. payments-gateway" className={INPUT_CLS} required />
             </Field>
             <Field label="Critical Journey Name" htmlFor="wizJourneyName">
-              <input aria-label="wizJourneyName" id="wizJourneyName" value={jrnName} onChange={(e) => setJrnName(e.target.value)} className={INPUT_CLS} required />
+              <input aria-label="wizJourneyName" id="wizJourneyName" value={jrnName} onChange={(e) => setJrnName(e.target.value)} placeholder="e.g. Instant Settlement" className={INPUT_CLS} required />
             </Field>
             <button type="submit" className={`${BTN_PRIMARY} w-full`}>
               Register Baseline Service &amp; Journey
@@ -601,7 +601,8 @@ export function SetupWizardPage({ bootstrap, data, onRefresh, onBootstrapChange,
             <Field label="Target Journey" htmlFor="wizAssessJourney">
               <input
                 id="wizAssessJourney"
-                value={String(journeys[0]?.name || jrnName)}
+                value={String(journeys[0]?.name || jrnName || '')}
+                placeholder="Register or select a baseline journey in Step 3"
                 readOnly
                 className={`${INPUT_CLS} bg-slate-50 text-slate-600`}
               />
@@ -611,6 +612,7 @@ export function SetupWizardPage({ bootstrap, data, onRefresh, onBootstrapChange,
                 id="wizAssessScenario"
                 value={assessScenario}
                 onChange={(e) => setAssessScenario(e.target.value)}
+                placeholder="e.g. us-east-1 Control-Plane Loss"
                 className={INPUT_CLS}
                 required
               />

@@ -8,7 +8,7 @@
 
 | Service | Module | Port | Owned Database | Exclusive Authority |
 |---|---|---|---|---|
-| **S07** Assessment & Sealing | `services/assessment-service` | `8087` | `uacrf_assessment` | 9-domain path certification (`P5`), independent review, RFC 8785 + RS256 `DecisionEnvelope`s (`P1`) |
+| **S07** Assessment & Sealing | `services/control-core` (`assessment` module) | `8082` | `uacrf_core` (`assessment` schema) | 9-domain path certification (`P5`), independent review, RFC 8785 + RS256 `DecisionEnvelope`s (`P1`) |
 
 ---
 

@@ -8,8 +8,8 @@
 
 | Service | Module | Port | Owned Database | Exclusive Authority |
 |---|---|---|---|---|
-| **S05** Objectives & Core Rules | `services/objectives-service` | `8088` | `uacrf_objectives` | Versioned SLO/RTO/RPO objectives, deterministic `RiskState` rules, non-destructive import staging |
-| **S10** Policy & Bounded Authority | `services/policy-service` | `8089` | `uacrf_policy` (+ **OPA `1.0.0`** `:8181`) | Zero-assumption OPA Rego verdicts, two-person approvals, break-glass grants, `P2` delta & `P3` RS256 tokens |
+| **S05** Objectives & Core Rules | `services/control-core` (`objectives` module) | `8082` | `uacrf_core` (`objectives` schema) | Versioned SLO/RTO/RPO objectives, deterministic `RiskState` rules, non-destructive import staging |
+| **S10** Policy & Bounded Authority | `services/control-core` (`policy` module) | `8082` | `uacrf_core` (`policy` schema + **OPA `1.0.0`** `:8181`) | Zero-assumption OPA Rego verdicts, two-person approvals, break-glass grants, `P2` delta & `P3` RS256 tokens |
 
 ---
 
@@ -21,7 +21,7 @@
 
 2. **Live OPA Policy Gate & Separation of Duties (`S10`):**
    - Evaluates proposals against `policies/baseline.rego` (`DENY`, `RECOMMEND`, `APPROVAL_REQUIRED`, `PREAUTHORIZED`) using live `graphReconciliationStatus`, `runbookCertified`, `sectorMaxBlastRadius`, and `requireDistinctApproval`.
-   - In Helm production (`infra/helm/uacrf/values.yaml`), `policy-service` runs with an `openpolicyagent/opa:1.0.0` localhost sidecar (`UACRF_OPA_ENABLED=true`, `UACRF_OPA_STRICT_FAIL_CLOSED=true`, console decision logs, optional signed `opa.bundleUrl`), enforcing a zero-assumption block (`DENY`) on OPA outage or malformed output.
+   - In Helm production (`infra/helm/uacrf/values.yaml`), `control-core` (`policy` module) runs with an `openpolicyagent/opa:1.0.0` localhost sidecar (`UACRF_OPA_ENABLED=true`, `UACRF_OPA_STRICT_FAIL_CLOSED=true`, console decision logs, optional signed `opa.bundleUrl`), enforcing a zero-assumption block (`DENY`) on OPA outage or malformed output.
    - Persists `evaluation_engine`, `policy_version`, and SHA-256 `decision_input_digest` (`V4__opa_decision_audit.sql`), exposes `GET /v1/policy/status`, and blocks proposer self-approval (`403 SELF_APPROVAL_FORBIDDEN`).
 
 3. **Pre-Execution Graph Delta Check (`P2`):** Before issuing execution authority, `MaterialGraphDeltaClassifier` verifies the live Neo4j topology revision against proposal creation and invalidates authorization (`409 MATERIAL_GRAPH_DELTA_INVALIDATED`) on widening or target shifts.

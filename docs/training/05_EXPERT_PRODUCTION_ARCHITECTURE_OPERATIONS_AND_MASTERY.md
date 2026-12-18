@@ -94,12 +94,12 @@ Per [`docs/deployment/LOCAL_AND_TARGET_INFRA.md`](../deployment/LOCAL_AND_TARGET
 ## 4. Database Engineering: `FORCE RLS`, Flyway & Connection Pool Math
 
 ### Why `postgres` Requires `max_connections=300` (and Production Pool Sizing)
-With `14` Spring Boot microservices booting concurrently alongside Temporal (`temporal-postgres`) and Keycloak, each microservice opens its own HikariCP pool + Flyway migration check. Leaving PostgreSQL at its factory default (`max_connections = 100`) triggers `FATAL: sorry, too many clients already` during parallel startup or traffic spikes!
+With `control-core` (hosting 9 domain Flyway schemas) plus isolated Java microservices (`discovery-service`, `recovery-service`, `advisory-service`, `edge-gateway`, `experience-ui`), Temporal (`temporal-postgres`), and Keycloak booting concurrently, each schema pool + Flyway check consumes connections. Leaving PostgreSQL at its factory default (`max_connections = 100`) triggers `FATAL: sorry, too many clients already` during parallel startup or traffic spikes!
 - **Local Compose Setting (`docker-compose.yml` line 5):** Explicit `command: ["postgres", "-c", "max_connections=300"]`.
 - **Production Rule of Thumb:** Calculate `(num_services * replicas * hikari_max_pool_size) + Temporal + Keycloak + superuser_reserve (20)` and front PostgreSQL with PgBouncer transaction pooling (or managed RDS/Cloud SQL connection headroom) before scaling replicas above `2`.
 
 ### Verifying `FORCE ROW LEVEL SECURITY` Across Every Tenant Table
-Every stateful service includes a `V2__enable_rls.sql` (and feature tables like [`V4__sector_resilience_profiles.sql`](../../services/catalog-service/src/main/resources/db/migration/V4__sector_resilience_profiles.sql)) enforcing:
+Every stateful module includes a `V2__enable_rls.sql` (and feature tables like [`V4__sector_resilience_profiles.sql`](../../services/control-core/src/main/resources/db/migration/catalog/V4__sector_resilience_profiles.sql)) enforcing:
 ```sql
 ALTER TABLE catalog.tenant_sector_profile ENABLE ROW LEVEL SECURITY;
 ALTER TABLE catalog.tenant_sector_profile FORCE ROW LEVEL SECURITY;

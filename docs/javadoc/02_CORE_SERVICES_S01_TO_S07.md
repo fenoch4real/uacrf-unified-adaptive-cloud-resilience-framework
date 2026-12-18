@@ -21,9 +21,9 @@ flowchart LR
 
 ---
 
-## 1. `S01` — `identity-service` (`:8082`)
+## 1. `S01` — `identity` module (`control-core :8082`)
 
-**Module:** [`services/identity-service`](../../services/identity-service) · **Package:** `io.uacrf.identity`  
+**Module:** [`services/control-core`](../../services/control-core) (`identity` module) · **Package:** `io.uacrf.core.identity`  
 **Core Concept:** *Zero-trust identity, separation of duties, and short-lived authority.*  
 In regulated operations, nobody should approve their own high-risk permission change, and you should never accidentally delete the last administrator and lock your company out. Also, downstream microservices need a fast, verifiable way to know which human or agent initiated a request without sharing master secrets.
 
@@ -41,9 +41,9 @@ In regulated operations, nobody should approve their own high-risk permission ch
 
 ---
 
-## 2. `S02` — `catalog-service` (`:8083`)
+## 2. `S02` — `catalog` module (`control-core :8082`)
 
-**Module:** [`services/catalog-service`](../../services/catalog-service) · **Package:** `io.uacrf.catalog`  
+**Module:** [`services/control-core`](../../services/control-core) (`catalog` module) · **Package:** `io.uacrf.core.catalog`  
 **Core Concept:** *Inventory with business context.*  
 Monitoring a lone virtual machine tells you CPU is 90%, not whether that VM keeps **Checkout** or a **Medical AI Triage Agent** alive. `S02` registers business services, multi-step Customer Journeys (with ordered steps and revenue/safety impact profiles), AI Agent Workload Profiles (including autonomy bounds and zero-assumption safety policies), shared infrastructure, and where compute lives across `GCP`, `AWS`, `Azure`, `OCI`, and `Kubernetes`.
 
@@ -79,11 +79,11 @@ Monitoring a lone virtual machine tells you CPU is 90%, not whether that VM keep
 
 ---
 
-## 4. `S04` — `evidence-service` (`:8085`)
+## 4. `S04` — `evidence` module (`control-core :8082`)
 
-**Module:** [`services/evidence-service`](../../services/evidence-service) · **Package:** `io.uacrf.evidence`  
+**Module:** [`services/control-core`](../../services/control-core) (`evidence` module) · **Package:** `io.uacrf.core.evidence`  
 **Core Concept:** *No synthetic fallback and write-once tamper protection (Patent 4).*  
-If telemetry looks fake, stale, unsigned, or disconnected from any real asset in the graph, it is **dangerous** to pretend everything is fine. `evidence-service` stamps every incoming batch as `VERIFIED`, `PROVISIONAL`, or `REJECTED`, captures AI agent dependency proof (models, prompts, MCP/tool calls), and locks immutable evidence blobs into WORM storage.
+If telemetry looks fake, stale, unsigned, or disconnected from any real asset in the graph, it is **dangerous** to pretend everything is fine. The `evidence` module stamps every incoming batch as `VERIFIED`, `PROVISIONAL`, or `REJECTED`, captures AI agent dependency proof (models, prompts, MCP/tool calls), and locks immutable evidence blobs into WORM storage.
 
 ### Key Classes
 | Class | Responsibility |
@@ -117,14 +117,14 @@ If multiple services wrote directly into Neo4j, nobody could trust which depende
 
 ---
 
-## 6. `S05` — `objectives-service` (`:8088`)
+## 6. `S05` — `objectives` module (`control-core :8082`)
 
-**Module:** [`services/objectives-service`](../../services/objectives-service) · **Package:** `io.uacrf.objectives`  
+**Module:** [`services/control-core`](../../services/control-core) (`objectives` module) · **Package:** `io.uacrf.core.objectives`  
 **Core Concept:** *Deterministic, transparent stoplights—never guesses when blind.*  
-Notice the port/naming: logically `S05` represents **Objectives & Core Control Rules**. When telemetry arrives, `CoreRuleEvaluator` applies deterministic multi-layer rules (Appendix I) rather than black-box AI guesses. If critical telemetry is missing or stale, it immediately returns `UNKNOWN` (`GOV-TEL-001`).
+When telemetry arrives, `CoreRuleEvaluator` applies deterministic multi-layer rules (Appendix I) rather than black-box AI guesses. If critical telemetry is missing or stale, it immediately returns `UNKNOWN` (`GOV-TEL-001`).
 
 ### Inside `CoreRuleEvaluator` (Observed Exact Rules)
-Source: [`CoreRuleEvaluator.java`](../../services/objectives-service/src/main/java/io/uacrf/objectives/service/CoreRuleEvaluator.java)
+Source: [`CoreRuleEvaluator.java`](../../services/control-core/src/main/java/io/uacrf/core/objectives/service/CoreRuleEvaluator.java)
 
 | Rule Code | Layer | Trigger Condition | Resulting `RiskState` |
 |---|---|---|---|
@@ -145,9 +145,9 @@ Source: [`CoreRuleEvaluator.java`](../../services/objectives-service/src/main/ja
 
 ---
 
-## 7. `S07` — `assessment-service` (`:8087`)
+## 7. `S07` — `assessment` module (`control-core :8082`)
 
-**Module:** [`services/assessment-service`](../../services/assessment-service) · **Package:** `io.uacrf.assessment`  
+**Module:** [`services/control-core`](../../services/control-core) (`assessment` module) · **Package:** `io.uacrf.core.assessment`  
 **Core Concept:** *True fault-domain independence and court-ready decision receipts (Patents 1 & 5).*  
 Having "two backup servers" is useless if both share the exact same **region, availability zone, cluster, KMS encryption key, DNS provider, Identity Provider, or third-party AI vendor**.  
 `S07` certifies real path independence across **9 shared-fate dimensions** (`PathIndependenceCertifier`) and seals every assessment into a cryptographically signed receipt that can be independently replayed later (`AssessmentEngineService`).

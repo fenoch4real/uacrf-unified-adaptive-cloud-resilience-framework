@@ -29,14 +29,14 @@
 * **Problem:** Standard dashboards keep displaying stale green metrics or fall back to synthetic heartbeats when collectors fail or networks partition, creating dangerous optimism during an incident.
 * **Industry Evidence:** **44%** of surveyed organizations report taking more than 30 minutes simply to detect high-impact outages, and **60%** take over 30 minutes to resolve them, with median high-impact downtime costing **$2M/hour** (*New Relic Observability Forecast, 2025*).
 * **UACRF Implementation Today:** `LIVE IN CODE`.
-  * `QualificationEngine` ([`services/evidence-service`](Platform-reference.md#L17), `S04`) enforces No-Synthetic-Fallback (`Patent 4`, HTTP `422 SYNTHETIC_FALLBACK_FORBIDDEN`) and marks unverified or expired telemetry cleanly rather than synthesizing green status.
-  * `CoreRuleEvaluator` ([`services/objectives-service`](Platform-reference.md#L20), `S05`) enforces rule `GOV-TEL-001`, flipping missing or stale telemetry immediately to amber **`UNKNOWN`** on `/control`.
+  * `QualificationEngine` ([`control-core` `evidence` module](Platform-reference.md), `S04`) enforces No-Synthetic-Fallback (`Patent 4`, HTTP `422 SYNTHETIC_FALLBACK_FORBIDDEN`) and marks unverified or expired telemetry cleanly rather than synthesizing green status.
+  * `CoreRuleEvaluator` ([`control-core` `objectives` module](Platform-reference.md), `S05`) enforces rule `GOV-TEL-001`, flipping missing or stale telemetry immediately to amber **`UNKNOWN`** on `/control`.
 
 ### 2. Hidden Single Points of Failure Across Multi-Cloud & "Active-Active" Regions
 * **Problem:** Running primary and disaster-recovery clusters across separate regions or hyperscalers fails when both silently depend on a single Identity Provider (`IdP`), KMS encryption key, DNS zone, CI/CD runner, or upstream vendor.
 * **Industry Evidence:** **89%** of enterprises operate multi-cloud estates (*Flexera State of the Cloud Reports, 2024–2025*), **~66%** of major public outages involve third-party cloud, network, or hosting dependencies (*Uptime Institute*), and **35.5%** of security breaches originate from third-party compromises—climbing to **46.7%** in Energy & Utilities (*SecurityScorecard*).
 * **UACRF Implementation Today:** `LIVE IN CODE` *(requires target cloud account credentials during customer onboarding; native cloud AI agent discovery rules tracked in [Traceability Matrix Bucket 6](traceability/REQUIREMENTS_TRACEABILITY_MATRIX.md#7-consolidated-pending-work-register-plain-english-checklist))*.
-  * `PathIndependenceCertifier` ([`services/assessment-service`](Platform-reference.md#L19), `S07` `Patent 5`) tests separation across **9 failure correlation domains**: `REGION`, `ZONE`, `CLUSTER`, `IDP`, `KMS_KEY`, `DNS`, `DATA_STORE`, `RELEASE`, and `VENDOR`.
+  * `PathIndependenceCertifier` ([`control-core` `assessment` module](Platform-reference.md), `S07` `Patent 5`) tests separation across **9 failure correlation domains**: `REGION`, `ZONE`, `CLUSTER`, `IDP`, `KMS_KEY`, `DNS`, `DATA_STORE`, `RELEASE`, and `VENDOR`.
   * Shift-Left CI/CD SPOF Gates (`/settings/webhooks`, `uacrf-ci-gate.sh`) catch shared traps in pull requests before merge *(expanded native `tfplan.json`/CloudFormation/Bicep PR check-run parser `uacrf-ci-gate` v2 and AI-SRE/APM signal adapters `Traversal`/`Datadog`/`Prometheus` tracked in [Bucket 6](traceability/REQUIREMENTS_TRACEABILITY_MATRIX.md#7-consolidated-pending-work-register-plain-english-checklist))*.
 
 ### 3. Prolonged High-Cost Outages Without Business Journey Visibility
@@ -57,7 +57,7 @@
 * **Industry Evidence:** **85%** of human-error major outages are tied directly to flawed or unfollowed procedures and runbooks (*Uptime Institute, 2024–2025*).
 * **UACRF Implementation Today:** `LIVE IN CODE` *(discovery templates verified read-only via `/settings/connections`; live cloud execution IAM roles remain isolated and opt-in per `NFR-SEC-003`)*.
   * `S03` holds strictly read-only credentials (`VERIFIED_READ_ONLY`).
-  * `S10` ([`services/policy-service`](Platform-reference.md#L21)) enforces zero-assumption `OPA` (`422` when unreachable), blocks self-approval (`403 SELF_APPROVAL_FORBIDDEN`), clamps max automation per `S02` `SectorProfileService` industry tier, and issues short-lived RS256 single-use tokens (`P3`) burned in PostgreSQL `consumed_nonce` to block target substitution (`403 TARGET_SUBSTITUTION_FORBIDDEN`).
+  * `S10` ([`control-core` `policy` module](Platform-reference.md)) enforces zero-assumption `OPA` (`422` when unreachable), blocks self-approval (`403 SELF_APPROVAL_FORBIDDEN`), clamps max automation per `S02` `SectorProfileService` industry tier, and issues short-lived RS256 single-use tokens (`P3`) burned in PostgreSQL `consumed_nonce` to block target substitution (`403 TARGET_SUBSTITUTION_FORBIDDEN`).
 
 ### 6. False `"200 OK"` Recoveries That Leave End-User Journeys Degraded
 * **Problem:** Container restarts and DNS flips return `"200 OK"` at the infrastructure API even when TLS handshakes, downstream databases, or customer checkouts still fail.

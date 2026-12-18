@@ -122,7 +122,7 @@ Refer to `services/discovery-service/src/main/resources/application.yml` for ful
 
 **Verification:** Trigger an advisory orchestration run on `/advisory` (`UX01`) and confirm `OrchestrationRunService` records provider metadata + P7 Critic/Arbiter provenance without PII leakage.
 
-### 2.4 Live Signed CloudEvents Webhooks & Self-Serve Stripe Billing (`S14` — `reporting-service`, port `8093`)
+### 2.4 Live Signed CloudEvents Webhooks & Self-Serve Stripe Billing (`S14` — `control-core` `reporting`, port `8082` / host `8096`)
 `WebhookDeliveryDispatcher` signs outbound CloudEvents (`X-UACRF-Signature` HMAC-SHA256) and blocks loopback/private/metadata targets. `CommercialBillingService` (`V6__billing_subscriptions_and_invoices.sql`) manages tenant SKU plans (supporting runtime base-price overrides via `uacrf.billing.catalog-overrides-json` / `UACRF_BILLING_CATALOG_OVERRIDES_JSON`), metered invoices, ERP webhook push, and toggle-gated Stripe Checkout & HMAC-SHA256 webhooks (`/settings/billing` in `UX01`).
 1. **Outbound Webhooks & ERP Sync:** Enable live HTTP delivery via `UACRF_REPORTING_WEBHOOKS_LIVE_DISPATCH=true` (`uacrf.reporting.webhooks.live-dispatch`), register HTTPS customer/ERP endpoints via `/settings/webhooks` or `POST /v1/reporting/webhooks`, send a signed test ping (`POST /v1/reporting/webhooks/{webhookId}/test`), and push unsettled/paid invoices via `POST /v1/reporting/billing/erp-push` (`uacrf.billing.erp_synced`).
 2. **Stripe Checkout & Webhook Cutover:** Local/CI environments default safely to local sandbox checkout (`SANDBOX_SIMULATION`, `UACRF_STRIPE_LIVE_ENABLED=false`, Helm `billing.stripeLiveEnabled: false`). Operators can configure **both Test (`sk_test_*`) and Live (`sk_live_*`) API keys + webhook signing secrets (`whsec_*`) directly from `/settings/billing` in `UX01`** (stored AES-256-GCM encrypted in `V7` `reporting.billing_gateway_config` with masked hints only; set `UACRF_BILLING_CONFIG_KEY` in production to a rotated encryption secret) **or** via environment variables / Kubernetes Secrets (note: real `api.stripe.com` HTTP checkout and live Stripe CLI/webhook delivery remain **pending** external Stripe credentials, as only sandbox checkout and Testcontainers HMAC-SHA256 verification have run):
@@ -131,7 +131,7 @@ Refer to `services/discovery-service/src/main/resources/application.yml` for ful
    - Point Stripe webhook delivery to `https://<edge-host>/v1/reporting/billing/stripe-webhook` (`EdgeSecurityConfig` permits this unauthenticated route so HMAC-SHA256 `Stripe-Signature` validation executes inside `S14`).
 
 ### 2.5 Optional: Toggle-Gated Keras 3 + Ray ML Trainer & Serve (`services/ml-trainer`, port `8094`)
-By default, ML training is **disabled** in both `services/ml-trainer` and `knowledge-service` (`UACRF_ML_TRAINING_ENABLED=false`). When opting in for customer predictive modeling (`FR-ADP-001/002`):
+By default, ML training is **disabled** in both `services/ml-trainer` and `control-core` (`knowledge` module, `UACRF_ML_TRAINING_ENABLED=false`). When opting in for customer predictive modeling (`FR-ADP-001/002`):
 1. Start the separate Python container alongside core infrastructure:
    ```bash
    UACRF_ML_TRAINING_ENABLED=true docker compose --profile ml-training up -d ml-trainer

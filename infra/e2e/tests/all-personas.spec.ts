@@ -39,10 +39,15 @@ test.describe('All-Persona End-to-End & WCAG 2.2 AA Audit', () => {
     await expect(page.locator('#iacSnippetBox')).toContainText('google_service_account');
 
     // Day-1 Prometheus SLI import via CSRF-hardened React BFF
+    await page.fill('#promServiceInput', 'urn:uacrf:svc:checkout');
+    await page.fill('#promAvailInput', '99.2');
+    await page.fill('#promErrInput', '2.1');
+    await page.fill('#promAgeInput', '25');
     await page.click('button:has-text("Ingest Prometheus SLI Batch")');
     await expect(page.locator('[role="status"]')).toContainText('Prometheus SLI imported');
 
     // Day-1 PagerDuty & Traversal AI-SRE webhook simulations
+    await page.fill('#pdTitleInput', 'Elevated 502s across us-east-1 payment gateway');
     await page.click('button:has-text("Test PagerDuty Webhook")');
     await expect(page.locator('[role="status"]')).toContainText('PAGERDUTY');
 
@@ -52,6 +57,7 @@ test.describe('All-Persona End-to-End & WCAG 2.2 AA Audit', () => {
     // Verify Shift-Left CI Gate evaluates shared KMS trap in /settings/webhooks
     await page.goto('/settings/webhooks', { waitUntil: 'domcontentloaded' });
     await expect(page.locator('h2:has-text("Shift-Left CI/CD & GitOps SPOF Gate")')).toBeVisible();
+    await page.fill('#ciServiceInput', 'urn:uacrf:svc:checkout');
     await page.click('button:has-text("Evaluate PR / Terraform Release Gate")');
     await expect(page.locator('pre')).toContainText('decision');
 
@@ -73,6 +79,9 @@ test.describe('All-Persona End-to-End & WCAG 2.2 AA Audit', () => {
     await expect(page.locator('header.uacrf-topbar')).toContainText('SANDBOX');
 
     // Evaluate degraded SLI sample in sandbox
+    await page.fill('#evalService', 'urn:uacrf:service:payments-gateway');
+    await page.fill('#sliValue', '92.0');
+    await page.fill('#telemetryAge', '20');
     await page.click('button:has-text("Evaluate Control State")');
     await expect(page.locator('[role="status"]')).toContainText('Evaluated');
 
@@ -101,6 +110,8 @@ test.describe('All-Persona End-to-End & WCAG 2.2 AA Audit', () => {
     test.skip(!LIVE_STACK, 'Requires live UACRF stack at http://localhost:8081');
 
     await page.goto('/assurance', { waitUntil: 'domcontentloaded' });
+    await page.fill('#assureOrgInput', 'Q4 External DORA Audit Firm');
+    await page.fill('#assureEmailInput', 'auditor@external-firm.example');
     await page.click('button:has-text("Provision Assurance Room")');
     await expect(page.locator('[role="status"]')).toContainText('Assurance room');
 
@@ -211,12 +222,17 @@ test.describe('All-Persona End-to-End & WCAG 2.2 AA Audit', () => {
     await expect(page.locator('a:has-text("Open Chaos Sandbox (:8490)")')).toHaveCount(0);
     await expect(page.locator('button:has-text("Purge Sandbox for Fresh Setup")')).toHaveCount(0);
 
+    await page.fill('#wizConnName', 'AWS Prod Read-Only');
+    await page.fill('#wizExtAcct', '123456789012');
     await page.click('button:has-text("Connect Read-Only Feed")');
     await expect(page.locator('[role="status"]')).toContainText('Connected AWS read-only source');
 
+    await page.fill('#wizSvcName', 'payments-gateway');
+    await page.fill('#wizJourneyName', 'Instant Settlement');
     await page.click('button:has-text("Register Baseline Service & Journey")');
     await expect(page.locator('[role="status"]')).toContainText('Registered service');
 
+    await page.fill('#wizAssessScenario', 'us-east-1 Control-Plane Loss');
     await page.click('button:has-text("Execute Signed P1 Assessment")');
     await expect(page.locator('[role="status"]')).toContainText('9-domain failover path proof');
     expect(pageErrors).toEqual([]);

@@ -38,7 +38,7 @@ flowchart LR
 | **Hub** | Syllabus, Tracks & Local Workbench | Novice/Operator/Engineer/Auditor/Expert paths + `--profile uacrf` ports | [training/README.md](training/README.md) |
 | **0** | Start Here: Cloud, Microservices & Primer | Zero-prerequisite basics, HTTP codes, `SLI`/`SLO`/`RTO`/`RPO`, Live UI Tour & Glossary | [training/00_START_HERE_ABSOLUTE_BEGINNERS_PRIMER.md](training/00_START_HERE_ABSOLUTE_BEGINNERS_PRIMER.md) |
 | **1** | Foundations & Why UACRF Exists | Advice != Authority, Zero-Assumption `UNKNOWN`, Polyglot Data, SKUs & RLS | [training/01_FOUNDATIONS_AND_WHY_UACRF_EXISTS.md](training/01_FOUNDATIONS_AND_WHY_UACRF_EXISTS.md) |
-| **2** | Deep Dive: Identity, Discovery, Sectors & Graph | `S01`–`S06`, 5 Critical Sectors, PII scrubbing, WORM Evidence, Neo4j Drift | [training/02_DEEP_DIVE_INGESTION_EVIDENCE_AND_GRAPH.md](training/02_DEEP_DIVE_INGESTION_EVIDENCE_AND_GRAPH.md) |
+| **2** | Deep Dive: Identity, Discovery, Sectors & Graph | `S01`–`S06`, 6 Sector Profiles, PII scrubbing, WORM Evidence, Neo4j Drift | [training/02_DEEP_DIVE_INGESTION_EVIDENCE_AND_GRAPH.md](training/02_DEEP_DIVE_INGESTION_EVIDENCE_AND_GRAPH.md) |
 | **3** | Deep Dive: Rules, Assessments, Policy & Recovery | `S05`, `S07` `P5`/`P1`, `S10` OPA/`P2`/`P3`/Break-Glass, `S11` Temporal & `P6` | [training/03_DEEP_DIVE_CONTROL_POLICY_AND_DURABLE_RECOVERY.md](training/03_DEEP_DIVE_CONTROL_POLICY_AND_DURABLE_RECOVERY.md) |
 | **4** | Deep Dive: AI Safety, Adaptation, Assurance & Lab | `S09` `P7`, `Learn->Adapt` (`S08`), Keras 3 + Ray, `S14` OSCAL, Dual UI/CLI Lab | [training/04_DEEP_DIVE_AI_SAFETY_ASSURANCE_AND_UI.md](training/04_DEEP_DIVE_AI_SAFETY_ASSURANCE_AND_UI.md) |
 | **5** | Expert Mastery: Helm, Rego, Multi-Cloud & Drills | `infra/helm/uacrf`, `baseline.rego`, PITR/k6 drills, Incident Matrix & Capstone | [training/05_EXPERT_PRODUCTION_ARCHITECTURE_OPERATIONS_AND_MASTERY.md](training/05_EXPERT_PRODUCTION_ARCHITECTURE_OPERATIONS_AND_MASTERY.md) |
@@ -51,7 +51,7 @@ flowchart LR
 
 | Part | Document | Modules Covered | Link |
 |---|---|---|---|
-| **Hub** | Javadoc Workspace Guide | `18` Maven modules + `ml-trainer`, port table, `mvn javadoc:javadoc` | [javadoc/README.md](javadoc/README.md) |
+| **Hub** | Javadoc Workspace Guide | `10`-module Maven workspace (`control-core` + `3` libs + `3` isolated services + `edge` + `ui`) + `ml-trainer`, `mvn javadoc:javadoc` | [javadoc/README.md](javadoc/README.md) |
 | **Part 1** | Shared Libraries & Concepts | `uacrf-contracts`, `uacrf-crypto`, `uacrf-outbox` (`FORCE RLS` + Outbox) | [javadoc/01_SHARED_LIBRARIES_AND_CONCEPTS.md](javadoc/01_SHARED_LIBRARIES_AND_CONCEPTS.md) |
 | **Part 2** | Core Control Plane (`S01`–`S07`) | Identity, Catalog, 4-Cloud Discovery, WORM Evidence, Neo4j Graph, Rules, Assessments | [javadoc/02_CORE_SERVICES_S01_TO_S07.md](javadoc/02_CORE_SERVICES_S01_TO_S07.md) |
 | **Part 3** | Governance, Recovery, AI & Edge (`S08`–`UX01`) | Policy, Temporal Recovery, Knowledge/ML (`ml-trainer`), Advisory, Reporting, Edge, UI | [javadoc/03_GOVERNANCE_RECOVERY_AI_AND_EDGE_S08_TO_UX01.md](javadoc/03_GOVERNANCE_RECOVERY_AI_AND_EDGE_S08_TO_UX01.md) |
