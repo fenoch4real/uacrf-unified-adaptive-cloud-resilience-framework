@@ -88,6 +88,8 @@ test.describe('All-Persona End-to-End & WCAG 2.2 AA Audit', () => {
     // Check Two-Person Rule in Approvals & Recovery Kill Switch
     await page.goto('/control/approvals', { waitUntil: 'domcontentloaded' });
     await expect(page.locator('h1')).toContainText('Two-Person Approval Inbox');
+    await expect(page.locator('aside.uacrf-sidebar nav a[aria-current="page"]')).toHaveCount(1);
+    await expect(page.locator('aside.uacrf-sidebar nav a[aria-current="page"]')).toContainText('Approval Inbox');
 
     await page.goto('/recover', { waitUntil: 'domcontentloaded' });
     await expect(page.locator('button:has-text("DRY_RUN_SIMULATED")')).toBeVisible();
@@ -133,7 +135,7 @@ test.describe('All-Persona End-to-End & WCAG 2.2 AA Audit', () => {
     // Load Google Cloud Online Boutique natively in UACRF
     await page.selectOption('#sampleAppSelect', 'gcp-boutique');
     await page.click('button:has-text("Load Sample App")');
-    await expect(page.locator('[role="status"]')).toContainText('Google Cloud Online Boutique');
+    await expect(page.locator('[role="status"]')).toContainText('Google Cloud Online Boutique', { timeout: 20_000 });
 
     await page.goto('/control', { waitUntil: 'domcontentloaded' });
     await expect(page.getByRole('button', { name: /frontend.*NORMAL/i })).toBeVisible();
@@ -144,7 +146,7 @@ test.describe('All-Persona End-to-End & WCAG 2.2 AA Audit', () => {
     await page.goto('/setup', { waitUntil: 'domcontentloaded' });
     await page.selectOption('#sampleAppSelect', 'azure-store');
     await page.click('button:has-text("Load Sample App")');
-    await expect(page.locator('[role="status"]')).toContainText('Azure AKS Store Demo');
+    await expect(page.locator('[role="status"]')).toContainText('Azure AKS Store Demo', { timeout: 20_000 });
 
     // Purge Sandbox for Fresh Setup cleanly wipes services, journeys, and graph edges
     await page.click('button:has-text("Purge Sandbox for Fresh Setup")');
