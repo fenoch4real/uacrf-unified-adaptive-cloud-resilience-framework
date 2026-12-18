@@ -115,13 +115,26 @@ public class PortalApiController {
                     "resources", edge.getList("/v1/shared-resources" + qs, Map.class),
                     "owners", edge.getList("/v1/owner-candidates" + qs, Map.class)
             );
-            case "dependencies" -> Map.of(
-                    "edges", edge.getList("/v1/graph/edges" + qs, Map.class),
-                    "discoveredEdges", edge.getList("/v1/discovery/edges" + qs, Map.class),
-                    "services", edge.getList("/v1/services" + qs, Map.class),
-                    "sharedResources", edge.getList("/v1/shared-resources" + qs, Map.class),
-                    "certifications", edge.getList("/v1/path-certifications" + qs, Map.class)
-            );
+            case "dependencies" -> {
+                String depUrl = "/v1/graph/dependencies" + qs + "&depth=3&includeUncertain=true";
+                if (service != null && !service.isBlank()) {
+                    depUrl += "&focusCanonicalId=" + java.net.URLEncoder.encode(service, java.nio.charset.StandardCharsets.UTF_8);
+                }
+                Map<?, ?> graph = edge.getObjectOrEmpty(depUrl);
+                List<?> graphNodes = graph.get("nodes") instanceof List<?> nl ? nl : List.of();
+                List<?> graphEdges = graph.get("edges") instanceof List<?> el ? el : List.of();
+                yield Map.of(
+                        "nodes", graphNodes,
+                        "edges", graphEdges,
+                        "focusCanonicalId", graph.get("focusCanonicalId") != null ? graph.get("focusCanonicalId") : "ALL_SERVICES",
+                        "revisionDigest", graph.get("revisionDigest") != null ? graph.get("revisionDigest") : "rev-initial",
+                        "nonCausationNotice", graph.get("nonCausationNotice") != null ? graph.get("nonCausationNotice") : "",
+                        "discoveredEdges", edge.getList("/v1/discovery/edges" + qs, Map.class),
+                        "services", edge.getList("/v1/services" + qs, Map.class),
+                        "sharedResources", edge.getList("/v1/shared-resources" + qs, Map.class),
+                        "certifications", edge.getList("/v1/path-certifications" + qs, Map.class)
+                );
+            }
             case "ai-dependencies" -> Map.of(
                     "aspects", edge.getList("/v1/evidence/ai-dependencies" + qs, Map.class),
                     "agents", edge.getList("/v1/agent-workloads" + qs, Map.class)
@@ -281,15 +294,18 @@ public class PortalApiController {
         var authorizations = edge.getList("/v1/policy/authorizations" + qs, Map.class);
 
         Map<String, Map<?, ?>> evalByService = new LinkedHashMap<>();
+        Map<String, Map<?, ?>> evalBySlug = new LinkedHashMap<>();
         for (Map<?, ?> ev : evals) {
-            evalByService.putIfAbsent(String.valueOf(ev.get("serviceCanonicalId")), ev);
+            String scid = String.valueOf(ev.get("serviceCanonicalId"));
+            evalByService.putIfAbsent(scid, ev);
+            evalBySlug.putIfAbsent(canonicalSlug(scid), ev);
         }
 
         List<Map<String, Object>> fleetRows = new ArrayList<>();
         int normal = 0, degraded = 0, unknown = 0;
         for (Map<?, ?> svc : services) {
             String cid = String.valueOf(svc.get("canonicalId"));
-            Map<?, ?> ev = evalByService.get(cid);
+            Map<?, ?> ev = evalByService.getOrDefault(cid, evalBySlug.get(canonicalSlug(cid)));
             String state = ev != null && ev.get("riskState") != null ? String.valueOf(ev.get("riskState")) : "UNKNOWN";
             if ("NORMAL".equals(state)) normal++;
             else if ("UNKNOWN".equals(state)) unknown++;
@@ -308,8 +324,11 @@ public class PortalApiController {
         }
 
         Map<?, ?> activeEval = !evals.isEmpty() ? evals.getFirst() : Map.of();
-        if (selectedService != null && !selectedService.isBlank() && evalByService.containsKey(selectedService)) {
-            activeEval = evalByService.get(selectedService);
+        if (selectedService != null && !selectedService.isBlank()) {
+            Map<?, ?> picked = evalByService.getOrDefault(selectedService, evalBySlug.get(canonicalSlug(selectedService)));
+            if (picked != null) {
+                activeEval = picked;
+            }
         }
 
         return Map.of(
@@ -322,6 +341,13 @@ public class PortalApiController {
                 "proposals", proposals,
                 "authorizations", authorizations
         );
+    }
+
+    private static String canonicalSlug(String canonicalId) {
+        if (canonicalId == null) return "";
+        String lower = canonicalId.trim().toLowerCase();
+        int idx = lower.lastIndexOf(':');
+        return idx >= 0 && idx + 1 < lower.length() ? lower.substring(idx + 1) : lower;
     }
 
     private static Map<String, Object> toBootstrapMap(PortalContextService.ResolvedContext ctx) {

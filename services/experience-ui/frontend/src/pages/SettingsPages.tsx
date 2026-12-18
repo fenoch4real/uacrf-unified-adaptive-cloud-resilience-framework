@@ -9,7 +9,7 @@ import {
   ShieldAlert,
   Trash2,
 } from 'lucide-react';
-import { edgeGet, edgePost, formatIso, riskTone } from '../lib/api';
+import { edgeGet, edgePost, formatEnumLabel, formatIso, formatUsd, riskTone } from '../lib/api';
 import { PageProps } from './OverviewAndSetupPages';
 import {
   BTN_DANGER,
@@ -17,10 +17,13 @@ import {
   BTN_PRIMARY,
   BTN_SECONDARY,
   Card,
+  ConfirmDialog,
   EmptyState,
+  Field,
   INPUT_CLS,
   PageHeader,
   Pill,
+  RawJsonToggle,
 } from '../components/UiPrimitives';
 
 export function ConnectionsPage({ bootstrap, data, onRefresh, onNotify }: PageProps) {
@@ -50,6 +53,8 @@ export function ConnectionsPage({ bootstrap, data, onRefresh, onNotify }: PagePr
   const [promErr, setPromErr] = useState('2.1');
   const [promAge, setPromAge] = useState('25');
   const [pdTitle, setPdTitle] = useState('Elevated 502s across us-east-1 payment gateway');
+  const [sectionTab, setSectionTab] = useState<'all' | 'cloud' | 'obs' | 'feeds'>('all');
+  const [confirmFlushOpen, setConfirmFlushOpen] = useState(false);
 
   async function saveStreamPolicy(e: React.FormEvent) {
     e.preventDefault();
@@ -198,7 +203,7 @@ export function ConnectionsPage({ bootstrap, data, onRefresh, onNotify }: PagePr
     <div>
       <PageHeader
         eyebrow="S03 Read-Only Discovery · Zero-Assumption Feeds"
-        title="Connection health"
+        title="Cloud Connections & Telemetry"
         subtitle="Attach read-only cloud connectors, Day-1 Prometheus/Datadog SLI importers, and PagerDuty/Traversal webhooks without exposing write credentials."
         actions={
           !isProd ? (
@@ -207,7 +212,7 @@ export function ConnectionsPage({ bootstrap, data, onRefresh, onNotify }: PagePr
                 Load SAMPLE_LOCAL Scenario
               </button>
               {bootstrap.sandboxFlushEnabled && (
-                <button type="button" onClick={flushSandbox} className={BTN_DANGER}>
+                <button type="button" onClick={() => setConfirmFlushOpen(true)} className={BTN_DANGER}>
                   <Trash2 className="h-3.5 w-3.5" /> Reset Sandbox Data
                 </button>
               )}
@@ -216,133 +221,187 @@ export function ConnectionsPage({ bootstrap, data, onRefresh, onNotify }: PagePr
         }
       />
 
+      <ConfirmDialog
+        open={confirmFlushOpen}
+        onOpenChange={setConfirmFlushOpen}
+        title="Reset Sandbox Environment Data"
+        description="Deletes all sandbox services, telemetry observations, proposals, and graph edges for the active non-production workspace."
+        confirmLabel="Reset Sandbox"
+        danger
+        onConfirm={flushSandbox}
+      />
+
+      <div className="mb-5 flex flex-wrap gap-2">
+        {[
+          { key: 'all', label: 'All Sections' },
+          { key: 'cloud', label: 'Cloud Connectors & IaC' },
+          { key: 'obs', label: 'Prometheus & Incident Webhooks' },
+          { key: 'feeds', label: `Registered Feeds (${connections.length}) & Adapters (${adapters.length})` },
+        ].map((tab) => (
+          <button
+            key={tab.key}
+            type="button"
+            onClick={() => setSectionTab(tab.key as any)}
+            className={`rounded-full border px-3 py-1 text-xs font-semibold transition ${
+              sectionTab === tab.key
+                ? 'border-slate-950 bg-slate-950 text-white'
+                : 'border-slate-200 bg-white text-slate-700 hover:bg-slate-50'
+            }`}
+          >
+            {tab.label}
+          </button>
+        ))}
+      </div>
+
       {/* Stream Policy & Multi-Account/Region Cloud Connector */}
-      <div className="mb-6 grid gap-6 lg:grid-cols-2">
-        <Card className="p-5">
-          <h2 className="font-display mb-2 text-base font-bold text-slate-950">Multi-Account Cloud Connector</h2>
-          <form id="createConnectionForm" onSubmit={createMultiRegionConn} className="space-y-2.5 text-xs">
-            <div className="grid grid-cols-2 gap-2">
-              <input aria-label="connName" value={connName} onChange={(e) => setConnName(e.target.value)} className={INPUT_CLS} placeholder="Connection Name" required />
-              <select aria-label="connProvider" value={connProvider} onChange={(e) => setConnProvider(e.target.value)} className={INPUT_CLS}>
-                <option value="AWS">AWS</option>
-                <option value="GCP">GCP</option>
-                <option value="AZURE">Azure</option>
-                <option value="OCI">OCI</option>
+      {(sectionTab === 'all' || sectionTab === 'cloud') && (
+        <>
+          <div className="mb-6 grid gap-6 lg:grid-cols-2">
+            <Card className="p-5">
+              <h2 className="font-display mb-3 text-base font-bold text-slate-950">Multi-Account Cloud Connector</h2>
+              <form id="createConnectionForm" onSubmit={createMultiRegionConn} className="space-y-3 text-xs">
+                <div className="grid grid-cols-2 gap-2.5">
+                  <Field label="Connection Name" htmlFor="connNameInput">
+                    <input id="connNameInput" aria-label="connName" value={connName} onChange={(e) => setConnName(e.target.value)} className={INPUT_CLS} placeholder="AWS Multi-Account Connector" required />
+                  </Field>
+                  <Field label="Cloud Provider" htmlFor="connProviderSelect">
+                    <select id="connProviderSelect" aria-label="connProvider" value={connProvider} onChange={(e) => setConnProvider(e.target.value)} className={INPUT_CLS}>
+                      <option value="AWS">AWS</option>
+                      <option value="GCP">GCP</option>
+                      <option value="AZURE">Azure</option>
+                      <option value="OCI">OCI</option>
+                    </select>
+                  </Field>
+                </div>
+                <div className="grid grid-cols-2 gap-2.5">
+                  <Field label="Account / Project ID" htmlFor="connAccount">
+                    <input aria-label="connAccount" id="connAccount" value={connAccount} onChange={(e) => setConnAccount(e.target.value)} className={INPUT_CLS} placeholder="123456789012" />
+                  </Field>
+                  <Field label="Target Regions" htmlFor="connRegions">
+                    <input aria-label="connRegions" id="connRegions" value={connRegions} onChange={(e) => setConnRegions(e.target.value)} className={INPUT_CLS} placeholder="us-east-1,us-west-2" />
+                  </Field>
+                </div>
+                <Field label="Read-Only Role ARN / Service Account" htmlFor="connRole">
+                  <input aria-label="connRole" id="connRole" value={connRole} onChange={(e) => setConnRole(e.target.value)} className={INPUT_CLS} placeholder="arn:aws:iam::123456789012:role/UacrfReadOnlyAudit" />
+                </Field>
+                <button type="submit" className={`${BTN_PRIMARY} w-full`}>Attach Read-Only Cloud Account</button>
+              </form>
+            </Card>
+
+            <Card className="p-5">
+              <h2 className="font-display mb-3 text-base font-bold text-slate-950">Stream Mode &amp; Targeted Inventory Poll</h2>
+              <form id="streamPolicyForm" onSubmit={saveStreamPolicy} className="mb-4 flex items-center justify-between gap-2 rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2.5 text-xs">
+                <span>Telemetry Mode: <strong>{streamPolicy.streamMode || (continuousStream ? 'CONTINUOUS_STREAM' : 'ON_DEMAND_ONLY')}</strong></span>
+                <button type="submit" className={BTN_SECONDARY}>
+                  {continuousStream ? 'Switch to ON_DEMAND' : 'Enable Continuous Stream'}
+                </button>
+              </form>
+              <form onSubmit={runInventoryPoll} className="space-y-3 text-xs">
+                <div className="grid grid-cols-2 gap-2.5">
+                  <Field label="Poll Account / Subscription" htmlFor="pollAccount">
+                    <input aria-label="pollAccount" id="pollAccount" value={pollAccount} onChange={(e) => setPollAccount(e.target.value)} className={INPUT_CLS} placeholder="Target Account" />
+                  </Field>
+                  <Field label="Target Region" htmlFor="pollRegion">
+                    <input aria-label="pollRegion" id="pollRegion" value={pollRegion} onChange={(e) => setPollRegion(e.target.value)} className={INPUT_CLS} placeholder="Target Region" />
+                  </Field>
+                </div>
+                <button type="submit" className={`${BTN_EMERALD} w-full`}>Run Live Read-Only Inventory Poll</button>
+              </form>
+            </Card>
+          </div>
+
+          {/* 1-Click Read-Only Cloud Onboarding IaC Pack */}
+          <Card className="mb-6 p-5">
+            <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+              <div>
+                <h2 className="font-display text-base font-bold text-slate-950">
+                  1-Click Read-Only Cloud Onboarding IaC Pack
+                </h2>
+                <p className="text-xs text-slate-600">
+                  Copy minimal least-privilege Terraform / IAM trust policy scoped cleanly with tenant ExternalId.
+                </p>
+              </div>
+              <select
+                id="packProviderSelect"
+                aria-label="Onboarding Pack Cloud Provider"
+                value={packProvider}
+                onChange={(e) => setPackProvider(e.target.value)}
+                className="rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold text-slate-900"
+              >
+                <option value="AWS">AWS (IAM AssumeRole)</option>
+                <option value="GCP">GCP (Workload Identity)</option>
+                <option value="AZURE">Azure (Reader RBAC)</option>
+                <option value="OCI">OCI (Compartment Policy)</option>
               </select>
             </div>
-            <div className="grid grid-cols-2 gap-2">
-              <input aria-label="connAccount" id="connAccount" value={connAccount} onChange={(e) => setConnAccount(e.target.value)} className={INPUT_CLS} placeholder="Account / Project ID" />
-              <input aria-label="connRegions" id="connRegions" value={connRegions} onChange={(e) => setConnRegions(e.target.value)} className={INPUT_CLS} placeholder="us-east-1,us-west-2" />
-            </div>
-            <input aria-label="connRole" id="connRole" value={connRole} onChange={(e) => setConnRole(e.target.value)} className={INPUT_CLS} placeholder="Read-only Role ARN / Service Account" />
-            <button type="submit" className={`${BTN_PRIMARY} w-full`}>Attach Read-Only Cloud Account</button>
-          </form>
-        </Card>
-
-        <Card className="p-5">
-          <h2 className="font-display mb-2 text-base font-bold text-slate-950">Stream Mode & Targeted Inventory Poll</h2>
-          <form id="streamPolicyForm" onSubmit={saveStreamPolicy} className="mb-4 flex items-center justify-between gap-2 rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2.5 text-xs">
-            <span>Telemetry Mode: <strong>{streamPolicy.streamMode || (continuousStream ? 'CONTINUOUS_STREAM' : 'ON_DEMAND_ONLY')}</strong></span>
-            <button type="submit" className={BTN_SECONDARY}>
-              {continuousStream ? 'Switch to ON_DEMAND' : 'Enable Continuous Stream'}
-            </button>
-          </form>
-          <form onSubmit={runInventoryPoll} className="space-y-2.5 text-xs">
-            <div className="grid grid-cols-2 gap-2">
-              <input aria-label="pollAccount" id="pollAccount" value={pollAccount} onChange={(e) => setPollAccount(e.target.value)} className={INPUT_CLS} placeholder="Target Account" />
-              <input aria-label="pollRegion" id="pollRegion" value={pollRegion} onChange={(e) => setPollRegion(e.target.value)} className={INPUT_CLS} placeholder="Target Region" />
-            </div>
-            <button type="submit" className={`${BTN_EMERALD} w-full`}>Run Live Read-Only Inventory Poll</button>
-          </form>
-        </Card>
-      </div>
-
-      {/* 1-Click Read-Only Cloud Onboarding IaC Pack */}
-      <Card className="mb-6 p-5">
-        <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-          <div>
-            <h2 className="font-display text-base font-bold text-slate-950">
-              1-Click Read-Only Cloud Onboarding IaC Pack
-            </h2>
-            <p className="text-xs text-slate-600">
-              Copy minimal least-privilege Terraform / IAM trust policy scoped cleanly with tenant ExternalId.
-            </p>
-          </div>
-          <select
-            id="packProviderSelect"
-            aria-label="Onboarding Pack Cloud Provider"
-            value={packProvider}
-            onChange={(e) => setPackProvider(e.target.value)}
-            className="rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold text-slate-900"
-          >
-            <option value="AWS">AWS (IAM AssumeRole)</option>
-            <option value="GCP">GCP (Workload Identity)</option>
-            <option value="AZURE">Azure (Reader RBAC)</option>
-            <option value="OCI">OCI (Compartment Policy)</option>
-          </select>
-        </div>
-        <pre tabIndex={0}
-          id="iacSnippetBox"
-          className="font-mono-code max-h-56 overflow-auto rounded-xl bg-slate-950 p-4 text-[11px] text-emerald-300"
-        >
-          {packData?.snippet || `# Generating ${packProvider} read-only Terraform onboarding snippet for ${bootstrap.tenantId}...`}
-        </pre>
-      </Card>
+            <pre tabIndex={0}
+              id="iacSnippetBox"
+              className="font-mono-code max-h-56 overflow-auto rounded-xl bg-slate-950 p-4 text-[11px] text-emerald-300"
+            >
+              {packData?.snippet || `# Generating ${packProvider} read-only Terraform onboarding snippet for ${bootstrap.tenantId}...`}
+            </pre>
+          </Card>
+        </>
+      )}
 
       {/* Day-1 Observability & AI-SRE Bridge */}
-      <div className="mb-6 grid gap-6 lg:grid-cols-2">
-        <Card className="p-5">
-          <h2 className="font-display mb-2 text-base font-bold text-slate-950">
-            Prometheus / Datadog SLI Importer
-          </h2>
-          <p className="mb-3 text-xs text-slate-600">
-            Push live Prometheus SLI samples into S03; samples older than 300s automatically hold as UNKNOWN.
-          </p>
-          <form onSubmit={runPrometheusImport} className="space-y-3">
-            <input aria-label="promService" value={promService} onChange={(e) => setPromService(e.target.value)} className={INPUT_CLS} required />
-            <div className="grid grid-cols-3 gap-2">
-              <div>
-                <label className="mb-1 block text-xs font-semibold text-slate-700">Avail %</label>
-                <input aria-label="promAvail" value={promAvail} onChange={(e) => setPromAvail(e.target.value)} className={INPUT_CLS} />
+      {(sectionTab === 'all' || sectionTab === 'obs') && (
+        <div className="mb-6 grid gap-6 lg:grid-cols-2">
+          <Card className="p-5">
+            <h2 className="font-display mb-2 text-base font-bold text-slate-950">
+              Prometheus / Datadog SLI Importer
+            </h2>
+            <p className="mb-3 text-xs text-slate-600">
+              Push live Prometheus SLI samples into S03; samples older than 300s automatically hold as UNKNOWN.
+            </p>
+            <form onSubmit={runPrometheusImport} className="space-y-3">
+              <Field label="Target Service Canonical ID" htmlFor="promServiceInput">
+                <input id="promServiceInput" aria-label="promService" value={promService} onChange={(e) => setPromService(e.target.value)} className={INPUT_CLS} required />
+              </Field>
+              <div className="grid grid-cols-3 gap-2">
+                <Field label="Avail %" htmlFor="promAvailInput">
+                  <input id="promAvailInput" aria-label="promAvail" value={promAvail} onChange={(e) => setPromAvail(e.target.value)} className={INPUT_CLS} />
+                </Field>
+                <Field label="5xx %" htmlFor="promErrInput">
+                  <input id="promErrInput" aria-label="promErr" value={promErr} onChange={(e) => setPromErr(e.target.value)} className={INPUT_CLS} />
+                </Field>
+                <Field label="Age (s)" htmlFor="promAgeInput">
+                  <input id="promAgeInput" aria-label="promAge" value={promAge} onChange={(e) => setPromAge(e.target.value)} className={INPUT_CLS} />
+                </Field>
               </div>
-              <div>
-                <label className="mb-1 block text-xs font-semibold text-slate-700">5xx %</label>
-                <input aria-label="promErr" value={promErr} onChange={(e) => setPromErr(e.target.value)} className={INPUT_CLS} />
-              </div>
-              <div>
-                <label className="mb-1 block text-xs font-semibold text-slate-700">Age (s)</label>
-                <input aria-label="promAge" value={promAge} onChange={(e) => setPromAge(e.target.value)} className={INPUT_CLS} />
-              </div>
-            </div>
-            <button type="submit" className={`${BTN_EMERALD} w-full`}>
-              <Activity className="h-3.5 w-3.5" /> Ingest Prometheus SLI Batch
-            </button>
-          </form>
-        </Card>
+              <button type="submit" className={`${BTN_EMERALD} w-full`}>
+                <Activity className="h-3.5 w-3.5" /> Ingest Prometheus SLI Batch
+              </button>
+            </form>
+          </Card>
 
-        <Card className="p-5">
-          <h2 className="font-display mb-2 text-base font-bold text-slate-950">
-            PagerDuty & Traversal AI-SRE Webhook Bridge
-          </h2>
-          <p className="mb-3 text-xs text-slate-600">
-            External alerts & AI hypotheses are normalized into advisory evidence only — execution stays gated on P1–P7.
-          </p>
-          <div className="space-y-3">
-            <input aria-label="pdTitle" value={pdTitle} onChange={(e) => setPdTitle(e.target.value)} className={INPUT_CLS} />
-            <div className="flex flex-wrap gap-2">
-              <button type="button" onClick={() => sendIncidentWebhook('pagerduty')} className={`${BTN_PRIMARY} flex-1`}>
-                <BellRing className="h-3.5 w-3.5" /> Test PagerDuty Webhook
-              </button>
-              <button type="button" onClick={() => sendIncidentWebhook('traversal')} className={`${BTN_SECONDARY} flex-1`}>
-                Test Traversal AI-SRE Triage
-              </button>
+          <Card className="p-5">
+            <h2 className="font-display mb-2 text-base font-bold text-slate-950">
+              PagerDuty &amp; Traversal AI-SRE Webhook Bridge
+            </h2>
+            <p className="mb-3 text-xs text-slate-600">
+              External alerts &amp; AI hypotheses are normalized into advisory evidence only — execution stays gated on P1–P7.
+            </p>
+            <div className="space-y-3">
+              <Field label="Incident Title / Hypothesis Summary" htmlFor="pdTitleInput">
+                <input id="pdTitleInput" aria-label="pdTitle" value={pdTitle} onChange={(e) => setPdTitle(e.target.value)} className={INPUT_CLS} />
+              </Field>
+              <div className="flex flex-wrap gap-2">
+                <button type="button" onClick={() => sendIncidentWebhook('pagerduty')} className={`${BTN_PRIMARY} flex-1`}>
+                  <BellRing className="h-3.5 w-3.5" /> Test PagerDuty Webhook
+                </button>
+                <button type="button" onClick={() => sendIncidentWebhook('traversal')} className={`${BTN_SECONDARY} flex-1`}>
+                  Test Traversal AI-SRE Triage
+                </button>
+              </div>
             </div>
-          </div>
-        </Card>
-      </div>
+          </Card>
+        </div>
+      )}
 
       {/* Active Connections & Adapters */}
-      <div className="grid gap-6 lg:grid-cols-12">
+      {(sectionTab === 'all' || sectionTab === 'feeds') && (
+        <div className="grid gap-6 lg:grid-cols-12">
         <Card className="p-5 lg:col-span-6">
           <h2 className="font-display mb-3 text-base font-bold text-slate-950">
             Registered Connections ({connections.length})
@@ -395,7 +454,8 @@ export function ConnectionsPage({ bootstrap, data, onRefresh, onNotify }: PagePr
             </div>
           )}
         </Card>
-      </div>
+        </div>
+      )}
     </div>
   );
 }
@@ -436,20 +496,24 @@ export function AccessRolesAuditPage({ bootstrap, data, onRefresh, onNotify }: P
         <Card className="p-5 lg:col-span-4">
           <h2 className="font-display mb-2 text-base font-bold text-slate-950">Invite teammate or external auditor</h2>
           <form onSubmit={sendInvite} className="space-y-3">
-            <input aria-label="email"
-              type="email"
-              value={email}
-              onChange={(e) => setEmail(e.target.value)}
-              placeholder="auditor@partner-firm.com"
-              className={INPUT_CLS}
-              required
-            />
-            <select aria-label="role" value={role} onChange={(e) => setRole(e.target.value)} className={INPUT_CLS}>
-              <option value="AUDITOR">External Auditor (Read-Only)</option>
-              <option value="APPROVER">Independent Security Approver</option>
-              <option value="OPERATOR">SRE Operator</option>
-              <option value="TENANT_ADMIN">Tenant Admin</option>
-            </select>
+            <Field label="Recipient Email" htmlFor="inviteEmailInput">
+              <input id="inviteEmailInput" aria-label="email"
+                type="email"
+                value={email}
+                onChange={(e) => setEmail(e.target.value)}
+                placeholder="auditor@partner-firm.com"
+                className={INPUT_CLS}
+                required
+              />
+            </Field>
+            <Field label="Scoped Role" htmlFor="inviteRoleSelect">
+              <select id="inviteRoleSelect" aria-label="role" value={role} onChange={(e) => setRole(e.target.value)} className={INPUT_CLS}>
+                <option value="AUDITOR">External Auditor (Read-Only)</option>
+                <option value="APPROVER">Independent Security Approver</option>
+                <option value="OPERATOR">SRE Operator</option>
+                <option value="TENANT_ADMIN">Tenant Admin</option>
+              </select>
+            </Field>
             <button type="submit" className={`${BTN_PRIMARY} w-full`}>Send Scoped Invitation</button>
           </form>
         </Card>
@@ -542,7 +606,9 @@ export function WebhooksAndGatePage({ bootstrap, data, onRefresh, onNotify }: Pa
             Mirrors <code className="font-mono-code">infra/scripts/uacrf-ci-gate.sh --tfplan tfplan.json</code> against live OPA policy.
           </p>
           <div className="space-y-3 text-xs">
-            <input aria-label="ciService" value={ciService} onChange={(e) => setCiService(e.target.value)} className={INPUT_CLS} />
+            <Field label="Target Service Canonical ID" htmlFor="ciServiceInput">
+              <input id="ciServiceInput" aria-label="ciService" value={ciService} onChange={(e) => setCiService(e.target.value)} className={INPUT_CLS} />
+            </Field>
             <label className="flex items-center gap-2 font-medium text-slate-800">
               <input
                 type="checkbox"
@@ -566,14 +632,20 @@ export function WebhooksAndGatePage({ bootstrap, data, onRefresh, onNotify }: Pa
         <Card className="p-5">
           <h2 className="font-display mb-3 text-base font-bold text-slate-950">Outbound Webhooks & On-Call Freeze</h2>
           <form id="webhookSubscribeForm" onSubmit={addWebhook} className="space-y-3">
-            <input id="whName" aria-label="Webhook Subscription Name" value={whName} onChange={(e) => setWhName(e.target.value)} className={INPUT_CLS} required />
-            <select id="whChannel" aria-label="Webhook Channel" value={whChannel} onChange={(e) => setWhChannel(e.target.value)} className={INPUT_CLS}>
-              <option value="SLACK">Slack</option>
-              <option value="MSTEAMS">Microsoft Teams</option>
-              <option value="PAGERDUTY">PagerDuty Webhook</option>
-              <option value="ERP_FINOPS">ERP FinOps Sync</option>
-            </select>
-            <input id="whUrl" aria-label="Webhook Target URL" value={whUrl} onChange={(e) => setWhUrl(e.target.value)} className={INPUT_CLS} required />
+            <Field label="Subscription Name" htmlFor="whName">
+              <input id="whName" aria-label="Webhook Subscription Name" value={whName} onChange={(e) => setWhName(e.target.value)} className={INPUT_CLS} required />
+            </Field>
+            <Field label="Delivery Channel" htmlFor="whChannel">
+              <select id="whChannel" aria-label="Webhook Channel" value={whChannel} onChange={(e) => setWhChannel(e.target.value)} className={INPUT_CLS}>
+                <option value="SLACK">Slack</option>
+                <option value="MSTEAMS">Microsoft Teams</option>
+                <option value="PAGERDUTY">PagerDuty Webhook</option>
+                <option value="ERP_FINOPS">ERP FinOps Sync</option>
+              </select>
+            </Field>
+            <Field label="HTTPS Endpoint URL" htmlFor="whUrl">
+              <input id="whUrl" aria-label="Webhook Target URL" value={whUrl} onChange={(e) => setWhUrl(e.target.value)} className={INPUT_CLS} required />
+            </Field>
             <button type="submit" className={`${BTN_EMERALD} w-full`}>Subscribe Webhook</button>
           </form>
 
@@ -763,16 +835,24 @@ export function BillingPage({ bootstrap, data, onRefresh, onNotify }: PageProps)
                 <option value="STRIPE_LIVE">STRIPE_LIVE</option>
               </select>
             </div>
-            <div className="grid grid-cols-2 gap-2">
-              <input aria-label="sk_test_..." id="testApiKey" type="password" placeholder="sk_test_..." value={testApiKey} onChange={(e) => setTestApiKey(e.target.value)} className={INPUT_CLS} />
-              <input aria-label="whsec_test_..." id="testWebhookSecret" type="password" placeholder="whsec_test_..." value={testWebhookSecret} onChange={(e) => setTestWebhookSecret(e.target.value)} className={INPUT_CLS} />
+            <div className="grid grid-cols-2 gap-2.5">
+              <Field label="Stripe Test Secret Key" htmlFor="testApiKey">
+                <input aria-label="sk_test_..." id="testApiKey" type="password" placeholder="sk_test_..." value={testApiKey} onChange={(e) => setTestApiKey(e.target.value)} className={INPUT_CLS} />
+              </Field>
+              <Field label="Test Webhook Signing Secret" htmlFor="testWebhookSecret">
+                <input aria-label="whsec_test_..." id="testWebhookSecret" type="password" placeholder="whsec_test_..." value={testWebhookSecret} onChange={(e) => setTestWebhookSecret(e.target.value)} className={INPUT_CLS} />
+              </Field>
             </div>
             {(gateway.testApiKeyHint || gateway.testApiKeyMasked) && (
               <div className="font-mono-code text-emerald-700">Saved: {String(gateway.testApiKeyHint || gateway.testApiKeyMasked)}</div>
             )}
-            <div className="grid grid-cols-2 gap-2">
-              <input id="liveApiKey" aria-label="Stripe Live API Key" type="password" placeholder="sk_live_..." value={liveApiKey} onChange={(e) => setLiveApiKey(e.target.value)} className={INPUT_CLS} />
-              <input id="liveWebhookSecret" aria-label="Stripe Live Webhook Secret" type="password" placeholder="whsec_live_..." value={liveWebhookSecret} onChange={(e) => setLiveWebhookSecret(e.target.value)} className={INPUT_CLS} />
+            <div className="grid grid-cols-2 gap-2.5">
+              <Field label="Stripe Live Secret Key" htmlFor="liveApiKey">
+                <input id="liveApiKey" aria-label="Stripe Live API Key" type="password" placeholder="sk_live_..." value={liveApiKey} onChange={(e) => setLiveApiKey(e.target.value)} className={INPUT_CLS} />
+              </Field>
+              <Field label="Live Webhook Signing Secret" htmlFor="liveWebhookSecret">
+                <input id="liveWebhookSecret" aria-label="Stripe Live Webhook Secret" type="password" placeholder="whsec_live_..." value={liveWebhookSecret} onChange={(e) => setLiveWebhookSecret(e.target.value)} className={INPUT_CLS} />
+              </Field>
             </div>
             {(gateway.liveApiKeyHint || gateway.liveApiKeyMasked) && (
               <div className="font-mono-code text-emerald-700">Saved: {String(gateway.liveApiKeyHint || gateway.liveApiKeyMasked)}</div>
@@ -809,7 +889,7 @@ export function BillingPage({ bootstrap, data, onRefresh, onNotify }: PageProps)
               return (
                 <div key={String(inv.invoiceId)} className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-slate-200 p-3">
                   <div>
-                    <span className="font-bold text-slate-950">{String(inv.invoiceNumber)}</span> · ${String(inv.totalUsd)} USD ·{' '}
+                    <span className="font-bold text-slate-950">{String(inv.invoiceNumber)}</span> · {formatUsd(inv.totalUsd)} USD ·{' '}
                     <Pill tone={riskTone(st)}>{st}</Pill>
                   </div>
                   <div className="flex items-center gap-2">
@@ -871,18 +951,40 @@ export function AdminSuitePage({ bootstrap, data, onRefresh, onNotify }: PagePro
         <Card className="p-5 lg:col-span-4">
           <h2 className="font-display mb-3 text-base font-bold text-slate-950">Add Commercial Engagement</h2>
           <form onSubmit={addEngagement} className="space-y-3 text-xs">
-            <input id="engAccount" aria-label="Enterprise Account Name" value={engAccount} onChange={(e) => setEngAccount(e.target.value)} className={INPUT_CLS} required />
+            <Field label="Enterprise Account Name" htmlFor="engAccount">
+              <input id="engAccount" aria-label="Enterprise Account Name" value={engAccount} onChange={(e) => setEngAccount(e.target.value)} className={INPUT_CLS} required />
+            </Field>
             <button type="submit" className={`${BTN_PRIMARY} w-full`}>Save Engagement Entry</button>
           </form>
         </Card>
-        <Card className="p-5 lg:col-span-8">
+        <Card className="min-w-0 p-5 lg:col-span-8">
           <h2 className="font-display mb-3 text-base font-bold text-slate-950">Commercial Engagements ({engagements.length})</h2>
           {engagements.length === 0 ? (
             <EmptyState title="No Commercial Engagements Logged" description="Customer rollout stages and FinOps margin entries appear here." />
           ) : (
-            <pre tabIndex={0} className="font-mono-code overflow-x-auto rounded-xl bg-slate-950 p-4 text-xs text-emerald-300">
-              {JSON.stringify(engagements, null, 2)}
-            </pre>
+            <div>
+              <div className="overflow-x-auto">
+                <table className="w-full text-left text-xs">
+                  <thead className="border-b border-slate-200 text-slate-500">
+                    <tr>
+                      <th className="py-2 pr-3 font-semibold">Account</th>
+                      <th className="py-2 pr-3 font-semibold">Stage</th>
+                      <th className="py-2 text-right font-semibold">ARR</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-slate-100">
+                    {engagements.map((eng, i) => (
+                      <tr key={String(eng.engagementId || i)}>
+                        <td className="py-2.5 pr-3 font-semibold text-slate-950">{String(eng.accountName)}</td>
+                        <td className="py-2.5 pr-3"><Pill tone="cobalt">{formatEnumLabel(eng.onboardingStage)}</Pill></td>
+                        <td className="py-2.5 text-right font-mono-code text-slate-900">{formatUsd(eng.contractedRevenueUsd)}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+              <RawJsonToggle label="View Engagement & FinOps JSON" data={engagements} />
+            </div>
           )}
         </Card>
       </div>

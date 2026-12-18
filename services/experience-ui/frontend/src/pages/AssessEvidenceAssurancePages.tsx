@@ -1,16 +1,18 @@
 import React, { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { FileCheck2, Lock, Plus, ShieldAlert } from 'lucide-react';
-import { edgePost, formatIso, riskTone } from '../lib/api';
+import { edgePost, formatEnumLabel, formatIso, riskTone } from '../lib/api';
 import { PageProps } from './OverviewAndSetupPages';
 import {
   BTN_PRIMARY,
   BTN_SECONDARY,
   Card,
   EmptyState,
+  Field,
   INPUT_CLS,
   PageHeader,
   Pill,
+  RawJsonToggle,
 } from '../components/UiPrimitives';
 
 export function AssessPage({ bootstrap, data, onRefresh, onNotify }: PageProps) {
@@ -46,14 +48,12 @@ export function AssessPage({ bootstrap, data, onRefresh, onNotify }: PageProps) 
         <Card className="p-5 lg:col-span-4">
           <h2 className="font-display mb-3 text-base font-bold text-slate-950">Run Bounded Assessment</h2>
           <form onSubmit={runAssessment} className="space-y-3">
-            <div>
-              <label className="mb-1 block text-xs font-semibold text-slate-700">Journey Canonical ID</label>
-              <input aria-label="journeyCid" value={journeyCid} onChange={(e) => setJourneyCid(e.target.value)} className={INPUT_CLS} required />
-            </div>
-            <div>
-              <label className="mb-1 block text-xs font-semibold text-slate-700">Failure Scenario</label>
-              <input aria-label="scenario" value={scenario} onChange={(e) => setScenario(e.target.value)} className={INPUT_CLS} required />
-            </div>
+            <Field label="Journey Canonical ID" htmlFor="assessJourneyCid">
+              <input id="assessJourneyCid" aria-label="journeyCid" value={journeyCid} onChange={(e) => setJourneyCid(e.target.value)} className={INPUT_CLS} required />
+            </Field>
+            <Field label="Failure Scenario" htmlFor="assessScenario">
+              <input id="assessScenario" aria-label="scenario" value={scenario} onChange={(e) => setScenario(e.target.value)} className={INPUT_CLS} required />
+            </Field>
             <button type="submit" className={`${BTN_PRIMARY} w-full`}>
               <FileCheck2 className="h-3.5 w-3.5" /> Execute Signed Assessment
             </button>
@@ -92,6 +92,7 @@ export function AssessPage({ bootstrap, data, onRefresh, onNotify }: PageProps) 
 export function AssessReportPage({ data }: PageProps) {
   const assessment = data.assessment || {};
   const reviews: any[] = data.reviews || [];
+  const certifications: any[] = data.certifications || [];
   return (
     <div>
       <PageHeader
@@ -101,10 +102,40 @@ export function AssessReportPage({ data }: PageProps) {
         actions={<Link to="/assess" className={BTN_SECONDARY}>← Back to Assessments</Link>}
       />
       <div className="grid gap-6 lg:grid-cols-12">
-        <Card className="p-5 lg:col-span-8">
-          <pre tabIndex={0} className="font-mono-code overflow-x-auto rounded-xl bg-slate-950 p-4 text-xs text-emerald-300">
-            {JSON.stringify(assessment, null, 2)}
-          </pre>
+        <Card className="min-w-0 p-5 lg:col-span-8">
+          <h2 className="font-display mb-3 text-base font-bold text-slate-950">P1 Sealed Assessment Verdict</h2>
+          <div className="grid gap-3 sm:grid-cols-3 text-xs">
+            <div className="rounded-xl border border-slate-200 bg-slate-50 p-3.5">
+              <div className="text-slate-500">Overall Score</div>
+              <div className="font-display mt-1 text-2xl font-bold text-slate-950">{String(assessment.overallScore ?? '--')}</div>
+            </div>
+            <div className="rounded-xl border border-slate-200 bg-slate-50 p-3.5">
+              <div className="text-slate-500">Outcome State</div>
+              <div className="mt-1.5"><Pill tone={riskTone(assessment.outcomeState)}>{formatEnumLabel(assessment.outcomeState || 'EVALUATED')}</Pill></div>
+            </div>
+            <div className="rounded-xl border border-slate-200 bg-slate-50 p-3.5">
+              <div className="text-slate-500">Assessed Timestamp</div>
+              <div className="mt-1.5 font-semibold text-slate-950">{formatIso(assessment.assessedAt)}</div>
+            </div>
+          </div>
+
+          <div className="mt-4 rounded-xl border border-slate-200 p-4 text-xs">
+            <div className="font-semibold text-slate-950">9-Domain Path Proofs ({certifications.length})</div>
+            {certifications.length === 0 ? (
+              <p className="mt-1 text-slate-500">Evaluated failure scenario: {String(assessment.failureScenario || 'Bounded Multi-Region')}</p>
+            ) : (
+              <div className="mt-2 space-y-2">
+                {certifications.slice(0, 5).map((c) => (
+                  <div key={String(c.certificationId)} className="flex items-center justify-between rounded-lg bg-slate-50 px-3 py-2">
+                    <span className="font-mono-code text-slate-800">{String(c.journeyCanonicalId || c.serviceCanonicalId)}</span>
+                    <Pill tone={riskTone(c.certificationStatus)}>{formatEnumLabel(c.certificationStatus)}</Pill>
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
+
+          <RawJsonToggle label="View Signed P1 Envelope JSON" data={assessment} />
         </Card>
         <Card className="p-5 lg:col-span-4">
           <h2 className="font-display mb-3 text-base font-bold text-slate-950">Reviewer Sign-Offs ({reviews.length})</h2>
@@ -200,14 +231,20 @@ export function AssurancePage({ bootstrap, data, onRefresh, onNotify }: PageProp
         <Card className="p-5 lg:col-span-4">
           <h2 className="font-display mb-3 text-base font-bold text-slate-950">Open Assurance Room</h2>
           <form onSubmit={createRoom} className="space-y-3">
-            <input aria-label="auditorOrg" value={auditorOrg} onChange={(e) => setAuditorOrg(e.target.value)} className={INPUT_CLS} placeholder="Audit Organization" required />
-            <input aria-label="auditorEmail" type="email" value={auditorEmail} onChange={(e) => setAuditorEmail(e.target.value)} className={INPUT_CLS} placeholder="auditor@firm.com" required />
-            <select aria-label="framework" value={framework} onChange={(e) => setFramework(e.target.value)} className={INPUT_CLS}>
-              <option value="DORA">EU DORA</option>
-              <option value="SOC2">SOC 2 Type II</option>
-              <option value="ISO27001">ISO/IEC 27001</option>
-              <option value="FEDRAMP">FedRAMP High</option>
-            </select>
+            <Field label="Audit Firm / Organization" htmlFor="assureOrgInput">
+              <input id="assureOrgInput" aria-label="auditorOrg" value={auditorOrg} onChange={(e) => setAuditorOrg(e.target.value)} className={INPUT_CLS} placeholder="Audit Organization" required />
+            </Field>
+            <Field label="External Auditor Email" htmlFor="assureEmailInput">
+              <input id="assureEmailInput" aria-label="auditorEmail" type="email" value={auditorEmail} onChange={(e) => setAuditorEmail(e.target.value)} className={INPUT_CLS} placeholder="auditor@firm.com" required />
+            </Field>
+            <Field label="Compliance Framework" htmlFor="assureFwSelect">
+              <select id="assureFwSelect" aria-label="framework" value={framework} onChange={(e) => setFramework(e.target.value)} className={INPUT_CLS}>
+                <option value="DORA">EU DORA</option>
+                <option value="SOC2">SOC 2 Type II</option>
+                <option value="ISO27001">ISO/IEC 27001</option>
+                <option value="FEDRAMP">FedRAMP High</option>
+              </select>
+            </Field>
             <button type="submit" className={`${BTN_PRIMARY} w-full`}>
               <Plus className="h-3.5 w-3.5" /> Provision Assurance Room
             </button>

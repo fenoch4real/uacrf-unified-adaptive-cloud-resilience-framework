@@ -10,7 +10,7 @@ import {
   ShieldCheck,
   Unlock,
 } from 'lucide-react';
-import { edgePost, formatIso, riskTone } from '../lib/api';
+import { edgePost, formatEnumLabel, formatIso, riskTone, shortUrn } from '../lib/api';
 import { PageProps } from './OverviewAndSetupPages';
 import {
   BTN_DANGER,
@@ -18,11 +18,14 @@ import {
   BTN_PRIMARY,
   BTN_SECONDARY,
   Card,
+  ConfirmDialog,
   EmptyState,
+  Field,
   INPUT_CLS,
   KpiTile,
   PageHeader,
   Pill,
+  RawJsonToggle,
   SlideOverDrawer,
 } from '../components/UiPrimitives';
 
@@ -41,7 +44,13 @@ export function ControlPage({ bootstrap, data, onRefresh, onNotify }: PageProps 
   const [sliValue, setSliValue] = useState('98.4');
   const [telemetryAge, setTelemetryAge] = useState('20');
   const [sseLive, setSseLive] = useState(true);
+  const [domainFilter, setDomainFilter] = useState('ALL');
   const [inspectProposal, setInspectProposal] = useState<any | null>(null);
+  const [rejectTarget, setRejectTarget] = useState<any | null>(null);
+  const [rejectReason, setRejectReason] = useState('');
+
+  const uniqueDomains = ['ALL', ...Array.from(new Set(fleetRows.map((r) => String(r.domain || 'Core'))))];
+  const visibleFleet = domainFilter === 'ALL' ? fleetRows : fleetRows.filter((r) => String(r.domain || 'Core') === domainFilter);
 
   async function runEvaluate(e: React.FormEvent) {
     e.preventDefault();
@@ -66,12 +75,13 @@ export function ControlPage({ bootstrap, data, onRefresh, onNotify }: PageProps 
     }
   }
 
-  async function decideProposal(proposalId: string, decision: 'APPROVE' | 'REJECT') {
+  async function decideProposal(proposalId: string, decision: 'APPROVE' | 'REJECT', rationale?: string) {
     const res = await edgePost(`/v1/policy/proposals/${proposalId}/approve`, {
       tenantId: bootstrap.tenantId,
       environmentId: bootstrap.environmentId,
       approverName: bootstrap.actorName,
       decision,
+      rationale: rationale || undefined,
     });
     if (res.ok) {
       onNotify('success', `Proposal ${decision === 'APPROVE' ? 'approved' : 'rejected'} independently.`);
@@ -99,6 +109,179 @@ export function ControlPage({ bootstrap, data, onRefresh, onNotify }: PageProps 
       onNotify('error', res.error || 'Authorization blocked by OPA / topology widening guard (409)');
     }
   }
+
+  const proposalsBlock = (
+    <Card className="min-w-0 p-5 lg:col-span-8">
+      <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+        <h2 className="font-display text-base font-bold text-slate-950">
+          Policy Proposals &amp; Single-Use JWS Authorizations ({proposals.length})
+        </h2>
+        <Link to="/recover" className="text-xs font-semibold text-emerald-700 hover:underline">
+          View Recovery Queue →
+        </Link>
+      </div>
+      {proposals.length === 0 ? (
+        <EmptyState
+          title="No Pending Recovery Proposals"
+          description="Evaluate a breaching SLI or load a verified incident to generate an OPA-checked proposal."
+        />
+      ) : (
+        <div className="space-y-3">
+          {proposals.map((p) => (
+            <div
+              key={String(p.proposalId)}
+              className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-slate-200 p-3.5"
+            >
+              <div className="min-w-0">
+                <div className="flex flex-wrap items-center gap-2">
+                  <span className="text-sm font-bold text-slate-950">
+                    {String(p.summaryTitle || formatEnumLabel(p.actionType))}
+                  </span>
+                  <Pill tone={riskTone(p.policyOutcome)}>{formatEnumLabel(p.policyOutcome)}</Pill>
+                  <Pill tone={riskTone(p.approvalStatus)}>{formatEnumLabel(p.approvalStatus)}</Pill>
+                </div>
+                <div className="font-mono-code mt-1 truncate text-[11px] text-slate-500" title={String(p.serviceCanonicalId)}>
+                  {shortUrn(p.serviceCanonicalId)} · Proposer: {String(p.proposerName || 'Operator')} · Blast: {String(p.blastRadiusCount)}
+                </div>
+              </div>
+              <div className="flex flex-wrap items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => decideProposal(String(p.proposalId), 'APPROVE')}
+                  className={BTN_EMERALD}
+                >
+                  Approve
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setRejectTarget(p);
+                    setRejectReason('');
+                  }}
+                  className={BTN_DANGER}
+                >
+                  Reject
+                </button>
+                <button
+                  type="button"
+                  onClick={() => mintAuthorization(String(p.proposalId))}
+                  className={BTN_SECONDARY}
+                >
+                  Mint JWS Auth
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setInspectProposal(p)}
+                  className={BTN_SECONDARY}
+                >
+                  Inspect
+                </button>
+              </div>
+            </div>
+          ))}
+        </div>
+      )}
+    </Card>
+  );
+
+  const evaluatorBlock = (
+    <Card className="min-w-0 p-5 lg:col-span-4">
+      <h2 className="font-display mb-2 text-base font-bold text-slate-950">
+        Zero-Assumption SLI Evaluator
+      </h2>
+      <p className="mb-4 text-xs text-slate-600">
+        Submits live telemetry sample to S05 rule evaluator (stale age &gt; 300s automatically holds as UNKNOWN).
+      </p>
+      <form onSubmit={runEvaluate} className="space-y-3">
+        <Field label="Service Canonical ID" htmlFor="evalService">
+          <input id="evalService" aria-label="evalService" value={evalService} onChange={(e) => setEvalService(e.target.value)} className={INPUT_CLS} required />
+        </Field>
+        <div className="grid grid-cols-2 gap-2">
+          <Field label="SLI Success %" htmlFor="sliValue">
+            <input id="sliValue" aria-label="sliValue" value={sliValue} onChange={(e) => setSliValue(e.target.value)} className={INPUT_CLS} />
+          </Field>
+          <Field label="Age (s)" htmlFor="telemetryAge">
+            <input id="telemetryAge" aria-label="telemetryAge" value={telemetryAge} onChange={(e) => setTelemetryAge(e.target.value)} className={INPUT_CLS} />
+          </Field>
+        </div>
+        <button type="submit" className={`${BTN_PRIMARY} w-full`}>
+          Evaluate Control State
+        </button>
+      </form>
+    </Card>
+  );
+
+  const heatmapBlock = (
+    <Card className="mb-6 p-5">
+      <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
+        <div>
+          <h2 className="font-display text-base font-bold text-slate-950">
+            Multi-Service Fleet &amp; Journey Portfolio Heatmap
+          </h2>
+          <p className="text-xs text-slate-600">
+            Click any service tile to populate the SLI Evaluator or filter by cloud/application group.
+          </p>
+        </div>
+        <div className="flex flex-wrap items-center gap-1.5">
+          {uniqueDomains.map((dom) => (
+            <button
+              key={dom}
+              type="button"
+              onClick={() => setDomainFilter(dom)}
+              className={`rounded-full border px-2.5 py-0.5 text-[11px] font-semibold transition ${
+                domainFilter === dom
+                  ? 'border-slate-950 bg-slate-950 text-white'
+                  : 'border-slate-200 bg-white text-slate-700 hover:bg-slate-50'
+              }`}
+            >
+              {dom === 'ALL' ? `All (${fleetRows.length})` : dom}
+            </button>
+          ))}
+          <Pill tone="slate">{fleetSummary.journeys} Customer Journeys</Pill>
+        </div>
+      </div>
+
+      {visibleFleet.length === 0 ? (
+        <EmptyState
+          title="No Control Evaluation in This Environment Yet"
+          description="UNKNOWN · NOT EVALUATED — connect telemetry or register services before evaluating SLO breach risk."
+          action={
+            <Link to="/setup" className={BTN_PRIMARY}>
+              Open Setup Wizard
+            </Link>
+          }
+        />
+      ) : (
+        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+          {visibleFleet.map((row) => (
+            <button
+              key={String(row.canonicalId)}
+              type="button"
+              onClick={() => setEvalService(String(row.canonicalId))}
+              className={`flex flex-col justify-between rounded-xl border p-3.5 text-left transition hover:border-emerald-400 hover:bg-white ${
+                evalService === String(row.canonicalId) ? 'border-emerald-500 bg-emerald-50/40 ring-1 ring-emerald-500/40' : 'border-slate-200 bg-slate-50/70'
+              }`}
+            >
+              <div className="flex items-start justify-between gap-2">
+                <div className="min-w-0">
+                  <div className="truncate text-sm font-bold text-slate-950">{String(row.name)}</div>
+                  <div className="mt-0.5 flex items-center gap-1.5 text-[11px] text-slate-500">
+                    <span className="rounded bg-slate-200/70 px-1.5 py-0.2 font-semibold text-slate-700">{String(row.domain || 'Core')}</span>
+                    <span className="font-mono-code truncate" title={String(row.canonicalId)}>{shortUrn(row.canonicalId)}</span>
+                  </div>
+                </div>
+                <Pill tone={riskTone(row.riskState)}>{String(row.riskState)}</Pill>
+              </div>
+              <div className="mt-3 flex items-center justify-between border-t border-slate-200/80 pt-2 text-[11px] text-slate-600">
+                <span>SLI: <strong className="text-slate-950">{String(row.observedSliValue)}</strong></span>
+                <span className="truncate">{String(row.journeyName)}</span>
+              </div>
+            </button>
+          ))}
+        </div>
+      )}
+    </Card>
+  );
 
   return (
     <div>
@@ -151,154 +334,28 @@ export function ControlPage({ bootstrap, data, onRefresh, onNotify }: PageProps 
         <KpiTile
           label="Active Evaluation"
           value={evaluations.length === 0 ? 'UNKNOWN · NOT EVALUATED' : String(evaluation.riskState || 'UNKNOWN')}
-          note={evaluations.length === 0 ? 'No Control Evaluation in This Environment Yet' : String(evaluation.serviceCanonicalId || '')}
+          note={evaluations.length === 0 ? 'Awaiting verified telemetry' : shortUrn(evaluation.serviceCanonicalId)}
           tone={riskTone(evaluation.riskState)}
         />
       </div>
 
-      {/* Fleet Heatmap */}
-      <Card className="mb-6 p-5">
-        <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
-          <div>
-            <h2 className="font-display text-base font-bold text-slate-950">
-              Multi-Service Fleet & Journey Portfolio Heatmap
-            </h2>
-            <p className="text-xs text-slate-600">
-              Click any service row to target evaluation or inspect dependent recovery proposals.
-            </p>
+      {data.approvalsMode ? (
+        <>
+          <div className="mb-6 grid gap-6 lg:grid-cols-12">
+            {proposalsBlock}
+            {evaluatorBlock}
           </div>
-          <Pill tone="slate">{fleetSummary.journeys} Customer Journeys</Pill>
-        </div>
-
-        {fleetRows.length === 0 ? (
-          <EmptyState
-            title="No Control Evaluation in This Environment Yet"
-            description="UNKNOWN · NOT EVALUATED — connect telemetry or register services before evaluating SLO breach risk."
-            action={
-              <Link to="/setup" className={BTN_PRIMARY}>
-                Open Setup Wizard
-              </Link>
-            }
-          />
-        ) : (
-          <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-            {fleetRows.map((row) => (
-              <button
-                key={String(row.canonicalId)}
-                type="button"
-                onClick={() => setEvalService(String(row.canonicalId))}
-                className="flex flex-col justify-between rounded-xl border border-slate-200 bg-slate-50/70 p-3.5 text-left transition hover:border-emerald-400 hover:bg-white"
-              >
-                <div className="flex items-start justify-between gap-2">
-                  <div>
-                    <div className="text-sm font-bold text-slate-950">{String(row.name)}</div>
-                    <div className="font-mono-code text-[11px] text-slate-500">{String(row.canonicalId)}</div>
-                  </div>
-                  <Pill tone={riskTone(row.riskState)}>{String(row.riskState)}</Pill>
-                </div>
-                <div className="mt-3 flex items-center justify-between border-t border-slate-200/80 pt-2 text-[11px] text-slate-600">
-                  <span>SLI: <strong className="text-slate-950">{String(row.observedSliValue)}</strong></span>
-                  <span>{String(row.journeyName)}</span>
-                </div>
-              </button>
-            ))}
+          {heatmapBlock}
+        </>
+      ) : (
+        <>
+          {heatmapBlock}
+          <div className="grid gap-6 lg:grid-cols-12">
+            {evaluatorBlock}
+            {proposalsBlock}
           </div>
-        )}
-      </Card>
-
-      <div className="grid gap-6 lg:grid-cols-12">
-        {/* Zero-Assumption Evaluator Form */}
-        <Card className="p-5 lg:col-span-4">
-          <h2 className="font-display mb-2 text-base font-bold text-slate-950">
-            Zero-Assumption SLI Evaluator
-          </h2>
-          <p className="mb-4 text-xs text-slate-600">
-            Submits live telemetry sample to S05 rule evaluator (stale age &gt; 300s automatically holds as UNKNOWN).
-          </p>
-          <form onSubmit={runEvaluate} className="space-y-3">
-            <div>
-              <label className="mb-1 block text-xs font-semibold text-slate-700">Service Canonical ID</label>
-              <input aria-label="evalService" value={evalService} onChange={(e) => setEvalService(e.target.value)} className={INPUT_CLS} required />
-            </div>
-            <div className="grid grid-cols-2 gap-2">
-              <div>
-                <label className="mb-1 block text-xs font-semibold text-slate-700">SLI Success %</label>
-                <input aria-label="sliValue" value={sliValue} onChange={(e) => setSliValue(e.target.value)} className={INPUT_CLS} />
-              </div>
-              <div>
-                <label className="mb-1 block text-xs font-semibold text-slate-700">Age (s)</label>
-                <input aria-label="telemetryAge" value={telemetryAge} onChange={(e) => setTelemetryAge(e.target.value)} className={INPUT_CLS} />
-              </div>
-            </div>
-            <button type="submit" className={`${BTN_PRIMARY} w-full`}>
-              Evaluate Control State
-            </button>
-          </form>
-        </Card>
-
-        {/* Policy Proposals & Two-Person Approvals */}
-        <Card className="p-5 lg:col-span-8">
-          <h2 className="font-display mb-3 text-base font-bold text-slate-950">
-            Policy Proposals & Single-Use JWS Authorizations
-          </h2>
-          {proposals.length === 0 ? (
-            <EmptyState
-              title="No Pending Recovery Proposals"
-              description="Evaluate a breaching SLI or load a verified incident to generate an OPA-checked proposal."
-            />
-          ) : (
-            <div className="space-y-3">
-              {proposals.map((p) => (
-                <div
-                  key={String(p.proposalId)}
-                  className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-slate-200 p-3.5"
-                >
-                  <div>
-                    <div className="flex flex-wrap items-center gap-2">
-                      <span className="text-sm font-bold text-slate-950">{String(p.summaryTitle || p.actionType)}</span>
-                      <Pill tone={riskTone(p.policyOutcome)}>{String(p.policyOutcome)}</Pill>
-                      <Pill tone={riskTone(p.approvalStatus)}>{String(p.approvalStatus)}</Pill>
-                    </div>
-                    <div className="font-mono-code mt-1 text-[11px] text-slate-500">
-                      {String(p.serviceCanonicalId)} · Proposer: {String(p.proposerName || 'Operator')} · Blast: {String(p.blastRadiusCount)}
-                    </div>
-                  </div>
-                  <div className="flex flex-wrap items-center gap-2">
-                    <button
-                      type="button"
-                      onClick={() => decideProposal(String(p.proposalId), 'APPROVE')}
-                      className={BTN_EMERALD}
-                    >
-                      Approve
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => decideProposal(String(p.proposalId), 'REJECT')}
-                      className={BTN_DANGER}
-                    >
-                      Reject
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => mintAuthorization(String(p.proposalId))}
-                      className={BTN_SECONDARY}
-                    >
-                      Mint JWS Auth
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => setInspectProposal(p)}
-                      className={BTN_SECONDARY}
-                    >
-                      Inspect
-                    </button>
-                  </div>
-                </div>
-              ))}
-            </div>
-          )}
-        </Card>
-      </div>
+        </>
+      )}
 
       <SlideOverDrawer
         open={Boolean(inspectProposal)}
@@ -307,18 +364,47 @@ export function ControlPage({ bootstrap, data, onRefresh, onNotify }: PageProps 
         description="P1–P7 Governance Audit Payload & Topology Digest Binding"
       >
         {inspectProposal && (
-          <div className="space-y-4 text-xs">
-            <div className="rounded-xl border border-slate-200 bg-slate-50 p-3">
-              <div><strong>Proposal ID:</strong> <span className="font-mono-code">{String(inspectProposal.proposalId)}</span></div>
-              <div className="mt-1"><strong>Subgraph Digest:</strong> <span className="font-mono-code">{String(inspectProposal.subgraphDigest)}</span></div>
-              <div className="mt-1"><strong>Evaluation Engine:</strong> {String(inspectProposal.evaluationEngine || 'OPA')}</div>
+          <div className="space-y-3 text-xs">
+            <div className="grid grid-cols-2 gap-3 rounded-xl border border-slate-200 bg-slate-50 p-3.5">
+              <div>
+                <div className="text-[11px] font-semibold text-slate-500">Target Service</div>
+                <div className="font-mono-code mt-0.5 font-semibold text-slate-950">{String(inspectProposal.serviceCanonicalId)}</div>
+              </div>
+              <div>
+                <div className="text-[11px] font-semibold text-slate-500">Action Type</div>
+                <div className="mt-0.5 font-semibold text-slate-950">{formatEnumLabel(inspectProposal.actionType)}</div>
+              </div>
+              <div>
+                <div className="text-[11px] font-semibold text-slate-500">Policy Outcome</div>
+                <div className="mt-1"><Pill tone={riskTone(inspectProposal.policyOutcome)}>{formatEnumLabel(inspectProposal.policyOutcome)}</Pill></div>
+              </div>
+              <div>
+                <div className="text-[11px] font-semibold text-slate-500">Approval Status</div>
+                <div className="mt-1"><Pill tone={riskTone(inspectProposal.approvalStatus)}>{formatEnumLabel(inspectProposal.approvalStatus)}</Pill></div>
+              </div>
+              <div className="col-span-2">
+                <div className="text-[11px] font-semibold text-slate-500">Subgraph Digest &amp; Proposal ID</div>
+                <div className="font-mono-code mt-0.5 truncate text-slate-700">{String(inspectProposal.subgraphDigest)}</div>
+                <div className="font-mono-code truncate text-[10px] text-slate-500">{String(inspectProposal.proposalId)}</div>
+              </div>
             </div>
-            <pre tabIndex={0} className="font-mono-code overflow-x-auto rounded-xl bg-slate-950 p-4 text-[11px] text-emerald-300">
-              {JSON.stringify(inspectProposal, null, 2)}
-            </pre>
+            <RawJsonToggle data={inspectProposal} />
           </div>
         )}
       </SlideOverDrawer>
+
+      <ConfirmDialog
+        open={Boolean(rejectTarget)}
+        onOpenChange={(v) => !v && setRejectTarget(null)}
+        title="Reject Recovery Proposal"
+        description={`Confirm independent rejection for ${String(rejectTarget?.summaryTitle || shortUrn(rejectTarget?.serviceCanonicalId))}. This decision is immutably logged under two-person separation of duties.`}
+        confirmLabel="Confirm Rejection"
+        danger
+        reasonLabel="Rejection Rationale (Logged in Audit Ledger)"
+        reasonValue={rejectReason}
+        onReasonChange={setRejectReason}
+        onConfirm={() => rejectTarget && decideProposal(String(rejectTarget.proposalId), 'REJECT', rejectReason)}
+      />
     </div>
   );
 }
@@ -330,13 +416,16 @@ export function RecoverPage({ bootstrap, data, onRefresh, onNotify }: PageProps)
   const liveMode = data.liveMode || {};
   const killActive = Boolean(killSwitch.active);
   const liveEnabled = Boolean(liveMode.liveExecutionEnabled);
+  const [confirmKillOpen, setConfirmKillOpen] = useState(false);
+  const [confirmLiveOpen, setConfirmLiveOpen] = useState(false);
+  const [killReason, setKillReason] = useState('Operator emergency brake engaged');
 
   async function toggleKillSwitch() {
     const res = await edgePost('/v1/recovery/kill-switch', {
       tenantId: bootstrap.tenantId,
       environmentId: bootstrap.environmentId,
       active: !killActive,
-      reason: !killActive ? 'Operator emergency brake engaged' : 'Operator cleared kill switch',
+      reason: !killActive ? killReason || 'Operator emergency brake engaged' : 'Operator cleared kill switch',
       actorName: bootstrap.actorName,
     });
     if (res.ok) {
@@ -401,13 +490,13 @@ export function RecoverPage({ bootstrap, data, onRefresh, onNotify }: PageProps)
         subtitle="Executions default strictly to DRY_RUN_SIMULATED until explicitly armed. Human-in-the-loop (HITL) confirm/abort signals and P6 automatic rollback protect production workloads."
         actions={
           <>
-            <button type="button" onClick={toggleLiveMode} className={BTN_SECONDARY}>
+            <button type="button" onClick={() => setConfirmLiveOpen(true)} className={BTN_SECONDARY}>
               {liveEnabled ? <Unlock className="h-3.5 w-3.5 text-blue-600" /> : <Lock className="h-3.5 w-3.5" />}
               {liveEnabled ? 'Mode: LIVE_ENABLED' : 'Mode: DRY_RUN_SIMULATED'}
             </button>
             <button
               type="button"
-              onClick={toggleKillSwitch}
+              onClick={() => setConfirmKillOpen(true)}
               className={killActive ? BTN_EMERALD : BTN_DANGER}
             >
               <ShieldAlert className="h-3.5 w-3.5" />
@@ -415,6 +504,37 @@ export function RecoverPage({ bootstrap, data, onRefresh, onNotify }: PageProps)
             </button>
           </>
         }
+      />
+
+      <ConfirmDialog
+        open={confirmKillOpen}
+        onOpenChange={setConfirmKillOpen}
+        title={killActive ? 'Clear Global Kill Switch' : 'Engage Global Kill Switch'}
+        description={
+          killActive
+            ? 'Re-enables policy-authorized durable recovery workflows across this workspace.'
+            : 'Immediately blocks all mutating recovery executions in this environment across Temporal and cloud adapters.'
+        }
+        confirmLabel={killActive ? 'Clear Kill Switch' : 'Engage Kill Switch'}
+        danger={!killActive}
+        reasonLabel={!killActive ? 'Emergency Stop Reason' : undefined}
+        reasonValue={!killActive ? killReason : undefined}
+        onReasonChange={!killActive ? setKillReason : undefined}
+        onConfirm={toggleKillSwitch}
+      />
+
+      <ConfirmDialog
+        open={confirmLiveOpen}
+        onOpenChange={setConfirmLiveOpen}
+        title={liveEnabled ? 'Revert to DRY_RUN_SIMULATED' : 'Enable LIVE Cloud Adapter Execution'}
+        description={
+          liveEnabled
+            ? 'All subsequent recovery workflows will simulate actions without mutating cloud targets.'
+            : 'Arming LIVE_ENABLED permits approved P3 single-use tokens to mutate target cloud resources (requires valid NFR-SEC-003 IAM roles).'
+        }
+        confirmLabel={liveEnabled ? 'Switch to Dry-Run' : 'Enable Live Execution'}
+        danger={!liveEnabled}
+        onConfirm={toggleLiveMode}
       />
 
       {killActive && (
@@ -440,22 +560,44 @@ export function RecoverPage({ bootstrap, data, onRefresh, onNotify }: PageProps)
             />
           ) : (
             <div className="space-y-2.5">
-              {authorizations.map((a) => (
-                <div key={String(a.authorizationId)} className="rounded-xl border border-slate-200 p-3 text-xs">
-                  <div className="flex items-center justify-between gap-2">
-                    <span className="font-mono-code font-semibold text-slate-900">{String(a.serviceCanonicalId)}</span>
-                    <Pill tone={riskTone(a.status)}>{String(a.status || 'ISSUED')}</Pill>
+              {authorizations.map((a) => {
+                const env = a.envelope || {};
+                const targetCid = String(
+                  env.targetCanonicalIds?.[0] || a.serviceCanonicalId || 'Unbound Target',
+                );
+                const actionLabel = formatEnumLabel(String(env.actionType || a.actionType || 'RECOVERY_ACTION'));
+                const statusLabel = a.consumed ? 'CONSUMED' : String(a.status || 'ISSUED');
+                const decisionBadge = a.deltaClassification || env.policyDecisionId;
+                return (
+                  <div key={String(a.authorizationId)} className="rounded-xl border border-slate-200 p-3.5 text-xs">
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="font-mono-code font-semibold text-slate-950" title={targetCid}>
+                        {shortUrn(targetCid)}
+                      </span>
+                      <Pill tone={riskTone(statusLabel)}>{statusLabel}</Pill>
+                    </div>
+                    <div className="mt-1 flex flex-wrap items-center gap-x-2 text-slate-600">
+                      <span>Action: <strong className="text-slate-900">{actionLabel}</strong></span>
+                      <span>·</span>
+                      <span>Expires: {formatIso(a.expiresAt)}</span>
+                      {decisionBadge && (
+                        <>
+                          <span>·</span>
+                          <span className="font-mono-code text-[10px] text-slate-500">{String(decisionBadge)}</span>
+                        </>
+                      )}
+                    </div>
+                    <button
+                      type="button"
+                      disabled={Boolean(a.consumed)}
+                      onClick={() => executeAuth(String(a.authorizationId))}
+                      className={`${BTN_PRIMARY} mt-2.5 w-full`}
+                    >
+                      <Play className="h-3.5 w-3.5" /> Dispatch Durable Recovery Workflow
+                    </button>
                   </div>
-                  <div className="mt-1 text-slate-600">Action: {String(a.actionType)} · Expires: {formatIso(a.expiresAt)}</div>
-                  <button
-                    type="button"
-                    onClick={() => executeAuth(String(a.authorizationId))}
-                    className={`${BTN_PRIMARY} mt-2.5 w-full`}
-                  >
-                    <Play className="h-3.5 w-3.5" /> Dispatch Durable Recovery Workflow
-                  </button>
-                </div>
-              ))}
+                );
+              })}
             </div>
           )}
         </Card>

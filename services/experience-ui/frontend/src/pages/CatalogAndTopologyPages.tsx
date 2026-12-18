@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { CheckCircle2, Plus, Sparkles } from 'lucide-react';
-import { edgePost, formatIso, riskTone } from '../lib/api';
+import { edgePost, formatEnumLabel, formatIso, riskTone, shortUrn } from '../lib/api';
 import { PageProps } from './OverviewAndSetupPages';
 import {
   BTN_EMERALD,
@@ -9,9 +9,11 @@ import {
   BTN_SECONDARY,
   Card,
   EmptyState,
+  Field,
   INPUT_CLS,
   PageHeader,
   Pill,
+  RawJsonToggle,
 } from '../components/UiPrimitives';
 import { TopologyFlow } from '../components/TopologyFlow';
 
@@ -21,6 +23,11 @@ export function ServicesPage({ bootstrap, data, onRefresh, onNotify }: PageProps
   const [name, setName] = useState('');
   const [domain, setDomain] = useState('Payments');
   const [criticality, setCriticality] = useState('P1');
+  const [domainFilter, setDomainFilter] = useState('ALL');
+
+  const uniqueDomains = ['ALL', ...Array.from(new Set(services.map((s) => String(s.domain || 'Core'))))];
+  const visibleServices =
+    domainFilter === 'ALL' ? services : services.filter((s) => String(s.domain || 'Core') === domainFilter);
 
   async function createService(e: React.FormEvent) {
     e.preventDefault();
@@ -106,51 +113,68 @@ export function ServicesPage({ bootstrap, data, onRefresh, onNotify }: PageProps
       </Card>
 
       <div className="grid gap-6 lg:grid-cols-12">
-        <Card className="p-5 lg:col-span-4">
+        <Card className="min-w-0 p-5 lg:col-span-4">
           <h2 className="font-display mb-3 text-base font-bold text-slate-950">Register Service</h2>
           <form onSubmit={createService} className="space-y-3">
-            <div>
-              <label className="mb-1 block text-xs font-semibold text-slate-700">Service Name</label>
-              <input aria-label="name" value={name} onChange={(e) => setName(e.target.value)} className={INPUT_CLS} placeholder="checkout-api" required />
-            </div>
-            <div>
-              <label className="mb-1 block text-xs font-semibold text-slate-700">Domain</label>
-              <input aria-label="domain" value={domain} onChange={(e) => setDomain(e.target.value)} className={INPUT_CLS} />
-            </div>
-            <div>
-              <label className="mb-1 block text-xs font-semibold text-slate-700">Criticality</label>
-              <select aria-label="criticality" value={criticality} onChange={(e) => setCriticality(e.target.value)} className={INPUT_CLS}>
+            <Field label="Service Name" htmlFor="svcRegName">
+              <input id="svcRegName" aria-label="name" value={name} onChange={(e) => setName(e.target.value)} className={INPUT_CLS} placeholder="checkout-api" required />
+            </Field>
+            <Field label="Domain / App Group" htmlFor="svcRegDomain">
+              <input id="svcRegDomain" aria-label="domain" value={domain} onChange={(e) => setDomain(e.target.value)} className={INPUT_CLS} />
+            </Field>
+            <Field label="Criticality" htmlFor="svcRegCrit">
+              <select id="svcRegCrit" aria-label="criticality" value={criticality} onChange={(e) => setCriticality(e.target.value)} className={INPUT_CLS}>
                 <option value="P0">P0 · Critical</option>
                 <option value="P1">P1 · High</option>
                 <option value="P2">P2 · Standard</option>
               </select>
-            </div>
+            </Field>
             <button type="submit" className={`${BTN_PRIMARY} w-full`}>
               <Plus className="h-3.5 w-3.5" /> Register Owner-Confirmed Service
             </button>
           </form>
         </Card>
 
-        <Card className="p-5 lg:col-span-8">
-          <h2 className="font-display mb-3 text-base font-bold text-slate-950">Registered Services ({services.length})</h2>
-          {services.length === 0 ? (
+        <Card className="min-w-0 p-5 lg:col-span-8">
+          <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+            <h2 className="font-display text-base font-bold text-slate-950">Registered Services ({visibleServices.length})</h2>
+            <div className="flex flex-wrap gap-1.5">
+              {uniqueDomains.map((dom) => (
+                <button
+                  key={dom}
+                  type="button"
+                  onClick={() => setDomainFilter(dom)}
+                  className={`rounded-full border px-2.5 py-0.5 text-[11px] font-semibold transition ${
+                    domainFilter === dom
+                      ? 'border-slate-950 bg-slate-950 text-white'
+                      : 'border-slate-200 bg-white text-slate-700 hover:bg-slate-50'
+                  }`}
+                >
+                  {dom === 'ALL' ? `All (${services.length})` : dom}
+                </button>
+              ))}
+            </div>
+          </div>
+          {visibleServices.length === 0 ? (
             <EmptyState title="No Services Registered" description="Register a service or promote a cloud discovery candidate." />
           ) : (
             <div className="overflow-x-auto">
               <table className="w-full text-left text-xs">
                 <thead className="border-b border-slate-200 text-slate-500">
                   <tr>
-                    <th className="py-2 pr-3">Name</th>
-                    <th className="py-2 pr-3">Canonical ID</th>
-                    <th className="py-2 pr-3">Domain</th>
-                    <th className="py-2">Criticality</th>
+                    <th className="py-2 pr-3 font-semibold">Name</th>
+                    <th className="py-2 pr-3 font-semibold">Canonical ID</th>
+                    <th className="py-2 pr-3 font-semibold">Domain</th>
+                    <th className="py-2 font-semibold">Criticality</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-100">
-                  {services.map((s) => (
+                  {visibleServices.map((s) => (
                     <tr key={String(s.serviceId || s.canonicalId)}>
                       <td className="py-2.5 pr-3 font-semibold text-slate-950">{String(s.name)}</td>
-                      <td className="font-mono-code py-2.5 pr-3 text-slate-600">{String(s.canonicalId)}</td>
+                      <td className="font-mono-code py-2.5 pr-3 text-slate-600" title={String(s.canonicalId)}>
+                        {shortUrn(s.canonicalId)}
+                      </td>
                       <td className="py-2.5 pr-3">{String(s.domain)}</td>
                       <td className="py-2.5"><Pill tone="slate">{String(s.criticality)}</Pill></td>
                     </tr>
@@ -166,11 +190,15 @@ export function ServicesPage({ bootstrap, data, onRefresh, onNotify }: PageProps
 }
 
 export function DependenciesPage({ bootstrap, data, onRefresh, onNotify }: PageProps) {
+  const nodes: any[] = data.nodes || [];
   const edges: any[] = data.edges || [];
   const discoveredEdges: any[] = data.discoveredEdges || [];
   const sharedResources: any[] = data.sharedResources || [];
   const certifications: any[] = data.certifications || [];
+  const revisionDigest = String(data.revisionDigest || 'rev-initial');
+  const nonCausationNotice = String(data.nonCausationNotice || '');
   const [selectedEdge, setSelectedEdge] = useState<any | null>(null);
+  const [selectedNode, setSelectedNode] = useState<any | null>(null);
 
   async function confirmDiscoveredEdge(edgeId: string) {
     const res = await edgePost(`/v1/graph/edges/${edgeId}/confirm?tenantId=${bootstrap.tenantId}&environmentId=${bootstrap.environmentId}`, {});
@@ -189,31 +217,62 @@ export function DependenciesPage({ bootstrap, data, onRefresh, onNotify }: PageP
         title="Dependency Topology & Path Proof"
         subtitle="Inspect confirmed graph edges alongside unconfirmed discovery observations. Shared control planes across IdP, KMS, and DNS trigger automatic P5 failover warnings."
         actions={
-          <Link to="/resources" className={BTN_SECONDARY}>
-            Shared Resources Registry
-          </Link>
+          <div className="flex flex-wrap items-center gap-2">
+            <Pill tone="slate">Revision: {revisionDigest.slice(0, 18)}</Pill>
+            <Link to="/resources" className={BTN_SECONDARY}>
+              Shared Resources Registry
+            </Link>
+          </div>
         }
       />
 
       <Card className="mb-6 p-5">
         <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-          <h2 className="font-display text-base font-bold text-slate-950">Interactive Multi-Cloud Dependency Canvas</h2>
+          <div>
+            <h2 className="font-display text-base font-bold text-slate-950">Interactive Multi-Cloud Dependency Canvas</h2>
+            {nonCausationNotice && (
+              <p className="text-[11px] text-slate-500">{nonCausationNotice}</p>
+            )}
+          </div>
           <div className="flex items-center gap-2 text-xs">
-            <Pill tone="emerald">Solid · Confirmed ({edges.length})</Pill>
-            <Pill tone="amber">Dashed · Discovered ({discoveredEdges.length})</Pill>
+            <Pill tone="slate">Nodes ({nodes.length})</Pill>
+            <Pill tone="emerald">Solid · Confirmed ({edges.filter((e) => e.ownerConfirmed !== false).length})</Pill>
+            <Pill tone="amber">Dashed · Unconfirmed ({edges.filter((e) => e.ownerConfirmed === false).length + discoveredEdges.length})</Pill>
           </div>
         </div>
         <TopologyFlow
+          nodes={nodes}
           edges={edges}
           discoveredEdges={discoveredEdges}
           sharedResources={sharedResources}
-          onSelectEdge={setSelectedEdge}
+          selectedId={selectedNode?.canonicalId}
+          onSelectEdge={(edge) => {
+            setSelectedNode(null);
+            setSelectedEdge(edge);
+          }}
+          onSelectNode={(node) => {
+            setSelectedEdge(null);
+            setSelectedNode(node);
+          }}
         />
+        {selectedNode && (
+          <div className="mt-3 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-slate-200 bg-slate-50 px-4 py-2.5 text-xs">
+            <div className="flex flex-wrap items-center gap-2">
+              <Pill tone="cobalt">{String(selectedNode.label || 'Node')}</Pill>
+              <strong className="text-slate-950">{String(selectedNode.display)}</strong>
+              <span className="font-mono-code text-[11px] text-slate-500">{String(selectedNode.canonicalId)}</span>
+            </div>
+            <Link to="/control" className={BTN_SECONDARY}>
+              Evaluate on Control →
+            </Link>
+          </div>
+        )}
         {selectedEdge && (
           <div className="mt-3 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-slate-200 bg-slate-50 px-4 py-2.5 text-xs">
             <span>
-              Selected: <strong className="font-mono-code">{String(selectedEdge.sourceCanonicalId)}</strong> →{' '}
-              <strong className="font-mono-code">{String(selectedEdge.targetCanonicalId)}</strong>
+              Selected Edge: <strong className="font-mono-code">{shortUrn(selectedEdge.sourceCanonicalId)}</strong>{' '}
+              <span className="text-slate-500">[{String(selectedEdge.relationshipType || 'DEPENDS_ON')}]</span> →{' '}
+              <strong className="font-mono-code">{shortUrn(selectedEdge.targetCanonicalId)}</strong>
             </span>
             {selectedEdge.edgeId && !selectedEdge.ownerConfirmed && (
               <button type="button" onClick={() => confirmDiscoveredEdge(String(selectedEdge.edgeId))} className={BTN_EMERALD}>
@@ -300,18 +359,16 @@ export function JourneysPage({ bootstrap, data, onRefresh, onNotify }: PageProps
         <Card className="p-5 lg:col-span-4">
           <h2 className="font-display mb-3 text-base font-bold text-slate-950">New Customer Journey</h2>
           <form onSubmit={createJourney} className="space-y-3">
-            <div>
-              <label className="mb-1 block text-xs font-semibold text-slate-700">Journey Name</label>
-              <input aria-label="name" value={name} onChange={(e) => setName(e.target.value)} className={INPUT_CLS} placeholder="Card Authorization" required />
-            </div>
-            <div>
-              <label className="mb-1 block text-xs font-semibold text-slate-700">Tier</label>
-              <select aria-label="crit" value={crit} onChange={(e) => setCrit(e.target.value)} className={INPUT_CLS}>
+            <Field label="Journey Name" htmlFor="jrnName">
+              <input id="jrnName" aria-label="name" value={name} onChange={(e) => setName(e.target.value)} className={INPUT_CLS} placeholder="Card Authorization" required />
+            </Field>
+            <Field label="Tier" htmlFor="jrnCrit">
+              <select id="jrnCrit" aria-label="crit" value={crit} onChange={(e) => setCrit(e.target.value)} className={INPUT_CLS}>
                 <option value="P0">P0 · Revenue / Regulated Critical</option>
                 <option value="P1">P1 · High Priority</option>
                 <option value="P2">P2 · Standard</option>
               </select>
-            </div>
+            </Field>
             <button type="submit" className={`${BTN_PRIMARY} w-full`}>
               <Plus className="h-3.5 w-3.5" /> Create Journey
             </button>
@@ -345,20 +402,92 @@ export function JourneysPage({ bootstrap, data, onRefresh, onNotify }: PageProps
 }
 
 export function JourneyDetailPage({ data }: PageProps) {
-  const j = data.journey || {};
+  const detail = data.journey || {};
+  const j = detail.journey || detail;
+  const steps: any[] = detail.steps || [];
+  const capabilities: any[] = detail.capabilities || [];
+  const impact = detail.latestImpactProfile || null;
+
   return (
     <div>
       <PageHeader
-        eyebrow="Journey Inspector"
+        eyebrow="Journey Inspector · Business Impact & Ordered Flow"
         title={String(j.name || 'Customer Journey')}
-        subtitle={String(j.canonicalId || 'Journey steps & resilience profile')}
+        subtitle={String(j.purpose || j.canonicalId || 'Journey steps & resilience profile')}
         actions={<Link to="/journeys" className={BTN_SECONDARY}>← All Journeys</Link>}
       />
-      <Card className="p-5">
-        <pre tabIndex={0} className="font-mono-code overflow-x-auto rounded-xl bg-slate-950 p-4 text-xs text-emerald-300">
-          {JSON.stringify(j, null, 2)}
-        </pre>
-      </Card>
+
+      <div className="mb-6 grid gap-4 sm:grid-cols-4">
+        <div className="rounded-xl border border-slate-200 bg-white p-4 text-xs shadow-xs">
+          <div className="font-semibold text-slate-500">Lifecycle</div>
+          <div className="mt-1"><Pill tone={riskTone(j.lifecycle)}>{String(j.lifecycle || 'ACTIVE')}</Pill></div>
+        </div>
+        <div className="rounded-xl border border-slate-200 bg-white p-4 text-xs shadow-xs">
+          <div className="font-semibold text-slate-500">Operating Window</div>
+          <div className="mt-1 text-sm font-bold text-slate-950">{String(j.operatingWindow || '24x7')}</div>
+        </div>
+        <div className="rounded-xl border border-slate-200 bg-white p-4 text-xs shadow-xs">
+          <div className="font-semibold text-slate-500">Ordered Steps</div>
+          <div className="mt-1 text-sm font-bold text-slate-950">{steps.length}</div>
+        </div>
+        <div className="rounded-xl border border-slate-200 bg-white p-4 text-xs shadow-xs">
+          <div className="font-semibold text-slate-500">Linked Capabilities</div>
+          <div className="mt-1 text-sm font-bold text-slate-950">{capabilities.length}</div>
+        </div>
+      </div>
+
+      <div className="grid gap-6 lg:grid-cols-12">
+        <Card className="min-w-0 p-5 lg:col-span-7">
+          <h2 className="font-display mb-3 text-base font-bold text-slate-950">Ordered Journey Execution Flow</h2>
+          {steps.length === 0 ? (
+            <EmptyState title="No Ordered Steps Attached" description="Define journey steps to bind service capabilities and SLO budgets." />
+          ) : (
+            <div className="space-y-2.5 text-xs">
+              {steps.map((s) => (
+                <div key={String(s.stepId || s.sequenceNum)} className="flex items-start gap-3 rounded-xl border border-slate-200 p-3.5">
+                  <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-slate-950 text-[11px] font-bold text-white">
+                    {String(s.sequenceNum)}
+                  </span>
+                  <div className="min-w-0 flex-1">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <span className="font-bold text-slate-950">{String(s.name)}</span>
+                      <div className="flex items-center gap-1.5">
+                        <Pill tone="slate">{String(s.timeoutSeconds ?? '--')}s timeout</Pill>
+                        <Pill tone="amber">{formatEnumLabel(s.failureBehavior)}</Pill>
+                      </div>
+                    </div>
+                    <div className="mt-1 text-slate-600">{String(s.successCondition || '')}</div>
+                  </div>
+                </div>
+              ))}
+            </div>
+          )}
+          <RawJsonToggle label="View Signed Journey JSON" data={detail} />
+        </Card>
+
+        <Card className="min-w-0 p-5 lg:col-span-5">
+          <h2 className="font-display mb-3 text-base font-bold text-slate-950">Capabilities &amp; Business Impact</h2>
+          {impact && (
+            <div className="mb-4 rounded-xl border border-emerald-200 bg-emerald-50/50 p-3.5 text-xs">
+              <div className="font-bold text-emerald-950">Impact Profile (Rev {String(impact.revision || 1)})</div>
+              <div className="mt-1 text-slate-700">{String(impact.impactIfUnavailable || '')}</div>
+              <div className="mt-1 text-[11px] text-slate-500">Population: {String(impact.affectedPopulation || '--')}</div>
+            </div>
+          )}
+          {capabilities.length === 0 ? (
+            <EmptyState title="No Capabilities Linked" description="Associate registered services or AI workloads to track blast-radius exposure." />
+          ) : (
+            <div className="space-y-2 text-xs">
+              {capabilities.map((c) => (
+                <div key={String(c.linkId)} className="flex items-center justify-between rounded-xl border border-slate-200 p-3">
+                  <span className="font-mono-code truncate text-slate-800">{String(c.targetId)}</span>
+                  <Pill tone="cobalt">{String(c.participationCriticality || c.capabilityKind)}</Pill>
+                </div>
+              ))}
+            </div>
+          )}
+        </Card>
+      </div>
     </div>
   );
 }
@@ -366,6 +495,8 @@ export function JourneyDetailPage({ data }: PageProps) {
 export function AgentsPage({ bootstrap, data, onRefresh, onNotify }: PageProps) {
   const agents: any[] = data.agents || [];
   const [agentName, setAgentName] = useState('');
+  const [agentKind, setAgentKind] = useState('TRIAGE_AGENT');
+  const [agentCrit, setAgentCrit] = useState('P1');
 
   async function createAgent(e: React.FormEvent) {
     e.preventDefault();
@@ -373,9 +504,11 @@ export function AgentsPage({ bootstrap, data, onRefresh, onNotify }: PageProps) 
       tenantId: bootstrap.tenantId,
       environmentId: bootstrap.environmentId,
       name: agentName,
-      canonicalId: `urn:uacrf:agent:${agentName.toLowerCase().replace(/[^a-z0-9-]+/g, '-')}`,
-      ownerName: bootstrap.actorName,
-      riskTier: 'HIGH',
+      workloadKind: agentKind,
+      intendedPurpose: `Governed autonomous ${agentKind.toLowerCase()} workload`,
+      ownerId: bootstrap.actorId,
+      runtimePrincipalId: bootstrap.actorId,
+      criticality: agentCrit,
     }, crypto.randomUUID());
     if (res.ok) {
       onNotify('success', `Registered AI workload "${agentName}".`);
@@ -397,7 +530,25 @@ export function AgentsPage({ bootstrap, data, onRefresh, onNotify }: PageProps) 
         <Card className="p-5 lg:col-span-4">
           <h2 className="font-display mb-3 text-base font-bold text-slate-950">Register AI Workload</h2>
           <form onSubmit={createAgent} className="space-y-3">
-            <input aria-label="agentName" value={agentName} onChange={(e) => setAgentName(e.target.value)} className={INPUT_CLS} placeholder="fraud-triage-agent" required />
+            <Field label="Agent Workload Name" htmlFor="agentNameInput">
+              <input id="agentNameInput" aria-label="agentName" value={agentName} onChange={(e) => setAgentName(e.target.value)} className={INPUT_CLS} placeholder="fraud-triage-agent" required />
+            </Field>
+            <div className="grid grid-cols-2 gap-2">
+              <Field label="Workload Kind" htmlFor="agentKindSelect">
+                <select id="agentKindSelect" value={agentKind} onChange={(e) => setAgentKind(e.target.value)} className={INPUT_CLS}>
+                  <option value="TRIAGE_AGENT">Triage Agent</option>
+                  <option value="CUSTOMER_COPILOT">Customer Copilot</option>
+                  <option value="WORKFLOW_AGENT">Workflow Agent</option>
+                </select>
+              </Field>
+              <Field label="Criticality" htmlFor="agentCritSelect">
+                <select id="agentCritSelect" value={agentCrit} onChange={(e) => setAgentCrit(e.target.value)} className={INPUT_CLS}>
+                  <option value="P0">P0</option>
+                  <option value="P1">P1</option>
+                  <option value="P2">P2</option>
+                </select>
+              </Field>
+            </div>
             <button type="submit" className={`${BTN_PRIMARY} w-full`}>Register AI Workload</button>
           </form>
         </Card>
@@ -408,12 +559,14 @@ export function AgentsPage({ bootstrap, data, onRefresh, onNotify }: PageProps) 
           ) : (
             <div className="space-y-2 text-xs">
               {agents.map((a) => (
-                <div key={String(a.workloadId || a.canonicalId)} className="flex items-center justify-between rounded-xl border border-slate-200 p-3">
+                <div key={String(a.workloadProfileId || a.workloadId || a.name)} className="flex items-center justify-between rounded-xl border border-slate-200 p-3">
                   <div>
                     <div className="font-bold text-slate-950">{String(a.name)}</div>
-                    <div className="font-mono-code text-slate-500">{String(a.canonicalId)}</div>
+                    <div className="mt-0.5 text-slate-500">
+                      {formatEnumLabel(a.workloadKind)} · {String(a.intendedPurpose || a.canonicalId || '')}
+                    </div>
                   </div>
-                  <Pill tone={riskTone(a.riskTier)}>{String(a.riskTier || 'GOVERNED')}</Pill>
+                  <Pill tone={riskTone(a.criticality || a.lifecycle)}>{String(a.criticality || a.lifecycle || 'GOVERNED')}</Pill>
                 </div>
               ))}
             </div>
@@ -428,6 +581,7 @@ export function ResourcesPage({ bootstrap, data, onRefresh, onNotify }: PageProp
   const resources: any[] = data.resources || [];
   const [name, setName] = useState('');
   const [kind, setKind] = useState('KMS_KEY');
+  const [classification, setClassification] = useState('RESTRICTED');
 
   async function createRes(e: React.FormEvent) {
     e.preventDefault();
@@ -435,9 +589,9 @@ export function ResourcesPage({ bootstrap, data, onRefresh, onNotify }: PageProp
       tenantId: bootstrap.tenantId,
       environmentId: bootstrap.environmentId,
       name,
-      resourceKind: kind,
-      canonicalId: `urn:uacrf:res:${name.toLowerCase().replace(/[^a-z0-9-]+/g, '-')}`,
-      ownerName: bootstrap.actorName,
+      assetKind: kind,
+      classification,
+      ownerId: bootstrap.actorId,
     }, crypto.randomUUID());
     if (res.ok) {
       onNotify('success', `Shared resource "${name}" tracked.`);
@@ -459,13 +613,26 @@ export function ResourcesPage({ bootstrap, data, onRefresh, onNotify }: PageProp
         <Card className="p-5 lg:col-span-4">
           <h2 className="font-display mb-3 text-base font-bold text-slate-950">Add Shared Resource</h2>
           <form onSubmit={createRes} className="space-y-3">
-            <input aria-label="name" value={name} onChange={(e) => setName(e.target.value)} className={INPUT_CLS} placeholder="global-kms-cmk" required />
-            <select aria-label="kind" value={kind} onChange={(e) => setKind(e.target.value)} className={INPUT_CLS}>
-              <option value="KMS_KEY">KMS_KEY</option>
-              <option value="IDP">IDP</option>
-              <option value="DNS">DNS</option>
-              <option value="SECRET_STORE">SECRET_STORE</option>
-            </select>
+            <Field label="Shared Asset Name" htmlFor="resNameInput">
+              <input id="resNameInput" aria-label="name" value={name} onChange={(e) => setName(e.target.value)} className={INPUT_CLS} placeholder="global-kms-cmk" required />
+            </Field>
+            <div className="grid grid-cols-2 gap-2">
+              <Field label="Asset Kind" htmlFor="resKindSelect">
+                <select id="resKindSelect" aria-label="kind" value={kind} onChange={(e) => setKind(e.target.value)} className={INPUT_CLS}>
+                  <option value="KMS_KEY">KMS Key</option>
+                  <option value="IDP">Identity Provider</option>
+                  <option value="DNS">DNS Control Plane</option>
+                  <option value="SECRET_STORE">Secret Store</option>
+                </select>
+              </Field>
+              <Field label="Classification" htmlFor="resClassSelect">
+                <select id="resClassSelect" value={classification} onChange={(e) => setClassification(e.target.value)} className={INPUT_CLS}>
+                  <option value="RESTRICTED">RESTRICTED</option>
+                  <option value="INTERNAL">INTERNAL</option>
+                  <option value="CRITICAL">CRITICAL</option>
+                </select>
+              </Field>
+            </div>
             <button type="submit" className={`${BTN_PRIMARY} w-full`}>Track Resource</button>
           </form>
         </Card>
@@ -476,14 +643,14 @@ export function ResourcesPage({ bootstrap, data, onRefresh, onNotify }: PageProp
           ) : (
             <div className="space-y-2 text-xs">
               {resources.map((r) => (
-                <div key={String(r.resourceId || r.canonicalId)} className="flex items-center justify-between rounded-xl border border-slate-200 p-3">
+                <div key={String(r.sharedAssetId || r.resourceId || r.name)} className="flex items-center justify-between rounded-xl border border-slate-200 p-3">
                   <div>
                     <div className="font-bold text-slate-950">{String(r.name)}</div>
-                    <div className="font-mono-code text-slate-500">{String(r.canonicalId)}</div>
+                    <div className="font-mono-code text-slate-500">{String(r.sharedAssetId || r.canonicalId || r.classification || '')}</div>
                   </div>
                   <div className="text-right">
-                    <Pill tone="amber">{String(r.resourceKind || 'SHARED')}</Pill>
-                    <div className="mt-1 text-[10px] text-slate-500">{formatIso(r.createdAt)}</div>
+                    <Pill tone="amber">{String(r.assetKind || r.resourceKind || 'SHARED')}</Pill>
+                    <div className="mt-1 text-[10px] text-slate-500">{String(r.classification || formatIso(r.createdAt))}</div>
                   </div>
                 </div>
               ))}
@@ -510,9 +677,14 @@ export function AiDependenciesPage({ data }: PageProps) {
         ) : (
           <div className="space-y-2.5 text-xs">
             {aspects.map((a, idx) => (
-              <div key={String(a.aspectId || idx)} className="rounded-xl border border-slate-200 p-3">
-                <div className="font-bold text-slate-950">{String(a.modelName || a.provider || 'AI Dependency')}</div>
-                <div className="font-mono-code mt-1 text-slate-600">{JSON.stringify(a)}</div>
+              <div key={String(a.aspectId || idx)} className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-slate-200 p-3.5">
+                <div>
+                  <div className="font-bold text-slate-950">{String(a.modelName || a.provider || 'AI Dependency')}</div>
+                  <div className="mt-0.5 text-slate-600">
+                    Provider: {String(a.provider || '--')} · Fallback: {String(a.fallbackMode || 'DETERMINISTIC')}
+                  </div>
+                </div>
+                <Pill tone={riskTone(a.status || 'GOVERNED')}>{String(a.status || 'GOVERNED')}</Pill>
               </div>
             ))}
           </div>

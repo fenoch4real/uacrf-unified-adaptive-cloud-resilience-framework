@@ -15,8 +15,11 @@ import {
   BootstrapData,
   createEnvironment,
   edgePost,
+  formatEnumLabel,
   formatIso,
+  plural,
   riskTone,
+  shortUrn,
 } from '../lib/api';
 import {
   BTN_EMERALD,
@@ -24,6 +27,7 @@ import {
   BTN_SECONDARY,
   Card,
   EmptyState,
+  Field,
   INPUT_CLS,
   KpiTile,
   PageHeader,
@@ -80,7 +84,7 @@ export function OverviewPage({ bootstrap, data }: PageProps) {
         <KpiTile
           label="Connected Feeds"
           value={conns.length}
-          note={`${services.length} registered services · ${journeys.length} journeys`}
+          note={`${plural(services.length, 'registered service')} · ${plural(journeys.length, 'journey')}`}
           tone={conns.length > 0 ? 'emerald' : 'slate'}
           icon={<Cloud className="h-4 w-4" />}
         />
@@ -101,10 +105,10 @@ export function OverviewPage({ bootstrap, data }: PageProps) {
       </div>
 
       <div className="grid gap-6 lg:grid-cols-12">
-        <Card className="p-5 lg:col-span-7">
-          <div className="mb-4 flex items-center justify-between">
+        <Card className="min-w-0 p-5 lg:col-span-7">
+          <div className="mb-4 flex items-center justify-between gap-2">
             <h2 className="font-display text-base font-bold text-slate-950">Recent Policy Proposals</h2>
-            <Link to="/control/approvals" className="text-xs font-semibold text-emerald-700 hover:underline">
+            <Link to="/control/approvals" className="shrink-0 text-xs font-semibold text-emerald-700 hover:underline">
               Review Approval Inbox →
             </Link>
           </div>
@@ -120,25 +124,31 @@ export function OverviewPage({ bootstrap, data }: PageProps) {
             />
           ) : (
             <div className="overflow-x-auto">
-              <table className="w-full text-left text-xs">
+              <table className="w-full min-w-[460px] text-left text-xs">
                 <thead className="border-b border-slate-200 text-slate-500">
                   <tr>
-                    <th className="py-2 pr-3">Service</th>
-                    <th className="py-2 pr-3">Action</th>
-                    <th className="py-2 pr-3">Outcome</th>
-                    <th className="py-2">Approval</th>
+                    <th className="py-2 pr-3 font-semibold">Service</th>
+                    <th className="py-2 pr-3 font-semibold">Action</th>
+                    <th className="py-2 pr-3 font-semibold">Outcome</th>
+                    <th className="py-2 font-semibold">Approval</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-100">
                   {proposals.slice(0, 6).map((p) => (
                     <tr key={String(p.proposalId)}>
-                      <td className="font-mono-code py-2.5 pr-3 text-slate-900">{String(p.serviceCanonicalId)}</td>
-                      <td className="py-2.5 pr-3 font-medium">{String(p.actionType)}</td>
-                      <td className="py-2.5 pr-3">
-                        <Pill tone={riskTone(p.policyOutcome)}>{String(p.policyOutcome)}</Pill>
+                      <td className="py-2.5 pr-3 font-medium text-slate-900" title={String(p.serviceCanonicalId)}>
+                        <div className="max-w-[140px] truncate font-mono-code text-[11px]">
+                          {shortUrn(p.serviceCanonicalId)}
+                        </div>
                       </td>
-                      <td className="py-2.5">
-                        <Pill tone={riskTone(p.approvalStatus)}>{String(p.approvalStatus)}</Pill>
+                      <td className="py-2.5 pr-3 font-medium text-slate-800" title={String(p.actionType)}>
+                        {formatEnumLabel(p.actionType)}
+                      </td>
+                      <td className="py-2.5 pr-3 whitespace-nowrap">
+                        <Pill tone={riskTone(p.policyOutcome)}>{formatEnumLabel(p.policyOutcome)}</Pill>
+                      </td>
+                      <td className="py-2.5 whitespace-nowrap">
+                        <Pill tone={riskTone(p.approvalStatus)}>{formatEnumLabel(p.approvalStatus)}</Pill>
                       </td>
                     </tr>
                   ))}
@@ -148,7 +158,7 @@ export function OverviewPage({ bootstrap, data }: PageProps) {
           )}
         </Card>
 
-        <Card className="p-5 lg:col-span-5">
+        <Card className="min-w-0 p-5 lg:col-span-5">
           <h2 className="font-display mb-3 text-base font-bold text-slate-950">Quick Operator Workflows</h2>
           <div className="space-y-2.5 text-xs">
             {[
@@ -194,11 +204,29 @@ export function SetupWizardPage({ bootstrap, data, onRefresh, onBootstrapChange,
   const [wizSector, setWizSector] = useState('FINANCIAL_SERVICES');
   const [svcName, setSvcName] = useState('payments-gateway');
   const [jrnName, setJrnName] = useState('Instant Settlement');
+  const [assessScenario, setAssessScenario] = useState('us-east-1 Control-Plane Loss');
 
   const conns: any[] = data.connections || [];
   const services: any[] = data.services || [];
   const journeys: any[] = data.journeys || [];
   const assessments: any[] = data.assessments || [];
+
+  async function handleRunBaselineAssessment(e: React.FormEvent) {
+    e.preventDefault();
+    const targetJourney = String(journeys[0]?.canonicalId || 'urn:uacrf:journey:instant-settlement');
+    const res = await edgePost('/v1/assessments/run', {
+      tenantId: bootstrap.tenantId,
+      environmentId: bootstrap.environmentId,
+      journeyCanonicalId: targetJourney,
+      failureScenario: assessScenario,
+    }, crypto.randomUUID());
+    if (res.ok) {
+      onNotify('success', `Signed P1 baseline assessment (${res.data?.overallScore ?? 'RECORDED'}).`);
+      onRefresh();
+    } else {
+      onNotify('error', res.error || 'Baseline assessment failed');
+    }
+  }
 
   async function handleCreateEnv(e: React.FormEvent) {
     e.preventDefault();
@@ -302,15 +330,14 @@ export function SetupWizardPage({ bootstrap, data, onRefresh, onBootstrapChange,
         </div>
       </Card>
 
-      <div className="grid gap-6 lg:grid-cols-3">
+      <div className="grid gap-6 md:grid-cols-2">
         <Card className="p-5">
           <h3 className="font-display mb-2 text-sm font-bold text-slate-950">1. Create Isolated Environment</h3>
           <p className="mb-4 text-xs text-slate-600">
             Separate staging, sandbox, and live production blast boundaries cleanly.
           </p>
           <form onSubmit={handleCreateEnv} className="space-y-3">
-            <div>
-              <label htmlFor="newEnvName" className="mb-1 block text-xs font-semibold text-slate-700">Environment Name</label>
+            <Field label="Environment Name" htmlFor="newEnvName">
               <input aria-label="newEnvName"
                 id="newEnvName"
                 required
@@ -319,18 +346,17 @@ export function SetupWizardPage({ bootstrap, data, onRefresh, onBootstrapChange,
                 placeholder="DORA Validation Staging"
                 className={INPUT_CLS}
               />
-            </div>
-            <div>
-              <label htmlFor="newEnvClass" className="mb-1 block text-xs font-semibold text-slate-700">Classification</label>
+            </Field>
+            <Field label="Classification" htmlFor="newEnvClass">
               <select aria-label="newEnvClass" id="newEnvClass" value={envClass} onChange={(e) => setEnvClass(e.target.value)} className={INPUT_CLS}>
                 <option value="SANDBOX">SANDBOX</option>
                 <option value="STAGING">STAGING</option>
                 <option value="PRODUCTION">PRODUCTION</option>
                 <option value="REGULATED">REGULATED</option>
               </select>
-            </div>
+            </Field>
             <button type="submit" className={`${BTN_PRIMARY} w-full`}>
-              <Plus className="h-3.5 w-3.5" /> Create & Switch Workspace
+              <Plus className="h-3.5 w-3.5" /> Create &amp; Switch Workspace
             </button>
           </form>
         </Card>
@@ -341,25 +367,22 @@ export function SetupWizardPage({ bootstrap, data, onRefresh, onBootstrapChange,
             S03 discovery never receives write credentials—strictly read-only observation.
           </p>
           <form onSubmit={handleConnectCloud} className="space-y-3">
-            <div>
-              <label className="mb-1 block text-xs font-semibold text-slate-700">Connection Name</label>
-              <input aria-label="connName" value={connName} onChange={(e) => setConnName(e.target.value)} className={INPUT_CLS} required />
-            </div>
+            <Field label="Connection Name" htmlFor="wizConnName">
+              <input id="wizConnName" aria-label="connName" value={connName} onChange={(e) => setConnName(e.target.value)} className={INPUT_CLS} required />
+            </Field>
             <div className="grid grid-cols-2 gap-2">
-              <div>
-                <label className="mb-1 block text-xs font-semibold text-slate-700">Provider</label>
-                <select aria-label="provider" value={provider} onChange={(e) => setProvider(e.target.value)} className={INPUT_CLS}>
+              <Field label="Provider" htmlFor="wizProvider">
+                <select id="wizProvider" aria-label="provider" value={provider} onChange={(e) => setProvider(e.target.value)} className={INPUT_CLS}>
                   <option value="AWS">AWS</option>
                   <option value="GCP">GCP</option>
                   <option value="AZURE">Azure</option>
                   <option value="OCI">OCI</option>
                   <option value="KUBERNETES">Kubernetes</option>
                 </select>
-              </div>
-              <div>
-                <label className="mb-1 block text-xs font-semibold text-slate-700">Account / Project</label>
-                <input aria-label="extAcct" value={extAcct} onChange={(e) => setExtAcct(e.target.value)} className={INPUT_CLS} />
-              </div>
+              </Field>
+              <Field label="Account / Project" htmlFor="wizExtAcct">
+                <input id="wizExtAcct" aria-label="extAcct" value={extAcct} onChange={(e) => setExtAcct(e.target.value)} className={INPUT_CLS} />
+              </Field>
             </div>
             <button type="submit" className={`${BTN_EMERALD} w-full`}>
               Connect Read-Only Feed
@@ -368,30 +391,56 @@ export function SetupWizardPage({ bootstrap, data, onRefresh, onBootstrapChange,
         </Card>
 
         <Card className="p-5">
-          <h3 className="font-display mb-2 text-sm font-bold text-slate-950">3. Baseline Service & Journey</h3>
+          <h3 className="font-display mb-2 text-sm font-bold text-slate-950">3. Baseline Service &amp; Journey</h3>
           <p className="mb-4 text-xs text-slate-600">
             Register an owner-backed service and critical business journey for Zero-Assumption evaluation.
           </p>
           <form onSubmit={handleQuickJourney} className="space-y-3">
-            <div>
-              <label htmlFor="wizSector" className="mb-1 block text-xs font-semibold text-slate-700">Sector Compliance Profile</label>
+            <Field label="Sector Compliance Profile" htmlFor="wizSector">
               <select aria-label="wizSector" id="wizSector" value={wizSector} onChange={(e) => setWizSector(e.target.value)} className={INPUT_CLS}>
                 <option value="FINANCIAL_SERVICES">Financial Services (DORA / PCI)</option>
                 <option value="HEALTHCARE">Healthcare (HIPAA)</option>
                 <option value="PUBLIC_SECTOR">Public Sector (FedRAMP / OSCAL)</option>
                 <option value="DIGITAL_COMMERCE">Digital Commerce</option>
               </select>
-            </div>
-            <div>
-              <label className="mb-1 block text-xs font-semibold text-slate-700">Service Name</label>
-              <input aria-label="svcName" value={svcName} onChange={(e) => setSvcName(e.target.value)} className={INPUT_CLS} required />
-            </div>
-            <div>
-              <label htmlFor="wizJourneyName" className="mb-1 block text-xs font-semibold text-slate-700">Critical Journey Name</label>
+            </Field>
+            <Field label="Service Name" htmlFor="wizSvcName">
+              <input id="wizSvcName" aria-label="svcName" value={svcName} onChange={(e) => setSvcName(e.target.value)} className={INPUT_CLS} required />
+            </Field>
+            <Field label="Critical Journey Name" htmlFor="wizJourneyName">
               <input aria-label="wizJourneyName" id="wizJourneyName" value={jrnName} onChange={(e) => setJrnName(e.target.value)} className={INPUT_CLS} required />
-            </div>
+            </Field>
             <button type="submit" className={`${BTN_PRIMARY} w-full`}>
-              Register Baseline Service & Journey
+              Register Baseline Service &amp; Journey
+            </button>
+          </form>
+        </Card>
+
+        <Card className="p-5">
+          <h3 className="font-display mb-2 text-sm font-bold text-slate-950">4. Sign Baseline Assessment (P1)</h3>
+          <p className="mb-4 text-xs text-slate-600">
+            Certify primary vs. alternate failover paths across 9 shared-fate domains and seal an RS256 P1 Decision Envelope.
+          </p>
+          <form onSubmit={handleRunBaselineAssessment} className="space-y-3">
+            <Field label="Target Journey" htmlFor="wizAssessJourney">
+              <input
+                id="wizAssessJourney"
+                value={String(journeys[0]?.name || jrnName)}
+                readOnly
+                className={`${INPUT_CLS} bg-slate-50 text-slate-600`}
+              />
+            </Field>
+            <Field label="Failure Scenario" htmlFor="wizAssessScenario">
+              <input
+                id="wizAssessScenario"
+                value={assessScenario}
+                onChange={(e) => setAssessScenario(e.target.value)}
+                className={INPUT_CLS}
+                required
+              />
+            </Field>
+            <button type="submit" className={`${BTN_EMERALD} w-full`}>
+              <FileCheck2 className="h-3.5 w-3.5" /> Execute Signed P1 Assessment
             </button>
           </form>
         </Card>

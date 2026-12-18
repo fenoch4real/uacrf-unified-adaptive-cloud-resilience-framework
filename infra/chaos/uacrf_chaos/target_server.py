@@ -1095,12 +1095,14 @@ def _evaluate_live_gates() -> tuple[dict[str, Any], list[dict[str, str]]]:
                 ]
                 for idx, (svc_name, svc_desc) in enumerate(to_register):
                     if (cs.cloud_provider.lower(), svc_name.lower()) not in existing_keys:
+                        slug = "-".join(svc_name.lower().split())
                         client.post(
                             f"{STATE.live_edge_url}/v1/services",
                             headers={**headers, "Idempotency-Key": f"chaos-sim-{cs.key}-{idx}"},
                             json={
                                 "tenantId": STATE.tenant_id,
                                 "environmentId": STATE.environment_id,
+                                "canonicalId": f"urn:uacrf:service:{slug}",
                                 "name": svc_name,
                                 "domain": cs.cloud_provider,
                                 "criticality": "P1",
@@ -1108,6 +1110,72 @@ def _evaluate_live_gates() -> tuple[dict[str, Any], list[dict[str, str]]]:
                                 "description": svc_desc,
                             },
                         )
+
+            # Project multi-tier sample architecture edges & shared resources so /dependencies & /resources visualize the live case study
+            try:
+                entry_svc = cs.services[0]
+                entry_cid = f"urn:uacrf:service:{entry_svc}"
+                sample_edges: list[dict[str, Any]] = []
+                for downstream in cs.services[1:]:
+                    sample_edges.append({
+                        "sourceCanonicalId": entry_cid,
+                        "sourceLabel": "Service",
+                        "sourceDisplay": entry_svc,
+                        "relationshipType": "CALLS",
+                        "targetCanonicalId": f"urn:uacrf:service:{downstream}",
+                        "targetLabel": "Service",
+                        "targetDisplay": downstream,
+                        "importance": "PRIMARY",
+                        "edgeState": "CONFIRMED",
+                        "observationSource": "CHAOS_WORKBENCH",
+                        "ownerConfirmed": True,
+                    })
+                store_anchor = f"urn:uacrf:service:{cs.services[1] if len(cs.services) > 1 else entry_svc}"
+                store_anchor_disp = cs.services[1] if len(cs.services) > 1 else entry_svc
+                for ds_idx, ds_name in enumerate(cs.data_stores[:3]):
+                    is_queue = any(k in ds_name.lower() for k in ("rabbitmq", "kafka", "pubsub", "servicebus", "streaming", "queue"))
+                    sample_edges.append({
+                        "sourceCanonicalId": store_anchor if ds_idx > 0 else entry_cid,
+                        "sourceLabel": "Service",
+                        "sourceDisplay": store_anchor_disp if ds_idx > 0 else entry_svc,
+                        "relationshipType": "PUBLISHES_TO" if is_queue else "WRITES_TO",
+                        "targetCanonicalId": f"urn:uacrf:store:{ds_name}",
+                        "targetLabel": "Queue" if is_queue else "Database",
+                        "targetDisplay": ds_name,
+                        "importance": "PRIMARY",
+                        "edgeState": "CONFIRMED",
+                        "observationSource": "CHAOS_WORKBENCH",
+                        "ownerConfirmed": True,
+                    })
+                for trap_name in cs.shared_fate_traps[:2]:
+                    t_upper = trap_name.upper()
+                    t_label = "EncryptionKey" if "KMS" in t_upper or "VAULT" in t_upper else ("IdentityProvider" if "IDP" in t_upper or "ENTRA" in t_upper or "IAM" in t_upper else "DNSService")
+                    t_rel = "USES_KEY" if t_label == "EncryptionKey" else ("USES_IDENTITY" if t_label == "IdentityProvider" else "USES_DNS")
+                    sample_edges.append({
+                        "sourceCanonicalId": entry_cid,
+                        "sourceLabel": "Service",
+                        "sourceDisplay": entry_svc,
+                        "relationshipType": t_rel,
+                        "targetCanonicalId": f"urn:uacrf:shared:{cs.key}:{trap_name.lower().replace(' ', '-').replace('/', '-')}",
+                        "targetLabel": t_label,
+                        "targetDisplay": trap_name,
+                        "importance": "SHARED_FATE",
+                        "edgeState": "UNCERTAIN",
+                        "observationSource": "CHAOS_WORKBENCH",
+                        "ownerConfirmed": False,
+                    })
+                if sample_edges:
+                    client.post(
+                        f"{STATE.live_edge_url}/v1/graph/project-edges",
+                        headers=headers,
+                        json={
+                            "tenantId": STATE.tenant_id,
+                            "environmentId": STATE.environment_id,
+                            "edges": sample_edges,
+                        },
+                    )
+            except Exception:
+                pass
 
             existing_journeys = client.get(
                 f"{STATE.live_edge_url}/v1/customer-journeys",

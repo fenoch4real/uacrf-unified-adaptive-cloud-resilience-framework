@@ -157,3 +157,36 @@ export function riskTone(state?: string | null): 'emerald' | 'amber' | 'rose' | 
   }
   return 'slate';
 }
+
+export function shortUrn(id?: string | null): string {
+  if (!id) return '--';
+  const raw = String(id).trim();
+  const idx = raw.lastIndexOf(':');
+  return idx >= 0 && idx + 1 < raw.length ? raw.slice(idx + 1) : raw;
+}
+
+export function formatEnumLabel(val?: string | null): string {
+  if (!val) return '--';
+  const s = String(val).trim();
+  if (!s) return '--';
+  if (s.length <= 4 && s === s.toUpperCase()) return s;
+  return s
+    .toLowerCase()
+    .replace(/_/g, ' ')
+    .replace(/\b\w/g, (c) => c.toUpperCase());
+}
+
+export function formatUsd(val?: number | string | null): string {
+  const num = typeof val === 'number' ? val : Number(val);
+  if (!Number.isFinite(num)) return '$0.00';
+  return new Intl.NumberFormat('en-US', {
+    style: 'currency',
+    currency: 'USD',
+    minimumFractionDigits: 2,
+    maximumFractionDigits: 2,
+  }).format(num);
+}
+
+export function plural(count: number, singular: string, pluralWord?: string): string {
+  return count === 1 ? `${count} ${singular}` : `${count} ${pluralWord || `${singular}s`}`;
+}

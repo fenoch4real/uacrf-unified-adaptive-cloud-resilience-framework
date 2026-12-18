@@ -1,6 +1,6 @@
-import React from 'react';
+import React, { useState } from 'react';
 import * as Dialog from '@radix-ui/react-dialog';
-import { X, AlertCircle, CheckCircle2, Info } from 'lucide-react';
+import { X, AlertCircle, CheckCircle2, Info, ChevronDown, ChevronRight, Code2 } from 'lucide-react';
 
 export type Tone = 'emerald' | 'amber' | 'rose' | 'slate' | 'cobalt';
 
@@ -134,7 +134,7 @@ export function FlashBanner({
     <div
       role="status"
       aria-live="polite"
-      className={`mb-5 flex items-start justify-between gap-3 rounded-xl border px-4 py-3 text-sm ${styles}`}
+      className={`fixed right-5 bottom-5 z-50 flex w-[calc(100vw-2.5rem)] max-w-md items-start justify-between gap-3 rounded-xl border px-4 py-3 text-sm shadow-xl backdrop-blur-sm ${styles}`}
     >
       <div className="flex items-start gap-2.5">
         <Icon className="mt-0.5 h-4 w-4 shrink-0" />
@@ -210,6 +210,130 @@ export function SlideOverDrawer({
         </Dialog.Content>
       </Dialog.Portal>
     </Dialog.Root>
+  );
+}
+
+export function Field({
+  label,
+  htmlFor,
+  hint,
+  children,
+}: {
+  label: string;
+  htmlFor?: string;
+  hint?: string;
+  children: React.ReactNode;
+}) {
+  return (
+    <div>
+      <label htmlFor={htmlFor} className="mb-1 block text-xs font-semibold text-slate-700">
+        {label}
+      </label>
+      {children}
+      {hint && <p className="mt-1 text-[11px] text-slate-500">{hint}</p>}
+    </div>
+  );
+}
+
+export function ConfirmDialog({
+  open,
+  onOpenChange,
+  title,
+  description,
+  confirmLabel = 'Confirm',
+  danger = false,
+  reasonLabel,
+  reasonValue,
+  onReasonChange,
+  onConfirm,
+}: {
+  open: boolean;
+  onOpenChange: (v: boolean) => void;
+  title: string;
+  description: string;
+  confirmLabel?: string;
+  danger?: boolean;
+  reasonLabel?: string;
+  reasonValue?: string;
+  onReasonChange?: (val: string) => void;
+  onConfirm: () => void | Promise<void>;
+}) {
+  return (
+    <Dialog.Root open={open} onOpenChange={onOpenChange}>
+      <Dialog.Portal>
+        <Dialog.Overlay className="fixed inset-0 z-50 bg-slate-950/50 backdrop-blur-[1px]" />
+        <Dialog.Content className="fixed top-1/2 left-1/2 z-50 w-[92vw] max-w-md -translate-x-1/2 -translate-y-1/2 rounded-2xl border border-slate-200 bg-white p-6 shadow-2xl focus:outline-none">
+          <Dialog.Title className="font-display text-lg font-bold text-slate-950">
+            {title}
+          </Dialog.Title>
+          <Dialog.Description className="mt-1.5 text-xs leading-relaxed text-slate-600">
+            {description}
+          </Dialog.Description>
+          {reasonLabel && onReasonChange && (
+            <div className="mt-4">
+              <label htmlFor="confirmDialogReason" className="mb-1 block text-xs font-semibold text-slate-700">
+                {reasonLabel}
+              </label>
+              <input
+                id="confirmDialogReason"
+                value={reasonValue || ''}
+                onChange={(e) => onReasonChange(e.target.value)}
+                placeholder="Enter audit rationale..."
+                className={INPUT_CLS}
+              />
+            </div>
+          )}
+          <div className="mt-5 flex justify-end gap-2">
+            <Dialog.Close asChild>
+              <button type="button" className={BTN_SECONDARY}>
+                Cancel
+              </button>
+            </Dialog.Close>
+            <button
+              type="button"
+              onClick={async () => {
+                await onConfirm();
+                onOpenChange(false);
+              }}
+              className={danger ? BTN_DANGER : BTN_PRIMARY}
+            >
+              {confirmLabel}
+            </button>
+          </div>
+        </Dialog.Content>
+      </Dialog.Portal>
+    </Dialog.Root>
+  );
+}
+
+export function RawJsonToggle({
+  label = 'View Signed Raw JSON Payload',
+  data,
+}: {
+  label?: string;
+  data: any;
+}) {
+  const [open, setOpen] = useState(false);
+  return (
+    <div className="mt-4 border-t border-slate-200 pt-3">
+      <button
+        type="button"
+        onClick={() => setOpen((v) => !v)}
+        className="inline-flex items-center gap-1.5 text-xs font-semibold text-slate-600 hover:text-slate-950"
+      >
+        {open ? <ChevronDown className="h-3.5 w-3.5" /> : <ChevronRight className="h-3.5 w-3.5" />}
+        <Code2 className="h-3.5 w-3.5" />
+        {label}
+      </button>
+      {open && (
+        <pre
+          tabIndex={0}
+          className="font-mono-code mt-2.5 max-h-96 overflow-auto rounded-xl bg-slate-950 p-4 text-[11px] text-emerald-300"
+        >
+          {JSON.stringify(data, null, 2)}
+        </pre>
+      )}
+    </div>
   );
 }
 

@@ -1,14 +1,16 @@
 import React, { useState } from 'react';
-import { edgePost, formatIso, riskTone } from '../lib/api';
+import { edgePost, formatEnumLabel, formatIso, riskTone } from '../lib/api';
 import { PageProps } from './OverviewAndSetupPages';
 import {
   BTN_PRIMARY,
   BTN_SECONDARY,
   Card,
   EmptyState,
+  Field,
   INPUT_CLS,
   PageHeader,
   Pill,
+  RawJsonToggle,
 } from '../components/UiPrimitives';
 
 export function AdvisoryPage({ bootstrap, data, onRefresh, onNotify }: PageProps) {
@@ -44,7 +46,9 @@ export function AdvisoryPage({ bootstrap, data, onRefresh, onNotify }: PageProps
         <Card className="p-5 lg:col-span-4">
           <h2 className="font-display mb-3 text-base font-bold text-slate-950">Run Grounded Triage</h2>
           <form onSubmit={launchAdvisoryRun} className="space-y-3">
-            <textarea aria-label="promptGoal" rows={3} value={promptGoal} onChange={(e) => setPromptGoal(e.target.value)} className={INPUT_CLS} />
+            <Field label="Triage Hypothesis Goal" htmlFor="advPromptGoal">
+              <textarea id="advPromptGoal" aria-label="promptGoal" rows={3} value={promptGoal} onChange={(e) => setPromptGoal(e.target.value)} className={INPUT_CLS} />
+            </Field>
             <button type="submit" className={`${BTN_PRIMARY} w-full`}>Generate Grounded Hypotheses</button>
           </form>
         </Card>
@@ -202,8 +206,12 @@ export function ExperimentsPage({ bootstrap, data, onRefresh, onNotify }: PagePr
         <Card className="p-5 lg:col-span-4">
           <h2 className="font-display mb-3 text-base font-bold text-slate-950">Log Chaos Experiment</h2>
           <form onSubmit={runExperiment} className="space-y-3 text-xs">
-            <input id="expName" aria-label="Experiment Title" value={expName} onChange={(e) => setExpName(e.target.value)} className={INPUT_CLS} required />
-            <input id="expBlast" aria-label="Blast Radius Count" type="number" min={1} max={10} value={expBlast} onChange={(e) => setExpBlast(e.target.value)} className={INPUT_CLS} required />
+            <Field label="Experiment Title" htmlFor="expName">
+              <input id="expName" aria-label="Experiment Title" value={expName} onChange={(e) => setExpName(e.target.value)} className={INPUT_CLS} required />
+            </Field>
+            <Field label="Max Blast Radius (Services)" htmlFor="expBlast">
+              <input id="expBlast" aria-label="Blast Radius Count" type="number" min={1} max={10} value={expBlast} onChange={(e) => setExpBlast(e.target.value)} className={INPUT_CLS} required />
+            </Field>
             <button type="submit" className={`${BTN_PRIMARY} w-full`}>Record Chaos Experiment</button>
           </form>
         </Card>
@@ -238,9 +246,20 @@ export function OrchestrationPage({ data }: PageProps) {
         {runs.length === 0 ? (
           <EmptyState title="No Orchestration Runs" description="Launch an advisory run in Advisory Inbox to inspect multi-step grounding traces." />
         ) : (
-          <pre tabIndex={0} className="font-mono-code overflow-x-auto rounded-xl bg-slate-950 p-4 text-xs text-emerald-300">
-            {JSON.stringify(runs, null, 2)}
-          </pre>
+          <div className="space-y-2.5 text-xs">
+            {runs.map((r, i) => (
+              <div key={String(r.runId || i)} className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-slate-200 p-3.5">
+                <div>
+                  <div className="font-bold text-slate-950">{String(r.goal || r.caseTitle || r.runId)}</div>
+                  <div className="font-mono-code mt-0.5 text-slate-500">
+                    Mode: {formatEnumLabel(r.mode || 'GROUNDED_ADVISORY')} · {formatIso(r.createdAt || r.startedAt)}
+                  </div>
+                </div>
+                <Pill tone={riskTone(r.status || 'COMPLETED')}>{formatEnumLabel(r.status || 'COMPLETED')}</Pill>
+              </div>
+            ))}
+            <RawJsonToggle label="View Orchestration Ledger JSON" data={runs} />
+          </div>
         )}
       </Card>
     </div>
@@ -256,9 +275,20 @@ export function ComputePage({ data }: PageProps) {
         {placements.length === 0 ? (
           <EmptyState title="No Compute Placements Mapped" description="Poll cloud inventory in Connections to normalize Kubernetes and VM placements." />
         ) : (
-          <pre tabIndex={0} className="font-mono-code overflow-x-auto rounded-xl bg-slate-950 p-4 text-xs text-emerald-300">
-            {JSON.stringify(placements, null, 2)}
-          </pre>
+          <div className="space-y-2.5 text-xs">
+            {placements.map((p, i) => (
+              <div key={String(p.placementId || i)} className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-slate-200 p-3.5">
+                <div>
+                  <div className="font-bold text-slate-950">{String(p.clusterName || p.runtimeName || p.providerResourceId)}</div>
+                  <div className="font-mono-code mt-0.5 text-slate-500">
+                    {String(p.provider || 'CLOUD')} · {String(p.region || '--')} · {String(p.platformKind || 'KUBERNETES')}
+                  </div>
+                </div>
+                <Pill tone="cobalt">{String(p.region || 'MULTI_AZ')}</Pill>
+              </div>
+            ))}
+            <RawJsonToggle label="View Placement Metadata JSON" data={placements} />
+          </div>
         )}
       </Card>
     </div>

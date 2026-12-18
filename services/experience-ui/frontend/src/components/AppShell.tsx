@@ -108,6 +108,7 @@ export function AppShell({
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
   const [cmdOpen, setCmdOpen] = useState(false);
   const [cmdQuery, setCmdQuery] = useState('');
+  const [cmdIdx, setCmdIdx] = useState(0);
   const [ssePulse, setSsePulse] = useState<{ riskState: string; observedSliValue: string; timestamp?: string } | null>(null);
   const location = useLocation();
   const navigate = useNavigate();
@@ -115,6 +116,10 @@ export function AppShell({
   useEffect(() => {
     setMobileNavOpen(false);
   }, [location.pathname]);
+
+  useEffect(() => {
+    setCmdIdx(0);
+  }, [cmdQuery, cmdOpen]);
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -182,10 +187,10 @@ export function AppShell({
   }
 
   const navContent = (
-    <nav aria-label="Primary Control-Plane Navigation" className="flex flex-1 flex-col gap-5 overflow-y-auto px-3 py-4">
+    <nav aria-label="Primary Control-Plane Navigation" className="flex flex-1 flex-col gap-3.5 overflow-y-auto px-3 py-3">
       {NAV_SECTIONS.map((section) => (
         <div key={section.title}>
-          <div className="px-2.5 pb-1.5 text-[10px] font-bold tracking-wider text-slate-400 uppercase">
+          <div className="px-2.5 pb-1 text-[10px] font-bold tracking-wider text-slate-400 uppercase">
             {section.title}
           </div>
           <ul className="space-y-0.5">
@@ -197,7 +202,7 @@ export function AppShell({
                     to={item.to}
                     end={item.to === '/'}
                     className={({ isActive }) =>
-                      `flex items-center gap-2.5 rounded-lg px-2.5 py-2 text-xs font-medium transition ${
+                      `flex items-center gap-2 rounded-lg px-2.5 py-1.5 text-xs font-medium transition ${
                         isActive
                           ? 'bg-emerald-500/15 text-emerald-300 ring-1 ring-emerald-500/30'
                           : 'text-slate-300 hover:bg-white/5 hover:text-white'
@@ -225,9 +230,9 @@ export function AppShell({
       {/* Desktop Sidebar */}
       <aside
         aria-label="Portal Navigation"
-        className="uacrf-sidebar hidden w-64 shrink-0 flex-col border-r border-slate-800 bg-[#080e1a] text-white md:flex"
+        className="uacrf-sidebar hidden w-64 shrink-0 flex-col border-r border-slate-800 bg-[#080e1a] text-white md:sticky md:top-0 md:flex md:h-screen"
       >
-        <div className="flex items-center justify-between border-b border-slate-800 px-4 py-4">
+        <div className="flex items-center justify-between border-b border-slate-800 px-4 py-3">
           <Link to="/" className="flex items-center gap-2.5 text-white no-underline">
             <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-emerald-500 text-xs font-bold text-slate-950">
               U
@@ -239,7 +244,7 @@ export function AppShell({
           </Link>
         </div>
         {navContent}
-        <div className="border-t border-slate-800 px-4 py-3 text-[11px] text-slate-400">
+        <div className="border-t border-slate-800 px-4 py-2.5 text-[11px] text-slate-400">
           <div>Zero-Assumption · P1–P7 Active</div>
           <div className="font-mono-code mt-0.5 text-[10px] text-slate-400">
             SLI Pulse: {ssePulse?.observedSliValue || '--'} ({ssePulse?.riskState || 'SYNC'})
@@ -273,13 +278,13 @@ export function AppShell({
 
       {/* Main Column */}
       <div className="flex min-w-0 flex-1 flex-col">
-        <header className="uacrf-topbar sticky top-0 z-30 flex flex-wrap items-center justify-between gap-3 border-b border-slate-200 bg-white/95 px-4 py-3 backdrop-blur-sm sm:px-6">
-          <div className="flex items-center gap-2.5">
+        <header className="uacrf-topbar sticky top-0 z-30 flex items-center justify-between gap-2 border-b border-slate-200 bg-white/95 px-3 py-2.5 backdrop-blur-sm sm:px-6">
+          <div className="flex min-w-0 items-center gap-2">
             <button
               type="button"
               aria-label="Open navigation menu"
               onClick={() => setMobileNavOpen(true)}
-              className="rounded-lg border border-slate-200 p-2 text-slate-700 hover:bg-slate-100 md:hidden"
+              className="rounded-lg border border-slate-200 p-1.5 text-slate-700 hover:bg-slate-100 md:hidden"
             >
               <Menu className="h-4 w-4" />
             </button>
@@ -287,7 +292,8 @@ export function AppShell({
             <button
               type="button"
               onClick={() => setCmdOpen(true)}
-              className="inline-flex items-center gap-2 rounded-lg border border-slate-200 bg-slate-50 px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-100"
+              aria-label="Quick Jump Navigation"
+              className="inline-flex items-center gap-2 rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-100"
             >
               <Search className="h-3.5 w-3.5 text-slate-500" />
               <span className="hidden sm:inline">Quick Jump</span>
@@ -297,20 +303,20 @@ export function AppShell({
             </button>
 
             <span
-              className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-[11px] font-bold tracking-wide ${
+              className={`inline-flex shrink-0 items-center gap-1.5 rounded-full border px-2 py-0.5 text-[10px] font-bold tracking-wide sm:px-2.5 sm:py-1 sm:text-[11px] ${
                 isProd
                   ? 'border-emerald-300 bg-emerald-50 text-emerald-900'
                   : 'border-amber-300 bg-amber-50 text-amber-900'
               }`}
             >
               <span
-                className={`h-2 w-2 rounded-full ${isProd ? 'bg-emerald-600' : 'bg-amber-500'}`}
+                className={`h-1.5 w-1.5 rounded-full sm:h-2 sm:w-2 ${isProd ? 'bg-emerald-600' : 'bg-amber-500'}`}
               />
               {isProd ? 'LIVE PRODUCTION' : 'SANDBOX'}
             </span>
           </div>
 
-          <div className="flex flex-wrap items-center gap-2.5">
+          <div className="flex min-w-0 items-center gap-1.5 sm:gap-2.5">
             <label htmlFor="envSelect" className="sr-only">
               Active Environment
             </label>
@@ -319,7 +325,7 @@ export function AppShell({
               aria-label="Active Environment"
               value={bootstrap?.environmentId || ''}
               onChange={(e) => handleEnvChange(e.target.value)}
-              className="rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-semibold text-slate-900 focus:border-emerald-600 focus:outline-none"
+              className="max-w-[125px] truncate rounded-lg border border-slate-200 bg-white px-2 py-1.5 text-[11px] font-semibold text-slate-900 focus:border-emerald-600 focus:outline-none sm:max-w-none sm:px-2.5 sm:text-xs"
             >
               {(bootstrap?.environments || []).length > 0 ? (
                 bootstrap!.environments.map((env) => {
@@ -358,7 +364,7 @@ export function AppShell({
                   aria-label="Acting Operator Persona"
                   value={bootstrap?.actorId || ''}
                   onChange={(e) => handleActorChange(e.target.value)}
-                  className="rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-medium text-slate-800 focus:border-emerald-600 focus:outline-none"
+                  className="hidden max-w-[140px] truncate rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-medium text-slate-800 focus:border-emerald-600 focus:outline-none sm:block"
                 >
                   {(bootstrap?.actors || []).length > 0 ? (
                     bootstrap!.actors.map((a) => (
@@ -397,32 +403,56 @@ export function AppShell({
                 autoFocus
                 value={cmdQuery}
                 onChange={(e) => setCmdQuery(e.target.value)}
+                onKeyDown={(e) => {
+                  if (e.key === 'ArrowDown' && filteredCmd.length > 0) {
+                    e.preventDefault();
+                    setCmdIdx((i) => (i + 1) % filteredCmd.length);
+                  } else if (e.key === 'ArrowUp' && filteredCmd.length > 0) {
+                    e.preventDefault();
+                    setCmdIdx((i) => (i - 1 + filteredCmd.length) % filteredCmd.length);
+                  } else if (e.key === 'Enter' && filteredCmd[cmdIdx]) {
+                    e.preventDefault();
+                    navigate(filteredCmd[cmdIdx].to);
+                    setCmdOpen(false);
+                    setCmdQuery('');
+                  }
+                }}
                 placeholder="Jump to Control, Recover, Dependencies, Stripe Billing, Terraform Gate..."
                 className="w-full text-sm text-slate-950 placeholder:text-slate-400 focus:outline-none"
               />
             </div>
             <div className="max-h-80 overflow-y-auto p-2">
-              {filteredCmd.map((item) => {
-                const Icon = item.icon;
-                return (
-                  <button
-                    key={item.to}
-                    type="button"
-                    onClick={() => {
-                      navigate(item.to);
-                      setCmdOpen(false);
-                      setCmdQuery('');
-                    }}
-                    className="flex w-full items-center justify-between rounded-lg px-3 py-2 text-left text-xs font-medium text-slate-800 hover:bg-slate-100"
-                  >
-                    <span className="flex items-center gap-2.5">
-                      <Icon className="h-3.5 w-3.5 text-emerald-700" />
-                      {item.label}
-                    </span>
-                    <span className="font-mono-code text-[10px] text-slate-500">{item.to}</span>
-                  </button>
-                );
-              })}
+              {filteredCmd.length === 0 ? (
+                <div className="px-3 py-6 text-center text-xs text-slate-500">
+                  No screens match "{cmdQuery}".
+                </div>
+              ) : (
+                filteredCmd.map((item, idx) => {
+                  const Icon = item.icon;
+                  const active = idx === cmdIdx;
+                  return (
+                    <button
+                      key={item.to}
+                      type="button"
+                      onMouseEnter={() => setCmdIdx(idx)}
+                      onClick={() => {
+                        navigate(item.to);
+                        setCmdOpen(false);
+                        setCmdQuery('');
+                      }}
+                      className={`flex w-full items-center justify-between rounded-lg px-3 py-2 text-left text-xs font-medium text-slate-800 ${
+                        active ? 'bg-emerald-50 text-emerald-950 ring-1 ring-emerald-200' : 'hover:bg-slate-100'
+                      }`}
+                    >
+                      <span className="flex items-center gap-2.5">
+                        <Icon className="h-3.5 w-3.5 text-emerald-700" />
+                        {item.label}
+                      </span>
+                      <span className="font-mono-code text-[10px] text-slate-500">{item.to}</span>
+                    </button>
+                  );
+                })
+              )}
             </div>
           </Dialog.Content>
         </Dialog.Portal>
