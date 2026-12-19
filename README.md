@@ -14,7 +14,7 @@
 - **9-Domain Shared-Fate Detection (`P5`):** Single-writer Neo4j `5.26` graph (`58` labels / `55` relationships) with scheduled drift auto-heal verifies primary vs. fallback separation across `REGION`, `ZONE`, `CLUSTER`, `IDP`, `KMS_KEY`, `DNS`, `DATA_STORE`, `RELEASE`, and `VENDOR`.
 - **Zero-Assumption Policy Gate & Dual Custody (`P2`, `P3`):** OPA Rego (`policies/baseline.rego`) enforces two-person separation of duties (`403 SELF_APPROVAL_FORBIDDEN`), invalidates stale approvals if topology widens (`409 WIDENING`), and mints single-use RS256 execution tokens.
 - **HITL & 8-Layer Reversible Recovery (`S11`, `P6`):** Defaults to **Human-in-the-Loop (`DRY_RUN_SIMULATED` -> `confirm-manual`)** verified against read-only telemetry, with opt-in **Temporal `1.25`** durable workflows, 8-layer post-action checks, and automatic `previousVersion` rollback.
-- **Critic-Protected AI & Cryptographic Audit Proof (`P7`, `P1`, `S14`):** Read-only advisory agents isolate untrusted context behind prompt-injection checks and preserve non-majority Critic dissent (`P7`), while `S04`/`S14` seal RFC 8785 RS256 `DecisionEnvelope`s, S3 Object Lock WORM bundles, **OSCAL `1.1.2`** crosswalks (`13` frameworks), metered invoices, and watermarked **External Assurance Rooms**.
+- **Critic-Protected AI & Cryptographic Audit Proof (`P7`, `P1`, `S14`):** Multi-cloud AI workloads (`AWS`, `GCP`, `Azure`, `OCI`) register under normalized non-human identities (`AIModel` + `USES_MODEL` edges inside `/dependencies`), require empirical endpoint and deterministic-fallback proof (`/v1/evidence/ai-dependencies`), keep ML forecasts advisory in `SHADOW` Model Cards (`/v1/models`, auto-demoted if drift `> 0.15`), and isolate read-only advisory agents behind prompt-injection checks and non-majority Critic dissent (`P7`)—while `S04`/`S14` seal RFC 8785 RS256 `DecisionEnvelope`s, S3 Object Lock WORM bundles, **OSCAL `1.1.2`** crosswalks (`13` frameworks), metered invoices, and watermarked **External Assurance Rooms**.
 
 ---
 
@@ -31,7 +31,7 @@
 | [`services/recovery-service`](services/recovery-service) (`S11`) | `8090` | Temporal `1.25` recovery runner (`uacrf-recovery-tq`), HITL `PROPOSED_AWAITING_HUMAN` -> `confirm-manual`, 8-layer `P6` validation & rollback adapters |
 | [`services/advisory-service`](services/advisory-service) (`S09`) | `8092` | Grounded read-only multi-agent pipeline (`P7` non-majority Critic arbiter), 30s delegation tokens, prompt firewall |
 | [`services/ml-trainer`](services/ml-trainer) (`MLT01`, optional) | `8094` | Toggle-gated Python `3.12` Keras `3.15` + Ray `2.60` `SHADOW_NON_AUTHORITATIVE` worker (`mlTrainer.enabled=false` default) |
-| [`infra/chaos`](infra/chaos/README.md) (`Nonprod Only`) | `8490` | Standalone FastAPI **Chaos Sandbox Workbench** (`5` sample apps, `tf-lab-*` presets, Custom Terraform SPOF builder, `12` Chaos Toolkit drills) |
+| [`infra/chaos`](infra/chaos/README.md) (`Nonprod Only`) | `8490` | Standalone FastAPI **Chaos Sandbox Workbench** (`5` sample apps, `tf-lab-*` `19`-node AI+K8s presets, Custom Terraform SPOF builder, `12` Chaos Toolkit drills) |
 
 ---
 

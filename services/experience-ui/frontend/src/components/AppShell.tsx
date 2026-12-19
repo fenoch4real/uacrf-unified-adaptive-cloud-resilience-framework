@@ -96,11 +96,11 @@ const ESSENTIAL_ROUTES = new Set(
 
 const PAGE_GUIDES: Record<string, { title: string; meaning: string; nextAction: string; nextTo: string; nextLabel: string }> = {
   '/': {
-    title: 'Overview — Your Resilience Home Screen',
-    meaning: 'Shows live health across connected clouds, how many services are mapped to business workflows, and any pending fixes waiting for approval.',
-    nextAction: 'Follow Steps 1 to 5 in the workflow bar, or open Setup Wizard if you have not connected a cloud or Terraform sandbox yet.',
-    nextTo: '/setup',
-    nextLabel: 'Open Setup & Onboarding →',
+    title: 'Overview — Multi-Cloud Resilience & Safety Posture',
+    meaning: 'Summarizes normalized cloud feeds (AWS, GCP, Azure, OCI), AI agent & fallback proofs, P5 shared-fate SPOF blockers, business-impact-backed journeys, and UACRF’s enforced safety guarantees (Zero-Assumption UNKNOWN, Two-Person OPA, Shadow AI, and Reversible S11 Recovery).',
+    nextAction: 'Follow Steps 1–5 across the top strip, or click Inspect Multi-Cloud + AI Dependency Map to examine blocked SPOFs.',
+    nextTo: '/dependencies',
+    nextLabel: 'Inspect Dependency Map →',
   },
   '/setup': {
     title: 'Setup & Onboarding — Connect Clouds or Open Sandbox',

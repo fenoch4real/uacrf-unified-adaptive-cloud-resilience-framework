@@ -5,7 +5,10 @@ import {
   ArrowRight,
   CheckCircle2,
   Cloud,
+  Cpu,
   FileCheck2,
+  GitBranch,
+  Lock,
   Plus,
   RotateCcw,
   ServerCog,
@@ -52,6 +55,9 @@ export function OverviewPage({ bootstrap, data }: PageProps) {
   const proposals: any[] = data.proposals || [];
   const assessments: any[] = data.assessments || [];
   const services: any[] = data.services || [];
+  const agents: any[] = data.agents || [];
+  const aiDependencies: any[] = data.aiDependencies || [];
+  const models: any[] = data.models || [];
   const journeys: any[] = data.journeys || [];
   const executions: any[] = data.executions || [];
   const journeyHealthRows: any[] = data.journeyHealthRows || [];
@@ -60,13 +66,19 @@ export function OverviewPage({ bootstrap, data }: PageProps) {
   const firstEval = evals[0] || null;
   const pendingProposals = proposals.filter((p) => p.approvalStatus === 'PENDING_APPROVAL');
   const envName = String(bootstrap.activeEnvironment?.name || 'Workspace');
+  const providers: string[] = Array.isArray(valueSummary.connectedProviders) ? valueSummary.connectedProviders : [];
+  const blockingDomains: string[] = Array.isArray(valueSummary.blockingSharedDomains) ? valueSummary.blockingSharedDomains : [];
+  const spofsBlocked = Number(valueSummary.spofsBlocked ?? 0);
+  const aiTotal = Number(valueSummary.aiDependenciesTotal ?? aiDependencies.length);
+  const aiQualified = Number(valueSummary.aiDependenciesQualified ?? 0);
+  const shadowModels = Number(valueSummary.modelsShadow ?? models.filter((m) => String(m.promotionStage) === 'SHADOW').length);
 
   return (
     <div>
       <PageHeader
         eyebrow={`Control Plane Overview · ${envName}`}
         title="Unified Adaptive Cloud Resilience"
-        subtitle="Real-time Zero-Assumption control state across connected clouds, 9-domain failover path proofs, two-person approval gates, and reversible recovery workflows."
+        subtitle="Multi-cloud normalization across AWS, GCP, Azure & OCI with Zero-Assumption control gates, 9-domain SPOF proof, advisory-only AI fallbacks, and reversible recovery."
         actions={
           <>
             <Link to="/setup" className={BTN_SECONDARY}>
@@ -88,25 +100,29 @@ export function OverviewPage({ bootstrap, data }: PageProps) {
           icon={<Activity className="h-4 w-4" />}
         />
         <KpiTile
-          label="Connected Feeds"
+          label="Normalized Cloud Feeds"
           value={conns.length}
-          note={`${plural(services.length, 'registered service')} · ${plural(journeys.length, 'journey')}`}
+          note={providers.length > 0 ? `${providers.join(' · ')} · ${plural(services.length, 'workload')}` : 'Awaiting read-only cloud feeds'}
           tone={conns.length > 0 ? 'emerald' : 'slate'}
           icon={<Cloud className="h-4 w-4" />}
         />
         <KpiTile
-          label="Pending Approvals"
-          value={pendingProposals.length}
-          note={`${proposals.length} total policy proposals (P1–P7)`}
-          tone={pendingProposals.length > 0 ? 'amber' : 'emerald'}
-          icon={<ShieldCheck className="h-4 w-4" />}
+          label="AI Agents & Shadow Guards"
+          value={agents.length}
+          note={aiTotal > 0 ? `${aiQualified}/${aiTotal} fallback proofs · ${shadowModels} SHADOW` : `${models.length} model card(s) tracked`}
+          tone={aiQualified > 0 ? 'emerald' : 'slate'}
+          icon={<Cpu className="h-4 w-4" />}
         />
         <KpiTile
-          label="Assessments & Recoveries"
-          value={`${assessments.length} / ${executions.length}`}
-          note="P1 signed reports / S11 recovery runs"
-          tone="cobalt"
-          icon={<FileCheck2 className="h-4 w-4" />}
+          label="Pending Approvals & SPOFs"
+          value={`${pendingProposals.length} / ${spofsBlocked}`}
+          note={
+            blockingDomains.length > 0
+              ? `P5 blocked (${blockingDomains.join(', ')}) · ${plural(assessments.length, 'P1 report')}`
+              : `${assessments.length} P1 reports · ${executions.length} S11 runs`
+          }
+          tone={pendingProposals.length > 0 || spofsBlocked > 0 ? 'amber' : 'emerald'}
+          icon={<ShieldCheck className="h-4 w-4" />}
         />
       </div>
 
@@ -115,35 +131,35 @@ export function OverviewPage({ bootstrap, data }: PageProps) {
           {
             step: 'Step 1',
             title: 'Connect Feeds',
-            status: conns.length > 0 ? `${conns.length} cloud${conns.length === 1 ? '' : 's'} linked` : 'Needs read-only feed',
+            status: providers.length > 0 ? providers.join(' · ') : 'Needs read-only feed',
             tone: conns.length > 0 ? 'emerald' : 'amber',
             to: '/settings/connections',
           },
           {
             step: 'Step 2',
-            title: 'Map Services & Journeys',
-            status: services.length > 0 ? `${services.length} services · ${journeys.length} journey` : 'Register workloads',
+            title: 'Map Apps & AI',
+            status: services.length > 0 ? `${services.length} svc · ${agents.length} AI · ${journeys.length} flow` : 'Register workloads',
             tone: services.length > 0 && Number(valueSummary.servicesMapped ?? 0) > 0 ? 'emerald' : 'amber',
             to: journeys.length > 0 ? '/journeys' : '/services',
           },
           {
             step: 'Step 3',
             title: 'Verify Failover Graph',
-            status: Number(valueSummary.spofsBlocked ?? 0) > 0 ? `${valueSummary.spofsBlocked} shared SPOF flagged` : 'Inspect 9-domain paths',
-            tone: Number(valueSummary.spofsBlocked ?? 0) > 0 ? 'amber' : 'cobalt',
+            status: spofsBlocked > 0 ? `P5 Blocked: ${blockingDomains.join(', ') || `${spofsBlocked} SPOF`}` : 'Inspect 9-domain paths',
+            tone: spofsBlocked > 0 ? 'rose' : 'cobalt',
             to: '/dependencies',
           },
           {
             step: 'Step 4',
             title: 'Monitor & Approve',
-            status: pendingProposals.length > 0 ? `${pendingProposals.length} awaiting review` : `${firstEval ? String(firstEval.riskState) : 'UNKNOWN'} · Live Gate`,
+            status: pendingProposals.length > 0 ? `${pendingProposals.length} awaiting review` : `${firstEval ? String(firstEval.riskState) : 'UNKNOWN'} · 2-Person OPA`,
             tone: pendingProposals.length > 0 ? 'amber' : riskTone(firstEval?.riskState),
             to: '/control',
           },
           {
             step: 'Step 5',
             title: 'Safe Recover & Proof',
-            status: assessments.length > 0 ? `${assessments.length} P1 report · ${executions.length} runs` : 'Run assessment & proof',
+            status: `${assessments.length} P1 · ${executions.length} S11 · ${shadowModels} SHADOW`,
             tone: 'cobalt',
             to: assessments.length > 0 ? '/assess' : '/assurance',
           },
@@ -168,18 +184,22 @@ export function OverviewPage({ bootstrap, data }: PageProps) {
       <Card className="mb-6 min-w-0 p-4">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div className="flex flex-wrap items-center gap-2 text-xs">
-            <span className="font-display font-bold text-slate-950">Journey Coverage &amp; Business Outcomes:</span>
-            <Pill tone="emerald">{String(valueSummary.servicesMapped ?? 0)} Mapped Service{Number(valueSummary.servicesMapped ?? 0) === 1 ? '' : 's'}</Pill>
-            {Number(valueSummary.servicesUnmapped ?? 0) > 0 && (
-              <Pill tone="amber">{String(valueSummary.servicesUnmapped)} Unmapped to Journey</Pill>
+            <span className="font-display font-bold text-slate-950">Journey Coverage &amp; AI Safety Posture:</span>
+            <Pill tone="emerald">{String(valueSummary.servicesMapped ?? 0)} Mapped · {agents.length} AI Agents</Pill>
+            {aiTotal > 0 && (
+              <Pill tone={aiQualified === aiTotal ? 'emerald' : 'amber'}>
+                {aiQualified}/{aiTotal} AI Fallbacks Verified · {shadowModels} SHADOW
+              </Pill>
             )}
-            <Pill tone={Number(valueSummary.spofsBlocked ?? 0) > 0 ? 'rose' : 'emerald'}>
-              {String(valueSummary.pathsCertified ?? 0)} Paths Certified · {String(valueSummary.spofsBlocked ?? 0)} SPOFs Blocked
+            <Pill tone={spofsBlocked > 0 ? 'rose' : 'emerald'}>
+              {String(valueSummary.pathsCertified ?? 0)} Paths Certified · {spofsBlocked} SPOFs Blocked
+              {blockingDomains.length > 0 ? ` (${blockingDomains.join(', ')})` : ''}
             </Pill>
             <Pill tone="cobalt">{String(valueSummary.meteredEvents ?? 0)} Metered Units</Pill>
           </div>
           <div className="flex flex-wrap items-center gap-2 text-xs">
             <Link to="/journeys" className="font-semibold text-emerald-700 hover:underline">Manage Journeys →</Link>
+            <Link to="/ai-dependencies" className="font-semibold text-emerald-700 hover:underline">AI Proof →</Link>
             <Link to="/settings/admin-suite" className="font-semibold text-slate-700 hover:underline">Commercial &amp; RACI →</Link>
           </div>
         </div>
@@ -194,7 +214,8 @@ export function OverviewPage({ bootstrap, data }: PageProps) {
                 <div className="min-w-0 flex-1">
                   <div className="truncate font-bold text-slate-950">{String(jr.name)}</div>
                   <div className="truncate text-[11px] text-slate-600">
-                    {String(jr.capabilityCount ?? 0)} services · Impact: {String(jr.impactStatus || 'UNSET')}
+                    {String(jr.capabilityCount ?? 0)} linked workloads · Impact: {String(jr.impactStatus || 'UNSET')}
+                    {jr.businessToleranceValue ? ` ($${Number(jr.businessToleranceValue).toLocaleString()}/hr)` : ''}
                   </div>
                 </div>
                 <Pill tone={riskTone(jr.riskState)}>{String(jr.riskState || 'UNKNOWN')}</Pill>
@@ -206,22 +227,60 @@ export function OverviewPage({ bootstrap, data }: PageProps) {
 
       <div className="grid gap-6 lg:grid-cols-12">
         <Card className="min-w-0 p-5 lg:col-span-7">
-          <div className="mb-4 flex items-center justify-between gap-2">
-            <h2 className="font-display text-base font-bold text-slate-950">Recent Policy Proposals</h2>
+          <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <h2 className="font-display text-base font-bold text-slate-950">Enforced Safety Guarantees &amp; Policy Queue</h2>
+              <p className="text-[11px] text-slate-600">Why UACRF is different: advice and AI never bypass empirical proof, OPA, or two-person custody.</p>
+            </div>
             <Link to="/control/approvals" className="shrink-0 text-xs font-semibold text-emerald-700 hover:underline">
               Review Approval Inbox →
             </Link>
           </div>
+
+          <div className="mb-4 grid gap-2.5 sm:grid-cols-2">
+            {[
+              {
+                title: 'Zero-Assumption Telemetry',
+                status: firstEval ? `${String(firstEval.riskState)} (<5m verified)` : 'UNKNOWN fails safe',
+                desc: 'Missing or stale metrics shift to UNKNOWN rather than assuming green.',
+                tone: firstEval ? riskTone(firstEval.riskState) : 'amber',
+              },
+              {
+                title: 'OPA & Two-Person Custody',
+                status: pendingProposals.length > 0 ? `${pendingProposals.length} awaiting 2nd approver` : 'Self-approval blocked',
+                desc: 'Strict policy + blast-radius caps block unilateral or topology-widened fixes.',
+                tone: 'emerald',
+              },
+              {
+                title: 'Advisory AI ≠ Authority',
+                status: aiTotal > 0 ? `${shadowModels} SHADOW · ${aiQualified} fallback proofs` : 'SHADOW mode enforced',
+                desc: 'AI workloads carry verified deterministic fallbacks and drift auto-demotion.',
+                tone: aiQualified > 0 ? 'emerald' : 'cobalt',
+              },
+              {
+                title: 'Reversible 8-Layer Recovery',
+                status: executions.length > 0 ? `${executions.length} S11 execution(s)` : 'DRY_RUN_SIMULATED default',
+                desc: 'Temporal sagas auto-undo on failure; Global Kill Switch halts anytime.',
+                tone: 'cobalt',
+              },
+            ].map((g) => (
+              <div key={g.title} className="rounded-xl border border-slate-200 bg-slate-50/70 p-3 text-xs">
+                <div className="flex flex-wrap items-center justify-between gap-1.5">
+                  <span className="font-bold text-slate-950">{g.title}</span>
+                  <Pill tone={g.tone as any}>{g.status}</Pill>
+                </div>
+                <p className="mt-1 text-[11px] leading-relaxed text-slate-600">{g.desc}</p>
+              </div>
+            ))}
+          </div>
+
           {proposals.length === 0 ? (
-            <EmptyState
-              title="No Policy Proposals in This Environment"
-              description="Evaluate live telemetry on Control or run an outage drill to generate P1–P7 recovery proposals."
-              action={
-                <Link to="/control" className={BTN_PRIMARY}>
-                  Go to Live Control
-                </Link>
-              }
-            />
+            <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-dashed border-slate-300 bg-slate-50/60 px-3.5 py-2.5 text-xs text-slate-700">
+              <span>No active recovery proposals queued — telemetry is currently evaluated on Control.</span>
+              <Link to="/control" className="font-semibold text-emerald-700 hover:underline">
+                Evaluate or Test Fault →
+              </Link>
+            </div>
           ) : (
             <div className="overflow-x-auto">
               <table className="w-full min-w-[460px] text-left text-xs">
@@ -259,26 +318,49 @@ export function OverviewPage({ bootstrap, data }: PageProps) {
         </Card>
 
         <Card className="min-w-0 p-5 lg:col-span-5">
-          <h2 className="font-display mb-3 text-base font-bold text-slate-950">Quick Operator Workflows</h2>
+          <h2 className="font-display mb-3 text-base font-bold text-slate-950">Inspect Core Proof Flows</h2>
           <div className="space-y-2.5 text-xs">
             {[
-              { to: '/settings/connections', label: 'Connect Cloud / Prometheus / PagerDuty', icon: Cloud },
-              { to: '/services', label: 'Review Cloud Service Promotion Inbox', icon: ServerCog },
-              { to: '/dependencies', label: 'Inspect 9-Domain Dependency Topology', icon: Activity },
-              { to: '/recover', label: 'Manage Recovery HITL & Global Kill Switch', icon: RotateCcw },
+              {
+                to: '/dependencies',
+                label: 'Inspect Multi-Cloud + AI Dependency Map',
+                sub: blockingDomains.length > 0 ? `P5 SPOFs flagged: ${blockingDomains.join(', ')}` : '9-domain Neo4j topology & AIModel edges',
+                icon: GitBranch,
+              },
+              {
+                to: '/ai-dependencies',
+                label: 'Audit AI Fallback & Endpoint Evidence',
+                sub: `${agents.length} AI workloads · ${aiQualified}/${aiTotal} proofs · ${shadowModels} SHADOW cards`,
+                icon: Cpu,
+              },
+              {
+                to: '/assess',
+                label: 'Review P1 Failover & OSCAL Assurance',
+                sub: `${assessments.length} P1 signed report(s) · Zero-assumption export gates`,
+                icon: Lock,
+              },
+              {
+                to: '/recover',
+                label: 'Manage Recovery HITL & Global Kill Switch',
+                sub: 'Safe DRY_RUN_SIMULATED workflow & 8-layer auto-undo',
+                icon: RotateCcw,
+              },
             ].map((item) => {
               const Icon = item.icon;
               return (
                 <Link
                   key={item.to}
                   to={item.to}
-                  className="flex items-center justify-between rounded-xl border border-slate-200 px-3.5 py-2.5 font-medium text-slate-800 transition hover:border-emerald-300 hover:bg-emerald-50/40"
+                  className="flex items-center justify-between gap-2 rounded-xl border border-slate-200 px-3.5 py-2.5 text-slate-800 transition hover:border-emerald-300 hover:bg-emerald-50/40"
                 >
-                  <span className="flex items-center gap-2.5">
-                    <Icon className="h-4 w-4 text-emerald-700" />
-                    {item.label}
+                  <span className="flex min-w-0 items-center gap-2.5">
+                    <Icon className="h-4 w-4 shrink-0 text-emerald-700" />
+                    <span className="min-w-0">
+                      <span className="block truncate font-semibold text-slate-950">{item.label}</span>
+                      <span className="block truncate text-[11px] text-slate-600">{item.sub}</span>
+                    </span>
                   </span>
-                  <ArrowRight className="h-3.5 w-3.5 text-slate-400" />
+                  <ArrowRight className="h-3.5 w-3.5 shrink-0 text-slate-400" />
                 </Link>
               );
             })}

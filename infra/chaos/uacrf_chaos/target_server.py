@@ -413,6 +413,7 @@ def _provision_profile_to_live_uacrf_unlocked(cs: CaseStudyProfile, *, flush_fir
             )
             owners = owners_resp.json() if owners_resp.is_success and isinstance(owners_resp.json(), list) else []
             owner_id = owners[0].get("principalId") or owners[0].get("id") if owners else STATE.actor_id
+            reviewer_id = (owners[1].get("principalId") or owners[1].get("id")) if len(owners) > 1 else None
 
             # 1. Read-only connectors
             conn_count = 0
@@ -543,9 +544,9 @@ def _provision_profile_to_live_uacrf_unlocked(cs: CaseStudyProfile, *, flush_fir
                 if sr.is_success:
                     svc_count += 1
                     sid = sr.json().get("serviceId")
-                    if sid and (node_id in cs.services or idx < 4):
+                    if sid and (node_id in cs.services or node.get("kind") == "AGENT"):
                         registered_svc_ids.append(str(sid))
-                if node_id in cs.services:
+                if node_id in cs.services or node.get("kind") == "AGENT":
                     core_eval_targets.append((canonical_id, node["name"]))
 
             # 3. Customer journey + 3 steps + capability bindings
@@ -609,6 +610,48 @@ def _provision_profile_to_live_uacrf_unlocked(cs: CaseStudyProfile, *, flush_fir
                                 "rationale": f"Linked autonomous workload for {cs.title}",
                             },
                         )
+
+                    imp_resp = client.put(
+                        f"{STATE.live_edge_url}/v1/customer-journeys/{jid}/impact-profile",
+                        headers=headers,
+                        json={
+                            "tenantId": STATE.tenant_id,
+                            "environmentId": STATE.environment_id,
+                            "impactIfUnavailable": f"Revenue transaction halt and SLA exposure across {cs.title}",
+                            "affectedPopulation": "Active commercial & retail customers",
+                            "criticalityAssessment": "P1",
+                            "businessToleranceValue": 250000,
+                            "businessToleranceUnit": "USD_PER_HOUR",
+                            "businessToleranceBasis": "OWNER_ASSESSED_BIA",
+                            "rationale": f"Baseline BIA seeded by Chaos Sandbox for {cs.title}",
+                            "dimensions": [
+                                {
+                                    "dimensionType": "FINANCIAL",
+                                    "description": "Direct transaction processing halt",
+                                    "severity": "CRITICAL",
+                                }
+                            ],
+                        },
+                    )
+                    if imp_resp.is_success:
+                        rev_num = int(imp_resp.json().get("revision") or 1)
+                        sub_resp = client.post(
+                            f"{STATE.live_edge_url}/v1/customer-journeys/{jid}/impact-profiles/{rev_num}:submit",
+                            params={"tenantId": STATE.tenant_id, "environmentId": STATE.environment_id},
+                            headers=headers,
+                            json={},
+                        )
+                        if sub_resp.is_success and reviewer_id and reviewer_id != owner_id:
+                            client.post(
+                                f"{STATE.live_edge_url}/v1/customer-journeys/{jid}/impact-profiles/{rev_num}:review",
+                                headers={**headers, "X-UACRF-Actor-Id": str(reviewer_id)},
+                                json={
+                                    "tenantId": STATE.tenant_id,
+                                    "environmentId": STATE.environment_id,
+                                    "decision": "APPROVE",
+                                    "reason": f"Independent second-person review approved for {cs.title}",
+                                },
+                            )
 
             # 4. Neo4j projected dependency edges
             edges = build_sample_edges(cs)

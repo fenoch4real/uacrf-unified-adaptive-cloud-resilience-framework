@@ -358,6 +358,9 @@ public class PortalApiController {
         var proposals = edge.getList("/v1/policy/proposals" + qs, Map.class);
         var services = edge.getList("/v1/services" + qs, Map.class);
         var agents = edge.getList("/v1/agent-workloads" + qs, Map.class);
+        var aiDependencies = edge.getList("/v1/evidence/ai-dependencies" + qs, Map.class);
+        var models = edge.getList("/v1/models" + qs, Map.class);
+        var sharedResources = edge.getList("/v1/shared-resources" + qs, Map.class);
         var journeys = edge.getList("/v1/customer-journeys" + qs, Map.class);
         var rollups = edge.getList("/v1/customer-journeys/rollups" + qs, Map.class);
         var executions = edge.getList("/v1/recovery/executions" + qs, Map.class);
@@ -375,6 +378,30 @@ public class PortalApiController {
         long spofsBlocked = certifications.stream()
                 .filter(c -> "NOT_INDEPENDENT".equals(String.valueOf(c.get("certificationStatus"))))
                 .count();
+        Set<String> blockingDomains = new LinkedHashSet<>();
+        for (Map<?, ?> cert : certifications) {
+            if ("NOT_INDEPENDENT".equals(String.valueOf(cert.get("certificationStatus")))
+                    && cert.get("sharedDomains") instanceof List<?> sdoms) {
+                for (Object d : sdoms) {
+                    if (d != null && !String.valueOf(d).isBlank()) {
+                        blockingDomains.add(String.valueOf(d));
+                    }
+                }
+            }
+        }
+        Set<String> connectedProviders = new LinkedHashSet<>();
+        for (Map<?, ?> c : conns) {
+            if (c.get("provider") != null && !String.valueOf(c.get("provider")).isBlank()) {
+                connectedProviders.add(String.valueOf(c.get("provider")));
+            }
+        }
+        long aiQualifiedCount = aiDependencies.stream()
+                .filter(a -> "QUALIFIED".equalsIgnoreCase(String.valueOf(a.get("qualificationState"))))
+                .count();
+        long shadowModelsCount = models.stream()
+                .filter(m -> "SHADOW".equalsIgnoreCase(String.valueOf(m.get("promotionStage"))))
+                .count();
+
         Set<String> mappedServiceIds = new LinkedHashSet<>();
         for (Map<?, ?> r : rollups) {
             if (r.get("capabilities") instanceof List<?> caps) {
@@ -396,6 +423,14 @@ public class PortalApiController {
                 .count());
         valueSummary.put("pathsCertified", certifiedCount);
         valueSummary.put("spofsBlocked", spofsBlocked);
+        valueSummary.put("blockingSharedDomains", List.copyOf(blockingDomains));
+        valueSummary.put("connectedProviders", List.copyOf(connectedProviders));
+        valueSummary.put("aiAgentsTotal", agents.size());
+        valueSummary.put("aiDependenciesQualified", aiQualifiedCount);
+        valueSummary.put("aiDependenciesTotal", aiDependencies.size());
+        valueSummary.put("modelsShadow", shadowModelsCount);
+        valueSummary.put("modelsTotal", models.size());
+        valueSummary.put("sharedResourcesTotal", sharedResources.size());
         valueSummary.put("servicesMapped", Math.max(0, services.size() - unmappedServices));
         valueSummary.put("servicesUnmapped", unmappedServices);
         valueSummary.put("meteredEvents", metering.size());
@@ -409,6 +444,11 @@ public class PortalApiController {
         out.put("assessments", assessments);
         out.put("proposals", proposals);
         out.put("services", services);
+        out.put("agents", agents);
+        out.put("aiDependencies", aiDependencies);
+        out.put("models", models);
+        out.put("sharedResources", sharedResources);
+        out.put("certifications", certifications);
         out.put("journeys", journeys);
         out.put("journeyHealthRows", journeyHealthRows);
         out.put("executions", executions);
