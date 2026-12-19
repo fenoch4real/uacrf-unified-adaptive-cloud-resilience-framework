@@ -105,7 +105,7 @@ const PAGE_GUIDES: Record<string, { title: string; meaning: string; nextAction: 
   '/setup': {
     title: 'Setup & Onboarding — Connect Clouds or Open Sandbox',
     meaning: 'Choose between connecting a real read-only cloud account OR testing safely inside the separate Chaos Sandbox (:8490).',
-    nextAction: 'If you are learning, launch Chaos Sandbox (:8490), click "Terraform 4-Cloud Complex Lab", then inspect your Services and Dependency Map.',
+    nextAction: 'If you are learning, launch Chaos Sandbox (:8490), click "Terraform 4-Cloud Complex Lab" (19 nodes across AWS, GCP, Azure, and OCI including normalized AI agents), then inspect Services, Dependency Map, and AI Agents.',
     nextTo: '/dependencies',
     nextLabel: 'Inspect Dependency Map →',
   },
@@ -132,10 +132,31 @@ const PAGE_GUIDES: Record<string, { title: string; meaning: string; nextAction: 
   },
   '/dependencies': {
     title: 'Dependency Map — Spot Hidden Single Points of Failure',
-    meaning: 'Visualizes how your apps call databases and shared cloud infrastructure. Amber "SHARED/SPOF" boxes warn when primary and backup paths share one point of failure.',
-    nextAction: 'Run a Failure Risk Check to generate an audit-signed report showing which shared dependencies block safe failover.',
+    meaning: 'Visualizes conventional apps, databases, normalized AI agents (AIModel badges linked by USES_MODEL edges), and shared cloud infrastructure in one canvas. Amber "SHARED/SPOF" boxes warn when primary and backup paths share one point of failure.',
+    nextAction: 'Check AI Agents & AI Model Dependencies to confirm fallback rules for every AIModel node, or run a Failure Risk Check to audit shared SPOFs.',
     nextTo: '/assess',
     nextLabel: 'Run Failure Risk Check →',
+  },
+  '/agents': {
+    title: 'AI Agents & Workloads — Normalized Multi-Cloud AI Fleet',
+    meaning: 'Registers autonomous AI agents normalized across AWS, GCP, Azure, and OCI with non-human runtime identities and links them to customer journeys. Structural call edges live in Dependency Map while safety proof lives in AI Model Dependencies.',
+    nextAction: 'Switch to the AI Model Dependencies tab to confirm every AI workload has an observed runtime endpoint and a verified deterministic fallback rule.',
+    nextTo: '/ai-dependencies',
+    nextLabel: 'Check AI Model Dependencies →',
+  },
+  '/ai-dependencies': {
+    title: 'AI Model Dependencies — Empirical Fallback & Endpoint Proof',
+    meaning: 'Verifies whether each AI agent model endpoint and deterministic rule fallback is empirically observed (QUALIFIED) rather than assumed from static docs. Dependency edges stay unified in Dependency Map.',
+    nextAction: 'Inspect ML Safety Forecasts next to review drift scores and SHADOW governance for every registered model card.',
+    nextTo: '/models',
+    nextLabel: 'Open ML Safety Forecasts →',
+  },
+  '/models': {
+    title: 'ML Safety Forecasts — Model Cards & Shadow Guardrails',
+    meaning: 'Tracks calibration, drift scores, and deterministic fallback policies across cloud AI workloads. Models stay read-only in SHADOW until empirical safety gates and two-person approval pass (drift > 0.15 auto-demotes).',
+    nextAction: 'Return to Dependency Map or Live Health & Alerts to see how AI workloads interact with your core infrastructure.',
+    nextTo: '/dependencies',
+    nextLabel: 'Open Dependency Map →',
   },
   '/assess': {
     title: 'Failure Risk Checks — Audit Failover Independence',
@@ -680,7 +701,7 @@ export function AppShell({
                   {[
                     { s: '1. Setup & Clouds', to: '/setup', d: 'Connect a read-only cloud account or load a Terraform lab via Chaos Sandbox (:8490).' },
                     { s: '2. Services & Journeys', to: '/journeys', d: 'See your cloud components and link them to business workflows (like Checkout).' },
-                    { s: '3. Dependency Map & Checks', to: '/dependencies', d: 'Spot hidden single points of failure (shared KMS, IdP, DNS) that break failover.' },
+                    { s: '3. Dependency Map & Checks', to: '/dependencies', d: 'See services, AIModel agents (USES_MODEL), and hidden SPOFs (shared KMS, IdP, DNS) in one blast-radius graph.' },
                     { s: '4. Live Health & Approvals', to: '/control', d: 'Watch real-time health. In strict/prod mode, switch users in top-right to approve a fix as a second person.' },
                     { s: '5. Safe Recovery', to: '/recover', d: 'Test fixes in Safe Simulation (DRY_RUN_SIMULATED) before touching live cloud resources.' },
                   ].map((item) => (
@@ -719,6 +740,14 @@ export function AppShell({
                   <div>
                     <dt className="font-bold text-slate-900">Shared-Fate SPOF (P5)</dt>
                     <dd className="text-slate-600">A hidden shared dependency (like one KMS key or DNS zone) that would crash both your primary and backup regions together.</dd>
+                  </div>
+                  <div>
+                    <dt className="font-bold text-slate-900">AIModel &amp; USES_MODEL</dt>
+                    <dd className="text-slate-600">Normalized AI agent nodes inside the Dependency Map so you see shared cloud blast radius alongside verified fallback rules in AI Model Dependencies.</dd>
+                  </div>
+                  <div>
+                    <dt className="font-bold text-slate-900">SHADOW Model Card</dt>
+                    <dd className="text-slate-600">Advisory-only AI safety record tracking drift and deterministic fallbacks; never holds autonomous production authority without passing safety gates and two-person review.</dd>
                   </div>
                 </dl>
               </div>
