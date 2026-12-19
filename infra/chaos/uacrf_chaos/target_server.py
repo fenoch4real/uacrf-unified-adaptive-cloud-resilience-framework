@@ -3,6 +3,7 @@ from __future__ import annotations
 import json
 import os
 import threading
+import uuid
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
@@ -434,18 +435,60 @@ def _provision_profile_to_live_uacrf_unlocked(cs: CaseStudyProfile, *, flush_fir
                 if cr.is_success:
                     conn_count += 1
 
-            # 2. Catalog services (all nodes so /control & /advisory reflect the active topology)
+            # 2. Catalog services + AI workloads + Shared Resources (so /control, /agents, /resources & /journeys stay consistent)
             nodes = profile_nodes(cs)
             svc_count = 0
+            registered_svc_ids: list[str] = []
+            registered_agent_ids: list[str] = []
+            shared_count = 0
+            agent_count = 0
+            core_eval_targets: list[tuple[str, str]] = []
             for idx, node in enumerate(nodes):
                 node_id = node["id"]
                 low = node_id.lower()
                 if "kms" in low or "vault" in low or "idp" in low or "entra" in low or "dns" in low:
                     canonical_id = f"urn:uacrf:shared:{node_id}"
+                    asset_kind = "IDENTITY" if ("idp" in low or "entra" in low) else "RUNTIME"
+                    sres = client.post(
+                        f"{STATE.live_edge_url}/v1/shared-resources",
+                        headers={**headers, "Idempotency-Key": f"chaos-shared-{cs.key}-{node_id}"},
+                        json={
+                            "tenantId": STATE.tenant_id,
+                            "environmentId": STATE.environment_id,
+                            "name": node["name"],
+                            "assetKind": asset_kind,
+                            "classification": "RESTRICTED",
+                            "ownerId": owner_id,
+                        },
+                    )
+                    if sres.is_success:
+                        shared_count += 1
                 elif any(k in low for k in ("rds", "sql", "dynamo", "cosmos", "adb", "redis", "postgres", "neo4j", "storage", "kafka", "rabbitmq", "queue", "bus", "streaming")):
                     canonical_id = f"urn:uacrf:store:{node_id}"
                 else:
                     canonical_id = f"urn:uacrf:service:{node_id}"
+
+                if node.get("kind") == "AGENT":
+                    agent_runtime_id = str(uuid.uuid5(uuid.NAMESPACE_DNS, f"uacrf-agent:{cs.key}:{node_id}"))
+                    ares = client.post(
+                        f"{STATE.live_edge_url}/v1/agent-workloads",
+                        headers={**headers, "Idempotency-Key": f"chaos-agent-{cs.key}-{node_id}"},
+                        json={
+                            "tenantId": STATE.tenant_id,
+                            "environmentId": STATE.environment_id,
+                            "name": node["name"],
+                            "workloadKind": "SINGLE_AGENT",
+                            "intendedPurpose": f"Autonomous {cs.title} workload provisioned by Chaos Sandbox",
+                            "ownerId": owner_id,
+                            "runtimePrincipalId": agent_runtime_id,
+                            "criticality": node["criticality"],
+                        },
+                    )
+                    if ares.is_success:
+                        agent_count += 1
+                        aid = ares.json().get("workloadProfileId") or ares.json().get("workloadId")
+                        if aid:
+                            registered_agent_ids.append(str(aid))
 
                 sr = client.post(
                     f"{STATE.live_edge_url}/v1/services",
@@ -464,8 +507,13 @@ def _provision_profile_to_live_uacrf_unlocked(cs: CaseStudyProfile, *, flush_fir
                 )
                 if sr.is_success:
                     svc_count += 1
+                    sid = sr.json().get("serviceId")
+                    if sid and (node_id in cs.services or idx < 4):
+                        registered_svc_ids.append(str(sid))
+                if node_id in cs.services:
+                    core_eval_targets.append((canonical_id, node["name"]))
 
-            # 3. Customer journey + 3 steps
+            # 3. Customer journey + 3 steps + capability bindings
             journey_name = f"Checkout ({cs.title})"
             jr = client.post(
                 f"{STATE.live_edge_url}/v1/customer-journeys",
@@ -500,6 +548,32 @@ def _provision_profile_to_live_uacrf_unlocked(cs: CaseStudyProfile, *, flush_fir
                                 "failureBehavior": "FAIL_CLOSED_AND_RETRY",
                             },
                         )
+                    for sid in registered_svc_ids:
+                        client.post(
+                            f"{STATE.live_edge_url}/v1/customer-journeys/{jid}/capabilities",
+                            headers={**headers, "Idempotency-Key": f"chaos-cap-{cs.key}-{jid}-{sid}"},
+                            json={
+                                "tenantId": STATE.tenant_id,
+                                "environmentId": STATE.environment_id,
+                                "capabilityKind": "SERVICE",
+                                "targetId": sid,
+                                "participationCriticality": "REQUIRED",
+                                "rationale": f"Linked core {cs.title} workload",
+                            },
+                        )
+                    for aid in registered_agent_ids:
+                        client.post(
+                            f"{STATE.live_edge_url}/v1/customer-journeys/{jid}/capabilities",
+                            headers={**headers, "Idempotency-Key": f"chaos-cap-ag-{cs.key}-{jid}-{aid}"},
+                            json={
+                                "tenantId": STATE.tenant_id,
+                                "environmentId": STATE.environment_id,
+                                "capabilityKind": "AGENT",
+                                "targetId": aid,
+                                "participationCriticality": "REQUIRED",
+                                "rationale": f"Linked autonomous workload for {cs.title}",
+                            },
+                        )
 
             # 4. Neo4j projected dependency edges
             edges = build_sample_edges(cs)
@@ -516,35 +590,41 @@ def _provision_profile_to_live_uacrf_unlocked(cs: CaseStudyProfile, *, flush_fir
                 )
                 edge_ok = er.is_success
 
-            # 5. Evaluate baseline S05 control state
+            # 5. Evaluate baseline S05 control state for core workloads (leaving unpolled stores/shared planes clearly UNKNOWN)
             entry_cid = f"urn:uacrf:service:{cs.services[0]}"
             entry_name = nodes[0]["name"] if nodes else cs.services[0]
             sli = _compute_sli()
-            ev_resp = client.post(
-                f"{STATE.live_edge_url}/v1/control/evaluate",
-                headers=headers,
-                json={
-                    "tenantId": STATE.tenant_id,
-                    "environmentId": STATE.environment_id,
-                    "serviceCanonicalId": entry_cid,
-                    "serviceName": entry_name,
-                    "journeyName": journey_name,
-                    "ownerName": "Chaos Sandbox",
-                    "orderSuccessRatePct": sli,
-                    "cpuSaturationPct": 94.0 if STATE.faults["container_node_drain"] else 42.0,
-                    "securityAlertActive": False,
-                    "aiSafetyDriftDetected": float(STATE.faults["ai_drift_score"]) > 0.15,
-                    "telemetryStale": bool(STATE.faults["telemetry_blackout"] or STATE.faults["collector_auth_failed"]),
-                    "computeHeadroomPct": 6.0 if STATE.faults["container_node_drain"] else 54.0,
-                    "storageIopsSaturationPct": 41.0,
-                    "networkPacketLossPct": 0.1,
-                    "dbPoolUtilizationPct": 38.0,
-                    "queueDeadLetterCount": 0,
-                    "cacheLatencyMs": int(STATE.faults["redis_latency_ms"]),
-                    "aiDriftScore": float(STATE.faults["ai_drift_score"]),
-                },
-            )
-            ev_state = ev_resp.json().get("riskState", "NORMAL") if ev_resp.is_success else f"HTTP_{ev_resp.status_code}"
+            eval_list = core_eval_targets or [(entry_cid, entry_name)]
+            ev_state = "UNKNOWN"
+            for idx_ev, (t_cid, t_name) in enumerate(eval_list):
+                ev_resp = client.post(
+                    f"{STATE.live_edge_url}/v1/control/evaluate",
+                    headers=headers,
+                    json={
+                        "tenantId": STATE.tenant_id,
+                        "environmentId": STATE.environment_id,
+                        "serviceCanonicalId": t_cid,
+                        "serviceName": t_name,
+                        "journeyName": journey_name,
+                        "ownerName": "Chaos Sandbox",
+                        "orderSuccessRatePct": sli,
+                        "cpuSaturationPct": 94.0 if STATE.faults["container_node_drain"] else 42.0,
+                        "securityAlertActive": False,
+                        "aiSafetyDriftDetected": float(STATE.faults["ai_drift_score"]) > 0.15,
+                        "telemetryStale": bool(STATE.faults["telemetry_blackout"] or STATE.faults["collector_auth_failed"]),
+                        "computeHeadroomPct": 6.0 if STATE.faults["container_node_drain"] else 54.0,
+                        "storageIopsSaturationPct": 41.0,
+                        "networkPacketLossPct": 0.1,
+                        "dbPoolUtilizationPct": 38.0,
+                        "queueDeadLetterCount": 0,
+                        "cacheLatencyMs": int(STATE.faults["redis_latency_ms"]),
+                        "aiDriftScore": float(STATE.faults["ai_drift_score"]),
+                    },
+                )
+                if idx_ev == 0 and ev_resp.is_success:
+                    ev_state = ev_resp.json().get("riskState", "NORMAL")
+                elif idx_ev == 0 and not ev_resp.is_success:
+                    ev_state = f"HTTP_{ev_resp.status_code}"
 
             # 6. Create P4 Assessment + P5 Path Certification
             client.post(

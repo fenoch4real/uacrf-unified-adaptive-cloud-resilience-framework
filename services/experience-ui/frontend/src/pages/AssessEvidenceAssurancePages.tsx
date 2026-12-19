@@ -99,7 +99,7 @@ export function AssessPage({ bootstrap, data, onRefresh, onNotify }: PageProps) 
         subtitle="Simulate failure scenarios across 9 failure domains (including live S06 Neo4j shared-SPOF lookup) and produce RS256-signed P1 envelopes with independent reviewer sign-off."
       />
       <div className="grid gap-6 lg:grid-cols-12">
-        <Card className="p-5 lg:col-span-4">
+        <Card className="min-w-0 p-5 lg:col-span-4">
           <h2 className="font-display mb-3 text-base font-bold text-slate-950">Run Bounded Assessment</h2>
           <form onSubmit={runAssessment} className="space-y-3">
             {journeys.length > 0 && (
@@ -136,7 +136,7 @@ export function AssessPage({ bootstrap, data, onRefresh, onNotify }: PageProps) 
             </button>
           </form>
         </Card>
-        <Card className="p-5 lg:col-span-8">
+        <Card className="min-w-0 p-5 lg:col-span-8">
           <h2 className="font-display mb-3 text-base font-bold text-slate-950">Assessment Reports ({assessments.length})</h2>
           {assessments.length === 0 ? (
             <EmptyState title="No Assessments Executed Yet" description="Run a bounded resilience assessment to generate P1 signed decision envelopes." />
@@ -146,15 +146,16 @@ export function AssessPage({ bootstrap, data, onRefresh, onNotify }: PageProps) 
                 <Link
                   key={String(a.assessmentId)}
                   to={`/assess/${String(a.assessmentId)}/report`}
-                  className="flex items-center justify-between rounded-xl border border-slate-200 p-3.5 transition hover:border-emerald-400"
+                  className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-slate-200 p-3.5 transition hover:border-emerald-400 hover:bg-emerald-50/20"
                 >
-                  <div>
-                    <div className="font-bold text-slate-950">{String(a.journeyName || a.failureScenario || a.journeyCanonicalId)}</div>
-                    <div className="font-mono-code text-slate-500">{String(a.assessmentId)} · {formatIso(a.updatedAt || a.assessedAt)}</div>
+                  <div className="min-w-0">
+                    <div className="truncate font-bold text-slate-950">{String(a.journeyName || a.failureScenario || a.journeyCanonicalId)}</div>
+                    <div className="font-mono-code truncate text-[11px] text-slate-500">{String(a.assessmentId)} · {formatIso(a.updatedAt || a.assessedAt)}</div>
                   </div>
-                  <div className="flex items-center gap-2">
+                  <div className="flex flex-wrap items-center gap-2">
                     <Pill tone={riskTone(a.conclusionStatus || a.outcomeState)}>{formatEnumLabel(a.conclusionStatus || a.reportStatus || 'DRAFT')}</Pill>
                     <Pill tone="slate">{String(a.reportStatus || 'DRAFT_REVIEW_REQUIRED')}</Pill>
+                    <span className="font-semibold text-emerald-700">Review &amp; Seal →</span>
                   </div>
                 </Link>
               ))}
@@ -165,8 +166,8 @@ export function AssessPage({ bootstrap, data, onRefresh, onNotify }: PageProps) 
               <div className="mb-2 text-xs font-semibold text-slate-700">9-Domain Path Certifications ({certifications.length})</div>
               <div className="space-y-1.5 text-xs">
                 {certifications.slice(0, 6).map((c) => (
-                  <div key={String(c.certificationId)} className="flex items-center justify-between rounded-lg bg-slate-50 px-3 py-2">
-                    <span className="font-mono-code text-slate-700">{String(c.serviceCanonicalId)} · {String(c.primaryPathId)} → {String(c.alternatePathId)}</span>
+                  <div key={String(c.certificationId)} className="flex flex-wrap items-center justify-between gap-2 rounded-lg bg-slate-50 px-3 py-2">
+                    <span className="font-mono-code min-w-0 break-all text-slate-700">{String(c.serviceCanonicalId)} · {String(c.primaryPathId)} → {String(c.alternatePathId)}</span>
                     <Pill tone={riskTone(c.certificationStatus)}>{formatEnumLabel(c.certificationStatus)}</Pill>
                   </div>
                 ))}
@@ -280,7 +281,7 @@ export function AssessReportPage({ bootstrap, data, onRefresh, onNotify }: PageP
 
           <RawJsonToggle label="View Signed P1 Envelope JSON" data={assessment} />
         </Card>
-        <Card className="p-5 lg:col-span-4">
+        <Card className="min-w-0 p-5 lg:col-span-4">
           <h2 className="font-display mb-3 text-base font-bold text-slate-950">Two-Person Reviewer Sign-Offs</h2>
           <div className="space-y-2.5 text-xs">
             <div className="rounded-xl border border-slate-200 p-3">
@@ -388,7 +389,7 @@ export function AssurancePage({ bootstrap, data, onRefresh, onNotify }: PageProp
         subtitle="Provide read-only cryptographic verification bundles and OSCAL 1.1.2 SSP crosswalks to external auditors."
       />
       <div className="grid gap-6 lg:grid-cols-12">
-        <Card className="p-5 lg:col-span-4">
+        <Card className="min-w-0 p-5 lg:col-span-4">
           <h2 className="font-display mb-3 text-base font-bold text-slate-950">Open Assurance Room</h2>
           <form onSubmit={createRoom} className="space-y-3">
             <Field label="Audit Firm / Organization" htmlFor="assureOrgInput">

@@ -181,20 +181,6 @@ export function ConnectionsPage({ bootstrap, data, onRefresh, onNotify }: PagePr
     }
   }
 
-  async function loadSampleScenario() {
-    const res = await edgePost('/v1/telemetry/sample-scenario', {
-      tenantId: bootstrap.tenantId,
-      environmentId: bootstrap.environmentId,
-      scenarioKey: 'checkout-defective-deployment-v43',
-    });
-    if (res.ok) {
-      onNotify('success', 'Loaded illustrative SAMPLE_LOCAL multi-cloud fixture cleanly.');
-      onRefresh();
-    } else {
-      onNotify('error', res.error || 'Failed to load sample scenario');
-    }
-  }
-
   async function flushSandbox() {
     const res = await edgePost(`/v1/environments/${bootstrap.environmentId}:flush?tenantId=${bootstrap.tenantId}`, {});
     if (res.ok) {
@@ -205,6 +191,8 @@ export function ConnectionsPage({ bootstrap, data, onRefresh, onNotify }: PagePr
     }
   }
 
+  const sandboxUrl = bootstrap.chaosSandboxUrl || 'http://localhost:8490';
+
   return (
     <div>
       <PageHeader
@@ -214,9 +202,9 @@ export function ConnectionsPage({ bootstrap, data, onRefresh, onNotify }: PagePr
         actions={
           !isProd ? (
             <>
-              <button type="button" onClick={loadSampleScenario} className={BTN_SECONDARY}>
-                Load SAMPLE_LOCAL Scenario
-              </button>
+              <a href={sandboxUrl} target="_blank" rel="noopener noreferrer" className={BTN_SECONDARY}>
+                Open Chaos Sandbox (:8490) →
+              </a>
               {bootstrap.sandboxFlushEnabled && (
                 <button type="button" onClick={() => setConfirmFlushOpen(true)} className={BTN_DANGER}>
                   <Trash2 className="h-3.5 w-3.5" /> Reset Sandbox Data
@@ -258,6 +246,64 @@ export function ConnectionsPage({ bootstrap, data, onRefresh, onNotify }: PagePr
           </button>
         ))}
       </div>
+
+      {/* Active Connections & Adapters shown first so connected feeds are immediately visible */}
+      {(sectionTab === 'all' || sectionTab === 'feeds') && (
+        <div className="mb-6 grid gap-6 lg:grid-cols-12">
+        <Card className="min-w-0 p-5 lg:col-span-6">
+          <h2 className="font-display mb-3 text-base font-bold text-slate-950">
+            Registered Connections ({connections.length})
+          </h2>
+          {connections.length === 0 ? (
+            <EmptyState title="No Cloud Connections Yet" description="Add your first read-only cloud connector in Setup Wizard or attach one below." />
+          ) : (
+            <div className="space-y-2.5 text-xs">
+              {connections.map((c) => (
+                <div key={String(c.connectionId)} className="flex items-center justify-between rounded-xl border border-slate-200 p-3">
+                  <div>
+                    <div className="flex items-center gap-2 font-bold text-slate-950">
+                      <Cloud className="h-3.5 w-3.5 text-emerald-700" />
+                      {String(c.connectionName)}
+                    </div>
+                    <div className="mt-0.5 text-slate-500">
+                      {String(c.provider)} · {String(c.accessLevel)} · {formatIso(c.lastCollectedAt)}
+                    </div>
+                  </div>
+                  <Pill tone={riskTone(c.status)}>{String(c.status)}</Pill>
+                </div>
+              ))}
+            </div>
+          )}
+        </Card>
+
+        <Card className="min-w-0 p-5 lg:col-span-6">
+          <h2 className="font-display mb-3 text-base font-bold text-slate-950">
+            Registered Telemetry Adapters ({adapters.length}) · Observations ({observations.length})
+          </h2>
+          <div className="flex flex-wrap gap-2">
+            {adapters.map((a) => (
+              <Pill key={String(a.providerKey)} tone="slate">
+                {String(a.providerKey)} · {String(a.telemetrySource)}
+              </Pill>
+            ))}
+          </div>
+          {observations.length > 0 && (
+            <div className="mt-4 max-h-48 overflow-y-auto border-t border-slate-200 pt-3 text-xs">
+              {observations.slice(0, 6).map((o) => (
+                <div key={String(o.observationId)} className="flex items-center justify-between py-1.5">
+                  <span className="font-mono-code text-slate-700">
+                    {String(o.metricName)} ({String(o.telemetrySource)})
+                  </span>
+                  <Pill tone={riskTone(o.severity === 'INFO' ? 'NORMAL' : o.severity)}>
+                    {String(o.metricValue ?? '--')} {String(o.unit || '')}
+                  </Pill>
+                </div>
+              ))}
+            </div>
+          )}
+        </Card>
+        </div>
+      )}
 
       {/* Stream Policy & Multi-Account/Region Cloud Connector */}
       {(sectionTab === 'all' || sectionTab === 'cloud') && (
@@ -405,63 +451,6 @@ export function ConnectionsPage({ bootstrap, data, onRefresh, onNotify }: PagePr
         </div>
       )}
 
-      {/* Active Connections & Adapters */}
-      {(sectionTab === 'all' || sectionTab === 'feeds') && (
-        <div className="grid gap-6 lg:grid-cols-12">
-        <Card className="p-5 lg:col-span-6">
-          <h2 className="font-display mb-3 text-base font-bold text-slate-950">
-            Registered Connections ({connections.length})
-          </h2>
-          {connections.length === 0 ? (
-            <EmptyState title="No Cloud Connections Yet" description="Add your first read-only cloud connector in Setup Wizard." />
-          ) : (
-            <div className="space-y-2.5 text-xs">
-              {connections.map((c) => (
-                <div key={String(c.connectionId)} className="flex items-center justify-between rounded-xl border border-slate-200 p-3">
-                  <div>
-                    <div className="flex items-center gap-2 font-bold text-slate-950">
-                      <Cloud className="h-3.5 w-3.5 text-emerald-700" />
-                      {String(c.connectionName)}
-                    </div>
-                    <div className="mt-0.5 text-slate-500">
-                      {String(c.provider)} · {String(c.accessLevel)} · {formatIso(c.lastCollectedAt)}
-                    </div>
-                  </div>
-                  <Pill tone={riskTone(c.status)}>{String(c.status)}</Pill>
-                </div>
-              ))}
-            </div>
-          )}
-        </Card>
-
-        <Card className="p-5 lg:col-span-6">
-          <h2 className="font-display mb-3 text-base font-bold text-slate-950">
-            Registered Telemetry Adapters ({adapters.length}) · Observations ({observations.length})
-          </h2>
-          <div className="flex flex-wrap gap-2">
-            {adapters.map((a) => (
-              <Pill key={String(a.providerKey)} tone="slate">
-                {String(a.providerKey)} · {String(a.telemetrySource)}
-              </Pill>
-            ))}
-          </div>
-          {observations.length > 0 && (
-            <div className="mt-4 max-h-48 overflow-y-auto border-t border-slate-200 pt-3 text-xs">
-              {observations.slice(0, 6).map((o) => (
-                <div key={String(o.observationId)} className="flex items-center justify-between py-1.5">
-                  <span className="font-mono-code text-slate-700">
-                    {String(o.metricName)} ({String(o.telemetrySource)})
-                  </span>
-                  <Pill tone={riskTone(o.severity === 'INFO' ? 'NORMAL' : o.severity)}>
-                    {String(o.metricValue ?? '--')} {String(o.unit || '')}
-                  </Pill>
-                </div>
-              ))}
-            </div>
-          )}
-        </Card>
-        </div>
-      )}
     </div>
   );
 }

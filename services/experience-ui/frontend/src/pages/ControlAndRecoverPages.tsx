@@ -250,7 +250,7 @@ export function ControlPage({ bootstrap, data, onRefresh, onNotify }: PageProps 
   );
 
   const heatmapBlock = (
-    <Card className="mb-6 p-5">
+    <Card className="mb-6 min-w-0 p-5">
       <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
         <div>
           <h2 className="font-display text-base font-bold text-slate-950">
@@ -285,15 +285,15 @@ export function ControlPage({ bootstrap, data, onRefresh, onNotify }: PageProps 
             <span className="font-bold text-slate-900">Customer Journey Business Exposure Rollup ({journeyHealthRows.length})</span>
             <Link to="/journeys" className="font-semibold text-emerald-700 hover:underline">Edit Steps &amp; Impact →</Link>
           </div>
-          <div className="grid gap-2.5 sm:grid-cols-2 lg:grid-cols-3">
+          <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2 lg:grid-cols-3">
             {journeyHealthRows.map((jr) => (
               <Link
                 key={String(jr.journeyId)}
                 to={`/journeys/${String(jr.journeyId)}`}
-                className="flex flex-col justify-between rounded-xl border border-slate-200 bg-white p-3 text-xs transition hover:border-emerald-400"
+                className="flex min-w-0 flex-col justify-between rounded-xl border border-slate-200 bg-white p-3 text-xs transition hover:border-emerald-400"
               >
-                <div className="flex items-start justify-between gap-2">
-                  <div className="min-w-0">
+                <div className="flex min-w-0 items-start justify-between gap-2">
+                  <div className="min-w-0 flex-1">
                     <div className="truncate font-bold text-slate-950">{String(jr.name)}</div>
                     <div className="text-[11px] text-slate-500">
                       {String(jr.capabilityCount ?? 0)} services · P5: {String(jr.pathPosture || 'UNASSESSED')}
@@ -324,29 +324,29 @@ export function ControlPage({ bootstrap, data, onRefresh, onNotify }: PageProps 
           }
         />
       ) : (
-        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
           {visibleFleet.map((row) => (
             <button
               key={String(row.canonicalId)}
               type="button"
               onClick={() => { serviceEditedRef.current = true; setEvalService(String(row.canonicalId)); }}
-              className={`flex flex-col justify-between rounded-xl border p-3.5 text-left transition hover:border-emerald-400 hover:bg-white ${
+              className={`flex min-w-0 flex-col justify-between rounded-xl border p-3.5 text-left transition hover:border-emerald-400 hover:bg-white ${
                 evalService === String(row.canonicalId) ? 'border-emerald-500 bg-emerald-50/40 ring-1 ring-emerald-500/40' : 'border-slate-200 bg-slate-50/70'
               }`}
             >
-              <div className="flex items-start justify-between gap-2">
-                <div className="min-w-0">
+              <div className="flex min-w-0 items-start justify-between gap-2">
+                <div className="min-w-0 flex-1">
                   <div className="truncate text-sm font-bold text-slate-950">{String(row.name)}</div>
-                  <div className="mt-0.5 flex items-center gap-1.5 text-[11px] text-slate-500">
-                    <span className="rounded bg-slate-200/70 px-1.5 py-0.2 font-semibold text-slate-700">{String(row.domain || 'Core')}</span>
-                    <span className="font-mono-code truncate" title={String(row.canonicalId)}>{shortUrn(row.canonicalId)}</span>
+                  <div className="mt-0.5 flex min-w-0 items-center gap-1.5 text-[11px] text-slate-500">
+                    <span className="shrink-0 rounded bg-slate-200/70 px-1.5 py-0.2 font-semibold text-slate-700">{String(row.domain || 'Core')}</span>
+                    <span className="font-mono-code min-w-0 truncate" title={String(row.canonicalId)}>{shortUrn(row.canonicalId)}</span>
                   </div>
                 </div>
                 <Pill tone={riskTone(row.riskState)}>{String(row.riskState)}</Pill>
               </div>
-              <div className="mt-3 flex items-center justify-between border-t border-slate-200/80 pt-2 text-[11px] text-slate-600">
-                <span>SLI: <strong className="text-slate-950">{String(row.observedSliValue)}</strong></span>
-                <span className="truncate">{String(row.journeyName)}</span>
+              <div className="mt-3 flex min-w-0 items-center justify-between gap-2 border-t border-slate-200/80 pt-2 text-[11px] text-slate-600">
+                <span className="shrink-0">SLI: <strong className="text-slate-950">{String(row.observedSliValue)}</strong></span>
+                <span className="min-w-0 truncate">{String(row.journeyName)}</span>
               </div>
             </button>
           ))}
@@ -417,7 +417,17 @@ export function ControlPage({ bootstrap, data, onRefresh, onNotify }: PageProps 
             {proposalsBlock}
             {evaluatorBlock}
           </div>
-          {heatmapBlock}
+          <Card className="min-w-0 p-4">
+            <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
+              <span className="text-slate-600">
+                Showing two-person recovery proposals &amp; single-use JWS authorizations for{' '}
+                <strong className="text-slate-950">{String(bootstrap.activeEnvironment?.name || 'Active Environment')}</strong>.
+              </span>
+              <Link to="/control" className="font-semibold text-emerald-700 hover:underline">
+                View Full Multi-Service Fleet &amp; Journey Heatmap ({fleetSummary.total}) →
+              </Link>
+            </div>
+          </Card>
         </>
       ) : (
         <>

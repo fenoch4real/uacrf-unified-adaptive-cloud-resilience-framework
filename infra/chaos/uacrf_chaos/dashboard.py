@@ -167,6 +167,7 @@ DASHBOARD_HTML = """<!DOCTYPE html>
           <input id="liveUrlInput" type="text" value="http://127.0.0.1:8080" />
           <span style="font-size:12px;font-weight:700">Workspace ID:</span>
           <input id="liveEnvIdInput" type="text" value="22222222-2222-7222-8222-222222222222" style="width:270px" />
+          <button class="btn" onclick="resetDefaultWorkspace()" title="Switch back to Nonproduction Lab (22222222-...)">Default Lab</button>
           <button class="btn" onclick="applyLiveUrl()">Connect</button>
           <button class="btn btn-primary" id="pushUacrfBtn" onclick="pushActiveToUacrf()">Push Config → UACRF</button>
           <button class="btn btn-danger" id="purgeUacrfBtn" onclick="purgeUacrf()">Purge UACRF Workspace</button>
@@ -679,6 +680,11 @@ DASHBOARD_HTML = """<!DOCTYPE html>
         await fetch(API_BASE + "/admin/target-mode", { method: "POST", headers: {"Content-Type":"application/json"}, body: JSON.stringify(payload) });
         await refreshAll(true);
       });
+    }
+    async function resetDefaultWorkspace() {
+      const envInput = document.getElementById("liveEnvIdInput");
+      if (envInput) envInput.value = "22222222-2222-7222-8222-222222222222";
+      await applyLiveUrl();
     }
     async function pushActiveToUacrf() {
       clearProvisionBanner();

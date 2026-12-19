@@ -110,7 +110,62 @@ export function OverviewPage({ bootstrap, data }: PageProps) {
         />
       </div>
 
-      <Card className="mb-6 p-4">
+      <div className="mb-6 grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
+        {[
+          {
+            step: 'Step 1',
+            title: 'Connect Feeds',
+            status: conns.length > 0 ? `${conns.length} cloud${conns.length === 1 ? '' : 's'} linked` : 'Needs read-only feed',
+            tone: conns.length > 0 ? 'emerald' : 'amber',
+            to: '/settings/connections',
+          },
+          {
+            step: 'Step 2',
+            title: 'Map Services & Journeys',
+            status: services.length > 0 ? `${services.length} services · ${journeys.length} journey` : 'Register workloads',
+            tone: services.length > 0 && Number(valueSummary.servicesMapped ?? 0) > 0 ? 'emerald' : 'amber',
+            to: journeys.length > 0 ? '/journeys' : '/services',
+          },
+          {
+            step: 'Step 3',
+            title: 'Verify Failover Graph',
+            status: Number(valueSummary.spofsBlocked ?? 0) > 0 ? `${valueSummary.spofsBlocked} shared SPOF flagged` : 'Inspect 9-domain paths',
+            tone: Number(valueSummary.spofsBlocked ?? 0) > 0 ? 'amber' : 'cobalt',
+            to: '/dependencies',
+          },
+          {
+            step: 'Step 4',
+            title: 'Monitor & Approve',
+            status: pendingProposals.length > 0 ? `${pendingProposals.length} awaiting review` : `${firstEval ? String(firstEval.riskState) : 'UNKNOWN'} · Live Gate`,
+            tone: pendingProposals.length > 0 ? 'amber' : riskTone(firstEval?.riskState),
+            to: '/control',
+          },
+          {
+            step: 'Step 5',
+            title: 'Safe Recover & Proof',
+            status: assessments.length > 0 ? `${assessments.length} P1 report · ${executions.length} runs` : 'Run assessment & proof',
+            tone: 'cobalt',
+            to: assessments.length > 0 ? '/assess' : '/assurance',
+          },
+        ].map((g) => (
+          <Link
+            key={g.step}
+            to={g.to}
+            className="min-w-0 rounded-2xl border border-slate-200 bg-white p-3.5 shadow-xs transition hover:border-emerald-400 hover:bg-emerald-50/30"
+          >
+            <div className="flex items-center justify-between gap-2">
+              <span className="text-[11px] font-bold uppercase tracking-wide text-slate-500">{g.step}</span>
+              <ArrowRight className="h-3.5 w-3.5 shrink-0 text-slate-400" />
+            </div>
+            <div className="mt-1 truncate text-sm font-bold text-slate-950">{g.title}</div>
+            <div className="mt-1.5">
+              <Pill tone={g.tone as any}>{g.status}</Pill>
+            </div>
+          </Link>
+        ))}
+      </div>
+
+      <Card className="mb-6 min-w-0 p-4">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div className="flex flex-wrap items-center gap-2 text-xs">
             <span className="font-display font-bold text-slate-950">Journey Coverage &amp; Business Outcomes:</span>
@@ -129,14 +184,14 @@ export function OverviewPage({ bootstrap, data }: PageProps) {
           </div>
         </div>
         {journeyHealthRows.length > 0 && (
-          <div className="mt-3 grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
+          <div className="mt-3 grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-3">
             {journeyHealthRows.slice(0, 6).map((jr) => (
               <Link
                 key={String(jr.journeyId)}
                 to={`/journeys/${String(jr.journeyId)}`}
-                className="flex items-center justify-between gap-2 rounded-xl border border-slate-200 bg-slate-50/70 px-3 py-2 text-xs transition hover:border-emerald-400"
+                className="flex min-w-0 items-center justify-between gap-2 rounded-xl border border-slate-200 bg-slate-50/70 px-3 py-2 text-xs transition hover:border-emerald-400"
               >
-                <div className="min-w-0">
+                <div className="min-w-0 flex-1">
                   <div className="truncate font-bold text-slate-950">{String(jr.name)}</div>
                   <div className="truncate text-[11px] text-slate-600">
                     {String(jr.capabilityCount ?? 0)} services · Impact: {String(jr.impactStatus || 'UNSET')}

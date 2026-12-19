@@ -481,7 +481,10 @@ export function JourneysPage({ bootstrap, data, onRefresh, onNotify }: PageProps
                     <div className="mt-1 text-[11px] text-slate-600">
                       {stepCount} step{stepCount === 1 ? '' : 's'} · {capCount} linked capabilit{capCount === 1 ? 'y' : 'ies'}
                     </div>
-                    <div className="font-mono-code mt-1 text-[10px] text-slate-500">{String(j.canonicalId || j.journeyId)}</div>
+                    <div className="mt-2.5 flex items-center justify-between border-t border-slate-100 pt-2 text-[11px]">
+                      <span className="font-mono-code max-w-[160px] truncate text-[10px] text-slate-400">{String(j.canonicalId || j.journeyId)}</span>
+                      <span className="shrink-0 font-semibold text-emerald-700">Configure Steps &amp; Impact →</span>
+                    </div>
                   </Link>
                 );
               })}
@@ -999,7 +1002,7 @@ export function AgentsPage({ bootstrap, data, onRefresh, onNotify }: PageProps) 
 export function ResourcesPage({ bootstrap, data, onRefresh, onNotify }: PageProps) {
   const resources: any[] = data.resources || [];
   const [name, setName] = useState('');
-  const [kind, setKind] = useState('KMS_KEY');
+  const [kind, setKind] = useState('RUNTIME');
   const [classification, setClassification] = useState('RESTRICTED');
 
   async function createRes(e: React.FormEvent) {
@@ -1038,10 +1041,12 @@ export function ResourcesPage({ bootstrap, data, onRefresh, onNotify }: PageProp
             <div className="grid grid-cols-2 gap-2">
               <Field label="Asset Kind" htmlFor="resKindSelect">
                 <select id="resKindSelect" aria-label="kind" value={kind} onChange={(e) => setKind(e.target.value)} className={INPUT_CLS}>
-                  <option value="KMS_KEY">KMS Key</option>
-                  <option value="IDP">Identity Provider</option>
-                  <option value="DNS">DNS Control Plane</option>
-                  <option value="SECRET_STORE">Secret Store</option>
+                  <option value="RUNTIME">Control Plane / KMS / DNS (RUNTIME)</option>
+                  <option value="IDENTITY">Identity Provider / IAM (IDENTITY)</option>
+                  <option value="DATA_STORE">Shared Data / Secret Store (DATA_STORE)</option>
+                  <option value="MODEL">Shared AI Model Endpoint (MODEL)</option>
+                  <option value="TOOL">Shared Tool / Connector (TOOL)</option>
+                  <option value="KNOWLEDGE_BASE">Shared Knowledge Base (KNOWLEDGE_BASE)</option>
                 </select>
               </Field>
               <Field label="Classification" htmlFor="resClassSelect">

@@ -184,7 +184,7 @@ export function TopologyFlow({
       builtNodes.push({
         id,
         type: 'serviceNode',
-        position: { x: 30 + col * 280, y: 24 + row * 94 },
+        position: { x: 36 + col * 310, y: 26 + row * 116 },
         data: {
           label: meta.display,
           badge: isShared ? 'SHARED/SPOF' : meta.label,
@@ -225,7 +225,7 @@ export function TopologyFlow({
     return { flowNodes: builtNodes, flowEdges: builtEdges, maxRows: maxRowsInCol };
   }, [rawNodes, edges, discoveredEdges, sharedResources, selectedId]);
 
-  const canvasHeight = Math.min(680, Math.max(460, 110 + maxRows * 92));
+  const canvasHeight = Math.min(760, Math.max(480, 120 + maxRows * 116));
   const graphKey = `${flowNodes.map((n) => n.id).join('|')}::${flowEdges.length}`;
   const hasData = flowNodes.length > 0;
   const containerRef = useRef<HTMLDivElement>(null);
