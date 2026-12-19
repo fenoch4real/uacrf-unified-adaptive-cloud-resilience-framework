@@ -128,7 +128,7 @@ resource "google_cloud_run_v2_service" "ai_concierge" {
   project  = var.gcp_project_id
   name     = "${local.lab_id}-ai-concierge"
   location = var.gcp_primary_region
-  labels   = { uacrf_service = "ai-concierge", uacrf_layer = "ai" }
+  labels   = { uacrf_service = "ai-concierge", uacrf_layer = "ai", uacrf_workload_kind = "AGENT", uacrf_ai_fallback = "deterministic-rules" }
 
   template {
     service_account = google_service_account.shared_runtime_identity[0].email

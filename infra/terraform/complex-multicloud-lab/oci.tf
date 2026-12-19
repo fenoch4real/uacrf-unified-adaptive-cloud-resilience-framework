@@ -79,6 +79,14 @@ resource "oci_streaming_stream" "ledger_stream" {
   freeform_tags  = { uacrf_service = "ledger-archive" }
 }
 
+resource "oci_streaming_stream" "ai_ledger_advisor" {
+  count          = var.enable_oci ? 1 : 0
+  compartment_id = local.oci_comp
+  name           = "${local.lab_id}-ai-ledger-advisor"
+  partitions     = 1
+  freeform_tags  = { uacrf_service = "ai-ledger-advisor", uacrf_workload_kind = "AGENT", uacrf_ai_fallback = "deterministic-rules" }
+}
+
 # --- Strictly Read-Only OCI IAM Group & Policy for UACRF S03 ---
 resource "oci_identity_group" "uacrf_lab_ro" {
   count          = var.enable_oci ? 1 : 0

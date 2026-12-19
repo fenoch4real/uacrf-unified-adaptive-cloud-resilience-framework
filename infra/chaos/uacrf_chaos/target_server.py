@@ -490,6 +490,41 @@ def _provision_profile_to_live_uacrf_unlocked(cs: CaseStudyProfile, *, flush_fir
                         if aid:
                             registered_agent_ids.append(str(aid))
 
+                    for aspect_key, aspect_val in (
+                        ("fallback_policy", "Deterministic Rule Fallback (zero-assumption guard)"),
+                        ("model_endpoint", f"{node['domain']} Normalized AI Runtime"),
+                    ):
+                        client.post(
+                            f"{STATE.live_edge_url}/v1/evidence/ai-dependencies",
+                            headers=headers,
+                            json={
+                                "tenantId": STATE.tenant_id,
+                                "environmentId": STATE.environment_id,
+                                "serviceCanonicalId": canonical_id,
+                                "aspectKey": aspect_key,
+                                "currentValue": aspect_val,
+                                "sourceKind": "RUNTIME_DISCOVERY",
+                            },
+                        )
+
+                    client.post(
+                        f"{STATE.live_edge_url}/v1/models",
+                        headers={**headers, "X-UACRF-Actor-Id": owner_id},
+                        json={
+                            "tenantId": STATE.tenant_id,
+                            "environmentId": STATE.environment_id,
+                            "modelName": f"{node['name']} Risk Scorer"[:120],
+                            "modelVersion": "v1.0-normalized",
+                            "framework": "Normalized Cloud AI",
+                            "purpose": f"Shadow reliability & fallback forecast for {node['name']}",
+                            "trainingDatasetRef": f"s3://uacrf-knowledge/{cs.key}/{node_id}"[:160],
+                            "calibrationBrier": 0.08,
+                            "fairnessGap": 0.02,
+                            "driftScore": round(float(STATE.faults["ai_drift_score"]), 3),
+                            "fallbackStrategy": "DETERMINISTIC_RULES",
+                        },
+                    )
+
                 sr = client.post(
                     f"{STATE.live_edge_url}/v1/services",
                     headers={**headers, "Idempotency-Key": f"chaos-prov-{cs.key}-{node_id}"},

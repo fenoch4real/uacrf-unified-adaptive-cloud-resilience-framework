@@ -235,13 +235,17 @@ export function ModelsPage({ bootstrap, data, onRefresh, onNotify }: PageProps) 
           <EmptyState title="No ML Model Cards Registered" description="Model cards promoted into shadow evaluation appear here." />
         ) : (
           <div className="space-y-2.5 text-xs">
-            {models.map((m) => (
-              <div key={String(m.modelId)} className="flex items-center justify-between rounded-xl border border-slate-200 p-3">
-                <div>
-                  <div className="font-bold text-slate-950">{String(m.modelName)} ({String(m.version)})</div>
-                  <div className="text-slate-600">{String(m.purpose || '')}</div>
+            {models.map((m, idx) => (
+              <div key={String(m.modelCardId || m.modelId || idx)} className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-slate-200 p-3">
+                <div className="min-w-0">
+                  <div className="font-bold text-slate-950">
+                    {String(m.modelName)} ({String(m.modelVersion || m.version || 'v1')})
+                  </div>
+                  <div className="text-slate-600">
+                    {String(m.purpose || '')} · Fallback: {String(m.fallbackStrategy || 'DETERMINISTIC_RULES')} · Drift: {String(m.driftScore ?? '--')}
+                  </div>
                 </div>
-                <Pill tone={riskTone(m.lifecycleStage)}>{String(m.lifecycleStage || 'SHADOW')}</Pill>
+                <Pill tone={riskTone(m.promotionStage || m.lifecycleStage)}>{String(m.promotionStage || m.lifecycleStage || 'SHADOW')}</Pill>
               </div>
             ))}
           </div>

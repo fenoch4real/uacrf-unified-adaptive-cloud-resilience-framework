@@ -32,6 +32,16 @@ data "archive_file" "aws_payment_zip" {
   }
 }
 
+data "archive_file" "aws_ai_agent_zip" {
+  count       = var.enable_aws ? 1 : 0
+  type        = "zip"
+  output_path = "${path.module}/.build/ai-agent-fn.zip"
+  source {
+    content  = "exports.handler = async () => ({ statusCode: 200, body: JSON.stringify({ service: 'ai-triage-agent', workloadKind: 'AGENT', fallbackMode: 'DETERMINISTIC_RULES', status: 'ok' }) });"
+    filename = "index.mjs"
+  }
+}
+
 # --- Multi-Region VPC Networking (Primary + DR) ---
 resource "aws_vpc" "primary" {
   count                = var.enable_aws ? 1 : 0
@@ -253,6 +263,29 @@ resource "aws_lambda_function" "payment_authorizer_dr" {
     }
   }
   tags = merge(local.common_tags, { uacrf_service = "payments-core" })
+}
+
+resource "aws_lambda_function" "ai_triage_agent" {
+  count            = var.enable_aws ? 1 : 0
+  function_name    = "${local.lab_id}-ai-triage-agent"
+  role             = aws_iam_role.lambda_exec[0].arn
+  handler          = "index.handler"
+  runtime          = "nodejs20.x"
+  filename         = data.archive_file.aws_ai_agent_zip[0].output_path
+  source_code_hash = data.archive_file.aws_ai_agent_zip[0].output_base64sha256
+  kms_key_arn      = aws_kms_key.shared_settlement_cmk[0].arn
+  environment {
+    variables = {
+      UACRF_WORKLOAD_KIND = "AGENT"
+      UACRF_AI_FALLBACK   = "DETERMINISTIC_RULES"
+      UACRF_KMS_KEY       = aws_kms_key.shared_settlement_cmk[0].arn
+    }
+  }
+  tags = merge(local.common_tags, {
+    uacrf_service       = "ai-triage-agent"
+    uacrf_workload_kind = "AGENT"
+    uacrf_ai_fallback   = "deterministic-rules"
+  })
 }
 
 resource "aws_apigatewayv2_api" "checkout_edge" {

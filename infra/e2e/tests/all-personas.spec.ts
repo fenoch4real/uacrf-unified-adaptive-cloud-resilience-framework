@@ -167,11 +167,11 @@ test.describe('All-Persona End-to-End & WCAG 2.2 AA Audit', () => {
     await expect(page.locator('#applyCustomTopoBtn')).toBeVisible();
     await page.locator('[data-profile="tf-lab-all"]').click();
     await expect(page.locator('#provisionBanner')).toContainText('Terraform 4-Cloud Complex Lab', { timeout: 25_000 });
-    await expect(page.locator('#provisionBanner')).toContainText('16 graph nodes', { timeout: 25_000 });
+    await expect(page.locator('#provisionBanner')).toContainText('19 graph nodes', { timeout: 25_000 });
 
-    // Confirm Dependency Graph in UACRF fits all 16 nodes cleanly within the canvas without clipping
+    // Confirm Dependency Graph in UACRF fits all 19 nodes cleanly within the canvas without clipping
     await page.goto('/dependencies', { waitUntil: 'networkidle' });
-    await expect(page.locator('.react-flow__node')).toHaveCount(16, { timeout: 15_000 });
+    await expect(page.locator('.react-flow__node')).toHaveCount(19, { timeout: 15_000 });
     await page.waitForTimeout(350);
     const graphBox = await page.locator('.react-flow').boundingBox();
     const nodeBoxes = await page.locator('.react-flow__node').evaluateAll((els) =>

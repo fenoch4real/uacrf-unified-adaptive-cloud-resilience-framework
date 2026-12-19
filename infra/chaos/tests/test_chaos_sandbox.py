@@ -139,8 +139,8 @@ def test_all_12_chaos_toolkit_experiments_execute_and_pass(tmp_path) -> None:
 def test_terraform_profiles_and_custom_spof_configurator() -> None:
     assert "tf-lab-all" in TERRAFORM_PROFILES
     tf_all = get_case_study("tf-lab-all")
-    assert len(profile_nodes(tf_all)) == 16
-    assert len(build_sample_edges(tf_all)) >= 16
+    assert len(profile_nodes(tf_all)) == 19
+    assert len(build_sample_edges(tf_all)) >= 19
 
     client = TestClient(app)
     client.post("/admin/target-mode", json={"mode": "standalone"})

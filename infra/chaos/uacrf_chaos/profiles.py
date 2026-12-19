@@ -104,7 +104,7 @@ TERRAFORM_PROFILES: dict[str, CaseStudyProfile] = {
         reference_repo="infra/terraform/complex-multicloud-lab",
         cloud_provider="MULTI_CLOUD",
         category="terraform",
-        summary="Full AWS + GCP + Azure + OCI multi-cloud mesh (16 nodes, shared-fate SPOFs, K8s/DB/AI).",
+        summary="Full AWS + GCP + Azure + OCI multi-cloud mesh (19 nodes, shared-fate SPOFs, normalized AI agents, K8s/DB).",
         services=(
             "aws-eks-checkout",
             "gcp-gke-payment",
@@ -166,15 +166,18 @@ TERRAFORM_PROFILES: dict[str, CaseStudyProfile] = {
             {"id": "aws-rds-orders", "name": "AWS RDS Orders", "domain": "AWS", "criticality": "P1", "kind": "CONVENTIONAL"},
             {"id": "aws-dynamodb-carts", "name": "AWS DynamoDB Carts", "domain": "AWS", "criticality": "P2", "kind": "CONVENTIONAL"},
             {"id": "aws-kms-root", "name": "AWS KMS Root Key", "domain": "AWS", "criticality": "P1", "kind": "CONVENTIONAL"},
+            {"id": "aws-ai-triage-agent", "name": "AWS AI Triage Agent", "domain": "AWS", "criticality": "P2", "kind": "AGENT"},
             {"id": "gcp-gke-payment", "name": "GCP GKE Payment", "domain": "GCP", "criticality": "P1", "kind": "CONVENTIONAL"},
             {"id": "gcp-cloudsql-ledger", "name": "GCP CloudSQL Ledger", "domain": "GCP", "criticality": "P1", "kind": "CONVENTIONAL"},
             {"id": "gcp-vertex-fraud-ai", "name": "GCP Vertex Fraud AI", "domain": "GCP", "criticality": "P2", "kind": "AGENT"},
             {"id": "gcp-kms-payments", "name": "GCP KMS Payments", "domain": "GCP", "criticality": "P1", "kind": "CONVENTIONAL"},
             {"id": "azure-aks-catalog", "name": "Azure AKS Catalog", "domain": "AZURE", "criticality": "P1", "kind": "CONVENTIONAL"},
             {"id": "azure-cosmos-inventory", "name": "Azure Cosmos Inventory", "domain": "AZURE", "criticality": "P2", "kind": "CONVENTIONAL"},
+            {"id": "azure-ai-claims-agent", "name": "Azure AI Claims Agent", "domain": "AZURE", "criticality": "P2", "kind": "AGENT"},
             {"id": "azure-entra-idp", "name": "Azure Entra IdP", "domain": "AZURE", "criticality": "P1", "kind": "CONVENTIONAL"},
             {"id": "oci-oke-gateway", "name": "OCI OKE Gateway", "domain": "OCI", "criticality": "P1", "kind": "CONVENTIONAL"},
             {"id": "oci-adb-settlement", "name": "OCI ADB Settlement", "domain": "OCI", "criticality": "P1", "kind": "CONVENTIONAL"},
+            {"id": "oci-ai-ledger-advisor", "name": "OCI AI Ledger Advisor", "domain": "OCI", "criticality": "P2", "kind": "AGENT"},
             {"id": "oci-vault-master", "name": "OCI Vault Master", "domain": "OCI", "criticality": "P1", "kind": "CONVENTIONAL"},
             {"id": "global-kafka-events", "name": "Global Kafka Mesh", "domain": "MULTI_CLOUD", "criticality": "P2", "kind": "CONVENTIONAL"},
         ),
@@ -185,6 +188,7 @@ TERRAFORM_PROFILES: dict[str, CaseStudyProfile] = {
             ("aws-eks-checkout", "azure-aks-catalog", "CALLS"),
             ("aws-eks-checkout", "aws-rds-orders", "WRITES_TO"),
             ("aws-eks-checkout", "aws-dynamodb-carts", "READS_FROM"),
+            ("aws-eks-checkout", "aws-ai-triage-agent", "USES_MODEL"),
             ("aws-eks-checkout", "global-kafka-events", "PUBLISHES_TO"),
             ("aws-rds-orders", "aws-kms-root", "USES_KEY"),
             ("gcp-gke-payment", "gcp-cloudsql-ledger", "WRITES_TO"),
@@ -192,9 +196,11 @@ TERRAFORM_PROFILES: dict[str, CaseStudyProfile] = {
             ("gcp-gke-payment", "aws-kms-root", "USES_KEY"),
             ("gcp-cloudsql-ledger", "gcp-kms-payments", "USES_KEY"),
             ("azure-aks-catalog", "azure-cosmos-inventory", "READS_FROM"),
+            ("azure-aks-catalog", "azure-ai-claims-agent", "USES_MODEL"),
             ("azure-aks-catalog", "azure-entra-idp", "USES_IDENTITY"),
             ("aws-eks-checkout", "azure-entra-idp", "USES_IDENTITY"),
             ("oci-oke-gateway", "oci-adb-settlement", "WRITES_TO"),
+            ("oci-oke-gateway", "oci-ai-ledger-advisor", "USES_MODEL"),
             ("oci-adb-settlement", "oci-vault-master", "USES_KEY"),
             ("oci-oke-gateway", "gcp-gke-payment", "FALLBACK_TO"),
         ),
@@ -205,11 +211,11 @@ TERRAFORM_PROFILES: dict[str, CaseStudyProfile] = {
         reference_repo="infra/terraform/complex-multicloud-lab/aws",
         cloud_provider="AWS",
         category="terraform",
-        summary="EKS Checkout + RDS Orders + DynamoDB Carts + KMS Root.",
-        services=("aws-eks-checkout", "aws-api-edge"),
+        summary="EKS Checkout + RDS Orders + DynamoDB Carts + AI Triage Agent + KMS Root.",
+        services=("aws-eks-checkout", "aws-api-edge", "aws-ai-triage-agent"),
         data_stores=("aws-rds-orders", "aws-dynamodb-carts", "aws-kms-root"),
         shared_fate_traps=("KMS_KEY:aws-kms-root",),
-        compliance_tags=("SOC2", "PCI_DSS", "ISO27001"),
+        compliance_tags=("SOC2", "PCI_DSS", "ISO27001", "ISO42001"),
         primary_slo_target_pct=99.95,
         default_sector="FINANCIAL_SERVICES",
         initial_sli_pct=99.7,
@@ -253,11 +259,11 @@ TERRAFORM_PROFILES: dict[str, CaseStudyProfile] = {
         reference_repo="infra/terraform/complex-multicloud-lab/azure",
         cloud_provider="AZURE",
         category="terraform",
-        summary="AKS Catalog + Cosmos Inventory + Entra IdP.",
-        services=("azure-aks-catalog", "azure-apim-edge"),
+        summary="AKS Catalog + Cosmos Inventory + AI Claims Agent + Entra IdP.",
+        services=("azure-aks-catalog", "azure-apim-edge", "azure-ai-claims-agent"),
         data_stores=("azure-cosmos-inventory", "azure-entra-idp"),
         shared_fate_traps=("IDP:azure-entra-idp",),
-        compliance_tags=("SOC2", "ISO27001", "GDPR"),
+        compliance_tags=("SOC2", "ISO27001", "GDPR", "ISO42001"),
         primary_slo_target_pct=99.9,
         default_sector="FINANCIAL_SERVICES",
         initial_sli_pct=99.7,
@@ -277,11 +283,11 @@ TERRAFORM_PROFILES: dict[str, CaseStudyProfile] = {
         reference_repo="infra/terraform/complex-multicloud-lab/oci",
         cloud_provider="OCI",
         category="terraform",
-        summary="OKE Gateway + Autonomous DB + OCI Vault KMS.",
-        services=("oci-oke-gateway", "oci-api-routing"),
+        summary="OKE Gateway + Autonomous DB + AI Ledger Advisor + OCI Vault KMS.",
+        services=("oci-oke-gateway", "oci-api-routing", "oci-ai-ledger-advisor"),
         data_stores=("oci-adb-settlement", "oci-vault-master"),
         shared_fate_traps=("KMS_KEY:oci-vault-master",),
-        compliance_tags=("DORA", "SOC2", "FEDRAMP"),
+        compliance_tags=("DORA", "SOC2", "FEDRAMP", "ISO42001"),
         primary_slo_target_pct=99.95,
         default_sector="FINANCIAL_SERVICES",
         initial_sli_pct=99.7,
@@ -341,11 +347,13 @@ def build_custom_terraform_profile(
             }
         )
         if k8s_db:
-            stores.extend(["aws-rds-orders", "aws-dynamodb-carts"])
+            stores.extend(["aws-rds-orders", "aws-dynamodb-carts", "aws-ai-triage-agent"])
             nodes.append({"id": "aws-rds-orders", "name": "AWS RDS Orders", "domain": "AWS", "criticality": "P1", "kind": "CONVENTIONAL"})
             nodes.append({"id": "aws-dynamodb-carts", "name": "AWS DynamoDB Carts", "domain": "AWS", "criticality": "P2", "kind": "CONVENTIONAL"})
+            nodes.append({"id": "aws-ai-triage-agent", "name": "AWS AI Triage Agent", "domain": "AWS", "criticality": "P2", "kind": "AGENT"})
             edges.append(("aws-eks-checkout", "aws-rds-orders", "WRITES_TO"))
             edges.append(("aws-eks-checkout", "aws-dynamodb-carts", "READS_FROM"))
+            edges.append(("aws-eks-checkout", "aws-ai-triage-agent", "USES_MODEL"))
 
     if gcp:
         providers.append("GCP")
@@ -381,9 +389,11 @@ def build_custom_terraform_profile(
             }
         )
         if k8s_db:
-            stores.append("azure-cosmos-inventory")
+            stores.extend(["azure-cosmos-inventory", "azure-ai-claims-agent"])
             nodes.append({"id": "azure-cosmos-inventory", "name": "Azure Cosmos Inventory", "domain": "AZURE", "criticality": "P2", "kind": "CONVENTIONAL"})
+            nodes.append({"id": "azure-ai-claims-agent", "name": "Azure AI Claims Agent", "domain": "AZURE", "criticality": "P2", "kind": "AGENT"})
             edges.append(("azure-aks-catalog", "azure-cosmos-inventory", "READS_FROM"))
+            edges.append(("azure-aks-catalog", "azure-ai-claims-agent", "USES_MODEL"))
 
     if oci:
         providers.append("OCI")
@@ -399,9 +409,11 @@ def build_custom_terraform_profile(
             }
         )
         if k8s_db:
-            stores.append("oci-adb-settlement")
+            stores.extend(["oci-adb-settlement", "oci-ai-ledger-advisor"])
             nodes.append({"id": "oci-adb-settlement", "name": "OCI ADB Settlement", "domain": "OCI", "criticality": "P1", "kind": "CONVENTIONAL"})
+            nodes.append({"id": "oci-ai-ledger-advisor", "name": "OCI AI Ledger Advisor", "domain": "OCI", "criticality": "P2", "kind": "AGENT"})
             edges.append(("oci-oke-gateway", "oci-adb-settlement", "WRITES_TO"))
+            edges.append(("oci-oke-gateway", "oci-ai-ledger-advisor", "USES_MODEL"))
 
     # Wire primary service chain
     chain = [s for s in services if s != "global-dns-anycast"]
@@ -546,15 +558,18 @@ def build_sample_edges(profile: CaseStudyProfile) -> list[dict[str, Any]]:
     edges = []
     svcs = list(profile.services)
     for idx in range(len(svcs) - 1):
+        src_label, src_cid, src_disp = _node_label_and_urn(svcs[idx], node_map)
+        dst_label, dst_cid, dst_disp = _node_label_and_urn(svcs[idx + 1], node_map)
+        rel_type = "USES_MODEL" if dst_label == "AIModel" else "CALLS"
         edges.append(
             {
-                "sourceCanonicalId": f"urn:uacrf:service:{svcs[idx]}",
-                "sourceLabel": "Service",
-                "sourceDisplay": svcs[idx],
-                "relationshipType": "CALLS",
-                "targetCanonicalId": f"urn:uacrf:service:{svcs[idx + 1]}",
-                "targetLabel": "Service",
-                "targetDisplay": svcs[idx + 1],
+                "sourceCanonicalId": src_cid,
+                "sourceLabel": src_label,
+                "sourceDisplay": src_disp,
+                "relationshipType": rel_type,
+                "targetCanonicalId": dst_cid,
+                "targetLabel": dst_label,
+                "targetDisplay": dst_disp,
                 "importance": "PRIMARY",
                 "edgeState": "CONFIRMED",
                 "observationSource": "CHAOS_WORKBENCH",

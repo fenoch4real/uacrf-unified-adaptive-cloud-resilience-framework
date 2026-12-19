@@ -197,13 +197,26 @@ public class EvidenceRepository {
     public void updateAiAspect(UUID tenantId, UUID environmentId, String serviceCanonicalId,
                                String aspectKey, String observedStatus, String currentValue,
                                String qualificationState, Instant verifiedAt) {
-        jdbc.update("""
+        int updated = jdbc.update("""
                 UPDATE evidence.ai_dependency_evidence
                 SET observed_status = ?, current_value = ?, qualification_state = ?, verified_at = ?
                 WHERE tenant_id = ? AND environment_id = ? AND service_canonical_id = ? AND aspect_key = ?
                 """,
                 observedStatus, currentValue, qualificationState, Timestamp.from(verifiedAt),
                 tenantId, environmentId, serviceCanonicalId, aspectKey);
+        if (updated == 0) {
+            String formatted = aspectKey.replace('_', ' ').trim();
+            String label = formatted.isEmpty() ? "AI Aspect" : Character.toUpperCase(formatted.charAt(0)) + formatted.substring(1);
+            jdbc.update("""
+                    INSERT INTO evidence.ai_dependency_evidence (
+                        ai_evidence_id, tenant_id, environment_id, service_canonical_id, agent_canonical_id,
+                        model_version, aspect_key, aspect_label, observed_status, current_value, qualification_state, verified_at
+                    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                    """,
+                    UUID.randomUUID(), tenantId, environmentId, serviceCanonicalId, serviceCanonicalId,
+                    "normalized-v1", aspectKey, label, observedStatus, currentValue, qualificationState,
+                    Timestamp.from(verifiedAt));
+        }
     }
 
     public void insertOutbox(UUID tenantId, UUID environmentId, String eventType, String aggregateType,

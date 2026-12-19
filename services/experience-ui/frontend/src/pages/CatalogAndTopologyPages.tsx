@@ -1108,14 +1108,14 @@ export function AiDependenciesPage({ data }: PageProps) {
         ) : (
           <div className="space-y-2.5 text-xs">
             {aspects.map((a, idx) => (
-              <div key={String(a.aspectId || idx)} className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-slate-200 p-3.5">
-                <div>
-                  <div className="font-bold text-slate-950">{String(a.modelName || a.provider || 'AI Dependency')}</div>
+              <div key={String(a.aiEvidenceId || a.aspectId || idx)} className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-slate-200 p-3.5">
+                <div className="min-w-0">
+                  <div className="font-bold text-slate-950">{String(a.aspectLabel || a.modelName || a.aspectKey || 'AI Dependency')}</div>
                   <div className="mt-0.5 text-slate-600">
-                    Provider: {String(a.provider || '--')} · Fallback: {String(a.fallbackMode || 'DETERMINISTIC')}
+                    Workload: <span className="font-mono-code">{shortUrn(a.serviceCanonicalId || a.agentCanonicalId)}</span> · Value: {String(a.currentValue || a.fallbackMode || '--')}
                   </div>
                 </div>
-                <Pill tone={riskTone(a.status || 'GOVERNED')}>{String(a.status || 'GOVERNED')}</Pill>
+                <Pill tone={riskTone(a.qualificationState || a.observedStatus || a.status)}>{String(a.qualificationState || a.observedStatus || a.status || 'QUALIFIED')}</Pill>
               </div>
             ))}
           </div>

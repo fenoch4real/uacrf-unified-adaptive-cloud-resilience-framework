@@ -115,6 +115,27 @@ resource "azurerm_linux_function_app" "claims_webhook" {
   tags = merge(local.common_tags, { "uacrf:service" = "claims-gateway" })
 }
 
+resource "azurerm_linux_function_app" "ai_claims_agent" {
+  count                      = var.enable_azure ? 1 : 0
+  name                       = "${local.lab_id}-ai-claims-agent"
+  resource_group_name        = azurerm_resource_group.primary[0].name
+  location                   = azurerm_resource_group.primary[0].location
+  storage_account_name       = azurerm_storage_account.claims_store[0].name
+  storage_account_access_key = azurerm_storage_account.claims_store[0].primary_access_key
+  service_plan_id            = azurerm_service_plan.functions_plan[0].id
+  site_config {}
+  app_settings = {
+    UACRF_WORKLOAD_KIND = "AGENT"
+    UACRF_AI_FALLBACK   = "DETERMINISTIC_RULES"
+    SHARED_KV_URI       = azurerm_key_vault.shared_kv[0].vault_uri
+  }
+  tags = merge(local.common_tags, {
+    "uacrf:service"       = "ai-claims-agent"
+    "uacrf:workload_kind" = "AGENT"
+    "uacrf:ai_fallback"   = "deterministic-rules"
+  })
+}
+
 # --- Strictly Read-Only Entra Discovery Application & Principal (S03) ---
 resource "azuread_application" "uacrf_lab_ro" {
   count        = var.enable_azure ? 1 : 0

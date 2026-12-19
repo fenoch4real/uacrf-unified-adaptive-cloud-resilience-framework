@@ -20,6 +20,7 @@ output "aws_summary" {
     dynamodb_table      = aws_dynamodb_table.checkout_orders[0].name
     lambda_primary_arn  = aws_lambda_function.checkout_ingress[0].arn
     lambda_dr_arn       = aws_lambda_function.payment_authorizer_dr[0].arn
+    ai_agent_arn        = aws_lambda_function.ai_triage_agent[0].arn
   } : null
 }
 
@@ -52,6 +53,7 @@ output "azure_summary" {
     storage_account    = azurerm_storage_account.claims_store[0].name
     servicebus_ns      = azurerm_servicebus_namespace.claims_bus[0].name
     function_app       = azurerm_linux_function_app.claims_webhook[0].default_hostname
+    ai_function_app    = azurerm_linux_function_app.ai_claims_agent[0].default_hostname
     entra_client_id    = azuread_application.uacrf_lab_ro[0].client_id
   } : null
 }
@@ -65,6 +67,7 @@ output "oci_summary" {
     vcn_id            = oci_core_vcn.oci_vcn[0].id
     worm_bucket       = oci_objectstorage_bucket.ledger_worm_bucket[0].name
     stream_id         = oci_streaming_stream.ledger_stream[0].id
+    ai_stream_id      = oci_streaming_stream.ai_ledger_advisor[0].id
     vault_id          = oci_kms_vault.shared_vault[0].id
     discovery_group   = oci_identity_group.uacrf_lab_ro[0].name
   } : null
