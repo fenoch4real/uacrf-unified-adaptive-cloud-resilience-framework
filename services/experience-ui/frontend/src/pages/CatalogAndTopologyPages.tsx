@@ -482,7 +482,7 @@ export function JourneysPage({ bootstrap, data, onRefresh, onNotify }: PageProps
                       {stepCount} step{stepCount === 1 ? '' : 's'} · {capCount} linked capabilit{capCount === 1 ? 'y' : 'ies'}
                     </div>
                     <div className="mt-2.5 flex items-center justify-between border-t border-slate-100 pt-2 text-[11px]">
-                      <span className="font-mono-code max-w-[160px] truncate text-[10px] text-slate-400">{String(j.canonicalId || j.journeyId)}</span>
+                      <span className="font-mono-code max-w-[160px] truncate text-[10px] text-slate-600">{String(j.canonicalId || j.journeyId)}</span>
                       <span className="shrink-0 font-semibold text-emerald-700">Configure Steps &amp; Impact →</span>
                     </div>
                   </Link>
