@@ -100,6 +100,14 @@ test.describe('All-Persona End-to-End & WCAG 2.2 AA Audit', () => {
     await expect(page.locator('aside.uacrf-sidebar nav a[aria-current="page"]')).toHaveCount(1);
     await expect(page.locator('aside.uacrf-sidebar nav a[aria-current="page"]')).toContainText('Approval Inbox');
 
+    // Verify Essential (10) tab remains clickable even when viewing an AI / Testing / Audit route
+    await page.goto('/agents', { waitUntil: 'domcontentloaded' });
+    await expect(page.locator('aside.uacrf-sidebar nav a')).toHaveCount(21);
+    await page.getByRole('button', { name: 'Essential (10)' }).click();
+    await expect(page.locator('aside.uacrf-sidebar nav a')).toHaveCount(10);
+    await page.getByRole('button', { name: 'All Tools (21)' }).click();
+    await expect(page.locator('aside.uacrf-sidebar nav a')).toHaveCount(21);
+
     await page.goto('/recover', { waitUntil: 'domcontentloaded' });
     await expect(page.locator('button:has-text("DRY_RUN_SIMULATED")')).toBeVisible();
     await expect(page.locator('button:has-text("Engage Global Kill Switch")')).toBeVisible();

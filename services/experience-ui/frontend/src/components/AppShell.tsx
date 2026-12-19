@@ -227,6 +227,9 @@ export function AppShell({
 
   useEffect(() => {
     setMobileNavOpen(false);
+    if (!ESSENTIAL_ROUTES.has(location.pathname) && !location.pathname.startsWith('/journeys/')) {
+      setSimpleNav(false);
+    }
   }, [location.pathname]);
 
   useEffect(() => {
@@ -310,7 +313,7 @@ export function AppShell({
     }
   }
 
-  const showingAllNav = !simpleNav || !ESSENTIAL_ROUTES.has(location.pathname);
+  const showingAllNav = !simpleNav;
 
   function setMenuMode(simple: boolean) {
     setSimpleNav(simple);
