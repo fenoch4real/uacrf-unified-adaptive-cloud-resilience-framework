@@ -94,9 +94,9 @@ export function AssessPage({ bootstrap, data, onRefresh, onNotify }: PageProps) 
   return (
     <div>
       <PageHeader
-        eyebrow="S07 Assessments & RS256 P1 Decision Envelopes"
-        title="Resilience Assessments & Counterfactual Replay"
-        subtitle="Simulate failure scenarios across 9 failure domains (including live S06 Neo4j shared-SPOF lookup) and produce RS256-signed P1 envelopes with independent reviewer sign-off."
+        eyebrow="Failover Safety Checks & Signed Audit Reports"
+        title="Failure Risk Checks & Assessments"
+        subtitle="Check whether your backup cloud path can truly survive a primary outage without hitting hidden shared locks (KMS, IdP, DNS), and generate tamper-proof review reports."
       />
       <div className="grid gap-6 lg:grid-cols-12">
         <Card className="min-w-0 p-5 lg:col-span-4">

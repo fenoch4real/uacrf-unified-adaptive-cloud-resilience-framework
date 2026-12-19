@@ -358,9 +358,9 @@ export function ControlPage({ bootstrap, data, onRefresh, onNotify }: PageProps 
   return (
     <div>
       <PageHeader
-        eyebrow="S05 Zero-Assumption Control · S10 Policy Gate"
-        title={data.approvalsMode ? 'Two-Person Approval Inbox (P1–P7)' : 'Live Control & Fleet Health'}
-        subtitle="Strict Zero-Assumption evaluation: missing or stale telemetry maps cleanly to UNKNOWN · NOT EVALUATED. Proposals pass independent two-person review and OPA topology-delta verification."
+        eyebrow="Real-Time Health & Approval Gate"
+        title={data.approvalsMode ? 'Pending Approvals · Two-Person Approval Inbox' : 'Live Health & Alerts (Control)'}
+        subtitle="Strict Zero-Assumption safety: missing or stale metrics turn amber (UNKNOWN) so nothing acts blindly. Production fixes require a second person to review before running."
         actions={
           <>
             <button
@@ -583,14 +583,14 @@ export function RecoverPage({ bootstrap, data, onRefresh, onNotify }: PageProps)
   return (
     <div>
       <PageHeader
-        eyebrow="S11 Write-Isolated Executor · Temporal Durable State"
-        title="Recovery & Kill Switch Console"
-        subtitle="Executions default strictly to DRY_RUN_SIMULATED until explicitly armed. Human-in-the-loop (HITL) confirm/abort signals and P6 automatic rollback protect production workloads."
+        eyebrow="Safe Recovery Execution & Emergency Brake"
+        title="Safe Recovery & Kill Switch Console"
+        subtitle="Runs in Safe Simulation (DRY_RUN_SIMULATED) by default so nothing changes live cloud workloads unless confirmed and verified across health checks."
         actions={
           <>
             <button type="button" onClick={() => setConfirmLiveOpen(true)} className={BTN_SECONDARY}>
               {liveEnabled ? <Unlock className="h-3.5 w-3.5 text-blue-600" /> : <Lock className="h-3.5 w-3.5" />}
-              {liveEnabled ? 'Mode: LIVE_ENABLED' : 'Mode: DRY_RUN_SIMULATED'}
+              {liveEnabled ? 'Mode: LIVE_ENABLED' : 'Safe Simulation: DRY_RUN_SIMULATED'}
             </button>
             <button
               type="button"

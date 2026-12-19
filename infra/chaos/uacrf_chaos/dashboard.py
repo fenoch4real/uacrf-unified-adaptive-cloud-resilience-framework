@@ -206,14 +206,8 @@ DASHBOARD_HTML = """<!DOCTYPE html>
       </details>
 
       <div class="sec-label">
-        <span>1 · Sample Application Profiles</span>
-        <span id="complianceLine" style="text-transform:none;letter-spacing:0;font-weight:500"></span>
-      </div>
-      <div class="cases" id="caseGrid"></div>
-
-      <div class="sec-label">
-        <span>2 · Terraform Multi-Cloud Lab Presets &amp; Custom Topology Configurator</span>
-        <span style="text-transform:none;letter-spacing:0;font-weight:500">Pushes live topology, connectors, SPOFs &amp; P5 certification to UACRF when Live mode is active</span>
+        <span>1 · Terraform Cloud Lab Presets &amp; Custom Topology Builder</span>
+        <span style="text-transform:none;letter-spacing:0;font-weight:500">Pick a Terraform cloud lab (or customize clouds/SPOFs) to push live topology, connectors &amp; P5 checks into UACRF</span>
       </div>
       <div class="tf-grid" id="tfGrid"></div>
       <div class="tf-panel" id="customTfPanel">
@@ -245,7 +239,18 @@ DASHBOARD_HTML = """<!DOCTYPE html>
         <div id="provisionBanner" class="combo-active" style="display:none;margin-top:10px;padding:9px 12px;border-radius:10px;background:var(--emerald-bg);border:1px solid var(--emerald-bd);color:var(--emerald);font-weight:600"></div>
       </div>
 
-      <div class="sec-label"><span>3 · One-Click Fault Drills</span></div>
+      <details class="combo-panel" style="margin-bottom:14px">
+        <summary class="combo-head">
+          <span class="card-title">More Examples: Reference Cloud Sample Apps (AWS Retail, GCP Boutique, Azure Store, OCI, Northstar) ▾</span>
+          <span id="complianceLine" style="font-size:11px;color:var(--muted);font-weight:500"></span>
+        </summary>
+        <p style="margin:8px 0 10px;font-size:12px;color:var(--muted)">
+          Optional industry reference commerce apps (also exercised by automated Chaos Toolkit benchmarks <code>08–10</code>).
+        </p>
+        <div class="cases" id="caseGrid" style="margin-bottom:0"></div>
+      </details>
+
+      <div class="sec-label"><span>2 · One-Click Fault Drills</span></div>
       <div class="presets" id="presetGrid"></div>
 
       <div class="split">

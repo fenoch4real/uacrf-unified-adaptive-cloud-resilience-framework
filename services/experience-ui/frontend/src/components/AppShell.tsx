@@ -15,6 +15,7 @@ import {
   FileCheck2,
   FlaskConical,
   GitBranch,
+  HelpCircle,
   History,
   KeyRound,
   LayoutDashboard,
@@ -35,58 +36,136 @@ import {
   X,
 } from 'lucide-react';
 import { BootstrapData, postContextActor, postContextEnvironment, purgeSandboxWorkspace } from '../lib/api';
-import { ConfirmDialog } from './UiPrimitives';
+import { ConfirmDialog, SlideOverDrawer } from './UiPrimitives';
 
 interface NavItem {
   to: string;
   label: string;
   icon: React.ComponentType<{ className?: string }>;
   keywords?: string;
+  essential?: boolean;
 }
 
 const NAV_SECTIONS: Array<{ title: string; items: NavItem[] }> = [
   {
-    title: 'Operations Overview',
+    title: 'Everyday Operations',
     items: [
-      { to: '/', label: 'Overview', icon: LayoutDashboard, keywords: 'home kpi status' },
-      { to: '/control', label: 'Control & Fleet Health', icon: Activity, keywords: 'sli heatmap unknown' },
-      { to: '/control/approvals', label: 'Approval Inbox (P1–P7)', icon: CheckSquare, keywords: 'two-person opa 409' },
-      { to: '/recover', label: 'Recovery & Kill Switch', icon: RotateCcw, keywords: 'temporal hitl dry run' },
-      { to: '/assess', label: 'Assessments & Replay', icon: FileCheck2, keywords: 'envelope rs256 counter' },
+      { to: '/', label: 'Overview', icon: LayoutDashboard, keywords: 'home kpi status', essential: true },
+      { to: '/control', label: 'Live Health & Alerts', icon: Activity, keywords: 'sli heatmap unknown control', essential: true },
+      { to: '/control/approvals', label: 'Approval Inbox (2-Person)', icon: CheckSquare, keywords: 'two-person opa 409 pending', essential: true },
+      { to: '/recover', label: 'Safe Recovery Console', icon: RotateCcw, keywords: 'temporal hitl dry run kill switch', essential: true },
+      { to: '/assess', label: 'Failure Risk Checks', icon: FileCheck2, keywords: 'envelope rs256 counter assessment', essential: true },
     ],
   },
   {
-    title: 'Catalog & Topology',
+    title: 'Your Apps & Dependencies',
     items: [
-      { to: '/journeys', label: 'Customer Journeys', icon: Compass },
-      { to: '/services', label: 'Services & Compute', icon: ServerCog, keywords: 'promotion inbox compute placement' },
-      { to: '/dependencies', label: 'Dependency Graph', icon: Network, keywords: 'react flow neo4j spof' },
-      { to: '/resources', label: 'Shared Resources', icon: Boxes, keywords: 'kms idp dns p5' },
-      { to: '/evidence', label: 'Evidence Vault & Quality', icon: ShieldCheck, keywords: 'worm s3 quality' },
+      { to: '/journeys', label: 'Customer Journeys', icon: Compass, keywords: 'checkout steps business impact', essential: true },
+      { to: '/services', label: 'Services & Compute', icon: ServerCog, keywords: 'promotion inbox compute placement', essential: true },
+      { to: '/dependencies', label: 'Dependency Map', icon: Network, keywords: 'react flow neo4j spof graph', essential: true },
+      { to: '/resources', label: 'Shared Cloud Locks (KMS/DNS)', icon: Boxes, keywords: 'kms idp dns p5 resources' },
+      { to: '/evidence', label: 'Tamper-Proof Evidence Vault', icon: ShieldCheck, keywords: 'worm s3 quality' },
     ],
   },
   {
-    title: 'Intelligence & Assurance',
+    title: 'AI, Testing & Audit',
     items: [
-      { to: '/agents', label: 'AI Workloads & Lineage', icon: Bot, keywords: 'ai dependencies' },
-      { to: '/advisory', label: 'Advisory & Orchestration', icon: Sparkles, keywords: 'triage runs' },
-      { to: '/knowledge', label: 'Knowledge & Adapt', icon: Workflow },
-      { to: '/models', label: 'ML Model Governance', icon: Cpu },
-      { to: '/experiments', label: 'Chaos Experiments', icon: FlaskConical },
-      { to: '/assurance', label: 'Assurance Rooms', icon: ShieldAlert, keywords: 'dora soc2' },
+      { to: '/agents', label: 'AI Agents & Models', icon: Bot, keywords: 'ai dependencies' },
+      { to: '/advisory', label: 'AI Triage & Advice', icon: Sparkles, keywords: 'triage runs advisory' },
+      { to: '/knowledge', label: 'Post-Incident Lessons', icon: Workflow, keywords: 'knowledge adapt' },
+      { to: '/models', label: 'ML Safety Forecasts', icon: Cpu, keywords: 'model guard drift' },
+      { to: '/experiments', label: 'Chaos Drills History', icon: FlaskConical, keywords: 'experiments' },
+      { to: '/assurance', label: 'External Audit Rooms', icon: ShieldAlert, keywords: 'dora soc2 assurance' },
     ],
   },
   {
-    title: 'Onboarding & Admin',
+    title: 'Setup & Admin',
     items: [
-      { to: '/setup', label: 'Setup & Onboarding', icon: ChevronRight, keywords: 'wizard environment purge' },
-      { to: '/settings/connections', label: 'Cloud & Telemetry', icon: Cloud, keywords: 'prometheus datadog pagerduty iac' },
-      { to: '/settings/webhooks', label: 'Webhooks & CI Gate', icon: Webhook, keywords: 'terraform tfplan spof' },
-      { to: '/settings/access', label: 'Access, Roles & Audit', icon: Users, keywords: 'invites roles matrix audit' },
-      { to: '/settings/billing', label: 'Billing & Admin Suite', icon: CreditCard, keywords: 'stripe oscal finops erp' },
+      { to: '/setup', label: 'Setup & Onboarding', icon: ChevronRight, keywords: 'wizard environment purge', essential: true },
+      { to: '/settings/connections', label: 'Cloud Feeds & Telemetry', icon: Cloud, keywords: 'prometheus datadog pagerduty iac', essential: true },
+      { to: '/settings/webhooks', label: 'CI Gate & On-Call Alerts', icon: Webhook, keywords: 'terraform tfplan spof webhooks' },
+      { to: '/settings/access', label: 'Team Roles & Audit Trail', icon: Users, keywords: 'invites roles matrix audit' },
+      { to: '/settings/billing', label: 'Plans, Billing & OSCAL', icon: CreditCard, keywords: 'stripe oscal finops erp' },
     ],
   },
 ];
+
+const ESSENTIAL_ROUTES = new Set(
+  NAV_SECTIONS.flatMap((s) => s.items.filter((i) => i.essential).map((i) => i.to)),
+);
+
+const PAGE_GUIDES: Record<string, { title: string; meaning: string; nextAction: string; nextTo: string; nextLabel: string }> = {
+  '/': {
+    title: 'Overview — Your Resilience Home Screen',
+    meaning: 'Shows live health across connected clouds, how many services are mapped to business workflows, and any pending fixes waiting for approval.',
+    nextAction: 'Follow Steps 1 to 5 in the workflow bar, or open Setup Wizard if you have not connected a cloud or Terraform sandbox yet.',
+    nextTo: '/setup',
+    nextLabel: 'Open Setup & Onboarding →',
+  },
+  '/setup': {
+    title: 'Setup & Onboarding — Connect Clouds or Open Sandbox',
+    meaning: 'Choose between connecting a real read-only cloud account OR testing safely inside the separate Chaos Sandbox (:8490).',
+    nextAction: 'If you are learning, launch Chaos Sandbox (:8490), click "Terraform 4-Cloud Complex Lab", then inspect your Services and Dependency Map.',
+    nextTo: '/dependencies',
+    nextLabel: 'Inspect Dependency Map →',
+  },
+  '/settings/connections': {
+    title: 'Cloud Feeds & Telemetry — Where Data Enters UACRF',
+    meaning: 'Displays every read-only cloud account (AWS, GCP, Azure, OCI) and metrics feed attached to this workspace.',
+    nextAction: 'Once feeds are listed under Registered Connections, review discovered services in Services & Compute.',
+    nextTo: '/services',
+    nextLabel: 'Open Services & Compute →',
+  },
+  '/services': {
+    title: 'Services & Compute — Your App Inventory',
+    meaning: 'Lists every app, database, and cloud component found across your clouds. You can link each service to a Customer Journey like Checkout.',
+    nextAction: 'Group your critical services under Customer Journeys so you know what business workflow breaks during an outage.',
+    nextTo: '/journeys',
+    nextLabel: 'Open Customer Journeys →',
+  },
+  '/journeys': {
+    title: 'Customer Journeys — Business Flows That Matter Most',
+    meaning: 'Maps technical services to real business journeys (like Card Checkout). Click any card to edit steps and set downtime cost tolerances.',
+    nextAction: 'Check the Dependency Map next to see if multiple regions secretly share one database, DNS zone, or encryption key.',
+    nextTo: '/dependencies',
+    nextLabel: 'Open Dependency Map →',
+  },
+  '/dependencies': {
+    title: 'Dependency Map — Spot Hidden Single Points of Failure',
+    meaning: 'Visualizes how your apps call databases and shared cloud infrastructure. Amber "SHARED/SPOF" boxes warn when primary and backup paths share one point of failure.',
+    nextAction: 'Run a Failure Risk Check to generate an audit-signed report showing which shared dependencies block safe failover.',
+    nextTo: '/assess',
+    nextLabel: 'Run Failure Risk Check →',
+  },
+  '/assess': {
+    title: 'Failure Risk Checks — Audit Failover Independence',
+    meaning: 'Tests whether your backup path truly survives if a primary region fails. "Not Independent" means both paths share a trap like a single KMS key or IdP.',
+    nextAction: 'Click "Review & Seal →" on any report to sign it, or open Live Health & Alerts to monitor real-time service telemetry.',
+    nextTo: '/control',
+    nextLabel: 'Open Live Health & Alerts →',
+  },
+  '/control': {
+    title: 'Live Health & Alerts — Zero-Assumption Monitoring',
+    meaning: 'Shows real-time health. Green (NORMAL) = healthy verified metrics. Amber (UNKNOWN) = missing or old metrics — UACRF refuses to fake green or act blindly.',
+    nextAction: 'Submit a degraded telemetry number (like 91% in the evaluator) or trigger a Chaos Drill to watch UACRF create a safe Approval request.',
+    nextTo: '/control/approvals',
+    nextLabel: 'Open Approval Inbox →',
+  },
+  '/control/approvals': {
+    title: 'Approval Inbox (2-Person) — Guarded Change Review',
+    meaning: 'Fixes wait here for independent human review. To prevent one operator from making a mistake alone, UACRF blocks approving your own request.',
+    nextAction: 'To test two-person approval locally, switch the acting user in the top-right dropdown (e.g., Daniel Reed -> another reviewer), click Approve -> Mint JWS Auth, then go to Safe Recovery Console.',
+    nextTo: '/recover',
+    nextLabel: 'Open Safe Recovery Console →',
+  },
+  '/recover': {
+    title: 'Safe Recovery Console — Test Before Touching Live Apps',
+    meaning: 'Runs approved fixes inside a safe crash-proof workflow. Stays in Safe Simulation (DRY_RUN_SIMULATED) by default so live clouds are never modified unless explicitly confirmed.',
+    nextAction: 'Use Simulation Mode first or test the emergency Global Kill Switch if automation needs to stop immediately.',
+    nextTo: '/',
+    nextLabel: 'Return to Overview →',
+  },
+};
 
 const EXTRA_CMD_ITEMS: NavItem[] = [
   { to: '/compute', label: 'Compute Placements', icon: Cloud, keywords: 'eks gke aks' },
@@ -111,6 +190,12 @@ export function AppShell({
 }) {
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
   const [cmdOpen, setCmdOpen] = useState(false);
+  const [guideOpen, setGuideOpen] = useState(false);
+  const [simpleNav, setSimpleNav] = useState<boolean>(() => {
+    if (typeof window === 'undefined') return true;
+    const saved = window.localStorage.getItem('uacrf_simple_nav_v1');
+    return saved === null ? true : saved === 'true';
+  });
   const [cmdQuery, setCmdQuery] = useState('');
   const [cmdIdx, setCmdIdx] = useState(0);
   const [purgeConfirmOpen, setPurgeConfirmOpen] = useState(false);
@@ -204,15 +289,47 @@ export function AppShell({
     }
   }
 
+  const showingAllNav = !simpleNav || !ESSENTIAL_ROUTES.has(location.pathname);
+
+  function setMenuMode(simple: boolean) {
+    setSimpleNav(simple);
+    if (typeof window !== 'undefined') {
+      window.localStorage.setItem('uacrf_simple_nav_v1', String(simple));
+    }
+  }
+
   const navContent = (
     <nav aria-label="Primary Control-Plane Navigation" className="flex flex-1 flex-col gap-3.5 overflow-y-auto px-3 py-3">
-      {NAV_SECTIONS.map((section) => (
+      <div className="flex rounded-lg bg-slate-900 p-0.5 text-[11px] font-semibold">
+        <button
+          type="button"
+          onClick={() => setMenuMode(true)}
+          className={`flex-1 rounded-md px-2 py-1 transition ${
+            !showingAllNav ? 'bg-emerald-500 font-bold text-slate-950 shadow-xs' : 'text-slate-200 hover:text-white'
+          }`}
+        >
+          Essential (10)
+        </button>
+        <button
+          type="button"
+          onClick={() => setMenuMode(false)}
+          className={`flex-1 rounded-md px-2 py-1 transition ${
+            showingAllNav ? 'bg-emerald-500 font-bold text-slate-950 shadow-xs' : 'text-slate-200 hover:text-white'
+          }`}
+        >
+          All Tools (21)
+        </button>
+      </div>
+      {NAV_SECTIONS.map((section) => {
+        const items = showingAllNav ? section.items : section.items.filter((i) => i.essential);
+        if (items.length === 0) return null;
+        return (
         <div key={section.title}>
-          <div className="px-2.5 pb-1 text-[10px] font-bold tracking-wider text-slate-400 uppercase">
+          <div className="px-2.5 pb-1 text-[10px] font-bold tracking-wider text-slate-300 uppercase">
             {section.title}
           </div>
           <ul className="space-y-0.5">
-            {section.items.map((item) => {
+            {items.map((item) => {
               const Icon = item.icon;
               return (
                 <li key={item.to}>
@@ -222,8 +339,8 @@ export function AppShell({
                     className={({ isActive }) =>
                       `flex items-center gap-2 rounded-lg px-2.5 py-1.5 text-xs font-medium transition ${
                         isActive
-                          ? 'bg-emerald-500/15 text-emerald-300 ring-1 ring-emerald-500/30'
-                          : 'text-slate-300 hover:bg-white/5 hover:text-white'
+                          ? 'bg-emerald-500/20 text-emerald-200 ring-1 ring-emerald-500/40'
+                          : 'text-slate-200 hover:bg-white/10 hover:text-white'
                       }`
                     }
                   >
@@ -235,7 +352,8 @@ export function AppShell({
             })}
           </ul>
         </div>
-      ))}
+        );
+      })}
     </nav>
   );
 
@@ -257,15 +375,15 @@ export function AppShell({
             </span>
             <div>
               <div className="font-display text-sm font-bold tracking-tight">UACRF Portal</div>
-              <div className="text-[10px] font-medium text-emerald-400">Spring Modulith Core</div>
+              <div className="text-[10px] font-medium text-emerald-300">Cloud Resilience Hub</div>
             </div>
           </Link>
         </div>
         {navContent}
-        <div className="border-t border-slate-800 px-4 py-2.5 text-[11px] text-slate-400">
-          <div>Zero-Assumption · P1–P7 Active</div>
-          <div className="font-mono-code mt-0.5 text-[10px] text-slate-400">
-            SLI Pulse: {ssePulse?.observedSliValue || '--'} ({ssePulse?.riskState || 'SYNC'})
+        <div className="border-t border-slate-800 px-4 py-2.5 text-[11px] text-slate-300">
+          <div>Zero-Assumption Safety Active</div>
+          <div className="font-mono-code mt-0.5 text-[10px] text-slate-300">
+            Live Health: {ssePulse?.observedSliValue || '--'} ({ssePulse?.riskState || 'SYNC'})
           </div>
         </div>
       </aside>
@@ -318,6 +436,16 @@ export function AppShell({
               <kbd className="font-mono-code hidden items-center gap-0.5 rounded border border-slate-300 bg-white px-1.5 py-0.5 text-[10px] text-slate-600 sm:inline-flex">
                 <Command className="h-2.5 w-2.5" />K
               </kbd>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => setGuideOpen(true)}
+              aria-label="Open Beginner Guide"
+              className="inline-flex items-center gap-1.5 rounded-lg border border-emerald-300 bg-emerald-50 px-2.5 py-1.5 text-xs font-semibold text-emerald-900 hover:bg-emerald-100"
+            >
+              <HelpCircle className="h-3.5 w-3.5 text-emerald-700" />
+              <span>Quick Guide</span>
             </button>
 
             <span
@@ -497,6 +625,107 @@ export function AppShell({
           </Dialog.Content>
         </Dialog.Portal>
       </Dialog.Root>
+
+      <SlideOverDrawer
+        open={guideOpen}
+        onOpenChange={setGuideOpen}
+        title="How to Use UACRF (Beginner Quick Guide)"
+        description="Plain-English walkthrough of the page you are viewing, what to click next, and core safety rules."
+      >
+        {(() => {
+          const g = PAGE_GUIDES[location.pathname] || {
+            title: 'UACRF Governance Workspace',
+            meaning: 'Inspect cloud readiness, safety approvals, AI advisories, or compliance exports for the active workspace.',
+            nextAction: 'Return to Overview anytime to see the 5-step resilience journey.',
+            nextTo: '/',
+            nextLabel: 'Go to Overview →',
+          };
+          const sandboxUrl = bootstrap?.chaosSandboxUrl || 'http://localhost:8490';
+          return (
+            <div className="space-y-4 text-xs text-slate-700">
+              <div className="rounded-xl border border-emerald-200 bg-emerald-50 p-4">
+                <div className="text-[11px] font-bold tracking-wide text-emerald-900 uppercase">Current Screen</div>
+                <div className="mt-1 text-sm font-bold text-slate-950">{g.title}</div>
+                <p className="mt-1.5 leading-relaxed text-slate-800">{g.meaning}</p>
+                <p className="mt-2 rounded-lg bg-white/80 p-2.5 font-medium text-slate-900">
+                  <strong>Next Step:</strong> {g.nextAction}
+                </p>
+                <div className="mt-3 flex flex-wrap gap-2">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setGuideOpen(false);
+                      navigate(g.nextTo);
+                    }}
+                    className="inline-flex items-center gap-1 rounded-lg bg-slate-950 px-3 py-1.5 text-xs font-semibold text-white hover:bg-slate-800"
+                  >
+                    {g.nextLabel}
+                  </button>
+                  {!isProd && (
+                    <a
+                      href={sandboxUrl}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="inline-flex items-center gap-1 rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs font-semibold text-slate-800 hover:bg-slate-50"
+                    >
+                      Open Chaos Sandbox (:8490) ↗
+                    </a>
+                  )}
+                </div>
+              </div>
+
+              <div>
+                <div className="mb-2 text-xs font-bold text-slate-950">Follow the 5 Core Steps in Order</div>
+                <ol className="space-y-2">
+                  {[
+                    { s: '1. Setup & Clouds', to: '/setup', d: 'Connect a read-only cloud account or load a Terraform lab via Chaos Sandbox (:8490).' },
+                    { s: '2. Services & Journeys', to: '/journeys', d: 'See your cloud components and link them to business workflows (like Checkout).' },
+                    { s: '3. Dependency Map & Checks', to: '/dependencies', d: 'Spot hidden single points of failure (shared KMS, IdP, DNS) that break failover.' },
+                    { s: '4. Live Health & Approvals', to: '/control', d: 'Watch real-time health. In strict/prod mode, switch users in top-right to approve a fix as a second person.' },
+                    { s: '5. Safe Recovery', to: '/recover', d: 'Test fixes in Safe Simulation (DRY_RUN_SIMULATED) before touching live cloud resources.' },
+                  ].map((item) => (
+                    <li key={item.to} className="rounded-lg border border-slate-200 bg-slate-50 p-2.5">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setGuideOpen(false);
+                          navigate(item.to);
+                        }}
+                        className="font-bold text-emerald-800 hover:underline"
+                      >
+                        {item.s} →
+                      </button>
+                      <div className="mt-0.5 text-slate-700">{item.d}</div>
+                    </li>
+                  ))}
+                </ol>
+              </div>
+
+              <div className="rounded-xl border border-slate-200 bg-white p-3.5">
+                <div className="mb-2 text-xs font-bold text-slate-950">Plain-English Terms Inside This App</div>
+                <dl className="space-y-2">
+                  <div>
+                    <dt className="font-bold text-slate-900">UNKNOWN (Amber)</dt>
+                    <dd className="text-slate-600">Metrics are missing or older than 5 minutes. UACRF refuses to guess green or trigger blind actions.</dd>
+                  </div>
+                  <div>
+                    <dt className="font-bold text-slate-900">Two-Person Approval</dt>
+                    <dd className="text-slate-600">The person proposing a fix cannot approve it themselves. Use the top-right user dropdown (e.g., switch Daniel Reed to another reviewer) to simulate a teammate approving.</dd>
+                  </div>
+                  <div>
+                    <dt className="font-bold text-slate-900">DRY_RUN_SIMULATED</dt>
+                    <dd className="text-slate-600">Safe test mode. Recovery steps verify without altering real cloud workloads.</dd>
+                  </div>
+                  <div>
+                    <dt className="font-bold text-slate-900">Shared-Fate SPOF (P5)</dt>
+                    <dd className="text-slate-600">A hidden shared dependency (like one KMS key or DNS zone) that would crash both your primary and backup regions together.</dd>
+                  </div>
+                </dl>
+              </div>
+            </div>
+          );
+        })()}
+      </SlideOverDrawer>
     </div>
   );
 }
