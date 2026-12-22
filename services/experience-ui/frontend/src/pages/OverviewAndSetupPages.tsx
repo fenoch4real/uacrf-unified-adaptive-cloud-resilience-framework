@@ -26,6 +26,7 @@ import {
   riskTone,
   shortUrn,
 } from '../lib/api';
+import { OperatingLandscapeMap } from '../components/OperatingLandscapeMap';
 import {
   BTN_DANGER,
   BTN_EMERALD,
@@ -373,6 +374,8 @@ export function OverviewPage({ bootstrap, data }: PageProps) {
           )}
         </Card>
       </div>
+
+      <OperatingLandscapeMap />
     </div>
   );
 }

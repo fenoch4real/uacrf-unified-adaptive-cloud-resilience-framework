@@ -438,7 +438,7 @@ export function AppShell({
 
       {/* Main Column */}
       <div className="flex min-w-0 flex-1 flex-col">
-        <header className="uacrf-topbar sticky top-0 z-30 flex items-center justify-between gap-2 border-b border-slate-200 bg-white/95 px-3 py-2.5 backdrop-blur-sm sm:px-6">
+        <header className="uacrf-topbar sticky top-0 z-30 flex flex-wrap items-center justify-between gap-2 border-b border-slate-200 bg-white/95 px-3 py-2.5 backdrop-blur-sm sm:px-6">
           <div className="flex min-w-0 items-center gap-2">
             <button
               type="button"
@@ -507,7 +507,7 @@ export function AppShell({
               aria-label="Active Environment"
               value={bootstrap?.environmentId || ''}
               onChange={(e) => handleEnvChange(e.target.value)}
-              className="max-w-[125px] truncate rounded-lg border border-slate-200 bg-white px-2 py-1.5 text-[11px] font-semibold text-slate-900 focus:border-emerald-600 focus:outline-none sm:max-w-none sm:px-2.5 sm:text-xs"
+              className="max-w-[115px] min-w-0 truncate rounded-lg border border-slate-200 bg-white px-2 py-1.5 text-[11px] font-semibold text-slate-900 focus:border-emerald-600 focus:outline-none sm:max-w-none sm:px-2.5 sm:text-xs"
             >
               {(bootstrap?.environments || []).length > 0 ? (
                 bootstrap!.environments.map((env) => {

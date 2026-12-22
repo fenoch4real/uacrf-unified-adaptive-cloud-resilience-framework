@@ -740,8 +740,21 @@ export function BillingPage({ bootstrap, data, onRefresh, onNotify }: PageProps)
   const [clearTestSecrets, setClearTestSecrets] = useState(false);
   const [clearLiveSecrets, setClearLiveSecrets] = useState(false);
 
+  const plans: any[] = Array.isArray(data.billingPlans) && data.billingPlans.length > 0
+    ? data.billingPlans
+    : [
+        { skuCode: 'SKU-ASSESS', name: '2-Week Diagnostic & P5 SPOF Audit', monthlyOrBaseUsd: 7500 },
+        { skuCode: 'SKU-CONTROL', name: 'Continuous Resilience & Zero-Assumption OPA Control', monthlyOrBaseUsd: 4000 },
+        { skuCode: 'SKU-EVIDENCE', name: 'Sovereign WORM Evidence & OSCAL Assurance Rooms', monthlyOrBaseUsd: 2500 },
+        { skuCode: 'SKU-RECOVER', name: 'Bounded Two-Person Custody & 8-Layer Auto-Rollback', monthlyOrBaseUsd: 3500 },
+        { skuCode: 'SKU-ADAPTIVE', name: 'Sector Governance, Safe AI Critics & Shadow ML Drift', monthlyOrBaseUsd: 3000 },
+      ];
+  const validEditions = ['ED-SAAS-MT', 'ED-SAAS-DED', 'ED-CUST-CLOUD', 'ED-REG-BOUNDARY'];
+
   const [skuCode, setSkuCode] = useState(String(sub.skuCode || 'SKU-CONTROL'));
-  const [editionCode, setEditionCode] = useState(String(sub.editionCode || 'ENTERPRISE'));
+  const [editionCode, setEditionCode] = useState(
+    validEditions.includes(String(sub.editionCode || '')) ? String(sub.editionCode) : 'ED-CUST-CLOUD',
+  );
   const [billEmail, setBillEmail] = useState(String(sub.billingEmail || ''));
   const dirtyRef = useRef(false);
   const envRef = useRef(bootstrap.environmentId);
@@ -797,7 +810,7 @@ export function BillingPage({ bootstrap, data, onRefresh, onNotify }: PageProps)
       autoErpSync: true,
     });
     if (res.ok) {
-      onNotify('success', `Subscription plan saved (${skuCode} · ENTERPRISE).`);
+      onNotify('success', `Subscription plan saved (${skuCode} · ${editionCode}).`);
       onRefresh();
     } else {
       onNotify('error', res.error || 'Failed to save subscription');
@@ -846,7 +859,7 @@ export function BillingPage({ bootstrap, data, onRefresh, onNotify }: PageProps)
   return (
     <div>
       <PageHeader
-        eyebrow="S12 Commercial Metering & Stripe Integration"
+        eyebrow="S14 Commercial Billing, Metering & Stripe Integration"
         title="Billing, Entitlements & Stripe Gateway"
         subtitle="Manage SKU entitlements, AES-GCM encrypted Stripe credentials, metered invoices, and automated ERP ledger webhooks."
       />
@@ -865,17 +878,25 @@ export function BillingPage({ bootstrap, data, onRefresh, onNotify }: PageProps)
             <div>
               <label htmlFor="billSku" className="mb-1 block text-xs font-semibold text-slate-700">Plan SKU</label>
               <select aria-label="billSku" id="billSku" value={skuCode} onChange={(e) => { dirtyRef.current = true; setSkuCode(e.target.value); }} className={INPUT_CLS}>
-                <option value="SKU-ASSESS">SKU-ASSESS ($1,500/mo)</option>
-                <option value="SKU-CONTROL">SKU-CONTROL ($4,500/mo)</option>
-                <option value="SKU-EVIDENCE">SKU-EVIDENCE ($6,500/mo)</option>
-                <option value="SKU-FULL">SKU-FULL ($9,500/mo)</option>
+                {plans.map((p) => {
+                  const code = String(p.skuCode);
+                  const usd = Number(p.monthlyOrBaseUsd ?? 0).toLocaleString();
+                  const unit = code === 'SKU-ASSESS' ? '14d base' : 'mo base';
+                  return (
+                    <option key={code} value={code}>
+                      {code} (${usd}/{unit}) · {String(p.name || '')}
+                    </option>
+                  );
+                })}
               </select>
             </div>
             <div>
               <label htmlFor="billEdition" className="mb-1 block text-xs font-semibold text-slate-700">Deployment Edition</label>
               <select aria-label="billEdition" id="billEdition" value={editionCode} onChange={(e) => { dirtyRef.current = true; setEditionCode(e.target.value); }} className={INPUT_CLS}>
-                <option value="ENTERPRISE">ENTERPRISE (SaaS / Hybrid)</option>
-                <option value="ED-CUST-CLOUD">ED-CUST-CLOUD (Customer VPC)</option>
+                <option value="ED-SAAS-MT">ED-SAAS-MT (Multi-Tenant SaaS)</option>
+                <option value="ED-SAAS-DED">ED-SAAS-DED (Dedicated SaaS)</option>
+                <option value="ED-CUST-CLOUD">ED-CUST-CLOUD (Customer Cloud VPC/Helm)</option>
+                <option value="ED-REG-BOUNDARY">ED-REG-BOUNDARY (Regulated Air-Gap / FIPS)</option>
               </select>
             </div>
             <div>

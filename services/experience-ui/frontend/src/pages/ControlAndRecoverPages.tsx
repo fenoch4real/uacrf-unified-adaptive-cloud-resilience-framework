@@ -503,6 +503,7 @@ export function RecoverPage({ bootstrap, data, onRefresh, onNotify }: PageProps)
   const [confirmKillOpen, setConfirmKillOpen] = useState(false);
   const [confirmLiveOpen, setConfirmLiveOpen] = useState(false);
   const [killReason, setKillReason] = useState('');
+  const [simulateProbeFailure, setSimulateProbeFailure] = useState(false);
 
   async function toggleKillSwitch() {
     const res = await edgePost('/v1/recovery/kill-switch', {
@@ -551,7 +552,7 @@ export function RecoverPage({ bootstrap, data, onRefresh, onNotify }: PageProps)
       requestedTargetVersion: String(env.targetVersion || 'v2'),
       adapterKey: 'k8s-local-rollback',
       executedBy: bootstrap.actorName || 'Operator',
-      simulateProbeFailure: false,
+      simulateProbeFailure,
       previousVersion: 'v1',
     });
     if (res.ok) {
@@ -563,7 +564,7 @@ export function RecoverPage({ bootstrap, data, onRefresh, onNotify }: PageProps)
   }
 
   async function confirmHitl(executionId: string, decision: 'CONFIRM' | 'ABORT') {
-    const outcome = decision === 'CONFIRM' ? 'CONFIRMED_VERIFIED' : 'ABORTED';
+    const outcome = decision === 'CONFIRM' ? 'EXECUTED_AND_VERIFIED' : 'ROLLED_BACK_MANUALLY';
     const res = await edgePost(`/v1/recovery/executions/${executionId}/confirm-manual`, {
       tenantId: bootstrap.tenantId,
       environmentId: bootstrap.environmentId,
@@ -643,9 +644,20 @@ export function RecoverPage({ bootstrap, data, onRefresh, onNotify }: PageProps)
 
       <div className="grid gap-6 lg:grid-cols-12">
         <Card className="p-5 lg:col-span-5">
-          <h2 className="font-display mb-3 text-base font-bold text-slate-950">
-            Authorized Bounded Envelopes ({authorizations.length})
-          </h2>
+          <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+            <h2 className="font-display text-base font-bold text-slate-950">
+              Authorized Bounded Envelopes ({authorizations.length})
+            </h2>
+            <label className="inline-flex cursor-pointer items-center gap-1.5 rounded-full border border-slate-200 bg-slate-50 px-2.5 py-1 text-[11px] font-medium text-slate-700">
+              <input
+                type="checkbox"
+                checked={simulateProbeFailure}
+                onChange={(e) => setSimulateProbeFailure(e.target.checked)}
+                className="h-3.5 w-3.5 rounded accent-rose-600"
+              />
+              Simulate Probe Failure
+            </label>
+          </div>
           {authorizations.length === 0 ? (
             <EmptyState
               title="No Active Single-Use Authorizations"
@@ -732,6 +744,42 @@ export function RecoverPage({ bootstrap, data, onRefresh, onNotify }: PageProps)
                   {ex.adapterOutput && (
                     <div className="mt-1.5 rounded-lg bg-slate-50 px-2.5 py-1.5 text-[11px] text-slate-700">
                       {String(ex.adapterOutput)}
+                    </div>
+                  )}
+                  {Array.isArray(ex.validationSteps) && ex.validationSteps.length > 0 && (
+                    <div className="mt-2.5 rounded-lg border border-slate-200 bg-slate-50/70 p-2.5">
+                      <div className="mb-1.5 flex flex-wrap items-center justify-between gap-2 text-[10px] font-semibold tracking-wider text-slate-600 uppercase">
+                        <span>P6 8-Layer Verification Gate</span>
+                        {ex.compensated && (
+                          <span className="rounded-full border border-amber-300 bg-amber-50 px-2 py-0.5 text-amber-800">
+                            Automatic Compensation Rollback Executed
+                          </span>
+                        )}
+                      </div>
+                      <div className="grid gap-1.5 sm:grid-cols-2 lg:grid-cols-4">
+                        {ex.validationSteps.map((step: any, idx: number) => (
+                          <div
+                            key={`${ex.executionId}-step-${idx}`}
+                            title={String(step.detail || '')}
+                            className={`rounded-md border px-2 py-1.5 text-[10px] ${
+                              step.passed
+                                ? 'border-emerald-200 bg-emerald-50/70 text-emerald-900'
+                                : step.mandatory === false
+                                  ? 'border-amber-200 bg-amber-50 text-amber-900'
+                                  : 'border-rose-200 bg-rose-50 text-rose-900'
+                            }`}
+                          >
+                            <div className="flex items-center justify-between gap-1 font-bold">
+                              <span className="truncate">{String(step.layer || `L${idx + 1}`)}</span>
+                              <span>{step.passed ? 'PASS' : step.mandatory === false ? 'WARN' : 'FAIL'}</span>
+                            </div>
+                            <div className="mt-0.5 truncate text-[9.5px] opacity-80">
+                              {String(step.probeName || '')}
+                              {step.mandatory === false ? ' · optional' : ''}
+                            </div>
+                          </div>
+                        ))}
+                      </div>
                     </div>
                   )}
                   {awaitingHitl && (

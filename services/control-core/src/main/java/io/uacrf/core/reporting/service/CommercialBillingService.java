@@ -73,7 +73,7 @@ public class CommercialBillingService {
             "SKU-CONTROL", new PlanDefinition("SKU-CONTROL", "Continuous Resilience & Zero-Assumption OPA Control", new BigDecimal("4000.00"), "24/7 Zero-Assumption UNKNOWN Rule Engine, SLO Conflict Staging, OPA Policy Gate & Portal"),
             "SKU-EVIDENCE", new PlanDefinition("SKU-EVIDENCE", "Sovereign WORM Evidence & OSCAL Assurance Rooms", new BigDecimal("2500.00"), "Object-Lock WORM Vault, 13 Compliance Crosswalks, OSCAL 1.1.2 SSP & Auditor Portals"),
             "SKU-RECOVER", new PlanDefinition("SKU-RECOVER", "Bounded Two-Person Custody & 8-Layer Auto-Rollback", new BigDecimal("3500.00"), "409 Widening Protection, Single-Use JWS Tokens, Temporal Sagas & 8-Layer Probe Validation"),
-            "SKU-ADAPTIVE", new PlanDefinition("SKU-ADAPTIVE", "Sector Governance, Safe AI Critics & Shadow ML Drift", new BigDecimal("3000.00"), "5 Critical Sector Caps, P7 Critic Dissent Preservation, Learn->Adapt & Shadow ML Forecasts")
+            "SKU-ADAPTIVE", new PlanDefinition("SKU-ADAPTIVE", "Sector Governance, Safe AI Critics & Shadow ML Drift", new BigDecimal("3000.00"), "6 Sector Profiles (5 Critical + Enterprise), P7 Critic Dissent Preservation, Learn->Adapt & Shadow ML Forecasts")
     );
 
     private final JdbcTemplate jdbc;
