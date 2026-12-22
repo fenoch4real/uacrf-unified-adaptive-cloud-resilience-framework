@@ -39,17 +39,19 @@ flowchart LR
 
 ---
 
-## 2. Role-Based Learning Paths
+## 2. Role-Based Learning Paths (Application, Assessment & Advisory Personas)
 
-Not everyone needs every internal line of code. Pick your role below and follow the highlighted path:
+Pick your persona track below across **Application Operators**, **Assessment & Advisory Consultants**, and **Governance / Executive Stakeholders**:
 
-| Role | Target Outcome | Recommended Sequence | Practical Checkpoint |
+| Persona Group & Role | Target Outcome & Portal Focus | Recommended Sequence | Practical Checkpoint |
 |---|---|---|---|
-| **Absolute Novice** *(No cloud background yet)* | Understand how cloud outages happen, speak the language of `SLI`/`SLO`/`RTO`/`RPO`, and explore live demos safely | **`00 -> 01 -> 04 (Path A Visual Lab)`** | Complete Module 00 & 01 Quizzes (`>= 4/5`) and run the Chaos Workbench click-through (`:8490`) |
-| **Cloud / SRE Operator** | Operate dashboards (`UX01`), triage `UNKNOWN` / `CRITICAL` alerts, review two-person approvals, execute safe chaos drills | **`00 (skim §4–5) -> 01 -> 02 -> 03 -> 04 (Lab) -> 05 (§6 Playbook)`** | Triage `aws-retail` & `gcp-boutique` faults, clear an approval gate, trigger `409 WIDENING` & Break-Glass logs |
-| **Platform / Backend Engineer** | Build, test, and extend Java 25 (`S01`–`S14`), Python (`ml-trainer`), Flyway SQL (`FORCE RLS`), Kafka Outbox & Temporal workflows | **`01 -> 02 -> 03 -> 04 -> 05` + [Javadoc Hub](../javadoc/README.md)** | Verify all `10` Maven modules (`mvn test`), trace WORM SHA-256 chain & Rego rules, complete Module 05 Capstone |
-| **Security, Governance & Compliance Auditor** | Verify Zero-Trust controls, `OPA` rules, `WORM` integrity, `P1`–`P7` safety invariants, and export `OSCAL 1.1.2` / `SOC 2` / `DORA` proof | **`00 (§5) -> 01 -> 02 (Evidence) -> 03 (OPA & P1/P2/P3) -> 04 (OSCAL) -> 05 (§1–2)`** | Export a `24h` Assurance Room pack (`/assurance`), verify zero-assumption `422`, test `P1` seal verification |
-| **Principal Architect / Production Lead** | Certify enterprise multi-cloud rollout (`AWS`/`GCP`/`Azure`/`OCI`), Helm mTLS, PITR `RTO` drills, and `k6` load SLAs | **`All Modules (00 -> 05)` + [Rollout Runbook](../deployment/EXTERNAL_ROLLOUT_AND_CERTIFICATION_APPROACH.md)** | Execute `verify-pitr-restore.sh`, pass `uacrf-load-smoke.js`, and clear all Module 05 Capstone scenarios |
+| **Absolute Novice / Business Stakeholder** *(Product / BIA Owner)* | Understand cloud/AI risk in plain English, author Customer Journey steps & `$ / hr` BIA drafts (`/journeys`), explore `:8490` safely | **`00 -> 01 -> 04 (Path A Visual Lab)`** | Complete Quizzes `00`–`01` and run a Journey + BIA walkthrough on `:8081` |
+| **Application · Platform / SRE Operator** *(e.g., Daniel Reed)* | Wire read-only connectors (`/settings/connections`), promote services (`/services`), triage `UNKNOWN`/`CRITICAL` (`/control`), run `DRY_RUN_SIMULATED` (`/recover`) | **`00 (§3B–5) -> 01 -> 02 -> 03 -> 04 (Lab) -> 05 (§6)`** | Triage multi-cloud faults, inspect 19-node `/dependencies`, execute staging `DRY_RUN` |
+| **Application · 2nd-Person Security Approver** *(e.g., Maya Chen / SecOps)* | Enforce Two-Person Custody (`/control/approvals`), `OPA` strict fail-safe rules, `409 WIDENING`, Break-Glass audits, & 2nd-person BIA sign-off | **`01 -> 02 (§2, §5) -> 03 (§4–5) -> 05 (§2 Rego)`** | Verify `403 SELF_REVIEW_PROHIBITED`, `409 WIDENING`, & approve a control proposal |
+| **Application · AI Safety & MLOps Lead** | Govern normalized multi-cloud AI workloads (`/agents`), verify deterministic fallback proofs (`/ai-dependencies`), manage `SHADOW` cards (`/models`) & `P7` dissent (`/advisory`) | **`01 -> 02 (§3, §5) -> 04 (§1–4) -> 05 (§1)`** | Confirm `QUALIFIED` fallback aspects, test `422` injection block & `> 0.15` drift demotion |
+| **Application · Compliance Lead & External Auditor** *(GRC / CPA / 3PAO)* | Verify `WORM` integrity (`/evidence`), `P1` sealed `DecisionEnvelope`s (`/assess`), `13`-framework crosswalks & `OSCAL 1.1.2` Assurance Rooms (`/assurance`) | **`00 (§5) -> 01 -> 02 (§5) -> 03 (§3) -> 04 (§4)`** | Export `24h` Assurance Room pack (`/assurance`), run `/v1/decision-replays` |
+| **Assessment & Advisory · Solutions Architect / Consultant** | Lead `SKU-ASSESS` Read-Only Diagnostics, enforce `uacrf_*` IaC tagging, facilitate 60-min Journey/BIA Workshops, & deliver Week-2 `M2` Readouts across Tiers 1–4 | **`00 (§3B) -> 01 -> 02 -> 03 -> 04 -> 05` + [Rollout Runbook](../deployment/EXTERNAL_ROLLOUT_AND_CERTIFICATION_APPROACH.md)** | Complete Week 1–2 diagnostic flow, `P5` SPOF audit, & all Module 05 Capstones |
+| **Platform / Backend Engineer & Principal Architect** | Extend Java `25` (`S01`–`S14`), Python `ml-trainer`, `FORCE RLS`, Kafka Outbox, Helm/Istio mTLS, `verify-pitr-restore.sh` & `k6` SLAs | **`01 -> 02 -> 03 -> 04 -> 05` + [Javadoc Hub](../javadoc/README.md)** | Pass `mvn -B verify`, `verify-pitr-restore.sh`, `k6`, & Module 05 Capstone |
 
 ---
 

@@ -226,8 +226,9 @@ Live cloud mutation (`AWS`, `GCP`, `Azure`, `OCI`, `Kubernetes`) is double-gated
 
 The remaining non-software work (`NFR-OPS-002`, external `Phase E4` audits) requires corporate governance execution using UACRF's generated compliance artifacts:
 
-1. **Staff Accountable Owners & Support Desk (`NFR-OPS-002`):**
+1. **Staff Accountable Owners, Application & Advisory Personas (`NFR-OPS-002`):**
    - Appoint named corporate employees to every role in [`OPERATIONAL_OWNERSHIP_CHARTER.md`](../compliance/OPERATIONAL_OWNERSHIP_CHARTER.md) (`Product Owner`, `Engineering Owner`, `Operational / SRE Owner`, `Security Owner`, `Customer Support Lead`, `Documentation & Compliance Lead`).
+   - Clear both **Customer Application Personas** (*Platform/SRE Operator*, *2nd-Person Security Approver*, *AI Safety/MLOps Lead*, *Product BIA Owner*, *GRC Auditor*) and **Assessment & Advisory Personas** (*Engagement Lead*, *Principal Solutions Architect*, *Cloud/IAM Delivery Engineer*, *AI Resilience Advisor*) across `raci_owner`..`raci_approval` in `/settings/admin-suite`.
    - Establish staffed 24x7 P0/P1 on-call rotation (15-min P0 security/SRE escalation SLA) and funded operational support budget.
 
 2. **Integrate Enterprise Commercial & Billing Systems (`FR-PRD-*`):**

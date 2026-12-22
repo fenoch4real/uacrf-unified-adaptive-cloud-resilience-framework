@@ -125,6 +125,24 @@ Everything in `UACRF_Technical_Approach_v1.0_rev23` (`7` Commercial Package SKUs
 
 ---
 
+## Application, Assessment & Advisory Personas
+
+UACRF separates governance across **Application Runtime Personas** (operating the portal daily) and **Assessment & Advisory Personas** (leading initial read-only diagnostics, Journey/BIA facilitation, and 4-tier rollout):
+
+| Category | Persona | Primary Responsibilities & Authority Boundary | Key UACRF Surfaces / Artifacts |
+|---|---|---|---|
+| **Application Runtime** | **Platform / SRE Operator** *(e.g., Daniel Reed)* | Wires read-only feeds, promotes catalog services, evaluates live health (`S05`), executes `DRY_RUN_SIMULATED` staging recovery | `/setup`, `/settings/connections`, `/services`, `/dependencies`, `/control`, `/recover` |
+| **Application Runtime** | **2nd-Person Security Approver** *(e.g., Maya Chen)* | Independent second human review (`SELF_REVIEW_PROHIBITED`), `409 WIDENING` checks, Break-Glass audit, OPA fail-safe gating | `/control/approvals`, `/journeys/:id` (`BIA Review`), `/settings/access` |
+| **Application Runtime** | **AI Safety & MLOps Lead** | Registers normalized AI agents, verifies empirical deterministic fallbacks, monitors `SHADOW` drift (`<= 0.15`), inspects `P7` Critic dissent | `/agents`, `/ai-dependencies`, `/models`, `/advisory`, `/knowledge` |
+| **Application Runtime** | **Product / Journey BIA Owner** | Defines Customer Journey steps, binds `SERVICE`/`AGENT` capabilities, drafts `$ / hr` or patient impact exposure | `/journeys`, `/journeys/:id` |
+| **Application Runtime** | **GRC Lead & External Auditor** | Inspects sealed `P1` `DecisionEnvelope`s, WORM proofs, `13`-framework `OSCAL 1.1.2` packages, & Watermarked Assurance Rooms | `/assess`, `/evidence`, `/assurance`, `/settings/admin-suite` |
+| **Assessment & Advisory** | **Engagement Lead** ↔ *Customer Exec Sponsor (`raci_owner`)* | Scopes `SKU-ASSESS` → expansion, selects Tier 1–4 blueprint, clears `Gate 0–3` custody transitions, runs Day-90 `QVR` | `/settings/admin-suite` (`6-Role RACI`), GTM `SOW` & `QVR` |
+| **Assessment & Advisory** | **Principal Solutions Architect** ↔ *Customer SRE & Product (`raci_validation`/`dependency`)* | Facilitates 60-min Journey & Two-Person BIA Workshop, delivers Week-2 `P5` SPOF & `M2` Readout | `/journeys`, `/dependencies`, `/assess`, `M2 Readout` |
+| **Assessment & Advisory** | **Cloud & IAM Delivery Engineer** ↔ *Customer SecOps / DevOps (`raci_access`)* | Deploys read-only IAM packs (`NFR-SEC-003`), enforces normalized `uacrf_*` IaC tags, Helm/Istio `STRICT` mTLS, PITR & `k6` | `/settings/connections`, `infra/terraform/`, `infra/scripts/` |
+| **Assessment & Advisory** | **AI & ML Resilience Advisor** ↔ *Customer MLOps / AI Risk (`raci_evidence`)* | Audits multi-cloud AI fallbacks, verifies `422` prompt injection defense, establishes `SHADOW` safety gates & `ml-trainer` readiness | `/agents`, `/ai-dependencies`, `/models`, `/advisory` |
+
+---
+
 ## Requirements tracking, enterprise compliance, and documentation
 
 - Extensive Javadoc & coding concepts reference: [Javadoc & coding reference](javadoc/README.md) · [Shared libs](javadoc/01_SHARED_LIBRARIES_AND_CONCEPTS.md) · [Services S01–S07](javadoc/02_CORE_SERVICES_S01_TO_S07.md) · [Services S08–UX01](javadoc/03_GOVERNANCE_RECOVERY_AI_AND_EDGE_S08_TO_UX01.md)
