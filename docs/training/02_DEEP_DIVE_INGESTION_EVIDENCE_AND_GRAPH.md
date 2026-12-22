@@ -131,18 +131,18 @@ Suppose someone logs directly into the Neo4j browser (`:7474`) and deletes an in
 2. `S04`'s `QualificationEngine` spots the synthetic marker -> stamps it **`REJECTED`** (does *not* mark `VERIFIED`).
 3. `S06` refuses to promote unverified edges; `S05` sees zero fresh `VERIFIED` telemetry -> returns **`RiskState = UNKNOWN`** (`GOV-TEL-001`) instead of letting the synthetic metric trick the dashboard green!
 
-### Part B — Live UI Walkthrough (`http://127.0.0.1:8081`)
-1. **Self-Serve Org Provisioning & Cloud Connection (`/setup` & `/settings/connections`):**
-   - In `/setup`, create an isolated tenant/environment or bind your sector template, then open **`/settings/connections`**.
-   - Select your cloud provider (`AWS`, `GCP`, `AZURE`, `OCI`, or `OTEL`) in the **1-Click Read-Only Cloud Onboarding IaC Pack** panel, deploy the Terraform/CloudFormation/Bicep pack, and click **Verify** (`VERIFIED_READ_ONLY`) followed by **Poll Live Cloud**.
-2. **Promote Discovered Cloud Services (`/services#promotion-inbox`):**
+### Part B — Real-World Onboarding & Live UI Walkthrough (`http://127.0.0.1:8081`)
+1. **Apply Read-Only Credentials & Normalized IaC Tags (`/setup` & `/settings/connections`):**
+   - In `/setup`, create an isolated tenant/environment and bind your sector template (`max_autonomy_level` + dual approval), then open **`/settings/connections`**.
+   - Deploy the **1-Click Read-Only Cloud Onboarding IaC Pack** (`AWS`, `GCP`, `AZURE`, `OCI`, or `OTEL`), standardize `uacrf_service`, `uacrf_workload_kind` (`CONVENTIONAL` | `AGENT`), and `uacrf_ai_fallback` tags across Terraform/Kubernetes repos (`0.90 CONFIRMED` grouping vs `0.50 UNCERTAIN` untagged), and click **Verify** (`VERIFIED_READ_ONLY`) followed by **Poll Live Cloud**.
+2. **Promote Discovered Cloud Services & AI Agents (`/services#promotion-inbox` & `/agents`):**
    - Live polling populates Neo4j topology (`/dependencies`) and compute placements (`/compute`) immediately, while unregistered discovered services appear in **`/services` -> `Discovered in Cloud — Promotion Inbox`** (`SAMPLE_LOCAL` fixtures excluded).
-   - Assign **Domain**, **Criticality**, and **Human Owner**, then click **Promote** to bind confirmed aliases (`1.0 CONFIRMED`) and create the governed `catalog.service` record without guessing ownership.
-3. **Map Services to Customer Journey Steps (`/journeys`):**
-   - Open **`/journeys`** -> open a journey (such as *Checkout*) -> review or reorder **Steps**, attach **Participating Services** under **Link Participating Capability** (so services show their real journey rather than **`Unmapped (link)`** in `/control`), and inspect **Business Impact**.
-4. **Verify Graph & Qualified Evidence (`/dependencies` & `/evidence`):**
-   - Open **`/dependencies`** to inspect upstream/downstream graph relationships projected by `S06`.
-   - Open **`/evidence`** to see WORM-locked telemetry verification badges (`VERIFIED` vs `PROVISIONAL` vs `REJECTED`).
+   - Assign **Domain**, **Criticality**, and **Human Owner**, then click **Promote** to bind confirmed aliases (`1.0 CONFIRMED`) and register autonomous AI workloads (`/agents`) + deterministic fallback proofs (`/ai-dependencies`).
+3. **Run the 60-Minute Journey & Two-Person BIA Workshop (`/journeys`):**
+   - Bring **Product/SRE** and **Finance/Risk** together once in Week 1–2: open **`/journeys`** -> create or open a critical journey (such as *Checkout*) -> order **Steps**, attach **Participating Services & AI Agents** (`REQUIRED` vs `OPTIONAL`), and author + independently approve the **Business Impact Profile** (`USD_PER_HOUR`, `TRANSACTIONS_PER_MIN`, or `PATIENTS_AFFECTED` — enforced via `403 SELF_REVIEW_PROHIBITED`).
+4. **Verify Graph & Qualified Evidence (`/dependencies`, `/evidence`, `/ai-dependencies`):**
+   - Open **`/dependencies`** to inspect upstream/downstream services, `AIModel` nodes (`USES_MODEL`), and shared `KMS`/`IdP`/`DNS` traps projected by `S06`.
+   - Open **`/evidence`** and **`/ai-dependencies`** to see WORM-locked telemetry verification (`VERIFIED` vs `PROVISIONAL` vs `REJECTED`) and qualified AI deterministic fallback evidence.
 
 ---
 

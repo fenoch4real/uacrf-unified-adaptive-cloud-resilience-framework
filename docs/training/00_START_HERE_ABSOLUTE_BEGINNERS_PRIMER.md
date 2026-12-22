@@ -107,6 +107,24 @@ flowchart LR
 
 ---
 
+## 3B. How Real-World Organizations Adopt UACRF (Assessment First -> Steady State)
+
+In real life, cloud providers know *which servers and AI endpoints exist*, **not** which business workflow makes money or how much downtime costs per hour. UACRF therefore never tries to auto-mutate production on Day 1. Instead, teams adopt UACRF across four practical stages and right-size scope across four complexity tiers:
+
+1. **Stage 1 — Read-Only Discovery & IaC Tagging (`Days 1–4`, Zero Write Risk):** Connect read-only IAM roles (`AWS`, `GCP`, `Azure`, `OCI`) and `OTel`/metrics feeds (`S03`). Standardized tags (`uacrf_service`, `uacrf_workload_kind = "AGENT"`, `uacrf_ai_fallback = "deterministic-rules"`) automatically group assets (`0.90 CONFIRMED`) in `/services#promotion-inbox`.
+2. **Stage 2 — 60-Minute Journey & Two-Person BIA Workshop (`Days 4–6`):** Engineering, Product, and Finance/Risk meet to map top Customer Journeys (like *Checkout*), bind entry services and AI agents to ordered steps, and dual-approve `$ / hr` or patient impact tolerances (`S02`).
+3. **Stage 3 — Baseline SPOF & AI Assessment (`Weeks 1–2`, `M2` Readout):** Run `/dependencies`, `/ai-dependencies`, `/models`, and `/assess` (`P5` + `P1`) to surface hidden cross-region `KMS`/`IdP`/`DNS` traps and unverified AI fallbacks *before* touching recovery automation.
+4. **Stage 4 — Shadow Burn-In & Guarded Recovery (`Week 3+`):** Keep recovery in `DRY_RUN_SIMULATED` and ML models in `SHADOW` until OPA, Two-Person Custody, and PITR/`k6` baselines are proven.
+
+| Implementation Tier | Typical Footprint | Recommended Rollout Window | Key Governance Milestone |
+|---|---|---|---|
+| **1 · Simple** | `1` cloud, `1` Customer Journey (`4–8` services, `0–1` AI) | `1–2` Weeks (`SKU-ASSESS` Pilot) | First `P5` SPOF & `P1` signed assessment dossier |
+| **2 · Medium** | `2` clouds + K8s, `2–3` Journeys, `2–3` AI agents | `3–4` Weeks | Continuous SLO monitoring, ChatOps freeze & CI SPOF gate |
+| **3 · Complex** | `3–4` clouds (`AWS+GCP+Azure+OCI`), `4–8` Journeys, `4+` AI agents | `4–6` Weeks | Customer-hosted Helm + Istio, PITR/`k6` & HITL recovery |
+| **4 · Highly Complex** | Regulated multi-BU sovereign enclave + OT/IT + `10+` AI pipelines | `8–12` Weeks | FIPS `140-3`, `max_autonomy=2`, 8-layer Temporal `P6` & `E4` Assurance Rooms |
+
+---
+
 ## 4. Your First 10 Minutes Clicking Through Live UACRF (No Code Needed)
 
 If your local stack is running (`docker compose --profile uacrf up -d --build` from the repository root), open **two browser tabs** side by side:
