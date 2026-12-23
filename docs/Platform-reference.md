@@ -6,6 +6,8 @@ This document holds the repository module map, commercial catalog and requiremen
 
 ## Repository and module map
 
+> **Runtime Consolidation Note (`14` OCI Containers vs. Modulith Core):** All `9` core governance modules (`identity`, `catalog`, `evidence`, `graph`, `objectives`, `assessment`, `policy`, `knowledge`, `reporting`) execute inside **one consolidated JVM container** (`services/control-core`). Only `3` security/trust-boundary backends remain separate pods (`discovery-service`, `recovery-service`, `advisory-service` per `NFR-SEC-003`/`ADR-002`), paired with `2` Ingress/UI pods (`edge-gateway`, `experience-ui`) and `8` infrastructure engines/stores (`postgres`, `neo4j`, `redpanda`, `s3-worm`, `keycloak`, `opa`, `temporal`, `otel-collector`).
+
 | Module / Directory                            | Port   | Ownership / Role                                                                                                                                                                                 |
 |-----------------------------------------------|--------|--------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
 | `libs/uacrf-contracts`                        | —      | Shared enums, `CanonicalEvidenceEvent`, `BoundedRecoveryAuthorization`, 58-label/55-relationship `Neo4jOntology` validator                                                                       |

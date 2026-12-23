@@ -393,6 +393,33 @@ Caddy TLS (`https://146.235.236.199.sslip.io`) is the sole public entry point; P
 | `https://146.235.236.199.sslip.io/v1/*` | `edge-gateway` (`127.0.0.1:8080`) | **Protected API Edge (`EDGE01`)** — requires OAuth2 Bearer JWT (`401` when unauthenticated) |
 | *Not exposed on OCI VM* | — | **Chaos Sandbox (`:8490`)** is disabled via `nonprod-only`; **`uacrf-website`** (`:3000`) & **`gtm-playbook`** (`:8500`) remain separate local/marketing hosts |
 
+#### 4.4.4 Container Architecture (`14` Running Containers vs. Spring Modulith Core)
+UACRF does **not** deploy separate microservice containers per domain module. Out of `docker-compose.yml`, the OCI stack runs `14` active containers divided into four clear layers:
+* **`1` Consolidated Spring Modulith Core (`uacrf-control-core`):** Houses all `9` former core governance domains (`identity`, `catalog`, `evidence`, `graph`, `objectives`, `assessment`, `policy`, `knowledge`, `reporting`) inside one JVM process with isolated PostgreSQL schemas and `FORCE ROW LEVEL SECURITY`.
+* **`3` Isolated Trust-Boundary Pods (`NFR-SEC-003` & `ADR-002`):** Kept separate by security boundary rather than microservice sprawl — `uacrf-discovery` (`S03` untrusted intake & read-only cloud IAM), `uacrf-recovery` (`S11` Temporal worker & isolated remediation roles), and `uacrf-advisory` (`S09` untrusted LLM boundary & `P7` Critic arbiter).
+* **`2` Ingress & UI Containers:** `uacrf-edge-gateway` (`EDGE01`) and `uacrf-experience-ui` (`UX01`).
+* **`8` Supporting Engine & Data Dependencies:** `uacrf-postgres`, `uacrf-neo4j`, `uacrf-redpanda`, `uacrf-s3-worm`, `uacrf-keycloak`, `uacrf-opa`, `uacrf-temporal`, and `uacrf-otel-collector` (plus two one-shot init containers `uacrf-neo4j-init` / `uacrf-s3-init` that exit after bootstrap, while optional `uacrf-ml-trainer` and `uacrf-chaos-workbench` remain disabled on OCI).
+
+#### 4.4.5 Logging Into the OCI Operator Portal (`Keycloak OIDC`)
+1. Open [`https://146.235.236.199.sslip.io/`](https://146.235.236.199.sslip.io/) — unauthenticated sessions redirect (`302`) automatically to Keycloak realm `uacrf`.
+2. Provisioned realm accounts (roles aligned with dual-custody separation of duties):
+   - `maya.chen` (`uacrf_service_owner`, `uacrf_tenant_admin`) — setup, connections, billing & primary approvals
+   - `luis.romero` (`uacrf_responder`) — operations & independent second-person approval
+   - `daniel.reed` (`uacrf_platform_auditor`, `uacrf_tenant_admin`) — compliance, Assurance Rooms & admin
+3. Rotated OCI passwords live out-of-repo in `/opt/uacrf/.oci-runtime/uacrf-realm.json`. To inspect or set a new password via SSH:
+   ```bash
+   ssh -i ~/Downloads/oci_uacrf.key ubuntu@146.235.236.199 \
+     "grep -B1 -A4 'credentials\|username' /opt/uacrf/.oci-runtime/uacrf-realm.json"
+   ```
+   Or update a user password directly in live Keycloak:
+   ```bash
+   source /opt/uacrf/.oci-runtime/oci.env
+   sudo docker exec uacrf-keycloak /opt/keycloak/bin/kcadm.sh config credentials \
+     --server http://127.0.0.1:8080 --realm master --user admin --password "$KEYCLOAK_ADMIN_PASS"
+   sudo docker exec uacrf-keycloak /opt/keycloak/bin/kcadm.sh set-password \
+     -r uacrf --username maya.chen --new-password '<YOUR_NEW_PASSWORD>'
+   ```
+
 ---
 
 ### 4.5 OpenTelemetry Collector (`OTEL`) — Local Collector Setup
