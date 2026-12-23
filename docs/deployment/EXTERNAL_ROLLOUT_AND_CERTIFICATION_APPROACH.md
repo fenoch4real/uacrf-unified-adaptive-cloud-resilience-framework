@@ -2,7 +2,7 @@
 
 > **Purpose:** Step-by-step execution runbook for everything outside the local repository build — provisioning target multi-cloud infrastructure, activating live customer cloud/AI/webhook credentials, validating cluster-scale SLAs and continuity drills, enabling controlled live cloud recovery, and executing Phase E4 organizational & regulatory certifications.
 >
-> **Prerequisite Baseline:** All `103/103` functional requirements (`FR-*`), UI screens (`UX01` `27` routes), `17` Maven child modules (`18` reactor artifacts including parent POM), Playwright WCAG 2.2 AA automated suite, local concurrent performance smoke gate, clean-database restore drill, and SSDF CI security gates are implemented in code (`docs/traceability/REQUIREMENTS_TRACEABILITY_MATRIX.md`).
+> **Prerequisite Baseline:** All `103/103` functional requirements (`FR-*`), UI screens (`UX01` `29` routes), `control-core` Spring Modulith + isolated gateway/discovery/recovery/advisory pods (`9` Maven child modules / `10` reactor artifacts including parent POM), Playwright WCAG 2.2 AA automated suite, local concurrent performance smoke gate, clean-database restore drill, and SSDF CI security gates are implemented in code (`docs/traceability/REQUIREMENTS_TRACEABILITY_MATRIX.md`).
 >
 > **Phases:** [1. Cloud Infra & IAM](#phase-1-multi-cloud-infrastructure-kms--identity-provisioning-infraterraform) · [2. Live Credentials](#phase-2-service-credential--feature-activation-s03-s04-s09-s14) · [3. Cluster, Load & PITR](#phase-3-kubernetes-cluster-deployment-performance-k6--continuity-pitr) · [4. Live Recovery Cutover](#phase-4-controlled-cutover-to-live-cloud-recovery-s10--s11) · [5. Org & Audits (`E4`)](#phase-5-organizational-onboarding--external-phase-e4-certifications)
 
@@ -99,14 +99,14 @@ Refer to `services/discovery-service/src/main/resources/application.yml` for ful
 | **OCI Discovery** | `UACRF_DISCOVERY_OCI_ENABLED=true`, `UACRF_DISCOVERY_OCI_TENANCY=<ocid>`, `UACRF_DISCOVERY_OCI_COMPARTMENT=<ocid>`, `UACRF_DISCOVERY_OCI_REGION=<region>`, `UACRF_DISCOVERY_OCI_AUTH_MODE=API_KEY_SIGNATURE`, `UACRF_DISCOVERY_OCI_USER_OCID`, `UACRF_DISCOVERY_OCI_FINGERPRINT`, `UACRF_DISCOVERY_OCI_KEY_FILE` *(or `UACRF_DISCOVERY_OCI_CONFIG_FILE`)* |
 | **OTel Telemetry Collector** | `UACRF_DISCOVERY_OTEL_ENABLED=true`, `UACRF_DISCOVERY_OTEL_ENDPOINT=http://otel-collector:4318` |
 
-**Verification:** Open `/settings/connections` in `UX01` (`:8081`) or query `/v1/inventory` through `EDGE01` (`:8080`) and confirm assets ingest cleanly with `PiiPhiScrubber` active.
+**Verification:** Open `/settings/connections` in `UX01` (`:8081`), click **Verify IAM Boundary** to confirm `VERIFIED_READ_ONLY` + `ExternalId` checks, or query `/v1/inventory` through `EDGE01` (`:8080`) and confirm assets ingest cleanly with `PiiPhiScrubber` active.
 
 ### 2.2 Immutable WORM Evidence & FIPS Cryptography (`S04` / `S07` / `S10`)
-- **Evidence Service (`evidence-service`, port `8085`):**
+- **`control-core` Evidence Module (`S04`, port `8082`):**
   - `UACRF_MINIO_ENDPOINT=<https://s3-or-minio-worm-endpoint>`
   - `UACRF_MINIO_BUCKET=<worm-bucket-name>`
   - `UACRF_EVIDENCE_FORWARD_OBJECTIVES=true`
-- **FIPS 140-3 RSA >= 3072-bit Enforcement (`assessment-service`, `policy-service`, `uacrf-crypto`):**
+- **FIPS 140-3 RSA >= 3072-bit Enforcement (`control-core` `assessment` / `policy` modules, `uacrf-crypto`):**
   - `UACRF_FIPS_MODE=true`
 
 ### 2.3 Enterprise LLM Advisory Activation (`S09` — `advisory-service`, port `8092`)
@@ -127,7 +127,7 @@ Refer to `services/discovery-service/src/main/resources/application.yml` for ful
 1. **Outbound Webhooks & ERP Sync:** Enable live HTTP delivery via `UACRF_REPORTING_WEBHOOKS_LIVE_DISPATCH=true` (`uacrf.reporting.webhooks.live-dispatch`), register HTTPS customer/ERP endpoints via `/settings/webhooks` or `POST /v1/reporting/webhooks`, send a signed test ping (`POST /v1/reporting/webhooks/{webhookId}/test`), and push unsettled/paid invoices via `POST /v1/reporting/billing/erp-push` (`uacrf.billing.erp_synced`).
 2. **Stripe Checkout & Webhook Cutover:** Local/CI environments default safely to local sandbox checkout (`SANDBOX_SIMULATION`, `UACRF_STRIPE_LIVE_ENABLED=false`, Helm `billing.stripeLiveEnabled: false`). Operators can configure **both Test (`sk_test_*`) and Live (`sk_live_*`) API keys + webhook signing secrets (`whsec_*`) directly from `/settings/billing` in `UX01`** (stored AES-256-GCM encrypted in `V7` `reporting.billing_gateway_config` with masked hints only; set `UACRF_BILLING_CONFIG_KEY` in production to a rotated encryption secret) **or** via environment variables / Kubernetes Secrets (note: real `api.stripe.com` HTTP checkout and live Stripe CLI/webhook delivery remain **pending** external Stripe credentials, as only sandbox checkout and Testcontainers HMAC-SHA256 verification have run):
    - Create Kubernetes secret `uacrf-stripe-secrets` (`stripe-api-key`, `stripe-webhook-secret`) and set `--set billing.stripeLiveEnabled=true --set billing.publicBaseUrl=https://<portal-host>` (mapping `UACRF_STRIPE_LIVE_ENABLED=true`, `UACRF_STRIPE_API_KEY`, `UACRF_STRIPE_WEBHOOK_SECRET`, `UACRF_BILLING_PUBLIC_BASE_URL`).
-   - Run an end-to-end Stripe Test Mode checkout + webhook verification first using `sk_test_...` and `stripe listen --forward-to http://localhost:8080/v1/reporting/billing/stripe-webhook` before switching to `sk_live_...`.
+   - Live `STRIPE_TEST` (`sk_test_*`) Hosted Checkout session creation (`https://checkout.stripe.com/...` via **Create Stripe Checkout** / **Open Stripe Checkout ↗** in `/settings/billing`) is verified; run `stripe listen` / production webhook delivery verification with your `whsec_*` secret before switching `STRIPE_TEST` → `STRIPE_LIVE` (`sk_live_*`).
    - Point Stripe webhook delivery to `https://<edge-host>/v1/reporting/billing/stripe-webhook` (`EdgeSecurityConfig` permits this unauthenticated route so HMAC-SHA256 `Stripe-Signature` validation executes inside `S14`).
 
 ### 2.5 Optional: Toggle-Gated Keras 3 + Ray ML Trainer & Serve (`services/ml-trainer`, port `8094`)
@@ -144,8 +144,8 @@ By default, ML training is **disabled** in both `services/ml-trainer` and `contr
 
 ## Phase 3: Kubernetes Cluster Deployment, Performance (`k6`) & Continuity (`PITR`)
 
-### 3.1 Build, Sign & Deploy via Helm (`infra/helm/uacrf/`)
-1. **Verify SSDF Supply-Chain Pipeline (`.github/workflows/ci.yml`):** Push or release on `main` to execute Gitleaks secret scanning, Trivy filesystem/IaC scans, CodeQL Java SAST, `mvn -B verify`, CycloneDX SBOM generation (`target/bom.*`), Cosign artifact signing readiness, `collect-soc2-evidence.sh`, and Playwright WCAG 2.2 AA verification.
+### 3.1 Build, Sign & Deploy via Helm (`infra/helm/uacrf/`) or OCI Single-Host Compose (`.github/workflows/deploy-oci.yml`)
+1. **Verify SSDF Supply-Chain Pipeline (`.github/workflows/ci.yml`):** Push or release on `main` to execute Gitleaks secret scanning, Trivy filesystem/IaC scans, CodeQL Java SAST, `mvn -B verify`, CycloneDX SBOM generation (`target/bom.*`), Cosign artifact signing readiness, `collect-soc2-evidence.sh`, and Playwright WCAG 2.2 AA verification. *(Single-VM ARM64 staging/pilot hosts such as OCI Always Free Ampere A1 can also deploy via Caddy HTTPS + strict Keycloak OIDC + `openpolicyagent/opa:1.0.0-static` triggered manually by `.github/workflows/deploy-oci.yml`; see `docs/deployment/LOCAL_AND_TARGET_INFRA.md` §4.4.1–4.4.2.)*
 2. **Provision Runtime Dependencies in Target Private VPC/VCN:**
    - PostgreSQL 17 Multi-AZ (with WAL archiving, `FORCE ROW LEVEL SECURITY` migrations across all 12 service databases, and **`max_connections >= 300–500`** or bounded `SPRING_DATASOURCE_HIKARI_MAXIMUM_POOL_SIZE` so `12` DB-backed services × `2+` HA replicas + Temporal/Keycloak never exhaust client slots; also verify `init-databases.sql` creates all 12+ logical databases including `uacrf_discovery` and `uacrf_graph`)
    - Neo4j 5.26 Enterprise Cluster

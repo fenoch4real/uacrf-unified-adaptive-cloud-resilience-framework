@@ -216,7 +216,7 @@ Provision an Always Free ARM64 VM (`VM.Standard.A1.Flex`, **4 OCPUs**, **24 GB R
      chmod 600 ~/Downloads/oci_uacrf.key
      ssh -i ~/Downloads/oci_uacrf.key ubuntu@<PUBLIC_IP>
      ```
-   - *(Note: On Oracle Linux images use `opc@<PUBLIC_IP>`. Type `yes` once when prompted to trust the host's first-time `ED25519` fingerprint. Standard OCI Ubuntu images also ship with host-level `iptables` REJECT rules — allow TCP `80` and `443` in `iptables` / `netfilter-persistent` on the VM before starting TLS ingress.)*
+   - *(Note: On Oracle Linux images use `opc@<PUBLIC_IP>`. Type `yes` once when prompted to trust the host's first-time `ED25519` fingerprint. Standard OCI Ubuntu images also ship with host-level `iptables` REJECT rules — allow TCP `80` and `443` in `iptables` / `netfilter-persistent` on the VM before starting TLS ingress. On ARM64/Ampere hosts, override OPA to `openpolicyagent/opa:1.0.0-static` in `.oci-runtime/docker-compose.oci.yml`, as `openpolicyagent/opa:1.0.0` is `amd64`-only.)*
 
 #### 4.4.2 Local Docker Dev Loop & Manual GitHub Actions Deploy to OCI
 You can continue building and testing locally with Docker Desktop at any time without affecting OCI, then trigger a manual OCI rollout whenever ready:
@@ -304,7 +304,7 @@ Provision an Always Free ARM64 VM (`VM.Standard.A1.Flex`, **4 OCPUs**, **24 GB R
      chmod 600 ~/Downloads/oci_uacrf.key
      ssh -i ~/Downloads/oci_uacrf.key ubuntu@<PUBLIC_IP>
      ```
-   - *(Note: On Oracle Linux images use `opc@<PUBLIC_IP>`. Type `yes` once when prompted to trust the host's first-time `ED25519` fingerprint. Standard OCI Ubuntu images also ship with host-level `iptables` REJECT rules — allow TCP `80` and `443` in `iptables` / `netfilter-persistent` on the VM before starting TLS ingress.)*
+   - *(Note: On Oracle Linux images use `opc@<PUBLIC_IP>`. Type `yes` once when prompted to trust the host's first-time `ED25519` fingerprint. Standard OCI Ubuntu images also ship with host-level `iptables` REJECT rules — allow TCP `80` and `443` in `iptables` / `netfilter-persistent` on the VM before starting TLS ingress. On ARM64/Ampere hosts, override OPA to `openpolicyagent/opa:1.0.0-static` in `.oci-runtime/docker-compose.oci.yml`, as `openpolicyagent/opa:1.0.0` is `amd64`-only.)*
 
 #### 4.4.2 Local Docker Dev Loop & Manual GitHub Actions Deploy to OCI
 You can continue building and testing locally with Docker Desktop at any time without affecting OCI, then trigger a manual OCI rollout whenever ready:
@@ -434,7 +434,7 @@ Provision an Always Free ARM64 VM (`VM.Standard.A1.Flex`, **4 OCPUs**, **24 GB R
      chmod 600 ~/Downloads/oci_uacrf.key
      ssh -i ~/Downloads/oci_uacrf.key ubuntu@<PUBLIC_IP>
      ```
-   - *(Note: On Oracle Linux images use `opc@<PUBLIC_IP>`. Type `yes` once when prompted to trust the host's first-time `ED25519` fingerprint. Standard OCI Ubuntu images also ship with host-level `iptables` REJECT rules — allow TCP `80` and `443` in `iptables` / `netfilter-persistent` on the VM before starting TLS ingress.)*
+   - *(Note: On Oracle Linux images use `opc@<PUBLIC_IP>`. Type `yes` once when prompted to trust the host's first-time `ED25519` fingerprint. Standard OCI Ubuntu images also ship with host-level `iptables` REJECT rules — allow TCP `80` and `443` in `iptables` / `netfilter-persistent` on the VM before starting TLS ingress. On ARM64/Ampere hosts, override OPA to `openpolicyagent/opa:1.0.0-static` in `.oci-runtime/docker-compose.oci.yml`, as `openpolicyagent/opa:1.0.0` is `amd64`-only.)*
 
 #### 4.4.2 Local Docker Dev Loop & Manual GitHub Actions Deploy to OCI
 You can continue building and testing locally with Docker Desktop at any time without affecting OCI, then trigger a manual OCI rollout whenever ready:

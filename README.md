@@ -68,11 +68,25 @@ python3 -m venv infra/chaos/.venv && infra/chaos/.venv/bin/pip install -r infra/
 (cd infra/e2e && UACRF_LIVE_STACK=true npx playwright test --reporter=list)
 ```
 
+### 3. Build Locally & Manually Deploy to OCI via GitHub Actions
+
+Local Docker development remains independent on your workstation (`docker compose --profile uacrf up -d --build`). When deploying to your OCI Ampere A1 (`aarch64`) host (`146.235.236.199` / Caddy HTTPS + strict Keycloak OIDC + `prod` profile + `openpolicyagent/opa:1.0.0-static`):
+
+```bash
+# If you edited React SPA sources, rebuild bundled static assets before committing:
+npm --prefix services/experience-ui/frontend run build
+git add -A && git commit -m "Your update" && git push origin main
+```
+
+Then open **GitHub → Actions → Deploy UACRF to OCI → Run workflow** ([`.github/workflows/deploy-oci.yml`](.github/workflows/deploy-oci.yml)), which runs preflight builds, pulls the target branch on the VM without overwriting `/opt/uacrf/.oci-runtime/`, rebuilds & restarts containers cleanly, and checks internal actuators plus public HTTPS/OIDC discovery (see [Local & Multi-Cloud Setup §4.4.1–4.4.2](docs/deployment/LOCAL_AND_TARGET_INFRA.md#441-hosting-the-uacrf-control-plane-on-an-oci-always-free-ampere-a1-vm)).
+
 ---
 
 ## Repository Structure & Documentation
 
 | Path | Purpose |
+|---|---|
+| [`.github/workflows/`](.github/workflows) | SSDF CI & security gate ([`ci.yml`](.github/workflows/ci.yml)) and manual OCI VM rollout ([`deploy-oci.yml`](.github/workflows/deploy-oci.yml)) |
 |---|---|
 | [`services/`](services) & [`libs/`](libs) | Java `25` Spring Modulith core, isolated trust services, React 19 UI, `uacrf-contracts`/`crypto`/`outbox`, Python `ml-trainer` |
 | [`policies/`](policies/baseline.rego) & [`contracts/`](contracts) | OPA Rego authority rules, OpenAPI/AsyncAPI contracts, traceability manifests |
