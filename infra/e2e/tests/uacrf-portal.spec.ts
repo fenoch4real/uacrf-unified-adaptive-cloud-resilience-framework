@@ -132,6 +132,12 @@ test('self-serve billing workflow supports plan change, metered invoice generati
   await page.click('button:has-text("Generate New Usage Invoice")');
   await expect(page.locator('[role="status"]')).toContainText('Generated invoice');
 
+  const createCheckoutBtn = page.locator('button:has-text("Create Stripe Checkout")').first();
+  if (await createCheckoutBtn.isVisible()) {
+    await createCheckoutBtn.click();
+    await expect(page.locator('[role="status"]')).toContainText('Checkout session created');
+  }
+
   const markPaidBtn = page.locator('button:has-text("Mark Paid (Sandbox)")').first();
   if (await markPaidBtn.isVisible()) {
     await markPaidBtn.click();

@@ -137,9 +137,9 @@ export function FlashBanner({
       aria-live="polite"
       className={`pointer-events-none fixed right-5 bottom-5 z-50 flex w-[calc(100vw-2.5rem)] max-w-md items-start justify-between gap-3 rounded-xl border px-4 py-3 text-sm shadow-xl backdrop-blur-sm ${styles}`}
     >
-      <div className="flex items-start gap-2.5">
+      <div className="flex min-w-0 flex-1 items-start gap-2.5">
         <Icon className="mt-0.5 h-4 w-4 shrink-0" />
-        <span className="font-medium break-words">{flash.message}</span>
+        <span className="min-w-0 font-medium [overflow-wrap:anywhere]">{flash.message}</span>
       </div>
       <button
         type="button"

@@ -43,28 +43,28 @@
 * **Problem:** Individual host/pod alerts do not answer *"is Checkout, Claims Settlement, or Patient Intake actually healthy across all upstream clouds and models?"*
 * **Industry Evidence:** **57%** of major IT outages cost **over $100,000** (up from **54%** in 2024) and **~1 in 5 (20%)** exceed **$1M** (*Uptime Institute, 2024–2025*).
 * **UACRF Implementation Today:** `LIVE IN CODE`.
-  * [discovery-service](Platform-reference.md#L16) (`S03`) inventories `AWS`, `GCP`, `Azure`, `OCI`, and `OpenTelemetry` workloads into the `/services#promotion-inbox`, where owners assign business criticality and bind canonical workloads inside [catalog-service](Platform-reference.md#L15) (`S02`) to named `/journeys` tracked on the `/control` Fleet & Journey Portfolio Heatmap.
+  * [`discovery-service`](Platform-reference.md#L16) (`S03`) inventories `AWS`, `GCP`, `Azure`, `OCI`, and `OpenTelemetry` workloads into the `/services#promotion-inbox`, where owners assign business criticality and bind canonical workloads inside [`control-core` `catalog` (`S02`)](Platform-reference.md#L15) to named `/journeys` tracked on the `/control` Fleet & Journey Portfolio Heatmap.
 
 ### 4. Unaudited Topology Drift & Stale Dependency Maps
 * **Problem:** Ad-hoc console edits silently diverge real production infrastructure from documented DR maps, and dependency blast radius shifts mid-outage while teams debate tickets.
 * **Industry Evidence:** **68%** (2024) and **~60%** (2025) of breaches involve the human element—heavily driven by errors and misconfigurations (*Verizon DBIR, 2024–2025*)—while **87%** of impactful outages could have been avoided via stronger configuration and processes (*Uptime Institute*).
 * **UACRF Implementation Today:** `LIVE IN CODE`.
-  * State mutations commit atomically with PostgreSQL outbox events (`OutboxKafkaRelay`) into [graph-service](Platform-reference.md#L18) (`S06`), the **sole writer** to Neo4j `5.26` constrained by `Neo4jOntology` (`58` labels / `55` relationships).
+  * State mutations commit atomically with PostgreSQL outbox events (`OutboxKafkaRelay`) into [`control-core` `graph` (`S06`)](Platform-reference.md#L18), the **sole writer** to Neo4j `5.26` constrained by `Neo4jOntology` (`58` labels / `55` relationships).
   * `GraphDriftReconciler` surfaces unauthorized out-of-band graph edits (`DRIFTED` vs. `PROJECTED`), and `MaterialGraphDeltaClassifier` (`S10` `Patent 2`) cancels stale approvals automatically (`409 WIDENING`) if live blast radius expands prior to execution.
 
 ### 5. Runaway Remediation Automation, Flawed Runbooks & Self-Approval Risk
 * **Problem:** Giving automation tools broad admin keys—or letting an overwhelmed on-call engineer approve their own high-risk emergency change—causes self-inflicted outages.
 * **Industry Evidence:** **85%** of human-error major outages are tied directly to flawed or unfollowed procedures and runbooks (*Uptime Institute, 2024–2025*).
-* **UACRF Implementation Today:** `LIVE IN CODE` *(discovery templates verified read-only via `/settings/connections`; live cloud execution IAM roles remain isolated and opt-in per `NFR-SEC-003`)*.
+* **UACRF Implementation Today:** `LIVE IN CODE` *(discovery templates verified read-only via **Verify IAM Boundary** in `/settings/connections`; live cloud execution IAM roles remain isolated and opt-in per `NFR-SEC-003`)*.
   * `S03` holds strictly read-only credentials (`VERIFIED_READ_ONLY`).
   * `S10` ([`control-core` `policy` module](Platform-reference.md)) enforces zero-assumption `OPA` (`422` when unreachable), blocks self-approval (`403 SELF_APPROVAL_FORBIDDEN`), clamps max automation per `S02` `SectorProfileService` industry tier, and issues short-lived RS256 single-use tokens (`P3`) burned in PostgreSQL `consumed_nonce` to block target substitution (`403 TARGET_SUBSTITUTION_FORBIDDEN`).
 
 ### 6. False `"200 OK"` Recoveries That Leave End-User Journeys Degraded
 * **Problem:** Container restarts and DNS flips return `"200 OK"` at the infrastructure API even when TLS handshakes, downstream databases, or customer checkouts still fail.
 * **Industry Evidence:** When rapid delivery and AI code velocity outpace robust verification gates, low-tier teams suffer Change Failure Rates (`CFR`) near **~40%** (*DORA Accelerate State of DevOps, 2024*).
-* **UACRF Implementation Today:** `GATED BY DESIGN` *(default Human-in-the-Loop proposal flow active end-to-end today; automated cloud cluster mutations & per-endpoint live synthetic checkout runners remain opt-in / pending)*.
-  * In default **`DRY_RUN_SIMULATED`** mode, `S11` ([`services/recovery-service`](Platform-reference.md#L22)) generates **`PROPOSED_AWAITING_HUMAN`** recovery plans that engineers carry out safely and close via **Confirm & Verify** on `/recover` (`POST /v1/recovery/executions/{id}/confirm-manual` -> `HUMAN_CONFIRMED_VERIFIED`), checked automatically against live read-only `S05` telemetry.
-  * When `NFR-SEC-003` live execution toggles and credentials are enabled, Temporal `1.25` orchestrates allowlisted `ProviderActionAdapter` steps validated across **8 stack layers** (`CrossLayerValidator` / `P6`) with automatic rollback on mandatory probe failure.
+* **UACRF Implementation Today:** `GATED BY DESIGN` *(default Human-in-the-Loop proposal flow active end-to-end today; automated cloud cluster mutations & external synthetic checkout endpoints remain opt-in)*.
+  * In default **`DRY_RUN_SIMULATED`** mode, `S11` ([`services/recovery-service`](Platform-reference.md#L22)) generates **`PROPOSED_AWAITING_HUMAN`** recovery plans that engineers carry out safely and close via **Confirm & Verify** / **Abort & Compensate** on `/recover` (`POST /v1/recovery/executions/{id}/confirm-manual` sending `EXECUTED_AND_VERIFIED` or `ROLLED_BACK_MANUALLY` -> `HUMAN_CONFIRMED_VERIFIED` / `HUMAN_ROLLED_BACK`), checked automatically against live read-only `S05` telemetry.
+  * When `NFR-SEC-003` live execution toggles and credentials are enabled, Temporal `1.25` orchestrates allowlisted `ProviderActionAdapter` steps validated across **8 stack layers** (`CrossLayerValidator` / `P6`: `7` mandatory gates across Infra, Platform, App, Data, Security, SLO, and Journey Probe plus optional non-blocking `AI_WORKLOAD` guard) with automatic compensation rollback on mandatory failure.
 
 ### 7. Shadow AI, Prompt Injections & Unbounded Model Actuation
 * **Problem:** Product teams ship customer-facing LLMs without documented fallback dependencies, while unregulated internal AIOps bots risk executing poisoned log lines directly against production clusters.

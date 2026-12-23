@@ -199,6 +199,25 @@ export UACRF_RECOVERY_AWS_SECRET_ACCESS_KEY=<SEPARATE_EXECUTION_SECRET>
 ```
 Then flip the tenant live-mode toggle ON in UX01 (`/recover`) or via `POST /v1/recovery/live-mode`.
 
+#### 4.4.1 Hosting the UACRF Control Plane on an OCI Always Free Ampere A1 VM
+Provision an Always Free ARM64 VM (`VM.Standard.A1.Flex`, **4 OCPUs**, **24 GB RAM**, **100 GB** boot volume, Canonical Ubuntu `24.04` / `22.04` `aarch64`):
+1. **Create Compartment & Instance:** Create an isolated compartment (for example `uacrf-pilot`), launch `VM.Standard.A1.Flex` (`4 OCPU`, `24 GB`), enable a public IPv4 address, generate & download the SSH private key (`oci_uacrf.key`), and attach a `100 GB` boot volume.
+2. **Open VCN Subnet Security List:** Under the instance's Primary VNIC Subnet **Default Security List**, add ingress TCP rules for `80` and `443` (`0.0.0.0/0`) alongside `22` (SSH) while keeping Postgres (`5432`), Neo4j (`7687`), Kafka (`9092`), OPA (`8181`), and `control-core` closed to the internet.
+3. **Connect Over SSH (macOS):**
+   - **Option 1 (Keep key under `~/.ssh/`):**
+     ```bash
+     mkdir -p ~/.ssh && chmod 700 ~/.ssh
+     mv ~/Downloads/oci_uacrf.key ~/.ssh/oci_uacrf.key
+     chmod 600 ~/.ssh/oci_uacrf.key
+     ssh -i ~/.ssh/oci_uacrf.key ubuntu@<PUBLIC_IP>
+     ```
+   - **Option 2 (Connect directly from `~/Downloads`):**
+     ```bash
+     chmod 600 ~/Downloads/oci_uacrf.key
+     ssh -i ~/Downloads/oci_uacrf.key ubuntu@<PUBLIC_IP>
+     ```
+   - *(Note: On Oracle Linux images use `opc@<PUBLIC_IP>`. Type `yes` once when prompted to trust the host's first-time `ED25519` fingerprint. Standard OCI Ubuntu images also ship with host-level `iptables` REJECT rules — allow TCP `80` and `443` in `iptables` / `netfilter-persistent` on the VM before starting TLS ingress.)*
+
 ---
 
 ### 4.3 Microsoft Azure — GUI Console & CLI Entra Setup (`Verified Live` for `S03`)
@@ -249,6 +268,25 @@ export UACRF_RECOVERY_AZURE_RG=uacrf-sandbox-rg
 export UACRF_RECOVERY_AZURE_CREDENTIALS_FILE="$HOME/.config/azure/uacrf-azure-exec.json"
 ```
 Then flip the tenant live-mode toggle ON in UX01 (`/recover`) or via `POST /v1/recovery/live-mode`.
+
+#### 4.4.1 Hosting the UACRF Control Plane on an OCI Always Free Ampere A1 VM
+Provision an Always Free ARM64 VM (`VM.Standard.A1.Flex`, **4 OCPUs**, **24 GB RAM**, **100 GB** boot volume, Canonical Ubuntu `24.04` / `22.04` `aarch64`):
+1. **Create Compartment & Instance:** Create an isolated compartment (for example `uacrf-pilot`), launch `VM.Standard.A1.Flex` (`4 OCPU`, `24 GB`), enable a public IPv4 address, generate & download the SSH private key (`oci_uacrf.key`), and attach a `100 GB` boot volume.
+2. **Open VCN Subnet Security List:** Under the instance's Primary VNIC Subnet **Default Security List**, add ingress TCP rules for `80` and `443` (`0.0.0.0/0`) alongside `22` (SSH) while keeping Postgres (`5432`), Neo4j (`7687`), Kafka (`9092`), OPA (`8181`), and `control-core` closed to the internet.
+3. **Connect Over SSH (macOS):**
+   - **Option 1 (Keep key under `~/.ssh/`):**
+     ```bash
+     mkdir -p ~/.ssh && chmod 700 ~/.ssh
+     mv ~/Downloads/oci_uacrf.key ~/.ssh/oci_uacrf.key
+     chmod 600 ~/.ssh/oci_uacrf.key
+     ssh -i ~/.ssh/oci_uacrf.key ubuntu@<PUBLIC_IP>
+     ```
+   - **Option 2 (Connect directly from `~/Downloads`):**
+     ```bash
+     chmod 600 ~/Downloads/oci_uacrf.key
+     ssh -i ~/Downloads/oci_uacrf.key ubuntu@<PUBLIC_IP>
+     ```
+   - *(Note: On Oracle Linux images use `opc@<PUBLIC_IP>`. Type `yes` once when prompted to trust the host's first-time `ED25519` fingerprint. Standard OCI Ubuntu images also ship with host-level `iptables` REJECT rules — allow TCP `80` and `443` in `iptables` / `netfilter-persistent` on the VM before starting TLS ingress.)*
 
 ---
 
@@ -342,6 +380,25 @@ export UACRF_RECOVERY_OCI_CONFIG_FILE="$HOME/.oci/config"
 export UACRF_RECOVERY_OCI_PROFILE=uacrf-exec
 ```
 Then flip the tenant live-mode toggle ON in UX01 (`/recover`) or via `POST /v1/recovery/live-mode`.
+
+#### 4.4.1 Hosting the UACRF Control Plane on an OCI Always Free Ampere A1 VM
+Provision an Always Free ARM64 VM (`VM.Standard.A1.Flex`, **4 OCPUs**, **24 GB RAM**, **100 GB** boot volume, Canonical Ubuntu `24.04` / `22.04` `aarch64`):
+1. **Create Compartment & Instance:** Create an isolated compartment (for example `uacrf-pilot`), launch `VM.Standard.A1.Flex` (`4 OCPU`, `24 GB`), enable a public IPv4 address, generate & download the SSH private key (`oci_uacrf.key`), and attach a `100 GB` boot volume.
+2. **Open VCN Subnet Security List:** Under the instance's Primary VNIC Subnet **Default Security List**, add ingress TCP rules for `80` and `443` (`0.0.0.0/0`) alongside `22` (SSH) while keeping Postgres (`5432`), Neo4j (`7687`), Kafka (`9092`), OPA (`8181`), and `control-core` closed to the internet.
+3. **Connect Over SSH (macOS):**
+   - **Option 1 (Keep key under `~/.ssh/`):**
+     ```bash
+     mkdir -p ~/.ssh && chmod 700 ~/.ssh
+     mv ~/Downloads/oci_uacrf.key ~/.ssh/oci_uacrf.key
+     chmod 600 ~/.ssh/oci_uacrf.key
+     ssh -i ~/.ssh/oci_uacrf.key ubuntu@<PUBLIC_IP>
+     ```
+   - **Option 2 (Connect directly from `~/Downloads`):**
+     ```bash
+     chmod 600 ~/Downloads/oci_uacrf.key
+     ssh -i ~/Downloads/oci_uacrf.key ubuntu@<PUBLIC_IP>
+     ```
+   - *(Note: On Oracle Linux images use `opc@<PUBLIC_IP>`. Type `yes` once when prompted to trust the host's first-time `ED25519` fingerprint. Standard OCI Ubuntu images also ship with host-level `iptables` REJECT rules — allow TCP `80` and `443` in `iptables` / `netfilter-persistent` on the VM before starting TLS ingress.)*
 
 ---
 

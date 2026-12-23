@@ -29,6 +29,8 @@ uacrf:
     validator:
       objectives-url: ${UACRF_OBJECTIVES_URL:${UACRF_CONTROL_CORE_URL:http://localhost:8082}}
       evidence-url: ${UACRF_EVIDENCE_URL:${UACRF_CONTROL_CORE_URL:http://localhost:8082}}
+      discovery-url: ${UACRF_DISCOVERY_URL:http://localhost:8084}
+      advisory-url: ${UACRF_ADVISORY_URL:http://localhost:8092}
       synthetic-probe-url: ${UACRF_SYNTHETIC_PROBE_URL:}
     adapters:
       gcp:

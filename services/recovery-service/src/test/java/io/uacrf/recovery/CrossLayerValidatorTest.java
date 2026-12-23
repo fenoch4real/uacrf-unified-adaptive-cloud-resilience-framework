@@ -109,4 +109,56 @@ class CrossLayerValidatorTest {
         assertTrue(preview.passed());
         assertTrue(preview.steps().stream().allMatch(s -> s.detail().startsWith("[PROPOSED HITL DRY-RUN PREVIEW] ")));
     }
+
+    @Test
+    void detectsLiveGraphDriftAndOpaOutageAcrossPlatformAndSecurityLayers() {
+        RestClient.Builder objBuilder = RestClient.builder().baseUrl("http://core.local");
+        MockRestServiceServer coreServer = MockRestServiceServer.bindTo(objBuilder).build();
+
+        RestClient.Builder discBuilder = RestClient.builder().baseUrl("http://disc.local");
+        MockRestServiceServer discServer = MockRestServiceServer.bindTo(discBuilder).build();
+
+        RestClient.Builder advBuilder = RestClient.builder().baseUrl("http://adv.local");
+        MockRestServiceServer advServer = MockRestServiceServer.bindTo(advBuilder).build();
+
+        CrossLayerValidator validator = new CrossLayerValidator();
+        validator.setClientsForTesting(
+                objBuilder.build(),
+                objBuilder.build(),
+                null,
+                discBuilder.build(),
+                advBuilder.build(),
+                ""
+        );
+
+        coreServer.expect(requestTo("http://core.local/v1/control/evaluations?tenantId=" + TENANT_ID + "&environmentId=" + ENV_ID))
+                .andRespond(withSuccess("[]", MediaType.APPLICATION_JSON));
+        coreServer.expect(requestTo("http://core.local/v1/evidence/packages?tenantId=" + TENANT_ID + "&environmentId=" + ENV_ID))
+                .andRespond(withSuccess("[]", MediaType.APPLICATION_JSON));
+        discServer.expect(requestTo("http://disc.local/v1/connections?tenantId=" + TENANT_ID + "&environmentId=" + ENV_ID))
+                .andRespond(withSuccess("""
+                        [{"connectionId":"1","provider":"OCI","status":"VERIFIED_READ_ONLY"}]
+                        """, MediaType.APPLICATION_JSON));
+        coreServer.expect(requestTo("http://core.local/v1/graph/reconcile?tenantId=" + TENANT_ID + "&environmentId=" + ENV_ID))
+                .andRespond(withSuccess("""
+                        {"status":"DRIFTED"}
+                        """, MediaType.APPLICATION_JSON));
+        coreServer.expect(requestTo("http://core.local/v1/policy/status"))
+                .andRespond(withSuccess("""
+                        {"opaReachable":false,"enabled":true,"evaluationMode":"OPA_UNAVAILABLE"}
+                        """, MediaType.APPLICATION_JSON));
+        advServer.expect(requestTo("http://adv.local/v1/advisory/config"))
+                .andRespond(withSuccess("""
+                        {"groundingEnabled":true}
+                        """, MediaType.APPLICATION_JSON));
+
+        var failed = validator.validateExecution(TENANT_ID, ENV_ID, "urn:uacrf:svc:checkout", "K8S_ROLLBACK_DEPLOYMENT", false, false);
+        assertFalse(failed.passed());
+        assertTrue(failed.steps().stream().filter(s -> s.layer().equals("INFRASTRUCTURE")).findFirst().orElseThrow().passed());
+        assertFalse(failed.steps().stream().filter(s -> s.layer().equals("PLATFORM")).findFirst().orElseThrow().passed());
+        assertFalse(failed.steps().stream().filter(s -> s.layer().equals("SECURITY")).findFirst().orElseThrow().passed());
+        coreServer.verify();
+        discServer.verify();
+        advServer.verify();
+    }
 }

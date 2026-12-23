@@ -276,6 +276,8 @@ services:
       UACRF_RECOVERY_TEMPORAL_ENABLED: ${UACRF_RECOVERY_TEMPORAL_ENABLED:-true}
       UACRF_RECOVERY_TEMPORAL_TARGET: ${UACRF_RECOVERY_TEMPORAL_TARGET:-temporal:7233}
       UACRF_CONTROL_CORE_URL: http://control-core:8082
+      UACRF_DISCOVERY_URL: http://discovery-service:8084
+      UACRF_ADVISORY_URL: http://advisory-service:8092
       UACRF_SYNTHETIC_PROBE_URL: ${UACRF_SYNTHETIC_PROBE_URL:-}
       UACRF_RECOVERY_DB_URL: jdbc:postgresql://postgres:5432/uacrf_recovery
       UACRF_DB_USER: uacrf_admin

@@ -56,6 +56,31 @@ export function ConnectionsPage({ bootstrap, data, onRefresh, onNotify }: PagePr
   const [pdTitle, setPdTitle] = useState('');
   const [sectionTab, setSectionTab] = useState<'all' | 'cloud' | 'obs' | 'feeds'>('all');
   const [confirmFlushOpen, setConfirmFlushOpen] = useState(false);
+  const [verifyingConnId, setVerifyingConnId] = useState<string | null>(null);
+  const [verifyResults, setVerifyResults] = useState<Record<string, any>>({});
+
+  async function verifyConnectionBoundary(connectionId: string) {
+    setVerifyingConnId(connectionId);
+    try {
+      const res = await edgePost(
+        `/v1/connections/${connectionId}/verify?tenantId=${bootstrap.tenantId}&environmentId=${bootstrap.environmentId}`,
+        {},
+      );
+      if (res.ok && res.data) {
+        const verified = Boolean(res.data.verified ?? res.data.passed);
+        setVerifyResults((prev) => ({ ...prev, [connectionId]: res.data }));
+        onNotify(
+          verified ? 'success' : 'info',
+          `${String(res.data.provider || 'Cloud')} IAM check: ${String(res.data.status || (verified ? 'VERIFIED_READ_ONLY' : 'NEEDS_CONFIG'))}`,
+        );
+        onRefresh();
+      } else {
+        onNotify('error', res.error || 'Connection verification failed');
+      }
+    } finally {
+      setVerifyingConnId(null);
+    }
+  }
 
   async function saveStreamPolicy(e: React.FormEvent) {
     e.preventDefault();
@@ -258,20 +283,58 @@ export function ConnectionsPage({ bootstrap, data, onRefresh, onNotify }: PagePr
             <EmptyState title="No Cloud Connections Yet" description="Add your first read-only cloud connector in Setup Wizard or attach one below." />
           ) : (
             <div className="space-y-2.5 text-xs">
-              {connections.map((c) => (
-                <div key={String(c.connectionId)} className="flex items-center justify-between rounded-xl border border-slate-200 p-3">
-                  <div>
-                    <div className="flex items-center gap-2 font-bold text-slate-950">
-                      <Cloud className="h-3.5 w-3.5 text-emerald-700" />
-                      {String(c.connectionName)}
+              {connections.map((c) => {
+                const cid = String(c.connectionId);
+                const vr = verifyResults[cid];
+                return (
+                  <div key={cid} className="rounded-xl border border-slate-200 p-3">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <div>
+                        <div className="flex items-center gap-2 font-bold text-slate-950">
+                          <Cloud className="h-3.5 w-3.5 text-emerald-700" />
+                          {String(c.connectionName)}
+                        </div>
+                        <div className="mt-0.5 text-slate-500">
+                          {String(c.provider)} · {String(c.accessLevel)} · {formatIso(c.lastCollectedAt)}
+                        </div>
+                      </div>
+                      <div className="flex flex-wrap items-center gap-2">
+                        <Pill tone={riskTone(c.status)}>{String(c.status)}</Pill>
+                        <button
+                          type="button"
+                          disabled={verifyingConnId === cid}
+                          onClick={() => verifyConnectionBoundary(cid)}
+                          className={BTN_SECONDARY}
+                        >
+                          {verifyingConnId === cid ? 'Verifying...' : 'Verify IAM Boundary'}
+                        </button>
+                      </div>
                     </div>
-                    <div className="mt-0.5 text-slate-500">
-                      {String(c.provider)} · {String(c.accessLevel)} · {formatIso(c.lastCollectedAt)}
-                    </div>
+                    {vr && Array.isArray(vr.checks) && (
+                      <div className="mt-2.5 grid gap-1.5 border-t border-slate-100 pt-2 sm:grid-cols-2">
+                        {vr.checks.map((chk: any, idx: number) => (
+                          <div
+                            key={`${cid}-chk-${idx}`}
+                            title={String(chk.detail || '')}
+                            className={`rounded-md border px-2 py-1.5 text-[10.5px] ${
+                              chk.passed
+                                ? 'border-emerald-200 bg-emerald-50/70 text-emerald-900'
+                                : 'border-amber-200 bg-amber-50 text-amber-900'
+                            }`}
+                          >
+                            <div className="font-bold">
+                              {chk.passed ? 'PASS' : 'NEEDS ACTION'} · {String(chk.checkName || chk.name || '')}
+                            </div>
+                            {chk.detail && (
+                              <div className="mt-0.5 text-[10px] leading-snug opacity-80">{String(chk.detail)}</div>
+                            )}
+                          </div>
+                        ))}
+                      </div>
+                    )}
                   </div>
-                  <Pill tone={riskTone(c.status)}>{String(c.status)}</Pill>
-                </div>
-              ))}
+                );
+              })}
             </div>
           )}
         </Card>
@@ -733,6 +796,7 @@ export function BillingPage({ bootstrap, data, onRefresh, onNotify }: PageProps)
   const invoices: any[] = data.invoices || [];
 
   const [stripeMode, setStripeMode] = useState(String(gateway.stripeMode || 'SANDBOX_SIMULATION'));
+  const [publicBaseUrl, setPublicBaseUrl] = useState(String(gateway.publicBaseUrl || 'http://localhost:8081'));
   const [testApiKey, setTestApiKey] = useState('');
   const [testWebhookSecret, setTestWebhookSecret] = useState('');
   const [liveApiKey, setLiveApiKey] = useState('');
@@ -766,6 +830,7 @@ export function BillingPage({ bootstrap, data, onRefresh, onNotify }: PageProps)
     }
     if (dirtyRef.current) return;
     if (gateway.stripeMode) setStripeMode(String(gateway.stripeMode));
+    if (gateway.publicBaseUrl) setPublicBaseUrl(String(gateway.publicBaseUrl));
     if (sub.skuCode) setSkuCode(String(sub.skuCode));
     if (sub.editionCode) setEditionCode(String(sub.editionCode));
     if (sub.billingEmail) setBillEmail(String(sub.billingEmail));
@@ -777,6 +842,7 @@ export function BillingPage({ bootstrap, data, onRefresh, onNotify }: PageProps)
       tenantId: bootstrap.tenantId,
       environmentId: bootstrap.environmentId,
       stripeMode,
+      publicBaseUrl: publicBaseUrl.trim() || window.location.origin,
       testApiKey,
       testWebhookSecret,
       liveApiKey,
@@ -827,6 +893,22 @@ export function BillingPage({ bootstrap, data, onRefresh, onNotify }: PageProps)
       onRefresh();
     } else {
       onNotify('error', res.error || 'Invoice generation failed');
+    }
+  }
+
+  async function createStripeCheckout(invoiceId: string) {
+    const res = await edgePost(
+      `/v1/reporting/billing/invoices/${invoiceId}/checkout?tenantId=${bootstrap.tenantId}&environmentId=${bootstrap.environmentId}`,
+      {},
+    );
+    if (res.ok) {
+      onNotify(
+        'success',
+        `Checkout session created (${String(res.data?.stripeSessionId || 'ready')}).`,
+      );
+      onRefresh();
+    } else {
+      onNotify('error', res.error || 'Checkout creation failed');
     }
   }
 
@@ -908,15 +990,25 @@ export function BillingPage({ bootstrap, data, onRefresh, onNotify }: PageProps)
         </Card>
 
         <Card className="p-5">
-          <h2 className="font-display mb-3 text-base font-bold text-slate-950">Encrypted Stripe Gateway Keys</h2>
+          <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+            <h2 className="font-display text-base font-bold text-slate-950">Encrypted Stripe Gateway Keys</h2>
+            <Pill tone={stripeMode === 'STRIPE_LIVE' ? 'emerald' : stripeMode === 'STRIPE_TEST' ? 'cobalt' : 'slate'}>
+              {String(gateway.stripeMode || stripeMode)}
+            </Pill>
+          </div>
           <form onSubmit={saveStripeKeys} className="space-y-2.5 text-xs">
-            <div>
-              <label htmlFor="stripeMode" className="mb-1 block font-semibold text-slate-700">Gateway Mode</label>
-              <select aria-label="stripeMode" id="stripeMode" value={stripeMode} onChange={(e) => setStripeMode(e.target.value)} className={INPUT_CLS}>
-                <option value="SANDBOX_SIMULATION">SANDBOX_SIMULATION</option>
-                <option value="STRIPE_TEST">STRIPE_TEST</option>
-                <option value="STRIPE_LIVE">STRIPE_LIVE</option>
-              </select>
+            <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
+              <div>
+                <label htmlFor="stripeMode" className="mb-1 block font-semibold text-slate-700">Gateway Mode</label>
+                <select aria-label="stripeMode" id="stripeMode" value={stripeMode} onChange={(e) => setStripeMode(e.target.value)} className={INPUT_CLS}>
+                  <option value="SANDBOX_SIMULATION">SANDBOX_SIMULATION</option>
+                  <option value="STRIPE_TEST">STRIPE_TEST</option>
+                  <option value="STRIPE_LIVE">STRIPE_LIVE</option>
+                </select>
+              </div>
+              <Field label="Checkout Redirect Base URL" htmlFor="publicBaseUrl">
+                <input id="publicBaseUrl" aria-label="Checkout Redirect Base URL" value={publicBaseUrl} onChange={(e) => { dirtyRef.current = true; setPublicBaseUrl(e.target.value); }} placeholder="http://localhost:8081" className={INPUT_CLS} />
+              </Field>
             </div>
             <div className="grid grid-cols-2 gap-2.5">
               <Field label="Stripe Test Secret Key" htmlFor="testApiKey">
@@ -975,7 +1067,27 @@ export function BillingPage({ bootstrap, data, onRefresh, onNotify }: PageProps)
                     <span className="font-bold text-slate-950">{String(inv.invoiceNumber)}</span> · {formatUsd(inv.totalUsd)} USD ·{' '}
                     <Pill tone={riskTone(st)}>{st}</Pill>
                   </div>
-                  <div className="flex items-center gap-2">
+                  <div className="flex flex-wrap items-center gap-2">
+                    {inv.stripeSessionId && (
+                      <span className="font-mono-code rounded border border-slate-200 bg-slate-50 px-2 py-0.5 text-[10.5px] text-slate-700">
+                        {String(inv.stripeSessionId)}
+                      </span>
+                    )}
+                    {inv.checkoutUrl && st !== 'PAID' && (
+                      <a
+                        href={String(inv.checkoutUrl)}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className={BTN_PRIMARY}
+                      >
+                        Open Stripe Checkout ↗
+                      </a>
+                    )}
+                    {st !== 'PAID' && (
+                      <button type="button" onClick={() => createStripeCheckout(String(inv.invoiceId))} className={BTN_SECONDARY}>
+                        Create Stripe Checkout
+                      </button>
+                    )}
                     {st !== 'PAID' && (
                       <button type="button" onClick={() => markPaid(String(inv.invoiceId))} className={BTN_EMERALD}>
                         <CheckCircle2 className="h-3.5 w-3.5" /> Mark Paid (Sandbox)
