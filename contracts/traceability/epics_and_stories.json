@@ -1,0 +1,840 @@
+{
+  "schemaVersion": "1.0.0",
+  "projectTitle": "UACRF Product & Engineering Roadmap",
+  "repository": "fenoch4real/uacrf-unified-adaptive-cloud-resilience-framework",
+  "owner": "fenoch4real",
+  "sourceBaselineCommit": "e46d3fd",
+  "summary": {
+    "notes": "Reverse-engineered from UACRF Requirements Traceability Matrix (103 FRs, 28 NFRs, P1-P7, F01-F14, 13 Regulatory Frameworks), Spring Modulith control-core, 29-route UX01, Chaos Workbench, uacrf-website, GTM playbook, OCI Ampere A1 rollout, and Section 7 Pending Work Register.",
+    "invariant": "Signals & AI Advise; Verified Policy Decides (ADR-002)"
+  },
+  "epics": [
+    {
+      "id": "EP-01",
+      "title": "EP-01: Control Core Modulith & Multi-Tenant Authority Foundation",
+      "workstream": "Core Platform",
+      "description": "Spring Modulith consolidation across 9 bounded domains with PostgreSQL FORCE RLS, EDGE01 JWT/OIDC enforcement, dual-custody OPA policy gates (P2/P3), and RFC 8785 cryptographic audit sealing (P1/WORM)."
+    },
+    {
+      "id": "EP-02",
+      "title": "EP-02: Multi-Cloud Inventory, Journey Impact & Topology Graph",
+      "workstream": "Discovery & Graph",
+      "description": "Customer journey/step modeling with 6 sector profiles, canonical 58-label/55-relationship Neo4j 5.26 ontology, AWS/GCP/Azure/OCI read-only ingestion, OTel/webhook adapters, and native Terraform tfplan shift-left parser."
+    },
+    {
+      "id": "EP-03",
+      "title": "EP-03: Zero-Assumption Evaluation, P5 Certification & HITL Recovery",
+      "workstream": "Resilience & Recovery",
+      "description": "Zero-assumption GOV-TEL-001 UNKNOWN handling, 9-domain shared-fate path independence certification (P5), graph-bound nonce authorization (P2/P3), HITL-first confirm-manual + Temporal 1.25 orchestration, live 8-layer P6 validation, and Verify IAM Boundary."
+    },
+    {
+      "id": "EP-04",
+      "title": "EP-04: Critic-Protected AI Workloads, Shadow ML & Knowledge Governance",
+      "workstream": "AI & Advisory",
+      "description": "AIModel/USES_MODEL multi-cloud inventory normalization, 6-aspect AI evidence, bounded multi-agent advisory with P7 non-majority Critic dissent, governed knowledge with Learn->Adapt verification closure, and toggle-gated Keras 3/Ray shadow ML."
+    },
+    {
+      "id": "EP-05",
+      "title": "EP-05: React 19 Operator Portal (UX01), Onboarding & Accessibility",
+      "workstream": "Experience UI",
+      "description": "29-route React 19 + Tailwind v4 + React Flow operator workspace, Essential vs. Advanced persona navigation, 4-tier onboarding flows, full-visibility dependency graph, mobile 390px responsiveness, and WCAG 2.2 AA compliance."
+    },
+    {
+      "id": "EP-06",
+      "title": "EP-06: Chaos Sandbox Workbench & Multi-Cloud Terraform Labs",
+      "workstream": "Chaos & Sandbox",
+      "description": "Nonproduction-isolated FastAPI Chaos Workbench (:8490) with 5 sample apps, 19-node multi-cloud AI+K8s Terraform labs, Custom Terraform SPOF builder, 12 Chaos Toolkit guardrailed drills, and clean configuration-only reset script."
+    },
+    {
+      "id": "EP-07",
+      "title": "EP-07: Commercial Billing, Metering, GTM Playbook & Public Website",
+      "workstream": "Commercial & GTM",
+      "description": "7 commercial SKUs and metering units, Stripe Checkout integration, Next.js uacrf-website (/track, /ops, /guide, /platform, /request), interactive GTM playbook (Discovery/Pricing/Implementation/Training/Pitch), and CRM/ERP roadmap."
+    },
+    {
+      "id": "EP-08",
+      "title": "EP-08: Cloud Hosting, OCI Deployment, CI/CD & Production Hardening",
+      "workstream": "Infrastructure & CI",
+      "description": "OCI Always-Free Ampere A1 HTTPS/OIDC deployment (146.235.236.199.sslip.io), SSDF CI security pipeline, manual GitHub Actions OCI deploy workflow (deploy-oci.yml), HA Kubernetes/Helm hardening, key rotation, and scale/PITR soak."
+    },
+    {
+      "id": "EP-09",
+      "title": "EP-09: Regulatory Compliance (13 Frameworks), OSCAL 1.1.2 & External Assurance",
+      "workstream": "Compliance & Audits",
+      "description": "Automated OSCAL 1.1.2 SSP exports, 13-framework compliance crosswalks, watermarked External Assurance Rooms, and Phase E4 organizational governance and third-party CPA/3PAO/registrar certifications."
+    },
+    {
+      "id": "EP-10",
+      "title": "EP-10: Project Governance, Technical Diagrams & Traceability Sync",
+      "workstream": "Governance & Docs",
+      "description": "Unified architecture/class/sequence/activity diagrams, ADRs, training curriculum, 131-requirement traceability matrix, and idempotent GitHub Project Management synchronization."
+    }
+  ],
+  "stories": [
+    {
+      "id": "US-01-01",
+      "epic": "EP-01",
+      "title": "Consolidate Domain Modules into Spring Modulith control-core",
+      "status": "DONE",
+      "priority": "P0",
+      "area": "area:core",
+      "persona": "Platform Architect",
+      "story": "As a Platform Architect, I want identity, catalog, evidence, graph, objectives, assessment, policy, knowledge, and reporting consolidated inside one Spring Modulith service (`control-core` :8082) with PostgreSQL schema isolation and `FORCE ROW LEVEL SECURITY` so deployment footprint shrinks while strict tenant isolation and modular boundaries remain intact.",
+      "acceptanceCriteria": [
+        "All 9 bounded domains reside cleanly inside `services/control-core` (`identity`, `catalog`, `evidence`, `graph`, `objectives`, `assessment`, `policy`, `knowledge`, `reporting`).",
+        "PostgreSQL schemas enforce `FORCE ROW LEVEL SECURITY` (`V2__enable_rls.sql`) and tenant scoping across API requests.",
+        "Spring Modulith structural verification and multi-module Maven verification run cleanly."
+      ],
+      "traceability": ["FR-DEP-001", "NFR-DAT-001", "NFR-MNT-001"],
+      "evidence": "services/control-core/, V2__enable_rls.sql, docs/diagrams/CLASS_DIAGRAMS.md"
+    },
+    {
+      "id": "US-01-02",
+      "epic": "EP-01",
+      "title": "Enforce Zero-Trust Edge Gateway, OIDC PKCE & FIPS Crypto Profile",
+      "status": "DONE",
+      "priority": "P0",
+      "area": "area:core",
+      "persona": "Security Engineer",
+      "story": "As a Security Engineer, I want `EDGE01` to validate OAuth2 Bearer JWTs, derive authoritative `tenant_id` and `X-UACRF-Actor-Id` headers, and enforce `ProdSecurityGuard` + Keycloak PKCE across `UX01` so spoofed identity headers and insecure defaults are rejected in production.",
+      "acceptanceCriteria": [
+        "`services/edge-gateway` validates JWTs and strips/replaces caller-supplied tenant/actor headers.",
+        "`UX01` enforces Keycloak OIDC PKCE (`uacrf-realm.json` 5 roles + TOTP) and SPA CSRF forwarding.",
+        "`uacrf-crypto` supports `FipsCryptoProfile` (`FIPS 140-3` mode) and persistent RS256 signing key validation under `ProdSecurityGuard`."
+      ],
+      "traceability": ["FR-UI-005", "NFR-SEC-001", "NFR-SEC-002", "F07"],
+      "evidence": "services/edge-gateway/, libs/uacrf-crypto/, infra/keycloak/uacrf-realm.json"
+    },
+    {
+      "id": "US-01-03",
+      "epic": "EP-01",
+      "title": "Enforce OPA Rego Policy Authority, Dual Custody & Break-Glass",
+      "status": "DONE",
+      "priority": "P0",
+      "area": "area:core",
+      "persona": "Change Approver",
+      "story": "As a Change Approver, I want deterministic OPA Rego `v1` policies (`policies/baseline.rego`) to emit mutually exclusive outcomes (`DENY`, `RECOMMEND`, `APPROVAL_REQUIRED`, `PREAUTHORIZED`), forbid self-approval (`403 SELF_APPROVAL_FORBIDDEN`), and gate break-glass overrides behind MFA and mandatory post-incident reviews.",
+      "acceptanceCriteria": [
+        "OPA `1.0.0` evaluates `baseline.rego` enforcing `sectorMaxBlastRadius` and `graphReconciliationStatus` checks.",
+        "Two-person custody rejects requester self-approval across `S01`, `S02`, `S07`, and `S10` (`403 SELF_APPROVAL_FORBIDDEN`).",
+        "Break-glass overrides require MFA assurance, enforce bounded TTL, and lock unresolved post-incident review."
+      ],
+      "traceability": ["FR-POL-001", "FR-POL-002", "FR-APR-001", "FR-APR-002", "F12"],
+      "evidence": "policies/baseline.rego, control-core/policy/"
+    },
+    {
+      "id": "US-01-04",
+      "epic": "EP-01",
+      "title": "Seal RFC 8785 DecisionEnvelopes & S3 Object Lock WORM Evidence",
+      "status": "DONE",
+      "priority": "P0",
+      "area": "area:compliance",
+      "persona": "External Auditor",
+      "story": "As an External Auditor, I want every consequential resilience decision sealed into an RFC 8785 SHA-256 canonical `DecisionEnvelope` signed with RS256 JWS (`P1`) and backed by immutable S3 Object Lock WORM bundles (`S04`) so tamper detection and deterministic decision replay hold across time.",
+      "acceptanceCriteria": [
+        "`P1 DecisionEnvelope` binds evidence digests, graph revision, policy outcome, agent inputs, and dissent.",
+        "`GET /v1/evidence/blobs/verify` verifies WORM integrity against S3/MinIO Object Lock storage.",
+        "Deterministic replay verifies identical canonical SHA-256 digests without mutating state."
+      ],
+      "traceability": ["FR-IP-001", "FR-EVD-001", "FR-GPH-010", "NFR-AUD-001"],
+      "evidence": "control-core/evidence/, control-core/assessment/"
+    },
+    {
+      "id": "US-02-01",
+      "epic": "EP-02",
+      "title": "Model Critical Customer Journeys, Ordered Steps & 6 Sector Profiles",
+      "status": "DONE",
+      "priority": "P0",
+      "area": "area:graph",
+      "persona": "Business Resilience Lead",
+      "story": "As a Business Resilience Lead, I want to define critical customer journeys, ordered steps, essential functions, owner-validated impact profiles across 6 industry sectors, and typed service/AI agent mappings so technical infrastructure outages immediately express business blast radius.",
+      "acceptanceCriteria": [
+        "`/journeys` and `/journeys/:journeyId` support creating/versioning journeys, ordered steps, and impact profiles.",
+        "Missing ownership or stale criticality blocks resilience certification (`FR-CAT-002`).",
+        "All 6 critical sector profiles (`Financial`, `Healthcare`, `Telecom`, `Energy`, `Public Sector`, `Cloud SaaS`) map impact weights into policy."
+      ],
+      "traceability": ["FR-CAT-001", "FR-CAT-002", "FR-JNY-001", "FR-JNY-002", "FR-JNY-003", "FR-JNY-004"],
+      "evidence": "control-core/catalog/, /journeys UI"
+    },
+    {
+      "id": "US-02-02",
+      "epic": "EP-02",
+      "title": "Enforce Canonical Neo4j 5.26 Ontology (58 Labels / 55 Relationships) & Drift Auto-Heal",
+      "status": "DONE",
+      "priority": "P0",
+      "area": "area:graph",
+      "persona": "Resilience Graph Engineer",
+      "story": "As a Resilience Graph Engineer, I want a single-writer Neo4j `5.26` dependency graph enforcing `58` canonical labels and `55` relationship types with `422 ONTOLOGY_VIOLATION` guards and scheduled drift reconciliation (`PROJECTED` vs. `DRIFTED`) so topology decisions never rely on corrupted or unapproved graph shapes.",
+      "acceptanceCriteria": [
+        "`Neo4jOntology` rejects unapproved node labels, relationship types, or PII properties with `422 ONTOLOGY_VIOLATION`.",
+        "Bounded dependency traversals pin queries to immutable `graphRevision` digests.",
+        "`GraphDriftReconciler` detects divergence and repairs projected topology cleanly."
+      ],
+      "traceability": ["FR-GPH-001", "FR-GPH-002", "FR-GPH-003", "FR-GPH-004", "FR-GPH-005", "FR-GPH-006", "NFR-GPH-001..004"],
+      "evidence": "control-core/graph/Neo4jOntology.java, GraphDriftReconciler"
+    },
+    {
+      "id": "US-02-03",
+      "epic": "EP-02",
+      "title": "Ingest Multi-Cloud Assets, OTel Telemetry, SLI Webhooks & PII/PHI Scrubbing",
+      "status": "DONE",
+      "priority": "P0",
+      "area": "area:core",
+      "persona": "Cloud Platform Engineer",
+      "story": "As a Cloud Platform Engineer, I want `discovery-service` (`S03`) to poll read-only AWS, GCP, Azure, and OCI inventory/metrics alongside OTel, Prometheus/Datadog SLIs, and PagerDuty/Traversal webhooks—scrubbing PII/PHI before storage and tagging provenance (`LIVE` vs `SAMPLE_ONLY`)—so no synthetic signal masquerades as production truth.",
+      "acceptanceCriteria": [
+        "`CloudInventoryPollerGateway` normalizes all 20 AWS/GCP/Azure/OCI resource families to canonical Neo4j labels.",
+        "Prometheus, Datadog, PagerDuty, and Traversal webhook importers ingest and deduplicate events.",
+        "`PiiPhiScrubber` masks secrets/PII before storage and `422 SYNTHETIC_FALLBACK_FORBIDDEN` blocks synthetic claims in live mode."
+      ],
+      "traceability": ["FR-ING-001", "FR-ING-002", "FR-ING-003", "FR-CAT-003", "FR-GPH-007", "FR-PRD-007"],
+      "evidence": "services/discovery-service/, infra/otel/"
+    },
+    {
+      "id": "US-02-04",
+      "epic": "EP-02",
+      "title": "Shift-Left Native Terraform tfplan Parser, CI Gate & Discovered Service Promotion Inbox",
+      "status": "DONE",
+      "priority": "P1",
+      "area": "area:graph",
+      "persona": "DevSecOps Engineer",
+      "story": "As a DevSecOps Engineer, I want a native Terraform `tfplan.json` parser (`uacrf_tfplan_parser.py`) and shift-left CI gate (`uacrf-ci-gate.sh` v2) plus an operator Promotion Inbox so shared-fate SPOFs and missing AI fallback metadata fail pre-merge while newly discovered cloud workloads promote cleanly into protected catalogs.",
+      "acceptanceCriteria": [
+        "`infra/scripts/uacrf_tfplan_parser.py` extracts compute, K8s, DB, storage, DNS/IAM/KMS, and AI workload topology cleanly.",
+        "`infra/scripts/tests/test_uacrf_tfplan_parser.py` verifies parsing and gate thresholds.",
+        "`UX01` exposes a Discovered Cloud Service Promotion Inbox for operator onboarding."
+      ],
+      "traceability": ["FR-ONB-001", "PLT-CICD", "AI-MODEL"],
+      "evidence": "infra/scripts/uacrf_tfplan_parser.py, infra/scripts/uacrf-ci-gate.sh"
+    },
+    {
+      "id": "US-02-05",
+      "epic": "EP-02",
+      "title": "Tune Multi-Partition Kafka Window-Join & Activate Live Customer Read-Only Pollers",
+      "status": "PENDING",
+      "priority": "P1",
+      "area": "area:core",
+      "persona": "Cloud Platform Engineer",
+      "story": "As a Cloud Platform Engineer, I want multi-partition Kafka streaming window-joins tuned under sustained load (`FR-ING-004`) and customer read-only IAM/WIF/Entra/OCI poller bindings activated (`uacrf.discovery.adapters.<provider>.enabled=true`) so multi-account enterprise environments stream continuous live topology without lag.",
+      "acceptanceCriteria": [
+        "Customer read-only AWS IAM, GCP WIF, Azure Managed Identity, and OCI Instance Principal credentials ingest live multi-cloud inventories.",
+        "Multi-partition Redpanda/Kafka consumer lag remains bounded under certified production telemetry load tests.",
+        "Zero `ALIAS_CONFLICT` or dropped outbox correlation IDs across partition rebalances."
+      ],
+      "traceability": ["FR-ING-004", "INF-*", "PLT-OBS-INV"],
+      "evidence": "Pending external customer cloud credentials & high-volume Kafka soak benchmark"
+    },
+    {
+      "id": "US-03-01",
+      "epic": "EP-03",
+      "title": "Enforce GOV-TEL-001 UNKNOWN Fail-Safe & Section 8 Rule Evaluation",
+      "status": "DONE",
+      "priority": "P0",
+      "area": "area:recovery",
+      "persona": "SRE Incident Commander",
+      "story": "As an SRE Incident Commander, I want workloads with stale (`> 300s`), missing, or conflicting telemetry to flip immediately to `UNKNOWN` (`GOV-TEL-001`) while Core evaluates all Section 8 infra, platform, data, security, and AI rules so automation never acts blind during collector outages.",
+      "acceptanceCriteria": [
+        "`CoreRuleEvaluator` evaluates `NORMAL`, `GUARDED`, `ELEVATED`, `CRITICAL`, and `UNKNOWN` across all service objectives.",
+        "`/control` surfaces triggered rule IDs, rule pack versions, graph context, and evidence freshness timestamps.",
+        "Stale or denied telemetry blocks consequential policy pre-authorization (`F08`)."
+      ],
+      "traceability": ["FR-RSK-001", "FR-RSK-002", "FR-RUL-001", "FR-RUL-002", "FR-RUL-003", "F08"],
+      "evidence": "control-core/objectives/, /control UI"
+    },
+    {
+      "id": "US-03-02",
+      "epic": "EP-03",
+      "title": "Certify 9-Domain Recovery Path Independence (P5)",
+      "status": "DONE",
+      "priority": "P0",
+      "area": "area:recovery",
+      "persona": "Principal Reliability Architect",
+      "story": "As a Principal Reliability Architect, I want `P5 PathIndependenceCertifier` to prove deterministically whether primary and alternate recovery paths share hidden single points of failure across all `9` correlation domains (`REGION`, `ZONE`, `CLUSTER`, `IDP`, `KMS_KEY`, `DNS`, `DATA_STORE`, `RELEASE`, `VENDOR`) so DR plans cannot be certified on correlated luck.",
+      "acceptanceCriteria": [
+        "`PathIndependenceCertifier` inspects Neo4j witness paths across all 9 correlation domains.",
+        "Shared-fate failures surface exact conflicting node IDs and block `CERTIFIED` assessment verdicts.",
+        "Assessments bind exact journey, impact profile, objective, graph, and method revisions (`FR-JNY-004`)."
+      ],
+      "traceability": ["FR-IP-005", "FR-GPH-008", "F02", "F04", "F11", "F13"],
+      "evidence": "control-core/assessment/PathIndependenceCertifier"
+    },
+    {
+      "id": "US-03-03",
+      "epic": "EP-03",
+      "title": "Enforce P2 Material Graph Delta Gate & P3 Single-Use Nonce Recovery Tokens",
+      "status": "DONE",
+      "priority": "P0",
+      "area": "area:recovery",
+      "persona": "Security Engineer",
+      "story": "As a Security Engineer, I want every recovery authorization cryptographically bound to the exact `graphRevision` reviewed (`P2` widening guard -> `409 WIDENING`) and minted as an audience-bound, single-use RS256 execution nonce (`P3`) so topology drift invalidates stale approvals and execution tokens cannot be replayed.",
+      "acceptanceCriteria": [
+        "`P2 MaterialGraphDeltaClassifier` narrows or blocks execution if new dependencies widen blast radius before execution.",
+        "`P3 BoundedRecoveryAuthorization` issues single-use nonces consumed atomically on first dispatch.",
+        "Target substitution outside authorized adapter allowlists fails with `403 TARGET_SUBSTITUTION_FORBIDDEN`."
+      ],
+      "traceability": ["FR-IP-002", "FR-IP-003", "FR-GPH-009", "FR-ONB-002", "FR-WFL-002"],
+      "evidence": "control-core/policy/, services/recovery-service/"
+    },
+    {
+      "id": "US-03-04",
+      "epic": "EP-03",
+      "title": "Execute HITL confirm-manual & Temporal 1.25 Recovery with Live 8-Layer P6 Validation & Rollback",
+      "status": "DONE",
+      "priority": "P0",
+      "area": "area:recovery",
+      "persona": "SRE On-Call Engineer",
+      "story": "As an SRE On-Call Engineer, I want recovery workflows to default to Human-in-the-Loop (`PROPOSED_AWAITING_HUMAN` -> `confirm-manual`), verify live 8-layer post-action checks (`P6 CrossLayerValidator` probing real Neo4j/S03/PostgreSQL/AI state), and automatically compensate (`previousVersion` rollback -> `COMPENSATED`) when mandatory validation fails.",
+      "acceptanceCriteria": [
+        "Manual confirmation (`confirm-manual`) validates against fresh non-synthetic telemetry instead of mocked pass flags.",
+        "`CrossLayerValidator` probes all 8 layers (`Infra`, `Platform`, `App`, `Data`, `Security`, `AI`, `SLO`, `Journey`).",
+        "Mandatory layer failures automatically invoke adapter `compensate()` and transition state to `COMPENSATED`."
+      ],
+      "traceability": ["FR-IP-006", "FR-VAL-001", "FR-VAL-002", "FR-WFL-001", "F01", "F05"],
+      "evidence": "services/recovery-service/, CrossLayerValidator"
+    },
+    {
+      "id": "US-03-05",
+      "epic": "EP-03",
+      "title": "Enforce Discovery vs. Recovery Identity Separation & Verify IAM Boundary UI",
+      "status": "DONE",
+      "priority": "P0",
+      "area": "area:recovery",
+      "persona": "Cloud Security Lead",
+      "story": "As a Cloud Security Lead, I want read-only discovery roles strictly separated from execution roles (`NFR-SEC-003`) with a live `Verify IAM Boundary` workflow in `/settings/connections` so operators can prove least-privilege boundaries before enabling automated cloud actions.",
+      "acceptanceCriteria": [
+        "Discovery adapters (`S03`) reject write scopes and cannot mint `P3` execution tokens.",
+        "`/settings/connections` renders interactive `Verify IAM Boundary` diagnostics across AWS, GCP, Azure, and OCI bindings.",
+        "Attempted shared credentials between discovery and recovery fail closed."
+      ],
+      "traceability": ["NFR-SEC-003", "FR-UI-005"],
+      "evidence": "services/experience-ui/, /settings/connections"
+    },
+    {
+      "id": "US-03-06",
+      "epic": "EP-03",
+      "title": "Run Live Customer Staging Game-Day Recovery & Fault Drills (F01-F14)",
+      "status": "PENDING",
+      "priority": "P1",
+      "area": "area:recovery",
+      "persona": "Customer SRE Lead",
+      "story": "As a Customer SRE Lead, I want to execute live staging failover and fault drills (`F01`-`F14`) wired to real customer AWS FIS, Azure Chaos Studio, GCP Fault Injection, and Kubernetes/GitOps rollback hooks so recovery RTO/RPO targets are empirically proven in live cloud accounts.",
+      "acceptanceCriteria": [
+        "Separate least-privilege customer `S11` execution roles provisioned per target cloud provider.",
+        "Live game-day drills verify compute loss (`F01`), zone evacuation (`F02`), DB failover (`F04`), canary rollback (`F05`), and multi-region DR (`F13`).",
+        "Signed `P1` evidence envelopes archived for all customer staging game-days."
+      ],
+      "traceability": ["F01..F14", "NFR-TST-001", "FR-WFL-002"],
+      "evidence": "Pending customer staging accounts & cloud remediation IAM roles"
+    },
+    {
+      "id": "US-04-01",
+      "epic": "EP-04",
+      "title": "Register Protected AI Agents, Multi-Cloud Model Nodes & 6-Aspect Empirical Proof",
+      "status": "DONE",
+      "priority": "P0",
+      "area": "area:ai",
+      "persona": "AI Platform Lead",
+      "story": "As an AI Platform Lead, I want AWS Bedrock/SageMaker, GCP Vertex, Azure OpenAI/ML, and OCI GenAI models registered cleanly as normalized `AIModel` + `USES_MODEL` graph entities (`/ai-dependencies`) with immutable SHA-256 workload versions, checkpoint lineage, and 6-aspect empirical safety/fallback checks.",
+      "acceptanceCriteria": [
+        "`/agents` and `/ai-dependencies` track `PROTECTED_AGENT_WORKLOAD` identities, tools, knowledge, memory, and handoffs.",
+        "`/v1/evidence/ai-dependencies` verifies deterministic fallback and 6-aspect empirical checks (`UNKNOWN` if missing).",
+        "Checkpoint resumption (`resumeFromCheckpoint`) enforces strictly non-increasing remaining budget/deadline bounds."
+      ],
+      "traceability": ["FR-AWL-001..012", "AI-MODEL"],
+      "evidence": "control-core/catalog/, /agents & /ai-dependencies UI"
+    },
+    {
+      "id": "US-04-02",
+      "epic": "EP-04",
+      "title": "Run Bounded Multi-Agent Advisory with P7 Non-Majority Critic Dissent & Kill Switch",
+      "status": "DONE",
+      "priority": "P0",
+      "area": "area:ai",
+      "persona": "AI Governance Officer",
+      "story": "As an AI Governance Officer, I want `advisory-service` (`S09`) to seal agent analysis cases, issue 30s RS256 tool grants, preserve blocking `Critic` dissent without coordinator suppression (`P7`), sanitize prompt injections/SSRF, and allow instant human override or scoped kill-switch revocation.",
+      "acceptanceCriteria": [
+        "`P7 DeterministicArbiter` escalates any blocking dissent or tie to human review without majority override.",
+        "`EnterpriseLlmGateway` enforces delimiter isolation, SSRF allowlists, `PiiPhiScrubber`, and atomic token/cost caps.",
+        "Advisory kill switch revokes active grants immediately while Human Core control continuity persists."
+      ],
+      "traceability": ["FR-IP-007", "FR-AGT-001..007", "FR-AGT-009", "FR-AGT-010", "FR-ORC-001..005", "F10"],
+      "evidence": "services/advisory-service/, DeterministicArbiter"
+    },
+    {
+      "id": "US-04-03",
+      "epic": "EP-04",
+      "title": "Enforce Quarantined Knowledge Intake & Learn->Adapt Verification Closure",
+      "status": "DONE",
+      "priority": "P1",
+      "area": "area:ai",
+      "persona": "Reliability Knowledge Owner",
+      "story": "As a Reliability Knowledge Owner, I want untrusted runbooks quarantined until approved (`S08`), retrieval manifests pinned to doc digests, withdrawn articles invalidated immediately, and `Learn->Adapt` incident items blocked from closing (`409 VERIFICATION_REQUIRED`) until verified rule/test SHA-256 evidence is linked.",
+      "acceptanceCriteria": [
+        "Quarantined or expired knowledge entries never surface in operational advisory retrieval.",
+        "Learning items link findings, root causes, owners, and target verification artifacts.",
+        "`409 VERIFICATION_REQUIRED` blocks closure without verified rule/runbook/test SHA-256 digest."
+      ],
+      "traceability": ["FR-KNO-001..006", "FR-LRN-001", "FR-LRN-002"],
+      "evidence": "control-core/knowledge/, /knowledge UI"
+    },
+    {
+      "id": "US-04-04",
+      "epic": "EP-04",
+      "title": "Serve Shadow Model Cards (Keras 3 / Ray) & Quantitative Resilience Engine",
+      "status": "DONE",
+      "priority": "P1",
+      "area": "area:ai",
+      "persona": "Applied ML Engineer",
+      "story": "As an Applied ML Engineer, I want `services/ml-trainer` (Python `3.12`, Keras `3.15`, Ray `2.60`) toggle-gated as `SHADOW_NON_AUTHORITATIVE`, `MlPromotionService` enforcing 7-gate promotion with auto-demotion if drift exceeds `0.15`, and `S13 QuantitativeShadowEngine` computing `r(t)`/`RCI`/`ER` strictly advisory to Core gates.",
+      "acceptanceCriteria": [
+        "`/v1/models` and `/models` display Model Cards, drift metrics, and auto-demotion states.",
+        "`ml-trainer` stays disabled by default (`mlTrainer.enabled=false`) and exits fail-safe under missing datasets.",
+        "`S13 QuantitativeShadowEngine` never overrides deterministic OPA/Core policy verdicts."
+      ],
+      "traceability": ["FR-ADP-001", "FR-ADP-002", "FR-QNT-001", "FR-QNT-002", "F09"],
+      "evidence": "services/ml-trainer/, control-core/knowledge/MlPromotionService"
+    },
+    {
+      "id": "US-04-05",
+      "epic": "EP-04",
+      "title": "Automate CI Golden LLM Adversarial & Prompt-Regression Test Suite",
+      "status": "PENDING",
+      "priority": "P2",
+      "area": "area:ai",
+      "persona": "AI QA Engineer",
+      "story": "As an AI QA Engineer, I want an automated CI benchmark harness executing curated golden adversarial, factuality, and prompt-injection cases against saved agent scenarios whenever prompt templates or models change (`FR-AGT-008`, `FR-ORC-006`) so quality regressions fail before release.",
+      "acceptanceCriteria": [
+        "CI pipeline executes golden LLM factuality & prompt-injection suites on prompt/model hash changes.",
+        "Promotion from `SHADOW` to active advisory blocks automatically if adversarial pass thresholds drop.",
+        "Regression reports archive signed benchmark evidence linked to Model Cards."
+      ],
+      "traceability": ["FR-AGT-008", "FR-ORC-006", "F10"],
+      "evidence": "Pending CI golden LLM regression runner wiring (evaluation ledger schema already implemented)"
+    },
+    {
+      "id": "US-04-06",
+      "epic": "EP-04",
+      "title": "Deliver Cloud-Native AI Agent Policy Packs & Shadow Link-Prediction Forecasting (Horizon 2)",
+      "status": "PENDING",
+      "priority": "P2",
+      "area": "area:ai",
+      "persona": "AI Platform Lead",
+      "story": "As an AI Platform Lead, I want native control-plane policy packs for Bedrock Agents, Vertex AI Agents, Azure AI Foundry, and OCI GenAI Agents plus strictly `SHADOW_NON_AUTHORITATIVE` Neo4j link-prediction and GNN outage forecasting so teams gain predictive SPOF warnings without sacrificing deterministic authority.",
+      "acceptanceCriteria": [
+        "Dedicated Section 8 control rules cover Bedrock/Vertex/Foundry/OCI GenAI agent quotas, tool guardrails, and fallback circuits.",
+        "GNN / link-prediction forecasts remain labeled `SHADOW_NON_AUTHORITATIVE` per `ADR-002`.",
+        "Suggested dependencies require operator promotion before entering `PROJECTED` Core graph."
+      ],
+      "traceability": ["FR-ADP-*", "AI-MODEL"],
+      "evidence": "Horizon 2 roadmap (Section 7 Bucket 6)"
+    },
+    {
+      "id": "US-05-01",
+      "epic": "EP-05",
+      "title": "Deliver 29-Route React 19 + Tailwind v4 Operator Control Plane (UX01)",
+      "status": "DONE",
+      "priority": "P0",
+      "area": "area:ui",
+      "persona": "Resilience Operator",
+      "story": "As a Resilience Operator, I want a responsive React 19 + TypeScript BFF/SPA (`services/experience-ui` :8081) spanning all 29 routes (`/`, `/setup`, `/control`, `/control/approvals`, `/recover`, `/journeys`, `/dependencies`, `/ai-dependencies`, `/assess`, `/assurance`, `/advisory`, `/models`, `/settings/*`) with SSE live pulse so every operational and executive task works from one cohesive console.",
+      "acceptanceCriteria": [
+        "All 29 SPA routes resolve cleanly with zero broken navigation links or mixed Control/Approvals nav selection.",
+        "Live BFF proxies authenticated Keycloak/JWT calls cleanly to `control-core` and sibling trust pods.",
+        "Empty sample/hint inputs render solely as greyed-out HTML placeholders rather than prefilled default form values."
+      ],
+      "traceability": ["FR-UI-001", "FR-UI-002", "FR-UI-003", "NFR-POR-001"],
+      "evidence": "services/experience-ui/frontend/src/App.tsx"
+    },
+    {
+      "id": "US-05-02",
+      "epic": "EP-05",
+      "title": "Support Essential (10) vs. Advanced Modes, Persona Views & Mobile 390px Responsiveness",
+      "status": "DONE",
+      "priority": "P1",
+      "area": "area:ui",
+      "persona": "Novice Platform Operator",
+      "story": "As a Novice Platform Operator, I want an interactive Setup Wizard, Essential (`10` routes) vs. Advanced sidebar toggle that unlocks cleanly even from advanced routes, explicit Novice Quick Guide walkthroughs, and zero horizontal overflow on `390px` mobile screens for rapid incident triage.",
+      "acceptanceCriteria": [
+        "`Essential (10)` toggle switches cleanly from `/models`, `/advisory`, `/compute`, or any advanced route.",
+        "Mobile layout at `390px` width renders zero horizontal overflow (`15px` overflow resolved).",
+        "Overview highlights multi-cloud independence, AI agent safety, and zero-assumption verification clearly."
+      ],
+      "traceability": ["FR-UI-003", "FR-UI-004", "NFR-ACC-001"],
+      "evidence": "services/experience-ui/frontend/src/components/AppShell.tsx"
+    },
+    {
+      "id": "US-05-03",
+      "epic": "EP-05",
+      "title": "Render Full-Visibility React Flow Dependency & AI Impact Topology",
+      "status": "DONE",
+      "priority": "P1",
+      "area": "area:ui",
+      "persona": "Cloud Architect",
+      "story": "As a Cloud Architect, I want `/dependencies` and `/ai-dependencies` to render interactive full-visibility React Flow topology graphs connecting customer journeys -> services -> infrastructure -> AI models/tools cleanly with keyboard focus and zoom-to-fit controls.",
+      "acceptanceCriteria": [
+        "Topology graph remains unobstructed and auto-fits full node/edge depth across all cloud presets.",
+        "Keyboard navigation and non-color state indicators satisfy WCAG 2.2 AA baselines.",
+        "AI model dependencies inspect directly inside `/dependencies` and `/ai-dependencies`."
+      ],
+      "traceability": ["FR-UI-004", "FR-GPH-006", "FR-AWL-003"],
+      "evidence": "services/experience-ui/frontend/src/pages/CatalogAndTopologyPages.tsx"
+    },
+    {
+      "id": "US-05-04",
+      "epic": "EP-05",
+      "title": "Build Multi-Stage Onboarding RACI Sign-Off UI & Visual Runbook Studio (Horizon 1/2)",
+      "status": "PENDING",
+      "priority": "P2",
+      "area": "area:ui",
+      "persona": "Enterprise Onboarding Lead",
+      "story": "As an Enterprise Onboarding Lead, I want a guided multi-stage RACI sign-off UI workflow (`FR-PRD-006`) plus a visual Runbook Studio composer with `runbookCertified` expiry tracking and recurring Game-Day scheduling (`/experiments`) so onboarding teams govern readiness and drills visually.",
+      "acceptanceCriteria": [
+        "Multi-stage RACI gate sign-off tracks Customer Executive, Platform Owner, and Security Approver signatures.",
+        "Runbook Studio composes recovery/validation DAG steps visually and flags expired `runbookCertified` dates.",
+        "Recurring Game-Day scheduler triggers nonprod/staging drill reminders automatically."
+      ],
+      "traceability": ["FR-PRD-006", "FR-ONB-001", "FR-TST-001"],
+      "evidence": "Pending Horizon 1/2 UI enhancement"
+    },
+    {
+      "id": "US-05-05",
+      "epic": "EP-05",
+      "title": "Complete Manual Screen-Reader (NVDA / JAWS) Accessibility Audit",
+      "status": "PENDING",
+      "priority": "P2",
+      "area": "area:ui",
+      "persona": "Accessibility Specialist",
+      "story": "As an Accessibility Specialist, I want a manual human screen-reader (`NVDA`/`JAWS`) keyboard walkthrough across all 29 `UX01` routes (`NFR-ACC-001`) so assistive-technology parity beyond automated Playwright WCAG 2.2 AA rules is formally verified.",
+      "acceptanceCriteria": [
+        "Complete NVDA and JAWS manual walkthrough executed across all primary flows and React Flow widgets.",
+        "Any focus-trap or ARIA announcement findings resolved and re-verified.",
+        "Signed accessibility conformance VPAT/report attached to release docs."
+      ],
+      "traceability": ["NFR-ACC-001"],
+      "evidence": "Automated Playwright WCAG 2.2 AA done; manual NVDA/JAWS audit pending"
+    },
+    {
+      "id": "US-06-01",
+      "epic": "EP-06",
+      "title": "Isolate Nonproduction Chaos Sandbox Workbench & Clean Configuration Reset",
+      "status": "DONE",
+      "priority": "P0",
+      "area": "area:sandbox",
+      "persona": "Platform Evaluator",
+      "story": "As a Platform Evaluator, I want all testing/demo fixtures isolated cleanly inside the standalone Chaos Sandbox (`infra/chaos` :8490) rather than polluting `control-core`, plus a deterministic `reset-clean-config-only.sh` script to purge transactional/demo data while preserving clean configuration.",
+      "acceptanceCriteria": [
+        "Production Helm deployments omit `chaos-workbench` (`control-core` stays strictly free of test generators).",
+        "`infra/scripts/reset-clean-config-only.sh` restores clean baseline configuration across Compose/local testing.",
+        "`UX01` optionally links out to the standalone Chaos Sandbox when running in local nonprod mode."
+      ],
+      "traceability": ["NFR-TST-001", "FR-DEP-001"],
+      "evidence": "infra/chaos/, infra/scripts/reset-clean-config-only.sh"
+    },
+    {
+      "id": "US-06-02",
+      "epic": "EP-06",
+      "title": "Ship 5 Sample Apps, Multi-Cloud 19-Node AI+K8s Terraform Presets & Custom SPOF Builder",
+      "status": "DONE",
+      "priority": "P1",
+      "area": "area:sandbox",
+      "persona": "Solutions Architect",
+      "story": "As a Solutions Architect, I want 5 selectable sample applications plus AWS, GCP, Azure, and OCI `19`-node Terraform labs (`tf-lab-*` featuring normalized AI agents/models, K8s clusters, KMS, DNS, and DBs) and an interactive Custom Terraform SPOF builder in the Chaos Workbench so changing sandbox topology immediately updates UACRF's live graph and P5 verdicts.",
+      "acceptanceCriteria": [
+        "Selecting AWS/GCP/Azure/OCI Terraform presets or modifying SPOFs projects live nodes/edges into UACRF.",
+        "AI agents/models (`Bedrock`/`Vertex`/`Azure ML`/`OCI GenAI`) normalize cleanly without cloud lock-in in core UI.",
+        "Operators immediately observe resulting P5 correlation failures or certified independence in `/assess` & `/dependencies`."
+      ],
+      "traceability": ["FR-GPH-008", "FR-AWL-003", "F01..F14"],
+      "evidence": "infra/terraform/complex-multicloud-lab/, infra/chaos/app.py"
+    },
+    {
+      "id": "US-06-03",
+      "epic": "EP-06",
+      "title": "Execute 12 Chaos Toolkit Guardrailed Fault Drills & Blast-Radius Abort Tests",
+      "status": "DONE",
+      "priority": "P1",
+      "area": "area:sandbox",
+      "persona": "Chaos Engineer",
+      "story": "As a Chaos Engineer, I want 12 executable Chaos Toolkit drills (`F01`-`F14` behaviors) backed by `S13` experiment lifecycles (`plan/authorize/execute/observe/abort/validate`), stop conditions, and blast-radius caps (`ABORTED_BY_GUARDRAIL`) so fault experiments never exceed authorized scope.",
+      "acceptanceCriteria": [
+        "`infra/chaos` pytest suite verifies all 12 experiments and Terraform parser/target allowlists.",
+        "Exceeding declared blast radius or stale telemetry triggers immediate `ABORTED_BY_GUARDRAIL`.",
+        "Experiments write evidence envelopes cleanly without auto-authorizing production mutations."
+      ],
+      "traceability": ["FR-TST-001", "FR-TST-002", "F03", "F11"],
+      "evidence": "infra/chaos/, infra/chaos/experiments/"
+    },
+    {
+      "id": "US-07-01",
+      "epic": "EP-07",
+      "title": "Implement 7 Commercial SKUs, 7 Metering Dimensions & Stripe Test Checkout",
+      "status": "DONE",
+      "priority": "P0",
+      "area": "area:commercial",
+      "persona": "Commercial Product Manager",
+      "story": "As a Commercial Product Manager, I want `reporting` (`S14`) to track all 7 SKUs and 7 non-duplicated metering units (`MTR-SVC`..`MTR-INT`), store AES-GCM encrypted billing keys, enforce `401`/`402` guards, and complete real end-to-end Stripe Checkout test flows (`STRIPE_TEST`) in `/settings/billing`.",
+      "acceptanceCriteria": [
+        "`MeteringRecorder` calculates all 7 billable dimensions accurately without double-counting.",
+        "`CommercialBillingService` encrypts secret configs via AES-GCM and settles Stripe `sk_test_*` Checkout sessions cleanly.",
+        "Playwright + live browser verification confirm `/settings/billing` Checkout redirect and webhook state."
+      ],
+      "traceability": ["FR-PRD-001", "FR-PRD-003", "FR-PRD-004", "FR-PRD-005", "FR-PRD-009"],
+      "evidence": "control-core/reporting/, /settings/billing UI"
+    },
+    {
+      "id": "US-07-02",
+      "epic": "EP-07",
+      "title": "Build uacrf-website Public Portal, Interactive Architecture Map & Request Tracking",
+      "status": "DONE",
+      "priority": "P1",
+      "area": "area:commercial",
+      "persona": "Prospective CISO / Buyer",
+      "story": "As a Prospective CISO / Buyer, I want the Next.js `uacrf-website` (`/`, `/platform`, `/trust`, `/guide`, `/request`, `/track`, `/ops`) to communicate the Closed-Loop Architecture, Critical Sector Map, Modulith Control Core blueprint, and 8-Layer Recovery protection accurately with hardened security headers.",
+      "acceptanceCriteria": [
+        "All architecture, Modulith SVG (`uacrf-control-plane-blueprint.svg`), and 8-layer claims match `control-core` reality with zero duplicated sections.",
+        "`/request`, `/track`, and `/ops` handle readiness assessment intake and status lookup cleanly.",
+        "Strict CSP/security headers enabled without breaking Next.js interactions."
+      ],
+      "traceability": ["FR-PRD-001", "FR-PRD-007"],
+      "evidence": "uacrf-website/src/app/, docs/assets/uacrf-control-plane-blueprint.svg"
+    },
+    {
+      "id": "US-07-03",
+      "epic": "EP-07",
+      "title": "Deliver Cohesive Interactive GTM Playbook, Investor Pitch Book & 4-Tier Assessment Kits",
+      "status": "DONE",
+      "priority": "P1",
+      "area": "area:commercial",
+      "persona": "Enterprise Account Executive",
+      "story": "As an Enterprise Account Executive, I want a unified interactive `gtm-playbook` (`00_BUSINESS_AND_SALES_PLAYBOOK`, `00_VISION_MISSION_AND_STRATEGY`, `01_DISCOVERY` wired cleanly to `02_PRICING` & `03_IMPLEMENTATION`, `04_TRAINING`, `pitch.html`, plus Simple/Medium/Complex/Highly Complex advisory & BIA templates) aligned 100% with the live software.",
+      "acceptanceCriteria": [
+        "`01_DISCOVERY_AND_READINESS_ASSESSMENT.html` feeds `complexityTier`, service/agent counts, and S14-accurate deal sizing cleanly into `02_PRICING` and `03_IMPLEMENTATION`.",
+        "Investor Pitch Book (`pitch.html` / `00_INVESTOR_PITCH_BOOK.md`), Market Research & Personas (`00_MARKET_RESEARCH_AND_PERSONAS.md`), and 4-tier implementation blueprints align cleanly with zero broken links or inconsistent styling.",
+        "Full client loop (Discovery Assessment -> Implementation -> Continuous Monitoring & Audit) clearly documented."
+      ],
+      "traceability": ["FR-PRD-001", "FR-PRD-002", "FR-PRD-006", "FR-PRD-008"],
+      "evidence": "gtm-playbook/index.html, gtm-playbook/interactive/, gtm-playbook/templates/"
+    },
+    {
+      "id": "US-07-04",
+      "epic": "EP-07",
+      "title": "Cut Over Stripe Live Production Keys & Signed Webhook Settlement",
+      "status": "PENDING",
+      "priority": "P0",
+      "area": "area:commercial",
+      "persona": "Revenue Operations Lead",
+      "story": "As a Revenue Operations Lead, I want `UACRF_STRIPE_LIVE_ENABLED=true`, encrypted live Stripe keys (`sk_live_*`/`pk_live_*`/`whsec_*`), and real production webhook signature verification activated so paying customers settle live subscriptions cleanly.",
+      "acceptanceCriteria": [
+        "Production `UACRF_BILLING_CONFIG_KEY` mounted and rotated out-of-band.",
+        "Live Stripe Checkout and webhook HMAC-SHA256 settlement verified in production billing logs.",
+        "Test keys (`sk_test_*`) isolated strictly to nonproduction environments."
+      ],
+      "traceability": ["FR-PRD-005", "NFR-SEC-001"],
+      "evidence": "Pending cutover from Stripe test keys (`sk_test_*`) to live Stripe account"
+    },
+    {
+      "id": "US-07-05",
+      "epic": "EP-07",
+      "title": "Integrate External CRM (Salesforce/HubSpot) & ERP FinOps Margin Ledger",
+      "status": "PENDING",
+      "priority": "P2",
+      "area": "area:commercial",
+      "persona": "Commercial Operations Lead",
+      "story": "As a Commercial Operations Lead, I want bidirectional webhooks synchronizing `commercial_pilot` qualification/disqualifiers (`FR-PRD-002`), automated QVR/renewal/offboarding triggers (`FR-PRD-008`), and external ERP labor/partner margin P&L tracking (`FR-PRD-010`) so commercial lifecycle runs end-to-end without manual spreadsheets.",
+      "acceptanceCriteria": [
+        "CRM webhook syncs pilot scope, target segments, and disqualifier gates automatically.",
+        "QVR scheduling and renewal/offboarding workflows trigger cleanly from tenant lifecycle milestones.",
+        "ERP ledger combines metered consumption with services/partner margin P&L."
+      ],
+      "traceability": ["FR-PRD-002", "FR-PRD-008", "FR-PRD-010"],
+      "evidence": "Pending external CRM/ERP target API endpoints"
+    },
+    {
+      "id": "US-07-06",
+      "epic": "EP-07",
+      "title": "Add CloudFormation & Bicep IaC Parsers & 90-Day Executive Trend Alerts",
+      "status": "PENDING",
+      "priority": "P2",
+      "area": "area:commercial",
+      "persona": "Executive Sponsor",
+      "story": "As an Executive Sponsor, I want AWS CloudFormation and Azure Bicep shift-left plan parsers complementing Terraform plus 90-day Executive Trend & resilience regression alerts in `S14` so Azure/AWS native IaC shops and board reporting gain continuous trend telemetry.",
+      "acceptanceCriteria": [
+        "`uacrf-ci-gate.sh` parses CloudFormation changesets and Azure Bicep JSON plans alongside `tfplan.json`.",
+        "`S14` generates 90-day MTTR, SPOF regression, and AI governance trend alerts.",
+        "Trends export cleanly into QVR readouts."
+      ],
+      "traceability": ["FR-PRD-004", "FR-ING-*"],
+      "evidence": "Horizon 1/2 product roadmap (Section 7 Bucket 6)"
+    },
+    {
+      "id": "US-08-01",
+      "epic": "EP-08",
+      "title": "Provision OCI Always-Free Ampere A1 HTTPS Control Plane with Strict OIDC",
+      "status": "DONE",
+      "priority": "P0",
+      "area": "area:infra",
+      "persona": "Infrastructure Owner",
+      "story": "As an Infrastructure Owner, I want UACRF deployed live on an OCI Always-Free Ampere A1 (`aarch64`) VM (`146.235.236.199` / `https://146.235.236.199.sslip.io`) fronted by Caddy HTTPS, strict Keycloak OIDC login, `prod` Spring profile, and `openpolicyagent/opa:1.0.0-static` while keeping local Docker Compose builds completely independent.",
+      "acceptanceCriteria": [
+        "OCI VM connects via `~/.ssh/oci_uacrf.key` and runs full ARM64 container stack cleanly.",
+        "Public HTTPS (`https://146.235.236.199.sslip.io`) enforces Keycloak OIDC login and passes actuator/health probes.",
+        "Local Docker Compose (`127.0.0.1:8081`) remains fast and unaffected for day-to-day development."
+      ],
+      "traceability": ["FR-DEP-001", "NFR-SEC-001", "NFR-SEC-002"],
+      "evidence": "docs/deployment/LOCAL_AND_TARGET_INFRA.md, live VM 146.235.236.199"
+    },
+    {
+      "id": "US-08-02",
+      "epic": "EP-08",
+      "title": "Ship SSDF Security CI Pipeline & Manual GitHub Actions OCI Deploy Workflow",
+      "status": "DONE",
+      "priority": "P0",
+      "area": "area:infra",
+      "persona": "Release Engineer",
+      "story": "As a Release Engineer, I want `.github/workflows/ci.yml` enforcing Maven verification, CycloneDX/OWASP SBOMs, Trivy, Gitleaks, and CodeQL alongside a manual `workflow_dispatch` workflow (`.github/workflows/deploy-oci.yml`) that safely pulls `main`, preserves `/opt/uacrf/.oci-runtime/`, rebuilds images, and verifies internal/public endpoints.",
+      "acceptanceCriteria": [
+        "`.github/workflows/ci.yml` gates merges with Maven build, SBOM, Trivy, Gitleaks, and CodeQL scans.",
+        "`.github/workflows/deploy-oci.yml` supports manual branch selection and optional `skip_build`.",
+        "Deploy workflow protects `/opt/uacrf/.oci-runtime/` secrets and checks public HTTPS + OIDC discovery."
+      ],
+      "traceability": ["REG-SSDF", "FR-DEP-001", "PLT-CICD"],
+      "evidence": ".github/workflows/ci.yml, .github/workflows/deploy-oci.yml"
+    },
+    {
+      "id": "US-08-03",
+      "epic": "EP-08",
+      "title": "Configure GitHub Repository Secrets (OCI_*) & Run Live workflow_dispatch Verification",
+      "status": "PENDING",
+      "priority": "P0",
+      "area": "area:infra",
+      "persona": "Release Engineer",
+      "story": "As a Release Engineer, I want `OCI_HOST`, `OCI_USER`, and `OCI_SSH_PRIVATE_KEY` configured in GitHub Repository Actions Secrets and a live manual `Deploy UACRF to OCI` run verified end-to-end so push-to-OCI releases run cleanly from GitHub without SSH CLI friction.",
+      "acceptanceCriteria": [
+        "`OCI_HOST`, `OCI_USER`, and `OCI_SSH_PRIVATE_KEY` populated in GitHub Actions repository secrets.",
+        "Manual trigger of `Deploy UACRF to OCI` succeeds end-to-end on `main`.",
+        "Post-deploy checks confirm `https://146.235.236.199.sslip.io` healthy after rollout."
+      ],
+      "traceability": ["FR-DEP-001", "PLT-CICD"],
+      "evidence": "Pending manual entry of GitHub Actions secrets & first remote dispatch"
+    },
+    {
+      "id": "US-08-04",
+      "epic": "EP-08",
+      "title": "Rotate Production Secrets, Bind Corporate IdP & Mount Persistent PKCS#8 Signing Keys",
+      "status": "PENDING",
+      "priority": "P0",
+      "area": "area:infra",
+      "persona": "Production Security Lead",
+      "story": "As a Production Security Lead, I want all dev passwords/secrets rotated (`uacrf-oidc-secrets`, `uacrf-realm.json` dev creds, DB/MinIO creds, `UACRF_SESSION_SECRET`), corporate IdP federation bound, `UACRF_REQUIRE_PERSISTENT_SIGNING_KEY=true` enforced with mounted PKCS#8 keys, and opt-in `ml-trainer` dataset URIs configured before production customer traffic.",
+      "acceptanceCriteria": [
+        "All non-prod dev secrets replaced and `V1` seed tenant `11111111-...` excluded from fresh production DBs.",
+        "Persistent PKCS#8 signing keys mounted across `identity`, `assessment`, and `policy` services.",
+        "Optional `ml-trainer` enabled cleanly via `--set mlTrainer.enabled=true` and `UACRF_ML_DATASET_BASE_URI` when contracted."
+      ],
+      "traceability": ["NFR-SEC-001", "FR-ADP-001", "SKU-ADAPTIVE", "SKU-ENTERPRISE"],
+      "evidence": "docs/deployment/EXTERNAL_ROLLOUT_AND_CERTIFICATION_APPROACH.md Step 2.5 & 3.1b"
+    },
+    {
+      "id": "US-08-05",
+      "epic": "EP-08",
+      "title": "Harden Multi-AZ HA Helm Cluster, Postgres Pool Sizing, PITR Cron & k6 Benchmarks",
+      "status": "PENDING",
+      "priority": "P1",
+      "area": "area:infra",
+      "persona": "Production SRE Lead",
+      "story": "As a Production SRE Lead, I want the Helm deployment running across multi-AZ Kubernetes nodes (`NFR-AVL-001`) with properly sized managed PostgreSQL `max_connections` (`>= 300-500` or bounded Hikari pools), scheduled automated PITR restore verification crons (`NFR-RPO-001`), and distributed multi-node `k6` load benchmarks (`NFR-PRF-001/002`).",
+      "acceptanceCriteria": [
+        "Distributed `k6` load benchmark meets `NFR-PRF-001` & `NFR-PRF-002` latency targets across API, graph, and portal.",
+        "`infra/scripts/verify-pitr-restore.sh` runs via scheduled Kubernetes CronJob and validates Neo4j reconciliation.",
+        "Multi-AZ HA cluster passes pod eviction & DB connection saturation stress tests."
+      ],
+      "traceability": ["NFR-AVL-001", "NFR-PRF-001", "NFR-PRF-002", "NFR-RPO-001"],
+      "evidence": "Pending external Kubernetes cluster & managed PostgreSQL provisioning"
+    },
+    {
+      "id": "US-08-06",
+      "epic": "EP-08",
+      "title": "Execute Full 10-Module Release Verification Gate (Maven, Pytest, Playwright WCAG 2.2 AA)",
+      "status": "PENDING",
+      "priority": "P0",
+      "area": "area:infra",
+      "persona": "QA Release Lead",
+      "story": "As a QA Release Lead, I want a clean post-release execution of the full 10-module Maven `mvn -B verify` suite with Testcontainers alongside Chaos `pytest` and all-persona `infra/e2e` Playwright WCAG 2.2 AA suites signed off on target release tags.",
+      "acceptanceCriteria": [
+        "`mvn -B verify` passes across all Maven modules with zero skipped integration tests.",
+        "`infra/chaos` pytest and `infra/e2e` Playwright WCAG 2.2 AA tests pass 100% against the live Compose/target stack.",
+        "Signed release gate artifacts archived alongside SBOMs."
+      ],
+      "traceability": ["NFR-TST-001", "REG-SSDF"],
+      "evidence": "Pending formal release-tag execution on CI / Docker runner"
+    },
+    {
+      "id": "US-09-01",
+      "epic": "EP-09",
+      "title": "Generate OSCAL 1.1.2 SSPs, 13-Framework Crosswalks & External Assurance Rooms",
+      "status": "DONE",
+      "priority": "P0",
+      "area": "area:compliance",
+      "persona": "Compliance Officer",
+      "story": "As a Compliance Officer, I want automated OSCAL `1.1.2` SSP exports, evidence mappings across all `13` regulatory standards (`SOC 2`, `ISO 27001`, `ISO 22301`, `GDPR`, `DORA`, `PRA/NYDFS`, `PCI DSS v4`, `ISO 42001`, `NIST AI RMF / EU AI Act`, `HIPAA`, `FedRAMP`, `NIS2`, `SSDF`), explicit `FINAL` vs `DRAFT_WITH_DISCLOSURES` flags, and watermarked External Assurance Rooms (`/assurance`).",
+      "acceptanceCriteria": [
+        "`S14` exports valid OSCAL `1.1.2` SSP JSON and go-live readiness sign-off bundles.",
+        "`/assurance` watermarks auditor sessions and surfaces missing organizational disclosures transparently.",
+        "All 13 regulatory crosswalk mappings resolve to implemented technical evidence controls."
+      ],
+      "traceability": ["FR-EVD-002", "REG-SOC2..FEDRAMP", "NFR-COM-001", "NFR-CLM-001"],
+      "evidence": "control-core/reporting/, docs/compliance/ENTERPRISE_COMPLIANCE_AND_ROADMAP.md"
+    },
+    {
+      "id": "US-09-02",
+      "epic": "EP-09",
+      "title": "Complete Phase E4 Organizational Governance & External Third-Party Audits",
+      "status": "PENDING",
+      "priority": "P1",
+      "area": "area:compliance",
+      "persona": "Chief Risk & Compliance Officer",
+      "story": "As a Chief Risk & Compliance Officer, I want named employees appointed in `OPERATIONAL_OWNERSHIP_CHARTER.md`, enterprise ISMS/IRP/DPA/BAA policies ratified, hardware FIPS `140-3` HSM boundaries attested, and external CPA/3PAO/registrar certifications (`SOC 2 Type II`, `ISO 27001`/`42001`, `FedRAMP`) completed.",
+      "acceptanceCriteria": [
+        "Named organizational owners appointed across incident response, security, privacy, and AI governance.",
+        "Signed DPAs, BAAs, corporate ISMS/BCMS policies, and board risk attestations archived.",
+        "External CPA, QSA, registrar, and 3PAO audit reports issued (`E4`)."
+      ],
+      "traceability": ["NFR-OPS-002", "ED-REG-BOUNDARY", "SKU-SERVICES", "REG-SOC2..FEDRAMP"],
+      "evidence": "Phase E4 external organizational milestone (REQUIREMENTS_TRACEABILITY_MATRIX.md Section 7 Bucket 5)"
+    },
+    {
+      "id": "US-10-01",
+      "epic": "EP-10",
+      "title": "Maintain Cohesive Architecture Diagrams, ADRs, Training Kit & Clean README",
+      "status": "DONE",
+      "priority": "P1",
+      "area": "area:pm",
+      "persona": "Documentation Maintainer",
+      "story": "As a Documentation Maintainer, I want `README.md`, `Platform-reference.md`, ADRs, Class/Sequence/Activity diagrams, SVGs, and the novice-friendly training curriculum kept 100% consistent with Spring Modulith `control-core`, normalized AI graphs, and OCI deployment.",
+      "acceptanceCriteria": [
+        "Root `README.md` concisely reflects the live stack, local Docker flow, and manual OCI deployment.",
+        "Architecture, Class, Sequence, and Activity diagrams match `control-core` and isolated pod boundaries.",
+        "Training curriculum and `REQUIREMENTS_TRACEABILITY_MATRIX.md` cross-reference every implementation status accurately."
+      ],
+      "traceability": ["FR-PRD-007", "NFR-MNT-001"],
+      "evidence": "README.md, docs/Platform-reference.md, docs/diagrams/, docs/training/"
+    },
+    {
+      "id": "US-10-02",
+      "epic": "EP-10",
+      "title": "Automate Idempotent Epics & User Stories Sync to GitHub Project Management View",
+      "status": "DONE",
+      "priority": "P1",
+      "area": "area:pm",
+      "persona": "Engineering Program Manager",
+      "story": "As an Engineering Program Manager, I want an authoritative Epics and User Stories manifest (`epics_and_stories.json` + `EPICS_AND_USER_STORIES.md`) and an idempotent GitHub CLI sync script (`infra/scripts/sync-github-project.py`) populating GitHub Milestones, Issues, and Projects v2 (`Done` vs `Pending`) without duplicating items on future updates.",
+      "acceptanceCriteria": [
+        "`contracts/traceability/epics_and_stories.json` validates against all 10 Epics and reverse-engineered Completed/Pending User Stories.",
+        "`infra/scripts/sync-github-project.py --dry-run` passes unit tests verifying deterministic diff/upsert logic.",
+        "Authenticated run populates live GitHub Milestones, Issues, and Projects v2 board (`UACRF Product & Engineering Roadmap`) cleanly and idempotently."
+      ],
+      "traceability": ["FR-PRD-006", "NFR-MNT-001"],
+      "evidence": "Live GitHub Project #1 (https://github.com/users/fenoch4real/projects/1), 10 Milestones & 45 Issues synced via infra/scripts/sync-github-project.py"
+    }
+  ]
+}
