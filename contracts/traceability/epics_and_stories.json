@@ -704,7 +704,7 @@
       "id": "US-08-03",
       "epic": "EP-08",
       "title": "Configure GitHub Repository Secrets (OCI_*) & Run Live workflow_dispatch Verification",
-      "status": "PENDING",
+      "status": "DONE",
       "priority": "P0",
       "area": "area:infra",
       "persona": "Release Engineer",
@@ -715,7 +715,7 @@
         "Post-deploy checks confirm `https://146.235.236.199.sslip.io` healthy after rollout."
       ],
       "traceability": ["FR-DEP-001", "PLT-CICD"],
-      "evidence": "Pending manual entry of GitHub Actions secrets & first remote dispatch"
+      "evidence": "GitHub Actions run 51284128587 (preflight + deploy-oci succeeded; https://146.235.236.199.sslip.io verified)"
     },
     {
       "id": "US-08-04",
