@@ -218,6 +218,24 @@ Provision an Always Free ARM64 VM (`VM.Standard.A1.Flex`, **4 OCPUs**, **24 GB R
      ```
    - *(Note: On Oracle Linux images use `opc@<PUBLIC_IP>`. Type `yes` once when prompted to trust the host's first-time `ED25519` fingerprint. Standard OCI Ubuntu images also ship with host-level `iptables` REJECT rules — allow TCP `80` and `443` in `iptables` / `netfilter-persistent` on the VM before starting TLS ingress.)*
 
+#### 4.4.2 Local Docker Dev Loop & Manual GitHub Actions Deploy to OCI
+You can continue building and testing locally with Docker Desktop at any time without affecting OCI, then trigger a manual OCI rollout whenever ready:
+1. **Local build & test (Mac):**
+   ```bash
+   # If you modified React UI code in services/experience-ui/frontend, rebuild the bundled static assets first:
+   npm --prefix services/experience-ui/frontend run build
+   # Rebuild and start local Docker Compose stack (with Chaos Workbench :8490 + UI :8081):
+   docker compose --profile uacrf up -d --build
+   ```
+2. **One-time GitHub Repository Secrets setup** (under **GitHub → Settings → Secrets and variables → Actions**):
+   - `OCI_HOST`: your OCI public IPv4 (e.g., `146.235.236.199`)
+   - `OCI_USER`: `ubuntu`
+   - `OCI_SSH_PRIVATE_KEY`: full contents of `~/Downloads/oci_uacrf.key`
+3. **Manual Deploy via GitHub Actions:**
+   - Commit and push your verified changes (`git push origin main`).
+   - Open **GitHub → Actions → Deploy UACRF to OCI → Run workflow** (defined in [`.github/workflows/deploy-oci.yml`](../../.github/workflows/deploy-oci.yml)).
+   - The workflow preserves `/opt/uacrf/.oci-runtime/` (rotated DB/Neo4j/OIDC secrets, persistent RSA keys, Stripe runtime env, and Compose override), pulls your branch, rebuilds and restarts containers on OCI, and verifies actuator health + HTTPS OIDC discovery.
+
 ---
 
 ### 4.3 Microsoft Azure — GUI Console & CLI Entra Setup (`Verified Live` for `S03`)
@@ -287,6 +305,24 @@ Provision an Always Free ARM64 VM (`VM.Standard.A1.Flex`, **4 OCPUs**, **24 GB R
      ssh -i ~/Downloads/oci_uacrf.key ubuntu@<PUBLIC_IP>
      ```
    - *(Note: On Oracle Linux images use `opc@<PUBLIC_IP>`. Type `yes` once when prompted to trust the host's first-time `ED25519` fingerprint. Standard OCI Ubuntu images also ship with host-level `iptables` REJECT rules — allow TCP `80` and `443` in `iptables` / `netfilter-persistent` on the VM before starting TLS ingress.)*
+
+#### 4.4.2 Local Docker Dev Loop & Manual GitHub Actions Deploy to OCI
+You can continue building and testing locally with Docker Desktop at any time without affecting OCI, then trigger a manual OCI rollout whenever ready:
+1. **Local build & test (Mac):**
+   ```bash
+   # If you modified React UI code in services/experience-ui/frontend, rebuild the bundled static assets first:
+   npm --prefix services/experience-ui/frontend run build
+   # Rebuild and start local Docker Compose stack (with Chaos Workbench :8490 + UI :8081):
+   docker compose --profile uacrf up -d --build
+   ```
+2. **One-time GitHub Repository Secrets setup** (under **GitHub → Settings → Secrets and variables → Actions**):
+   - `OCI_HOST`: your OCI public IPv4 (e.g., `146.235.236.199`)
+   - `OCI_USER`: `ubuntu`
+   - `OCI_SSH_PRIVATE_KEY`: full contents of `~/Downloads/oci_uacrf.key`
+3. **Manual Deploy via GitHub Actions:**
+   - Commit and push your verified changes (`git push origin main`).
+   - Open **GitHub → Actions → Deploy UACRF to OCI → Run workflow** (defined in [`.github/workflows/deploy-oci.yml`](../../.github/workflows/deploy-oci.yml)).
+   - The workflow preserves `/opt/uacrf/.oci-runtime/` (rotated DB/Neo4j/OIDC secrets, persistent RSA keys, Stripe runtime env, and Compose override), pulls your branch, rebuilds and restarts containers on OCI, and verifies actuator health + HTTPS OIDC discovery.
 
 ---
 
@@ -399,6 +435,24 @@ Provision an Always Free ARM64 VM (`VM.Standard.A1.Flex`, **4 OCPUs**, **24 GB R
      ssh -i ~/Downloads/oci_uacrf.key ubuntu@<PUBLIC_IP>
      ```
    - *(Note: On Oracle Linux images use `opc@<PUBLIC_IP>`. Type `yes` once when prompted to trust the host's first-time `ED25519` fingerprint. Standard OCI Ubuntu images also ship with host-level `iptables` REJECT rules — allow TCP `80` and `443` in `iptables` / `netfilter-persistent` on the VM before starting TLS ingress.)*
+
+#### 4.4.2 Local Docker Dev Loop & Manual GitHub Actions Deploy to OCI
+You can continue building and testing locally with Docker Desktop at any time without affecting OCI, then trigger a manual OCI rollout whenever ready:
+1. **Local build & test (Mac):**
+   ```bash
+   # If you modified React UI code in services/experience-ui/frontend, rebuild the bundled static assets first:
+   npm --prefix services/experience-ui/frontend run build
+   # Rebuild and start local Docker Compose stack (with Chaos Workbench :8490 + UI :8081):
+   docker compose --profile uacrf up -d --build
+   ```
+2. **One-time GitHub Repository Secrets setup** (under **GitHub → Settings → Secrets and variables → Actions**):
+   - `OCI_HOST`: your OCI public IPv4 (e.g., `146.235.236.199`)
+   - `OCI_USER`: `ubuntu`
+   - `OCI_SSH_PRIVATE_KEY`: full contents of `~/Downloads/oci_uacrf.key`
+3. **Manual Deploy via GitHub Actions:**
+   - Commit and push your verified changes (`git push origin main`).
+   - Open **GitHub → Actions → Deploy UACRF to OCI → Run workflow** (defined in [`.github/workflows/deploy-oci.yml`](../../.github/workflows/deploy-oci.yml)).
+   - The workflow preserves `/opt/uacrf/.oci-runtime/` (rotated DB/Neo4j/OIDC secrets, persistent RSA keys, Stripe runtime env, and Compose override), pulls your branch, rebuilds and restarts containers on OCI, and verifies actuator health + HTTPS OIDC discovery.
 
 ---
 

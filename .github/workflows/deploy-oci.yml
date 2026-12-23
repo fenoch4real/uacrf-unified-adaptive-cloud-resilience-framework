@@ -1,0 +1,143 @@
+name: Deploy UACRF to OCI
+
+on:
+  workflow_dispatch:
+    inputs:
+      branch:
+        description: 'Git branch or ref to deploy onto OCI'
+        required: true
+        default: 'main'
+        type: string
+      run_preflight:
+        description: 'Run Maven compile & frontend build check before deploying'
+        required: true
+        default: true
+        type: boolean
+      public_domain:
+        description: 'Public HTTPS domain for OIDC/TLS verification (defaults to <OCI_HOST>.sslip.io)'
+        required: false
+        default: ''
+        type: string
+
+permissions:
+  contents: read
+
+concurrency:
+  group: oci-deploy-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  preflight:
+    if: ${{ inputs.run_preflight }}
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '25'
+          cache: maven
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Verify frontend build & static bundle sync
+        run: |
+          npm --prefix services/experience-ui/frontend ci
+          npm --prefix services/experience-ui/frontend run build
+      - name: Verify Java modules compile
+        run: mvn -B test-compile -DskipTests
+
+  deploy-oci:
+    needs: preflight
+    if: ${{ always() && (needs.preflight.result == 'success' || needs.preflight.result == 'skipped') }}
+    runs-on: ubuntu-latest
+    environment: oci-production
+    steps:
+      - name: Validate required OCI deployment secrets
+        env:
+          OCI_HOST: ${{ secrets.OCI_HOST }}
+          OCI_USER: ${{ secrets.OCI_USER }}
+          OCI_SSH_PRIVATE_KEY: ${{ secrets.OCI_SSH_PRIVATE_KEY }}
+        run: |
+          for v in OCI_HOST OCI_USER OCI_SSH_PRIVATE_KEY; do
+            if [ -z "${!v}" ]; then
+              echo "::error::Missing required GitHub Actions secret: $v"
+              exit 1
+            fi
+          done
+
+      - name: Configure SSH key
+        env:
+          OCI_HOST: ${{ secrets.OCI_HOST }}
+          OCI_SSH_PRIVATE_KEY: ${{ secrets.OCI_SSH_PRIVATE_KEY }}
+        run: |
+          mkdir -p ~/.ssh
+          chmod 700 ~/.ssh
+          printf '%s\n' "$OCI_SSH_PRIVATE_KEY" > ~/.ssh/oci_deploy_key
+          chmod 600 ~/.ssh/oci_deploy_key
+          ssh-keyscan -T 10 -H "$OCI_HOST" >> ~/.ssh/known_hosts 2>/dev/null || true
+
+      - name: Deploy selected branch to OCI host via Docker Compose
+        env:
+          OCI_HOST: ${{ secrets.OCI_HOST }}
+          OCI_USER: ${{ secrets.OCI_USER }}
+          DEPLOY_BRANCH: ${{ inputs.branch }}
+        run: |
+          ssh -i ~/.ssh/oci_deploy_key -o StrictHostKeyChecking=accept-new -o BatchMode=yes "${OCI_USER}@${OCI_HOST}" "bash -s -- '${DEPLOY_BRANCH}'" <<'REMOTE'
+          set -euo pipefail
+          DEPLOY_BRANCH="$1"
+          cd /opt/uacrf
+
+          if [ ! -f .oci-runtime/oci.env ] || [ ! -f .oci-runtime/docker-compose.oci.yml ]; then
+            echo "ERROR: /opt/uacrf/.oci-runtime runtime overlay files are missing on OCI host."
+            exit 1
+          fi
+
+          git fetch origin
+          git checkout "${DEPLOY_BRANCH}"
+          git reset --hard "origin/${DEPLOY_BRANCH}"
+
+          sudo docker compose \
+            -f docker-compose.yml \
+            -f .oci-runtime/docker-compose.oci.yml \
+            --env-file .oci-runtime/oci.env \
+            --profile uacrf \
+            up -d --build --remove-orphans
+
+          echo "Waiting for UACRF actuators..."
+          for i in $(seq 1 30); do
+            if curl -sf http://127.0.0.1:8096/actuator/health >/dev/null \
+               && curl -sf http://127.0.0.1:8080/actuator/health >/dev/null \
+               && curl -sf http://127.0.0.1:8081/actuator/health >/dev/null; then
+              echo "All local actuators healthy."
+              break
+            fi
+            sleep 3
+          done
+
+          curl -sf http://127.0.0.1:8096/actuator/health
+          echo ""
+          curl -sf http://127.0.0.1:8080/actuator/health
+          echo ""
+          curl -sf http://127.0.0.1:8081/actuator/health
+          echo ""
+          sudo docker ps --format "table {{.Names}}\t{{.Status}}"
+          REMOTE
+
+      - name: Verify public HTTPS & OIDC endpoint
+        env:
+          OCI_HOST: ${{ secrets.OCI_HOST }}
+          PUBLIC_DOMAIN: ${{ inputs.public_domain }}
+        run: |
+          DOMAIN="${PUBLIC_DOMAIN:-${OCI_HOST}.sslip.io}"
+          HTTP_CODE=$(curl -s -o /dev/null -w "%{http_code}" --max-time 15 "https://${DOMAIN}/")
+          OIDC_STATUS=$(curl -sf --max-time 15 "https://${DOMAIN}/realms/uacrf/.well-known/openid-configuration" | node -e "const fs=require('fs');const d=JSON.parse(fs.readFileSync(0,'utf8'));console.log(d.issuer);")
+          echo "Deployed branch \`${{ inputs.branch }}\` to \`https://${DOMAIN}\` (UI HTTP \`${HTTP_CODE}\`, OIDC issuer \`${OIDC_STATUS}\`)." >> "$GITHUB_STEP_SUMMARY"
+          if [ "$HTTP_CODE" != "200" ] && [ "$HTTP_CODE" != "302" ]; then
+            echo "::error::Unexpected HTTPS status code from https://${DOMAIN}/: ${HTTP_CODE}"
+            exit 1
+          fi
+
+      - name: Clean up SSH key on runner
+        if: always()
+        run: rm -f ~/.ssh/oci_deploy_key
