@@ -199,43 +199,6 @@ export UACRF_RECOVERY_AWS_SECRET_ACCESS_KEY=<SEPARATE_EXECUTION_SECRET>
 ```
 Then flip the tenant live-mode toggle ON in UX01 (`/recover`) or via `POST /v1/recovery/live-mode`.
 
-#### 4.4.1 Hosting the UACRF Control Plane on an OCI Always Free Ampere A1 VM
-Provision an Always Free ARM64 VM (`VM.Standard.A1.Flex`, **4 OCPUs**, **24 GB RAM**, **100 GB** boot volume, Canonical Ubuntu `24.04` / `22.04` `aarch64`):
-1. **Create Compartment & Instance:** Create an isolated compartment (for example `uacrf-pilot`), launch `VM.Standard.A1.Flex` (`4 OCPU`, `24 GB`), enable a public IPv4 address, generate & download the SSH private key (`oci_uacrf.key`), and attach a `100 GB` boot volume.
-2. **Open VCN Subnet Security List:** Under the instance's Primary VNIC Subnet **Default Security List**, add ingress TCP rules for `80` and `443` (`0.0.0.0/0`) alongside `22` (SSH) while keeping Postgres (`5432`), Neo4j (`7687`), Kafka (`9092`), OPA (`8181`), and `control-core` closed to the internet.
-3. **Connect Over SSH (macOS):**
-   - **Option 1 (Keep key under `~/.ssh/`):**
-     ```bash
-     mkdir -p ~/.ssh && chmod 700 ~/.ssh
-     mv ~/Downloads/oci_uacrf.key ~/.ssh/oci_uacrf.key
-     chmod 600 ~/.ssh/oci_uacrf.key
-     ssh -i ~/.ssh/oci_uacrf.key ubuntu@<PUBLIC_IP>
-     ```
-   - **Option 2 (Connect directly from `~/Downloads`):**
-     ```bash
-     chmod 600 ~/Downloads/oci_uacrf.key
-     ssh -i ~/Downloads/oci_uacrf.key ubuntu@<PUBLIC_IP>
-     ```
-   - *(Note: On Oracle Linux images use `opc@<PUBLIC_IP>`. Type `yes` once when prompted to trust the host's first-time `ED25519` fingerprint. Standard OCI Ubuntu images also ship with host-level `iptables` REJECT rules — allow TCP `80` and `443` in `iptables` / `netfilter-persistent` on the VM before starting TLS ingress. On ARM64/Ampere hosts, override OPA to `openpolicyagent/opa:1.0.0-static` in `.oci-runtime/docker-compose.oci.yml`, as `openpolicyagent/opa:1.0.0` is `amd64`-only.)*
-
-#### 4.4.2 Local Docker Dev Loop & Manual GitHub Actions Deploy to OCI
-You can continue building and testing locally with Docker Desktop at any time without affecting OCI, then trigger a manual OCI rollout whenever ready:
-1. **Local build & test (Mac):**
-   ```bash
-   # If you modified React UI code in services/experience-ui/frontend, rebuild the bundled static assets first:
-   npm --prefix services/experience-ui/frontend run build
-   # Rebuild and start local Docker Compose stack (with Chaos Workbench :8490 + UI :8081):
-   docker compose --profile uacrf up -d --build
-   ```
-2. **One-time GitHub Repository Secrets setup** (under **GitHub → Settings → Secrets and variables → Actions**):
-   - `OCI_HOST`: your OCI public IPv4 (e.g., `146.235.236.199`)
-   - `OCI_USER`: `ubuntu`
-   - `OCI_SSH_PRIVATE_KEY`: full contents of `~/Downloads/oci_uacrf.key`
-3. **Manual Deploy via GitHub Actions:**
-   - Commit and push your verified changes (`git push origin main`).
-   - Open **GitHub → Actions → Deploy UACRF to OCI → Run workflow** (defined in [`.github/workflows/deploy-oci.yml`](../../.github/workflows/deploy-oci.yml)).
-   - The workflow preserves `/opt/uacrf/.oci-runtime/` (rotated DB/Neo4j/OIDC secrets, persistent RSA keys, Stripe runtime env, and Compose override), pulls your branch, rebuilds and restarts containers on OCI, and verifies actuator health + HTTPS OIDC discovery.
-
 ---
 
 ### 4.3 Microsoft Azure — GUI Console & CLI Entra Setup (`Verified Live` for `S03`)
@@ -286,43 +249,6 @@ export UACRF_RECOVERY_AZURE_RG=uacrf-sandbox-rg
 export UACRF_RECOVERY_AZURE_CREDENTIALS_FILE="$HOME/.config/azure/uacrf-azure-exec.json"
 ```
 Then flip the tenant live-mode toggle ON in UX01 (`/recover`) or via `POST /v1/recovery/live-mode`.
-
-#### 4.4.1 Hosting the UACRF Control Plane on an OCI Always Free Ampere A1 VM
-Provision an Always Free ARM64 VM (`VM.Standard.A1.Flex`, **4 OCPUs**, **24 GB RAM**, **100 GB** boot volume, Canonical Ubuntu `24.04` / `22.04` `aarch64`):
-1. **Create Compartment & Instance:** Create an isolated compartment (for example `uacrf-pilot`), launch `VM.Standard.A1.Flex` (`4 OCPU`, `24 GB`), enable a public IPv4 address, generate & download the SSH private key (`oci_uacrf.key`), and attach a `100 GB` boot volume.
-2. **Open VCN Subnet Security List:** Under the instance's Primary VNIC Subnet **Default Security List**, add ingress TCP rules for `80` and `443` (`0.0.0.0/0`) alongside `22` (SSH) while keeping Postgres (`5432`), Neo4j (`7687`), Kafka (`9092`), OPA (`8181`), and `control-core` closed to the internet.
-3. **Connect Over SSH (macOS):**
-   - **Option 1 (Keep key under `~/.ssh/`):**
-     ```bash
-     mkdir -p ~/.ssh && chmod 700 ~/.ssh
-     mv ~/Downloads/oci_uacrf.key ~/.ssh/oci_uacrf.key
-     chmod 600 ~/.ssh/oci_uacrf.key
-     ssh -i ~/.ssh/oci_uacrf.key ubuntu@<PUBLIC_IP>
-     ```
-   - **Option 2 (Connect directly from `~/Downloads`):**
-     ```bash
-     chmod 600 ~/Downloads/oci_uacrf.key
-     ssh -i ~/Downloads/oci_uacrf.key ubuntu@<PUBLIC_IP>
-     ```
-   - *(Note: On Oracle Linux images use `opc@<PUBLIC_IP>`. Type `yes` once when prompted to trust the host's first-time `ED25519` fingerprint. Standard OCI Ubuntu images also ship with host-level `iptables` REJECT rules — allow TCP `80` and `443` in `iptables` / `netfilter-persistent` on the VM before starting TLS ingress. On ARM64/Ampere hosts, override OPA to `openpolicyagent/opa:1.0.0-static` in `.oci-runtime/docker-compose.oci.yml`, as `openpolicyagent/opa:1.0.0` is `amd64`-only.)*
-
-#### 4.4.2 Local Docker Dev Loop & Manual GitHub Actions Deploy to OCI
-You can continue building and testing locally with Docker Desktop at any time without affecting OCI, then trigger a manual OCI rollout whenever ready:
-1. **Local build & test (Mac):**
-   ```bash
-   # If you modified React UI code in services/experience-ui/frontend, rebuild the bundled static assets first:
-   npm --prefix services/experience-ui/frontend run build
-   # Rebuild and start local Docker Compose stack (with Chaos Workbench :8490 + UI :8081):
-   docker compose --profile uacrf up -d --build
-   ```
-2. **One-time GitHub Repository Secrets setup** (under **GitHub → Settings → Secrets and variables → Actions**):
-   - `OCI_HOST`: your OCI public IPv4 (e.g., `146.235.236.199`)
-   - `OCI_USER`: `ubuntu`
-   - `OCI_SSH_PRIVATE_KEY`: full contents of `~/Downloads/oci_uacrf.key`
-3. **Manual Deploy via GitHub Actions:**
-   - Commit and push your verified changes (`git push origin main`).
-   - Open **GitHub → Actions → Deploy UACRF to OCI → Run workflow** (defined in [`.github/workflows/deploy-oci.yml`](../../.github/workflows/deploy-oci.yml)).
-   - The workflow preserves `/opt/uacrf/.oci-runtime/` (rotated DB/Neo4j/OIDC secrets, persistent RSA keys, Stripe runtime env, and Compose override), pulls your branch, rebuilds and restarts containers on OCI, and verifies actuator health + HTTPS OIDC discovery.
 
 ---
 
@@ -445,14 +371,27 @@ You can continue building and testing locally with Docker Desktop at any time wi
    # Rebuild and start local Docker Compose stack (with Chaos Workbench :8490 + UI :8081):
    docker compose --profile uacrf up -d --build
    ```
-2. **One-time GitHub Repository Secrets setup** (under **GitHub → Settings → Secrets and variables → Actions**):
-   - `OCI_HOST`: your OCI public IPv4 (e.g., `146.235.236.199`)
+2. **GitHub Repository Secrets configured** (under **GitHub → Settings → Secrets and variables → Actions**):
+   - `OCI_HOST`: `146.235.236.199`
    - `OCI_USER`: `ubuntu`
    - `OCI_SSH_PRIVATE_KEY`: full contents of `~/Downloads/oci_uacrf.key`
-3. **Manual Deploy via GitHub Actions:**
-   - Commit and push your verified changes (`git push origin main`).
+3. **Manual Deploy via GitHub Actions (No Redundant Preflight Wait):**
+   - Commit and push your verified changes (`git push origin main`). [`.github/workflows/ci.yml`](../../.github/workflows/ci.yml) runs automated build & SSDF security checks on every push to `main`.
    - Open **GitHub → Actions → Deploy UACRF to OCI → Run workflow** (defined in [`.github/workflows/deploy-oci.yml`](../../.github/workflows/deploy-oci.yml)).
+   - **`run_preflight` defaults to `false`** so manual deploys skip redundant GitHub runner re-compilation when CI already passed on `main` and jump straight to the OCI VM rollout (`~10s`). Tick `run_preflight: true` only when deploying an unverified branch.
    - The workflow preserves `/opt/uacrf/.oci-runtime/` (rotated DB/Neo4j/OIDC secrets, persistent RSA keys, Stripe runtime env, and Compose override), pulls your branch, rebuilds and restarts containers on OCI, and verifies actuator health + HTTPS OIDC discovery.
+
+#### 4.4.3 Live OCI Deployment URLs & Edge Routing Map (`146.235.236.199`)
+
+Caddy TLS (`https://146.235.236.199.sslip.io`) is the sole public entry point; Postgres, Neo4j, Redpanda, OPA, Temporal, `control-core`, and Chaos Workbench stay strictly loopback-only or disabled in OCI (`prod` profile):
+
+| Public URL / Route | Upstream Target (VM Loopback) | Behavior / Access |
+|---|---|---|
+| [`https://146.235.236.199.sslip.io/`](https://146.235.236.199.sslip.io/) | `experience-ui` (`127.0.0.1:8081`) | **Operator Portal (`UX01`)** — redirects (`302`) unauthenticated browsers to Keycloak OIDC login; after login serves all `29` routes (`/setup`, `/control`, `/control/approvals`, `/recover`, `/journeys`, `/dependencies`, `/ai-dependencies`, `/assess`, `/assurance`, `/advisory`, `/models`, `/settings/billing`, etc.) |
+| [`https://146.235.236.199.sslip.io/realms/uacrf/.well-known/openid-configuration`](https://146.235.236.199.sslip.io/realms/uacrf/.well-known/openid-configuration) | `keycloak` (`127.0.0.1:8180`) | **Keycloak OIDC Discovery** (`200` JSON metadata) |
+| [`https://146.235.236.199.sslip.io/realms/uacrf/account`](https://146.235.236.199.sslip.io/realms/uacrf/account) | `keycloak` (`127.0.0.1:8180`) | **Keycloak Account Console** (`200`) |
+| `https://146.235.236.199.sslip.io/v1/*` | `edge-gateway` (`127.0.0.1:8080`) | **Protected API Edge (`EDGE01`)** — requires OAuth2 Bearer JWT (`401` when unauthenticated) |
+| *Not exposed on OCI VM* | — | **Chaos Sandbox (`:8490`)** is disabled via `nonprod-only`; **`uacrf-website`** (`:3000`) & **`gtm-playbook`** (`:8500`) remain separate local/marketing hosts |
 
 ---
 

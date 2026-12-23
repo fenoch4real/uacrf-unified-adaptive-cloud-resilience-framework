@@ -78,7 +78,7 @@ npm --prefix services/experience-ui/frontend run build
 git add -A && git commit -m "Your update" && git push origin main
 ```
 
-Then open **GitHub → Actions → Deploy UACRF to OCI → Run workflow** ([`.github/workflows/deploy-oci.yml`](.github/workflows/deploy-oci.yml)), which runs preflight builds, pulls the target branch on the VM without overwriting `/opt/uacrf/.oci-runtime/`, rebuilds & restarts containers cleanly, and checks internal actuators plus public HTTPS/OIDC discovery (see [Local & Multi-Cloud Setup §4.4.1–4.4.2](docs/deployment/LOCAL_AND_TARGET_INFRA.md#441-hosting-the-uacrf-control-plane-on-an-oci-always-free-ampere-a1-vm)).
+Then open **GitHub → Actions → Deploy UACRF to OCI → Run workflow** ([`.github/workflows/deploy-oci.yml`](.github/workflows/deploy-oci.yml)), which skips redundant compile preflight by default (since [`ci.yml`](.github/workflows/ci.yml) already validates `main` on push; check `run_preflight` when deploying an unverified branch), pulls the target branch on the VM without overwriting `/opt/uacrf/.oci-runtime/`, rebuilds & restarts containers cleanly, and checks internal actuators plus public HTTPS/OIDC endpoints (`https://146.235.236.199.sslip.io`, documented in [Local & Multi-Cloud Setup §4.4.1–4.4.3](docs/deployment/LOCAL_AND_TARGET_INFRA.md#441-hosting-the-uacrf-control-plane-on-an-oci-always-free-ampere-a1-vm)).
 
 ---
 

@@ -9,9 +9,9 @@ on:
         default: 'main'
         type: string
       run_preflight:
-        description: 'Run Maven compile & frontend build check before deploying'
+        description: 'Run redundant Maven compile & frontend build check before deploying (ci.yml already checks main on push)'
         required: true
-        default: true
+        default: false
         type: boolean
       public_domain:
         description: 'Public HTTPS domain for OIDC/TLS verification (defaults to <OCI_HOST>.sslip.io)'
