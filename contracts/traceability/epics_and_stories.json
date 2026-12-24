@@ -769,6 +769,23 @@
       "evidence": "Pending formal release-tag execution on CI / Docker runner"
     },
     {
+      "id": "US-08-07",
+      "epic": "EP-08",
+      "title": "Re-enable Strict Keycloak OIDC & EDGE01 JWT Enforcement on OCI Before External Launch",
+      "status": "PENDING",
+      "priority": "P0",
+      "area": "area:infra",
+      "persona": "Security Engineer",
+      "story": "As a Security Engineer, I want `UACRF_UX_OIDC_ENABLED=\"true\"` (`experience-ui`) and `UACRF_EDGE_SECURITY_JWT_ENABLED=\"true\"` (`edge-gateway`) restored in `/opt/uacrf/.oci-runtime/docker-compose.oci.yml` on `146.235.236.199` before external customer traffic so direct preview URLs revert back to fail-closed OIDC/JWT enforcement.",
+      "acceptanceCriteria": [
+        "`UACRF_UX_OIDC_ENABLED=\"true\"` and `UACRF_EDGE_SECURITY_JWT_ENABLED=\"true\"` restored in `/opt/uacrf/.oci-runtime/docker-compose.oci.yml` (backup saved at `.oci-runtime/docker-compose.oci.yml.oidc.bak`).",
+        "`edge-gateway` and `experience-ui` recreated on OCI and verified enforcing `302` OIDC redirect on `/` and `401` on unauthenticated `/v1/*`.",
+        "All public exposure risk eliminated before external pilot or paid SaaS cutover."
+      ],
+      "traceability": ["FR-UI-005", "NFR-SEC-001", "NFR-SEC-002"],
+      "evidence": "Temporarily disabled on 146.235.236.199 for direct preview convenience; restore via .oci-runtime/docker-compose.oci.yml.oidc.bak"
+    },
+    {
       "id": "US-09-01",
       "epic": "EP-09",
       "title": "Generate OSCAL 1.1.2 SSPs, 13-Framework Crosswalks & External Assurance Rooms",

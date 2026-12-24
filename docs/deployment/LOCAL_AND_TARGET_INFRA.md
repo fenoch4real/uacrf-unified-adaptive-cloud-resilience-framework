@@ -383,14 +383,17 @@ You can continue building and testing locally with Docker Desktop at any time wi
 
 #### 4.4.3 Live OCI Deployment URLs & Edge Routing Map (`146.235.236.199`)
 
-Caddy TLS (`https://146.235.236.199.sslip.io`) is the sole public entry point; Postgres, Neo4j, Redpanda, OPA, Temporal, `control-core`, and Chaos Workbench stay strictly loopback-only or disabled in OCI (`prod` profile):
+Caddy TLS (`https://146.235.236.199.sslip.io`) is the sole public entry point; Postgres, Neo4j, Redpanda, OPA, Temporal, `control-core`, and Chaos Workbench stay strictly loopback-only or disabled in OCI (`prod` profile).
+
+> [!WARNING]
+> **Temporary Direct-Access Preview Mode (`US-08-07`):** `UACRF_UX_OIDC_ENABLED` and `UACRF_EDGE_SECURITY_JWT_ENABLED` are temporarily set to `"false"` in `/opt/uacrf/.oci-runtime/docker-compose.oci.yml` so portal URLs open directly like local Docker (`HTTP 200`). **Restore strict OIDC/JWT before external sharing or customer launch (`US-08-07`):** copy `/opt/uacrf/.oci-runtime/docker-compose.oci.yml.oidc.bak` back and run `sudo docker compose -f docker-compose.yml -f .oci-runtime/docker-compose.oci.yml --env-file .oci-runtime/oci.env --profile uacrf up -d edge-gateway experience-ui`.
 
 | Public URL / Route | Upstream Target (VM Loopback) | Behavior / Access |
 |---|---|---|
-| [`https://146.235.236.199.sslip.io/`](https://146.235.236.199.sslip.io/) | `experience-ui` (`127.0.0.1:8081`) | **Operator Portal (`UX01`)** — redirects (`302`) unauthenticated browsers to Keycloak OIDC login; after login serves all `29` routes (`/setup`, `/control`, `/control/approvals`, `/recover`, `/journeys`, `/dependencies`, `/ai-dependencies`, `/assess`, `/assurance`, `/advisory`, `/models`, `/settings/billing`, etc.) |
-| [`https://146.235.236.199.sslip.io/realms/uacrf/.well-known/openid-configuration`](https://146.235.236.199.sslip.io/realms/uacrf/.well-known/openid-configuration) | `keycloak` (`127.0.0.1:8180`) | **Keycloak OIDC Discovery** (`200` JSON metadata) |
+| [`https://146.235.236.199.sslip.io/`](https://146.235.236.199.sslip.io/) | `experience-ui` (`127.0.0.1:8081`) | **Operator Portal (`UX01`)** — direct `HTTP 200` preview right now (`302` Keycloak OIDC redirect when `US-08-07` is restored); serves all `29` routes (`/setup`, `/control`, `/control/approvals`, `/recover`, `/journeys`, `/dependencies`, `/ai-dependencies`, `/assess`, `/assurance`, `/advisory`, `/models`, `/settings/billing`, etc.) |
+| [`https://146.235.236.199.sslip.io/realms/uacrf/.well-known/openid-configuration`](https://146.235.236.199.sslip.io/realms/uacrf/.well-known/openid-configuration) | `keycloak` (`127.0.0.1:8180`) | **Keycloak OIDC Discovery** (`200` JSON metadata — stays online for `US-08-07`) |
 | [`https://146.235.236.199.sslip.io/realms/uacrf/account`](https://146.235.236.199.sslip.io/realms/uacrf/account) | `keycloak` (`127.0.0.1:8180`) | **Keycloak Account Console** (`200`) |
-| `https://146.235.236.199.sslip.io/v1/*` | `edge-gateway` (`127.0.0.1:8080`) | **Protected API Edge (`EDGE01`)** — requires OAuth2 Bearer JWT (`401` when unauthenticated) |
+| `https://146.235.236.199.sslip.io/v1/*` | `edge-gateway` (`127.0.0.1:8080`) | **API Edge (`EDGE01`)** — open during temporary preview; returns `401` without Bearer JWT once `US-08-07` is restored |
 | *Not exposed on OCI VM* | — | **Chaos Sandbox (`:8490`)** is disabled via `nonprod-only`; **`uacrf-website`** (`:3000`) & **`gtm-playbook`** (`:8500`) remain separate local/marketing hosts |
 
 #### 4.4.4 Container Architecture (`14` Running Containers vs. Spring Modulith Core)
