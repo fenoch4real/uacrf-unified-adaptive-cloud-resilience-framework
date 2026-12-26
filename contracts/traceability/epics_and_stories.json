@@ -667,6 +667,23 @@
       "evidence": "Horizon 1/2 product roadmap (Section 7 Bucket 6)"
     },
     {
+      "id": "US-07-07",
+      "epic": "EP-07",
+      "title": "Implement FinOps FOCUS Export & Read-Only Spend-to-Resilience Attribution",
+      "status": "PENDING",
+      "priority": "P2",
+      "area": "area:commercial",
+      "persona": "FinOps & Billing Lead",
+      "story": "As a FinOps & Billing Lead, I want `S14` to export platform/AI metering in FinOps FOCUS CSV/JSON format and optionally ingest read-only AWS, GCP, Azure, and OCI FOCUS billing exports into `S03`/`S06` so teams surface unprotected shadow spend, AI token run-rate per Customer Journey, and real standby failover cost strictly as advisory context.",
+      "acceptanceCriteria": [
+        "`S14` exports `reporting.metering_event` and `reporting.finops_allocation` rows in FinOps FOCUS (`ProviderName`, `ResourceId`, `EffectiveCost`, `BilledCost`, `ChargePeriodStart/End`) CSV/JSON schema.",
+        "Optional read-only FOCUS importer maps AWS/GCP/Azure/OCI cost and `uacrf_*` tags onto Neo4j `Service`, `CustomerJourney`, and `AIModel` nodes to flag high-spend unprotected workloads.",
+        "Cost/FOCUS telemetry remains strictly `ADVISORY` (`ADR-002` & `NFR-COM-001` `verifyBillingOutageIsolation`): exporter errors or missing tags never weaken OPA fail-closed gates or `UNKNOWN` health."
+      ],
+      "traceability": ["FR-PRD-010", "FR-PRD-011", "NFR-COM-001", "MTR-*"],
+      "evidence": "Horizon 1/2 product roadmap (post-launch alongside US-07-05)"
+    },
+    {
       "id": "US-08-01",
       "epic": "EP-08",
       "title": "Provision OCI Always-Free Ampere A1 HTTPS Control Plane with Strict OIDC",

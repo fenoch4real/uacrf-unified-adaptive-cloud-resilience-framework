@@ -922,7 +922,7 @@
       "status": "PARTIAL / CONFIG_GATED",
       "module": "reporting-service",
       "implemented": "S14 CommercialFinOpsService attributes platform consumption & tenant cost allocations",
-      "whatIsLeft": "External ERP labor timesheet, partner cost & contracted margin P&L ledger"
+      "whatIsLeft": "External ERP labor timesheet, partner cost, contracted margin P&L ledger & optional FinOps FOCUS export/attribution (FR-PRD-011)"
     },
     {
       "id": "FR-QNT-001",
@@ -1882,6 +1882,17 @@
       "status": "IMPLEMENTED",
       "implemented": "Neo4jOntology + S09 OrchestrationRunService + P7 DeterministicArbiter",
       "whatIsLeft": "CI golden LLM regression harness"
+    }
+  ],
+  "horizonExpansionRequirements": [
+    {
+      "id": "FR-PRD-011",
+      "priority": "Should",
+      "domain": "FinOps FOCUS & Spend-to-Resilience Attribution",
+      "status": "PLANNED_HORIZON_2",
+      "module": "reporting-service,discovery-service,graph-service",
+      "scope": "Export S14 metering_event & finops_allocation rows as FinOps FOCUS CSV/JSON and optionally ingest read-only AWS/GCP/Azure/OCI FOCUS exports into S03/S06 to attribute EffectiveCost to CustomerJourney/AIModel nodes and surface unprotected shadow spend (strictly ADVISORY per ADR-002 & NFR-COM-001).",
+      "storyId": "US-07-07"
     }
   ]
 }
