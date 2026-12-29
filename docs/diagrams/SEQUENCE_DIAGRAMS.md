@@ -353,7 +353,7 @@ sequenceDiagram
     end
 
     Reviewer->>S09: POST /v1/advisory/findings/{id}/review (KEEP_FOR_REVIEW / EDIT_DRAFT / REJECT_DRAFT)
-    Note over S09,UX: criticStatus stays UNRESOLVED — blocking dissent is never silently cleared
+    Note over S09,UX: criticStatus stays UNRESOLVED — blocking dissent never silently cleared (CI-gated by AgentGoldenRegressionTests / US-04-05)
 ```
 
 
@@ -361,27 +361,26 @@ sequenceDiagram
 
 ## Enterprise & Regulatory Compliance Sequence Diagrams (`Phase E1–E4 Scope`)
 
-## SD-09: Enterprise Zero-Trust OIDC Login, Delegation Exchange & PostgreSQL RLS (`REG-SOC2`, `REG-ISO27001`, `REG-PRA`)
-*Traces PKCE/MFA federation at `EDGE01`, internal 30-second RS256 delegation tokens, and PostgreSQL kernel Row-Level Security enforcement via `app.tenant_id`.*
+## SD-09: Unified Edge (`edge-gateway :8080`) Zero-Trust OIDC Login, Delegation Exchange & PostgreSQL RLS (`REG-SOC2`, `REG-ISO27001`, `REG-PRA`)
+*Traces browser PKCE/MFA federation (`@Order(2)`) and Bearer JWT validation (`@Order(1)`) inside the consolidated `edge-gateway` (`:8080`), internal 30-second RS256 delegation via `EdgeProxyController.forwardInProcess`, and PostgreSQL kernel Row-Level Security enforcement via `app.tenant_id`.*
 
 ```mermaid
 %%{init: {'theme': 'base', 'themeVariables': {'background': '#ffffff', 'fontFamily': '"SF Pro Text", -apple-system, BlinkMacSystemFont, "Inter", "Segoe UI", Roboto, sans-serif', 'fontSize': '13px', 'primaryColor': '#ffffff', 'primaryTextColor': '#0f172a', 'primaryBorderColor': '#cbd5e1', 'lineColor': '#64748b', 'secondaryColor': '#eff6ff', 'secondaryBorderColor': '#2563eb', 'tertiaryColor': '#f8fafc', 'tertiaryBorderColor': '#cbd5e1', 'clusterBkg': '#f8fafc', 'clusterBorder': '#cbd5e1', 'edgeLabelBackground': '#ffffff', 'actorBkg': '#ffffff', 'actorBorder': '#059669', 'actorTextColor': '#0f172a', 'activationBkgColor': '#ecfdf5', 'activationBorderColor': '#059669', 'signalColor': '#334155', 'signalTextColor': '#0f172a', 'noteBkgColor': '#fffbeb', 'noteBorderColor': '#d97706', 'noteTextColor': '#78350f', 'labelBoxBkgColor': '#eff6ff', 'labelBoxBorderColor': '#bfdbfe', 'labelTextColor': '#1e3a8a', 'loopTextColor': '#065f46', 'classText': '#0f172a'}, 'flowchart': {'curve': 'basis', 'nodeSpacing': 40, 'rankSpacing': 48, 'padding': 16, 'htmlLabels': true}, 'sequence': {'mirrorActors': false, 'actorMargin': 44, 'messageMargin': 32, 'boxMargin': 10, 'noteMargin': 12}}}%%
 sequenceDiagram
     actor User as Enterprise Operator
     participant IDP as Keycloak OIDC / MFA
-    participant UX as UX01 Portal
-    participant EDGE as EDGE01 JWT Resource Server
-    participant S01 as S01 Identity & Delegation
+    participant EDGE as edge-gateway (:8080 Embedded SPA + Portal + /v1/**)
+    participant S01 as S01 Identity & Delegation (control-core :8082)
     participant DB as PostgreSQL (RLS Enabled)
 
-    User->>UX: Initiate login
-    UX->>IDP: OIDC Authorization Code + PKCE + MFA challenge
-    IDP-->>UX: Signed ID Token & Access JWT (tenant, env, roles)
-    UX->>EDGE: Request with Bearer JWT + tenant context
-    EDGE->>EDGE: Verify JWT signature & issuer against JWKS
+    User->>EDGE: Open Control Plane (/) or Portal API (/api/**)
+    EDGE->>IDP: @Order(2) OIDC Authorization Code + PKCE + MFA challenge
+    IDP-->>EDGE: Signed ID Token & Access JWT (tenant, env, roles) -> Session
+    User->>EDGE: UI action (/api/pages/**) OR API call (/v1/** Bearer JWT)
+    EDGE->>EDGE: @Order(1) Verify JWT JWKS (or in-process OIDC session -> forwardInProcess)
     EDGE->>S01: POST /v1/delegations/exchange (Internal-Only)
     S01-->>EDGE: Short-lived (30s) audience-bound RS256 delegation JWT
-    EDGE->>DB: Forward request -> SET LOCAL app.tenant_id = :tenant
+    EDGE->>DB: Forward to control-core/advisory -> SET LOCAL app.tenant_id = :tenant
     DB-->>EDGE: RLS policy restricts rows strictly to tenant/env
 ```
 
@@ -636,7 +635,8 @@ sequenceDiagram
     UX->>EDGE: POST .../impact-profiles/{rev}:review (APPROVE)
 
     Owner->>UX: Evaluate service SLI or open Overview / Control
-    UX->>S05: POST /v1/control/evaluate (verified vs S04 on Production)
-    UX->>EDGE: GET /v1/customer-journeys/rollups
-    UX-->>Owner: Show Customer Journey Business Exposure Rollup (worst-of service risk + P5 SPOF posture + $/hr exposure)
+    UX->>EDGE: POST /v1/control/evaluate (verified vs S04) & GET /api/pages/overview
+    EDGE->>S05: Evaluate SLI + fetch /v1/customer-journeys/rollups + /v1/policy/status
+    EDGE->>S02: Fetch /v1/sectors/profile + /v1/learning/items + /v1/adaptations
+    EDGE-->>UX: Render Journey Exposure Rollup ($/hr + P5 SPOF) & live OperatingLandscapeMap status pills
 ```

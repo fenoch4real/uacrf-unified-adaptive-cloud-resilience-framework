@@ -507,6 +507,16 @@ classDiagram
         +buildControl(...) Map
         -computeJourneyHealthRows(...) List
     }
+    class OperatingLandscapeMap {
+        <<UI Component>>
+        +renderStatusPills(sectorProfile, policyStatus, learningItems, adaptations)
+        +renderInspector(selectedNode)
+    }
+    class AgentGoldenRegressionTests {
+        <<CI Gate US-04-05>>
+        +goldenLlmCorpusSuite() void
+        +emitGoldenLlmReportJson() void
+    }
     class CommercialFinOpsService {
         +recordMetering(...)
         +verifyBillingOutageIsolation() Map
@@ -543,10 +553,11 @@ classDiagram
     class PortalController {
         -UacrfEdgeClient edge
     }
-    class PortalApiController
 
     MlTrainingOrchestrationService --> MlPromotionService
     MlTrainingOrchestrationService ..> FastApiSidecarApp : HTTP POST /v1/train & /v1/predict (CD-07)
+    AgentGoldenRegressionTests ..> AdvisoryAgentService : Verifies Golden Corpus -> golden-llm-report.json
+    AgentGoldenRegressionTests ..> DeterministicArbiter : Enforces Dissent Invariance
     AdvisoryController --> AdvisoryAgentService
     AdvisoryController --> OrchestrationRunService
     AdvisoryAgentService --> DeterministicArbiter
@@ -556,8 +567,9 @@ classDiagram
     AdvisoryAgentService --> OrchestrationRunService
     PortalController --> UacrfEdgeClient
     PortalApiController --> UacrfEdgeClient
-    UacrfEdgeClient --> EdgeProxyController : In-Process (edge.portal :8080)
-    EdgeSecurityConfig ..> EdgeProxyController : @Order(1) /v1/** + @Order(2) Portal
+    PortalApiController ..> OperatingLandscapeMap : Supplies sectorProfile/policyStatus/learning/adaptations
+    UacrfEdgeClient --> EdgeProxyController : In-Process forwardInProcess (edge-gateway :8080)
+    EdgeSecurityConfig ..> EdgeProxyController : @Order(1) /v1/** JWT + @Order(2) Portal OIDC PKCE
     EdgeProxyController ..> KnowledgeGovernanceService : HTTP -> control-core (:8082)
     EdgeProxyController ..> MlTrainingOrchestrationService : HTTP -> control-core (:8082)
     EdgeProxyController ..> QuantitativeShadowEngine : HTTP -> control-core (:8082)

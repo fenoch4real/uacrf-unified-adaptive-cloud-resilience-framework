@@ -1,6 +1,6 @@
 # UACRF Activity Diagrams (Step-by-Step Decision Branches)
 
-> **How to Read This Guide:** Activity diagrams work like **safety checklists or flowcharts**. All 15 diagrams use compact horizontal (`LR`) lanes so every yes/no rule, safety cutoff, HTTP guard, and automatic compensation branch fits cleanly in view.
+> **How to Read This Guide:** Activity diagrams work like **safety checklists or flowcharts**. All 16 diagrams use compact horizontal (`LR`) lanes so every yes/no rule, safety cutoff, HTTP guard, and automatic compensation branch fits cleanly in view.
 
 ### Table of Contents
 | ID | Decision Workflow | Services |
@@ -322,16 +322,17 @@ flowchart LR
 
 ---
 
-## `AD-11`: CI/CD Supply-Chain Security & SSDF / SLSA Gate Activity (`REG-SSDF`, `REG-FEDRAMP`)
-*Enforces automated secret scanning, CodeQL SAST, CycloneDX SBOM generation, Trivy vulnerability checks, and Cosign provenance attestation on every build.*
+## `AD-11`: CI/CD Quality, Golden LLM Regression & Supply-Chain Security Gate Activity (`US-04-05`, `US-08-06`, `REG-SSDF`, `REG-FEDRAMP`)
+*Enforces multi-module Maven tests (PG17 + Neo4j 5.26), Python Chaos/ML tests, the Golden LLM Regression CI corpus (`golden-llm-report.json`), the 42-spec live-stack Playwright WCAG 2.2 AA gate, Gitleaks, CodeQL SAST, CycloneDX SBOM, Trivy, and Cosign provenance attestation.*
 
 ```mermaid
 %%{init: {'theme': 'base', 'themeVariables': {'background': '#ffffff', 'fontFamily': '"SF Pro Text", -apple-system, BlinkMacSystemFont, "Inter", "Segoe UI", Roboto, sans-serif', 'fontSize': '12px', 'primaryColor': '#ffffff', 'primaryTextColor': '#0f172a', 'primaryBorderColor': '#cbd5e1', 'lineColor': '#64748b', 'secondaryColor': '#eff6ff', 'secondaryBorderColor': '#2563eb', 'tertiaryColor': '#f8fafc', 'tertiaryBorderColor': '#cbd5e1', 'clusterBkg': '#f8fafc', 'clusterBorder': '#cbd5e1', 'edgeLabelBackground': '#ffffff', 'classText': '#0f172a'}, 'flowchart': {'curve': 'basis', 'nodeSpacing': 22, 'rankSpacing': 30, 'padding': 10, 'htmlLabels': true}}}%%
 flowchart LR
-    Push(["Commit / PR\nto main"]) --> Tests["Maven + PG17 &\nNeo4j 5.26 Tests"]
-    Tests --> Scans["Gitleaks Secrets +\nCodeQL SAST"]
+    Push(["Commit / PR\nto main"]) --> Tests["9-Module Maven Verify\n+ Golden LLM Report\n(US-04-05) + Pytest"]
+    Tests --> E2E["42-Spec Live-Stack\nPlaywright + WCAG 2.2 AA\n(US-08-06)"]
+    E2E --> Scans["Gitleaks Secrets +\nCodeQL SAST"]
     Scans --> SBOM["CycloneDX SBOM +\nTrivy CVE Scan"]
-    SBOM --> HighCVE{"Critical/High\nCVE Found?"}
+    SBOM --> HighCVE{"Gate Failure or\nCritical/High CVE?"}
     HighCVE -- "Yes" --> FailBuild["Block Pipeline &\nRemediation Ticket"]
     HighCVE -- "No" --> Cosign["Cosign Image Sign\n+ Push Provenance"]
 
@@ -340,7 +341,7 @@ flowchart LR
     classDef storageStyle fill:#f8fafc,stroke:#475569,color:#0f172a,stroke-width:1.5px;
     class Cosign coreStyle;
     class HighCVE,FailBuild denyStyle;
-    class Tests,Scans storageStyle;
+    class Tests,E2E,Scans storageStyle;
 ```
 
 ---
@@ -450,8 +451,8 @@ flowchart LR
 
 ---
 
-## `AD-16`: Customer Journey Capability Binding, Impact Approval & Exposure Rollup (`S02`, `S05`, `S07`, `S14`)
-*Shows how onboarding or promoted cloud services bind onto Customer Journey steps, pass two-person Business Impact approval, automatically record metering, and propagate risk & P5 SPOF posture upward onto `/control` and Overview.*
+## `AD-16`: Customer Journey Capability Binding, Impact Approval & Live Overview Rollup (`S02`, `S05`, `S07`, `S08`, `S14`)
+*Shows how onboarding or promoted cloud services bind onto Customer Journey steps, pass two-person Business Impact approval, automatically record metering, and propagate risk, P5 SPOF posture, and live closed-loop telemetry onto `/control`, `/assess`, and Overview's `OperatingLandscapeMap`.*
 
 ```mermaid
 %%{init: {'theme': 'base', 'themeVariables': {'background': '#ffffff', 'fontFamily': '"SF Pro Text", -apple-system, BlinkMacSystemFont, "Inter", "Segoe UI", Roboto, sans-serif', 'fontSize': '12px', 'primaryColor': '#ffffff', 'primaryTextColor': '#0f172a', 'primaryBorderColor': '#cbd5e1', 'lineColor': '#64748b', 'secondaryColor': '#eff6ff', 'secondaryBorderColor': '#2563eb', 'tertiaryColor': '#f8fafc', 'tertiaryBorderColor': '#cbd5e1', 'clusterBkg': '#f8fafc', 'clusterBorder': '#cbd5e1', 'edgeLabelBackground': '#ffffff', 'classText': '#0f172a'}, 'flowchart': {'curve': 'basis', 'nodeSpacing': 22, 'rankSpacing': 30, 'padding': 10, 'htmlLabels': true}}}%%
@@ -462,7 +463,7 @@ flowchart LR
     ImpactDraft --> ReviewGate{"Distinct Reviewer\nApproved?"}
     ReviewGate -- "Self-Review" --> Block403["403 SELF_REVIEW_\nPROHIBITED"]
     ReviewGate -- "Approved" --> LiveRollup["Compute Worst-of Service Risk\n+ S06/S07 P5 SPOF Posture"]
-    LiveRollup --> Surfaced["Surface Journey Exposure on\nOverview, /control & /assess"]
+    LiveRollup --> Surfaced["Surface Journey Exposure +\nLive OperatingLandscapeMap\non Overview, /control & /assess"]
 
     classDef coreStyle fill:#ecfdf5,stroke:#059669,color:#064e3b,stroke-width:1.5px;
     classDef advisoryStyle fill:#eff6ff,stroke:#2563eb,color:#1e3a8a,stroke-width:1.5px;

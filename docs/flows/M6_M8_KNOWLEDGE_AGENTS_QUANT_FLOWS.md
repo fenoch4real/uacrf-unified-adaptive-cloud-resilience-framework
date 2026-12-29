@@ -23,7 +23,7 @@ sequenceDiagram
     CRIT-->>S09: Proposals + Blocking Dissent (UNRESOLVED / BLOCKING_CONCERN)
     S09->>ARB: Arbitrate canonically sorted agent proposals (order-invariant)
     ARB-->>UX: Draft finding + Preserved Critic Dissent + P7 Digest (Human review required)
-    Note over UX,ARB: Accepting draft NEVER closes learning items or qualifies probes
+    Note over UX,ARB: Accepting draft NEVER closes learning items or qualifies probes (CI-verified via llm_regression_corpus.json / US-04-05)
 ```
 
 ## 2. Optional Toggle-Gated Keras 3 + Ray (`Data / Tune / Train / Serve`) & Drift Demotion (`S08` + `ml-trainer`)
@@ -66,3 +66,4 @@ sequenceDiagram
     Owner->>S08: POST /v1/adaptations/{id}/decision (reviewer != proposer)
     S08-->>Owner: Status APPROVED + outbox learning.adaptation.decided
 ```
+> **Live Portal Grounding:** `PortalApiController.buildOverview` on `edge-gateway (:8080)` fetches `/v1/sectors/profile`, `/v1/policy/status`, `/v1/learning/items`, and `/v1/adaptations` to drive the `OperatingLandscapeMap` closed-loop status pills (`Verified / Healthy`, `Attention / Pending`, `Awaiting Data / Standby`) on `/`.
