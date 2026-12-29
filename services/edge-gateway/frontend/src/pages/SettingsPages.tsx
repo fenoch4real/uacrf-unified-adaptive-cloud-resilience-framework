@@ -351,7 +351,12 @@ export function ConnectionsPage({ bootstrap, data, onRefresh, onNotify }: PagePr
             ))}
           </div>
           {observations.length > 0 && (
-            <div className="mt-4 max-h-48 overflow-y-auto border-t border-slate-200 pt-3 text-xs">
+            <div
+              tabIndex={0}
+              role="region"
+              aria-label="Recent live telemetry observations"
+              className="mt-4 max-h-48 overflow-y-auto rounded-lg border-t border-slate-200 pt-3 text-xs focus:outline-2 focus:outline-emerald-600"
+            >
               {observations.slice(0, 6).map((o) => (
                 <div key={String(o.observationId)} className="flex items-center justify-between py-1.5">
                   <span className="font-mono-code text-slate-700">

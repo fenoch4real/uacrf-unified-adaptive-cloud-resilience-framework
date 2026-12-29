@@ -80,6 +80,19 @@ jobs:
           cache: maven
       - name: Build and verify all Maven modules (with Testcontainers)
         run: mvn -B verify
+      - name: Verify Golden LLM Adversarial & Prompt-Regression Threshold (US-04-05)
+        run: |
+          python3 -c "
+          import json
+          r = json.load(open('services/advisory-service/target/golden-llm-report.json'))
+          assert r['passed'] and r['passRate'] >= r['minimumPassRate'], f'Golden LLM regression failed: {r}'
+          print('Golden LLM Regression passed:', r['passedChecks'], '/', r['totalChecks'], 'corpus=', r['corpusVersion'])
+          "
+      - name: Upload Golden LLM Regression Report
+        uses: actions/upload-artifact@v4
+        with:
+          name: uacrf-golden-llm-report
+          path: services/advisory-service/target/golden-llm-report.json
       - name: Generate CycloneDX SBOM (SSDF / EO 14028)
         run: mvn -B org.cyclonedx:cyclonedx-maven-plugin:2.8.2:makeAggregateBom
       - name: Upload CycloneDX SBOM Artifact

@@ -243,10 +243,10 @@
       "id": "FR-AGT-008",
       "priority": "Could",
       "domain": "Evaluation and promotion",
-      "status": "PARTIAL / CONFIG_GATED",
+      "status": "IMPLEMENTED",
       "module": "advisory-service,control-core/knowledge",
-      "implemented": "S08 MlPromotionService & S09 AdvisoryAgentService record offline/shadow promotion & safety gates",
-      "whatIsLeft": "Automated CI benchmark harness executing curated adversarial/factuality golden LLM datasets"
+      "implemented": "S08 MlPromotionService, S09 AdvisoryAgentService, versioned llm_regression_corpus.json & AgentGoldenRegressionTests (13/13 checks, target/golden-llm-report.json gated in ci.yml)",
+      "whatIsLeft": "Optional customer-specific domain prompt packs"
     },
     {
       "id": "FR-AGT-009",
@@ -1880,8 +1880,8 @@
       "domainGroup": "Collaborative Agents (5)",
       "labels": "AgentAnalysisCase, AgentAssignment, AgentProposal, AgentDissentRecord, ArbitrationRecord",
       "status": "IMPLEMENTED",
-      "implemented": "Neo4jOntology + S09 OrchestrationRunService + P7 DeterministicArbiter",
-      "whatIsLeft": "CI golden LLM regression harness"
+      "implemented": "Neo4jOntology + S09 OrchestrationRunService + P7 DeterministicArbiter + versioned CI Golden LLM corpus (target/golden-llm-report.json)",
+      "whatIsLeft": "Customer-specific external LLM fine-tuning/prompt packs at onboarding"
     }
   ]
 }

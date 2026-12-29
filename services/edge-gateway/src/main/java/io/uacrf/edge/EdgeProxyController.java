@@ -216,6 +216,7 @@ public class EdgeProxyController {
         if (tenantId != null) headers.put("X-UACRF-Tenant-Id", tenantId.toString());
         if (idempotencyKey != null && !idempotencyKey.isBlank()) headers.put("Idempotency-Key", idempotencyKey);
         if (bearerToken != null && !bearerToken.isBlank()) headers.put("Authorization", "Bearer " + bearerToken);
+        if (body != null && body.length > 0) headers.put("Content-Type", MediaType.APPLICATION_JSON_VALUE);
         String queryTenant = queryTenantString(queryString);
         return forwardDirect(
                 route.client(),

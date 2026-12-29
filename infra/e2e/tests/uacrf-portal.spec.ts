@@ -341,9 +341,14 @@ test('recovery HITL confirm-manual, advisory coordinated run, invite, freeze, ex
   await expect(page.locator('[role="status"]')).toContainText('Kill switch cleared');
 
   // 3. Advisory P7 coordinated run, Models toggle, Experiments, Access invite, Webhooks Freeze
-  await page.goto('/advisory', { waitUntil: 'domcontentloaded' });
-  await page.click('button:has-text("Enable AI Advisory")');
-  await expect(page.locator('[role="status"]')).toContainText('AI Advisory enabled');
+  await page.goto('/advisory', { waitUntil: 'networkidle' });
+  const enableAdvBtn = page.locator('button:has-text("Enable AI Advisory")');
+  if (await enableAdvBtn.isVisible()) {
+    await enableAdvBtn.click();
+    await expect(page.locator('[role="status"]')).toContainText('AI Advisory enabled');
+  } else {
+    await expect(page.locator('button:has-text("Disable AI Advisory")')).toBeVisible();
+  }
   await page.fill('#advContextRef', 'urn:uacrf:service:payments-gateway');
   await page.fill('#advPromptGoal', 'Validate failover independence across payment KMS keys');
   await page.click('button:has-text("Generate Grounded Hypotheses")');

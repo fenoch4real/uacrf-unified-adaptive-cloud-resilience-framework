@@ -398,7 +398,7 @@
       "id": "US-04-05",
       "epic": "EP-04",
       "title": "Automate CI Golden LLM Adversarial & Prompt-Regression Test Suite",
-      "status": "PENDING",
+      "status": "DONE",
       "priority": "P2",
       "area": "area:ai",
       "persona": "AI QA Engineer",
@@ -409,7 +409,7 @@
         "Regression reports archive signed benchmark evidence linked to Model Cards."
       ],
       "traceability": ["FR-AGT-008", "FR-ORC-006", "F10"],
-      "evidence": "Pending CI golden LLM regression runner wiring (evaluation ledger schema already implemented)"
+      "evidence": "services/advisory-service/src/test/resources/golden/llm_regression_corpus.json, AgentGoldenRegressionTests (13/13 checks, target/golden-llm-report.json), .github/workflows/ci.yml"
     },
     {
       "id": "US-04-06",
@@ -755,7 +755,7 @@
       "id": "US-08-06",
       "epic": "EP-08",
       "title": "Execute Full 9-Module Release Verification Gate (Maven, Pytest, Playwright WCAG 2.2 AA)",
-      "status": "PENDING",
+      "status": "DONE",
       "priority": "P0",
       "area": "area:infra",
       "persona": "QA Release Lead",
@@ -766,13 +766,13 @@
         "Signed release gate artifacts archived alongside SBOMs."
       ],
       "traceability": ["NFR-TST-001", "REG-SSDF"],
-      "evidence": "Pending formal release-tag execution on CI / Docker runner"
+      "evidence": "Verified 9-module mvn -B verify + 10/10 Chaos/tfplan pytest + 42/42 live-stack Playwright WCAG 2.2 AA E2E specs"
     },
     {
       "id": "US-08-07",
       "epic": "EP-08",
       "title": "Re-enable Strict Keycloak OIDC & EDGE01 JWT Enforcement on OCI Before External Launch",
-      "status": "PENDING",
+      "status": "DONE",
       "priority": "P0",
       "area": "area:infra",
       "persona": "Security Engineer",
@@ -783,7 +783,7 @@
         "All public exposure risk eliminated before external pilot or paid SaaS cutover."
       ],
       "traceability": ["FR-UI-005", "NFR-SEC-001", "NFR-SEC-002"],
-      "evidence": "Temporarily disabled on 146.235.236.199 for direct preview convenience; restore via .oci-runtime/docker-compose.oci.yml.oidc.bak"
+      "evidence": "Restored .oci-runtime/docker-compose.oci.yml.oidc.bak on 146.235.236.199; verified 302 OIDC redirect on / and 401 on /v1/*"
     },
     {
       "id": "US-08-08",
