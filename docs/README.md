@@ -66,7 +66,7 @@ flowchart LR
 | **Platform Reference** | Master module/port directory, 7 SKUs, 4 editions, requirements rollup & pending work | [Platform-reference.md](Platform-reference.md) |
 | **10 Problems & Benchmarks** | Verified industry stats (`Uptime`, `New Relic`, `IBM`, `Flexera`, `DBIR`, `DORA`) mapped 1:1 to live UACRF code & boundaries | [PROBLEMS_SOLVED_AND_BENCHMARKS.md](PROBLEMS_SOLVED_AND_BENCHMARKS.md) |
 | **System Overview** | Full polyglot topology (`Postgres`, `Neo4j`, `Kafka`, `WORM`, `OPA`, `Temporal`, `ml-trainer`) | [architecture/SYSTEM_OVERVIEW.md](architecture/SYSTEM_OVERVIEW.md) |
-| **Chaos & Case-Study Sandbox Spec** | Chaos Toolkit + Toxiproxy design + **AWS Retail Store**, **GCP Online Boutique** & **Azure AKS Store** case studies | [architecture/CHAOS_SIMULATION_SANDBOX_SPEC.md](architecture/CHAOS_SIMULATION_SANDBOX_SPEC.md) |
+| **Chaos & Case-Study Sandbox Spec** | Chaos Toolkit + Toxiproxy design + **5 multi-cloud profiles (`Northstar`, `AWS`, `GCP`, `Azure`, `OCI`)** & Terraform labs | [architecture/CHAOS_SIMULATION_SANDBOX_SPEC.md](architecture/CHAOS_SIMULATION_SANDBOX_SPEC.md) |
 | **Technical Approach & CCF** | 9 capability pillars and 3-wave Common Control Framework | [architecture/TECHNICAL_APPROACH_AND_COMPLIANCE_SPEC.md](architecture/TECHNICAL_APPROACH_AND_COMPLIANCE_SPEC.md) |
 
 ### Service-by-Service Specifications (`architecture/`)
@@ -89,6 +89,7 @@ flowchart LR
 | **ADR-003** | Multi-Cloud `SPI` Isolation (`AWS`, `GCP`, `Azure`, `OCI`, `Kubernetes`) | [adr/ADR-003-multicloud-spi-isolation.md](adr/ADR-003-multicloud-spi-isolation.md) |
 | **ADR-004** | Zero-Trust Edge Gateway & Database-Level Row-Level Security (`FORCE RLS`) | [adr/ADR-004-zero-trust-edge-and-rls.md](adr/ADR-004-zero-trust-edge-and-rls.md) |
 | **ADR-005** | Common Control Framework, FIPS `140-3` Keys & Watermarked Assurance | [adr/ADR-005-common-controls-fips-assurance.md](adr/ADR-005-common-controls-fips-assurance.md) |
+| **ADR-006** | Spring Modulith Core, Trust-Boundary Pods & Enterprise Engine Rationale | [adr/ADR-006-modulith-core-and-trust-boundary-pods.md](adr/ADR-006-modulith-core-and-trust-boundary-pods.md) |
 
 ---
 

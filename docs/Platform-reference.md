@@ -152,7 +152,7 @@ UACRF separates governance across **Application Runtime Personas** (operating th
 - Full requirements and implementation status tracker: [Requirements traceability matrix](traceability/REQUIREMENTS_TRACEABILITY_MATRIX.md)
 - Updated technical approach and regulatory scope (Rev 23): [Technical approach and compliance spec](architecture/TECHNICAL_APPROACH_AND_COMPLIANCE_SPEC.md)
 - Enterprise compliance and certification progression (E1–E4): [Enterprise compliance and roadmap](compliance/ENTERPRISE_COMPLIANCE_AND_ROADMAP.md)
-- Architectural decision records (ADR-001 to ADR-005): [ADR-001](adr/ADR-001-polyglot-authority.md) · [ADR-002](adr/ADR-002-advice-not-authority.md) · [ADR-003](adr/ADR-003-multicloud-spi-isolation.md) · [ADR-004](adr/ADR-004-zero-trust-edge-and-rls.md) · [ADR-005](adr/ADR-005-common-controls-fips-assurance.md)
+- Architectural decision records (ADR-001 to ADR-006): [ADR-001](adr/ADR-001-polyglot-authority.md) · [ADR-002](adr/ADR-002-advice-not-authority.md) · [ADR-003](adr/ADR-003-multicloud-spi-isolation.md) · [ADR-004](adr/ADR-004-zero-trust-edge-and-rls.md) · [ADR-005](adr/ADR-005-common-controls-fips-assurance.md) · [ADR-006](adr/ADR-006-modulith-core-and-trust-boundary-pods.md)
 - Implemented class diagrams (CD-01 to CD-06): [Class diagrams](diagrams/CLASS_DIAGRAMS.md)
 - End-to-end sequence and activity diagrams: [Sequence diagrams](diagrams/SEQUENCE_DIAGRAMS.md) | [Activity diagrams](diagrams/ACTIVITY_DIAGRAMS.md)
 - System overview and target multi-cloud infrastructure: [System overview](architecture/SYSTEM_OVERVIEW.md) | [Local and target infrastructure](deployment/LOCAL_AND_TARGET_INFRA.md)
