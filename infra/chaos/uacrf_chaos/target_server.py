@@ -1786,7 +1786,7 @@ def _evaluate_live_gates_unlocked() -> tuple[dict[str, Any], list[dict[str, str]
                         "detail": (
                             f"S09 grounding + coordinated agent check (steps={coord_steps or 3}); S08 Model Cards={model_count}, ML drift={STATE.faults['ai_drift_score']:.2f}."
                         ),
-                        "source": "Live S09 (:8092) + S08 ML (:8091)",
+                        "source": "Live S09 (:8092) + S08 ML (control-core :8082)",
                     }
                 )
             else:

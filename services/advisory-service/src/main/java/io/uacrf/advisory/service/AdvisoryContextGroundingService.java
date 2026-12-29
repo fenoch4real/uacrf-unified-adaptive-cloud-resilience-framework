@@ -39,10 +39,10 @@ public class AdvisoryContextGroundingService {
     @Autowired
     public AdvisoryContextGroundingService(
             @Value("${uacrf.advisory.grounding.enabled:true}") boolean groundingEnabled,
-            @Value("${uacrf.advisory.grounding.evidence-url:http://localhost:8085}") String evidenceUrl,
-            @Value("${uacrf.advisory.grounding.graph-url:http://localhost:8086}") String graphUrl,
-            @Value("${uacrf.advisory.grounding.assessment-url:http://localhost:8087}") String assessmentUrl,
-            @Value("${uacrf.advisory.grounding.knowledge-url:http://localhost:8091}") String knowledgeUrl) {
+            @Value("${uacrf.advisory.grounding.evidence-url:http://localhost:8082}") String evidenceUrl,
+            @Value("${uacrf.advisory.grounding.graph-url:http://localhost:8082}") String graphUrl,
+            @Value("${uacrf.advisory.grounding.assessment-url:http://localhost:8082}") String assessmentUrl,
+            @Value("${uacrf.advisory.grounding.knowledge-url:http://localhost:8082}") String knowledgeUrl) {
         this.groundingEnabled = groundingEnabled;
         SimpleClientHttpRequestFactory rf = new SimpleClientHttpRequestFactory();
         rf.setConnectTimeout(Duration.ofMillis(400));

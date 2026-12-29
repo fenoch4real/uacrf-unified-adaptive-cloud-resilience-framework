@@ -70,7 +70,7 @@ public class EdgeProxyController {
             @Value("${uacrf.edge.recovery-base-url}") String recoveryBaseUrl,
             @Value("${uacrf.edge.knowledge-base-url}") String knowledgeBaseUrl,
             @Value("${uacrf.edge.advisory-base-url}") String advisoryBaseUrl,
-            @Value("${uacrf.edge.reporting-base-url:http://localhost:8093}") String reportingBaseUrl,
+            @Value("${uacrf.edge.reporting-base-url:http://localhost:8082}") String reportingBaseUrl,
             @Value("${uacrf.edge.connect-timeout-ms:2000}") int connectTimeoutMs,
             @Value("${uacrf.edge.read-timeout-ms:10000}") int readTimeoutMs) {
         SimpleClientHttpRequestFactory factory = new SimpleClientHttpRequestFactory();

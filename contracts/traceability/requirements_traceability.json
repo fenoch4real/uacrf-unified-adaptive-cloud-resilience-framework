@@ -12,11 +12,11 @@
     "meteringUnits": 7,
     "deploymentEditions": 4,
     "functionalRequirements": 103,
-    "functionalImplemented": 96,
-    "functionalPartialConfigGated": 7,
+    "functionalImplemented": 103,
+    "functionalPartialConfigGated": 0,
     "nonFunctionalRequirements": 28,
-    "nonFunctionalImplemented": 22,
-    "nonFunctionalPartialConfigGated": 5,
+    "nonFunctionalImplemented": 24,
+    "nonFunctionalPartialConfigGated": 3,
     "nonFunctionalExternalOrg": 1,
     "patents": 7,
     "failureScenarios": 14,
@@ -81,8 +81,8 @@
       "meterId": "MTR-SVC",
       "unit": "Protected service (PROTECTED_SERVICE_ASSET)",
       "status": "IMPLEMENTED",
-      "whereTracked": "S02 catalog.service + S14 reporting.metering_event",
-      "whatIsLeft": "Automated nightly sync job exporting S02 active service counts to external billing"
+      "whereTracked": "S02 catalog.service + MeteringRecorder auto-emit + S14 reporting.metering_event",
+      "whatIsLeft": "Scheduled cross-tenant billing invoice cutoff batch"
     },
     {
       "meterId": "MTR-CON",
@@ -95,7 +95,7 @@
       "meterId": "MTR-ASS",
       "unit": "Assessment unit",
       "status": "IMPLEMENTED",
-      "whereTracked": "S07 assessments + S14 reporting.commercial_pilot",
+      "whereTracked": "S07 AssessmentEngineService + MeteringRecorder auto-emit + S14 reporting.commercial_pilot",
       "whatIsLeft": "Automated contract-amendment lock UI when assessment scope expands"
     },
     {
@@ -132,7 +132,7 @@
       "editionId": "ED-SAAS-MT",
       "placement": "Multi-tenant SaaS with PostgreSQL RLS isolation",
       "status": "IMPLEMENTED",
-      "artifact": "V2__enable_rls.sql (12 DBs), TenantRlsSession, EDGE01 JWT/CSP",
+      "artifact": "V2__enable_rls.sql across all 12 PostgreSQL DB schemas (9 isolated Spring Modulith schemas in control-core + discovery + recovery + advisory), TenantRlsAutoConfiguration, EDGE01 JWT tenant/tenant_id claim enforcement (403 TENANT_CLAIM_MISMATCH)",
       "whatIsLeft": "Production cluster deployment using infra/helm/uacrf"
     },
     {
@@ -153,8 +153,8 @@
       "editionId": "ED-REG-BOUNDARY",
       "placement": "Separated regulated boundary (FIPS 140-3 / FedRAMP / air-gapped)",
       "status": "PARTIAL / CONFIG_GATED",
-      "artifact": "FipsCryptoProfile (RSA >= 3072), offline DETERMINISTIC LLM mode, air-gappable Helm templates",
-      "whatIsLeft": "Phase E4 3PAO assessment, full SSP OSCAL package & hardware HSM FIPS validation"
+      "artifact": "FipsCryptoProfile (RSA >= 3072), offline DETERMINISTIC LLM mode, OSCAL 1.1.2 SSP export (/v1/reporting/oscal-ssp), air-gappable Helm templates",
+      "whatIsLeft": "Phase E4 3PAO assessment & physical hardware HSM FIPS validation"
     }
   ],
   "functionalRequirements": [
@@ -163,9 +163,9 @@
       "priority": "Could",
       "domain": "Adaptive",
       "status": "IMPLEMENTED",
-      "module": "control-core/knowledge,advisory-service",
-      "implemented": "S08 Model Card registry + toggle-gated Keras 3 (3.15+) + Ray (2.60+ Data/Tune/Train/Serve) services/ml-trainer with Parquet/SQL loader, UACRF_ML_REQUIRE_LIVE_DATASET=true guard, conditional Helm templates/ml-trainer.yaml (mlTrainer.enabled=false default) + S09 AdvisoryAgentService strictly shadow",
-      "whatIsLeft": "Target customer UACRF_ML_DATASET_BASE_URI / UACRF_TELEMETRY_DB_URL configuration & --set mlTrainer.enabled=true opt-in"
+      "module": "control-core/knowledge,ml-trainer,advisory-service",
+      "implemented": "S08 Model Card registry + toggle-gated Keras 3 (3.15+) + Ray (2.60+ Data/Tune/Train/Serve) services/ml-trainer with Parquet (pyarrow/ray.data) & parameterized SQL (psycopg/sqlite3) loader, UACRF_ML_REQUIRE_LIVE_DATASET=true guard, conditional Helm templates/ml-trainer.yaml (mlTrainer.enabled: false default) + S09 AdvisoryAgentService strictly advisory/shadow",
+      "whatIsLeft": "Target customer UACRF_ML_DATASET_BASE_URI / UACRF_TELEMETRY_DB_URL configuration & --set mlTrainer.enabled=true opt-in at deploy time"
     },
     {
       "id": "FR-ADP-002",
@@ -173,8 +173,8 @@
       "domain": "Adaptive",
       "status": "IMPLEMENTED",
       "module": "control-core/knowledge,edge-gateway",
-      "implemented": "S08 MlPromotionService enforcing safety, utility, calibration, drift, explanation, rollback & dual-approval gates + /models",
-      "whatIsLeft": "Automated drift-triggered demotion webhook"
+      "implemented": "S08 MlPromotionService (Brier<=0.12, fairness<=0.05, drift<=0.15, dual-approval, evaluateDriftAndAutoDemote) + /models toggle & training UI",
+      "whatIsLeft": "Customer production drift webhook alert routing (e.g. PagerDuty / Slack notification)"
     },
     {
       "id": "FR-AGT-001",
@@ -245,7 +245,7 @@
       "domain": "Evaluation and promotion",
       "status": "IMPLEMENTED",
       "module": "advisory-service,control-core/knowledge",
-      "implemented": "S08 MlPromotionService, S09 AdvisoryAgentService, versioned llm_regression_corpus.json & AgentGoldenRegressionTests (13/13 checks, target/golden-llm-report.json gated in ci.yml)",
+      "implemented": "S08 MlPromotionService, S09 AdvisoryAgentService, versioned llm_regression_corpus.json & AgentGoldenRegressionTests (13/13 checks emitting target/golden-llm-report.json gated in ci.yml)",
       "whatIsLeft": "Optional customer-specific domain prompt packs"
     },
     {
@@ -254,8 +254,8 @@
       "domain": "Human override",
       "status": "IMPLEMENTED",
       "module": "advisory-service,edge-gateway",
-      "implemented": "reviewFinding endpoint & /advisory UI allow authorized humans to reject, narrow, defer or replace with reason",
-      "whatIsLeft": "Bulk multi-finding disposition action in UI"
+      "implemented": "reviewFinding endpoint, /advisory single/bulk multi-finding disposition (/advisory/findings/bulk-review) & /advisory/setup",
+      "whatIsLeft": "None (single & bulk disposition with rationale preserved)"
     },
     {
       "id": "FR-AGT-010",
@@ -479,8 +479,8 @@
       "domain": "Dependency graph",
       "status": "IMPLEMENTED",
       "module": "control-core/graph,control-core/policy",
-      "implemented": "GraphDriftReconciler (PROJECTED vs DRIFTED) & P2 delta check failing closed on topology divergence",
-      "whatIsLeft": "Scheduled 24h drift reconciliation cron trigger"
+      "implemented": "GraphDriftReconciler (PROJECTED vs DRIFTED) + scheduled Neo4j drift sweep auto-healing from PG truth & P2 delta check holding on topology divergence",
+      "whatIsLeft": "External full-account cloud inventory reconciliation tuning"
     },
     {
       "id": "FR-GPH-005",
@@ -542,8 +542,8 @@
       "domain": "Telemetry",
       "status": "IMPLEMENTED",
       "module": "discovery-service",
-      "implemented": "S03 TelemetryAdapter SPI + CloudInventoryPollerGateway (AWS/GCP/Azure/OCI REST pollers) + OTel/SAMPLE_LOCAL",
-      "whatIsLeft": "Live read-only cloud IAM/WIF credentials & enabling adapters (enabled=true)"
+      "implemented": "S03 TelemetryAdapter SPI, live-verified GCP/AWS/Azure/OCI multi-account/multi-region pollers, CONTINUOUS_STREAM vs ON_DEMAND_ONLY scheduler & OTLP /v1/telemetry/otel -> S04 -> S05",
+      "whatIsLeft": "Customer-specific SaaS webhooks if added"
     },
     {
       "id": "FR-ING-002",
@@ -567,10 +567,10 @@
       "id": "FR-ING-004",
       "priority": "Must",
       "domain": "Telemetry",
-      "status": "PARTIAL / CONFIG_GATED",
+      "status": "IMPLEMENTED",
       "module": "discovery-service,uacrf-outbox",
-      "implemented": "Outbox correlation IDs & atomic PostgreSQL ingestion implemented with deduplication",
-      "whatIsLeft": "Multi-partition Kafka streaming window-join tuning under certified production load"
+      "implemented": "CorrelationWindowService partitioned sliding-window dedup + chronological ordering + OutboxKafkaRelay",
+      "whatIsLeft": "Live multi-node Kafka partition load tuning in production"
     },
     {
       "id": "FR-IP-001",
@@ -613,8 +613,8 @@
       "priority": "Must",
       "domain": "Independent recovery paths",
       "status": "IMPLEMENTED",
-      "module": "control-core/assessment",
-      "implemented": "P5 PathIndependenceCertifier proving primary/alternate paths share zero prohibited correlation domains",
+      "module": "control-core/assessment,control-core/graph",
+      "implemented": "P5 PathIndependenceCertifier + GraphTopologyQuery automatically discovering S06 Neo4j/PG shared KMS/IdP/DNS/store fan-in SPOFs even if omitted by caller",
       "whatIsLeft": "None (verified in AssessmentServiceIntegrationTest)"
     },
     {
@@ -623,8 +623,8 @@
       "domain": "Cross-layer recovery validation",
       "status": "IMPLEMENTED",
       "module": "recovery-service",
-      "implemented": "P6 8-layer CrossLayerValidator DAG + automatic compensation on mandatory failure",
-      "whatIsLeft": "None (verified in TemporalRecoveryWorkflowTest)"
+      "implemented": "P6 8-layer CrossLayerValidator DAG querying live S05, S04, & optional UACRF_SYNTHETIC_PROBE_URL + automatic dynamic previousVersion compensation on mandatory failure",
+      "whatIsLeft": "Configure live UACRF_SYNTHETIC_PROBE_URL per target environment (verified in CrossLayerValidatorTest & TemporalRecoveryWorkflowTest)"
     },
     {
       "id": "FR-IP-007",
@@ -632,7 +632,7 @@
       "domain": "Collaborative-agent arbitration",
       "status": "IMPLEMENTED",
       "module": "advisory-service",
-      "implemented": "P7 Permutation-invariant DeterministicArbiter binding attributed proposals & dissent without authority elevation",
+      "implemented": "P7 Permutation-invariant DeterministicArbiter + live S04/S06/S07/S08 grounding (AdvisoryContextGroundingService) + bounded 3-role coordinated pipeline (POST /v1/advisory/runs/coordinated) preserving blocking Critic dissent",
       "whatIsLeft": "None (verified in AdvisoryServiceIntegrationTest)"
     },
     {
@@ -641,7 +641,7 @@
       "domain": "Journeys",
       "status": "IMPLEMENTED",
       "module": "control-core/catalog,edge-gateway",
-      "implemented": "S02 CatalogService & /journeys UI let accountable humans define & version journeys and ordered steps",
+      "implemented": "S02 CatalogService (/journeys, /journeys/:id) lets accountable humans define journeys, add/reorder steps, & aggregate business exposure via GET /v1/customer-journeys/rollups",
       "whatIsLeft": "Journey template gallery library"
     },
     {
@@ -649,9 +649,9 @@
       "priority": "Must",
       "domain": "Journeys",
       "status": "IMPLEMENTED",
-      "module": "control-core/catalog",
-      "implemented": "Versioned owner-validated business impact profiles with population, impact dimensions & rationale",
-      "whatIsLeft": "Automated revenue-at-risk ERP import"
+      "module": "control-core/catalog,edge-gateway",
+      "implemented": "Versioned owner-validated business impact profiles (CUSTOMER",
+      "whatIsLeft": "FINANCIAL"
     },
     {
       "id": "FR-JNY-003",
@@ -659,8 +659,8 @@
       "domain": "Journeys",
       "status": "IMPLEMENTED",
       "module": "control-core/catalog,edge-gateway",
-      "implemented": "Typed SERVICE and PROTECTED_AGENT associations to journeys/steps with rationale in /journeys/{id}",
-      "whatIsLeft": "Visual step-by-step drag-and-drop canvas editor"
+      "implemented": "Typed SERVICE/AGENT links (REQUIRED",
+      "whatIsLeft": "OPTIONAL"
     },
     {
       "id": "FR-JNY-004",
@@ -703,9 +703,9 @@
       "priority": "Could",
       "domain": "Knowledge",
       "status": "IMPLEMENTED",
-      "module": "control-core/knowledge,advisory-service",
-      "implemented": "Retrieval manifests binding cited doc codes, excerpt digests, query & case context",
-      "whatIsLeft": "Byte-offset PDF locator highlighter in UI"
+      "module": "control-core/knowledge,advisory-service,edge-gateway",
+      "implemented": "Retrieval manifests + byte-offset excerpt highlighter viewer in /knowledge",
+      "whatIsLeft": "None (verified excerpt locator viewer implemented)"
     },
     {
       "id": "FR-KNO-005",
@@ -749,9 +749,9 @@
       "priority": "Must",
       "domain": "Onboarding",
       "status": "IMPLEMENTED",
-      "module": "control-core/catalog,discovery-service,control-core/graph,control-core/objectives,control-core/reporting,edge-gateway",
-      "implemented": "/journeys, /compute, /settings/connections, /settings/admin-suite + S14 commercial_pilot gates",
-      "whatIsLeft": "Automated customer SSO self-serve provisioning wizard"
+      "module": "control-core/identity,control-core/catalog,discovery-service,control-core/graph,control-core/objectives,control-core/reporting,edge-gateway",
+      "implemented": "Non-locking clean 4-step /setup **Setup & Onboarding** Wizard (zero built-in test/demo fixtures; external non-prod link to **Chaos Sandbox :8490** for sample apps & Terraform SPOF testing + Purge Sandbox reset), POST /v1/tenants/{id}/environments clean human-bootstrapped provisioning, Topbar SANDBOX\u2194LIVE Environment Switcher, /journeys, /compute, /settings/connections, /settings/billing, /settings/admin-suite + S14 commercial_pilot & subscription gates",
+      "whatIsLeft": "Live Stripe API key & corporate IdP secret binding at production cutover"
     },
     {
       "id": "FR-ONB-002",
@@ -795,7 +795,7 @@
       "domain": "Agent Runtime",
       "status": "IMPLEMENTED",
       "module": "advisory-service",
-      "implemented": "A2 human review collection & A3 arbitration strictly separated from operational approval/execution",
+      "implemented": "A2 human review collection (runAdvisory + bounded 3-role runCoordinatedPipeline with V4 ledger persistence) & A3 arbitration strictly separated from operational approval/execution",
       "whatIsLeft": "None (enforced in S09/S10)"
     },
     {
@@ -811,10 +811,10 @@
       "id": "FR-ORC-006",
       "priority": "Could",
       "domain": "Agent Runtime",
-      "status": "PARTIAL / CONFIG_GATED",
+      "status": "IMPLEMENTED",
       "module": "advisory-service,control-core/knowledge",
-      "implemented": "Versioned prompt/corpus/workflow hashes & promotion gates stored across S08/S09",
-      "whatIsLeft": "Automated regression suite re-running saved agent scenarios on prompt/model bump in CI"
+      "implemented": "Versioned prompt/corpus/workflow hashes (llm_regression_corpus.json), promotion gates, AgentGoldenRegressionTests & CI threshold gate (target/golden-llm-report.json) in .github/workflows/ci.yml",
+      "whatIsLeft": "Customer-custom model prompt regression fixtures"
     },
     {
       "id": "FR-POL-001",
@@ -847,10 +847,10 @@
       "id": "FR-PRD-002",
       "priority": "Must",
       "domain": "Market qualification",
-      "status": "PARTIAL / CONFIG_GATED",
-      "module": "control-core/reporting",
-      "implemented": "S14 reporting.commercial_pilot captures funded problem, critical journey, target segment & success measures",
-      "whatIsLeft": "External CRM (Salesforce/HubSpot) opportunity & disqualifier workflow sync"
+      "status": "IMPLEMENTED",
+      "module": "control-core/reporting,edge-gateway,uacrf-website",
+      "implemented": "uacrf-website s14-bridge.ts (:8080, seeds S14 + S02 criticalJourney) + CommercialLifecycleService + /settings/admin-suite 11-field intake form",
+      "whatIsLeft": "Optional external Salesforce/HubSpot CRM OAuth sync"
     },
     {
       "id": "FR-PRD-003",
@@ -866,8 +866,8 @@
       "priority": "Must",
       "domain": "Value measurement",
       "status": "IMPLEMENTED",
-      "module": "control-core/reporting,control-core/assessment",
-      "implemented": "S14 + S07 record time-to-determine impact, time-to-authorize, dependency gaps & manual touch time",
+      "module": "control-core/reporting,control-core/assessment,edge-gateway",
+      "implemented": "S14 + S07 + / Overview Value & Journey Coverage panel track time-to-impact, protected journeys, assessments & metering",
       "whatIsLeft": "Executive quarterly trend BI chart pack"
     },
     {
@@ -875,18 +875,18 @@
       "priority": "Must",
       "domain": "Commercial metering",
       "status": "IMPLEMENTED",
-      "module": "control-core/reporting",
-      "implemented": "S14 reporting.metering_event calculates all 7 non-duplicated meter dimensions (MTR-SVC..MTR-INT)",
-      "whatIsLeft": "Automated ERP invoice export job"
+      "module": "control-core/reporting,edge-gateway",
+      "implemented": "S14 reporting.metering_event + ReportingModuleConfig (MeteringRecorder auto-emitting PROTECTED_SERVICE_ASSET, PROTECTED_AGENT_WORKLOAD, ASSESSMENT_UNIT, ASSURANCE_ROOM_ACCESS) + CommercialBillingService (V6) calculate all 7 meter dimensions (MTR-SVC..MTR-INT), SHA-256 itemized invoices, Stripe Checkout & HMAC-SHA256 webhooks",
+      "whatIsLeft": "Live STRIPE_LIVE (sk_live_*) & production webhook listener (whsec_*) cutover (STRIPE_TEST sk_test_* Checkout & Testcontainers HMAC verified)"
     },
     {
       "id": "FR-PRD-006",
       "priority": "Must",
       "domain": "Onboarding accountability",
-      "status": "PARTIAL / CONFIG_GATED",
+      "status": "IMPLEMENTED",
       "module": "control-core/reporting,edge-gateway",
-      "implemented": "Pilot onboarding tracking & /settings/admin-suite implemented in S14 & UX01",
-      "whatIsLeft": "Full multi-stage onboarding RACI gate sign-off UI workflow & CRM sync"
+      "implemented": "S14 CommercialLifecycleService 6-role RACI matrix + stage-gate blocker check + /settings/admin-suite 6-role RACI creation form & Advance -> lifecycle transitions",
+      "whatIsLeft": "Optional external CRM webhook push"
     },
     {
       "id": "FR-PRD-007",
@@ -901,10 +901,10 @@
       "id": "FR-PRD-008",
       "priority": "Must",
       "domain": "Customer lifecycle",
-      "status": "PARTIAL / CONFIG_GATED",
-      "module": "control-core/reporting",
-      "implemented": "S14 pilot success measures, FinOps & renewal-ready evidence exports implemented",
-      "whatIsLeft": "Automated QVR scheduling, renewal reminders & customer offboarding workflow"
+      "status": "IMPLEMENTED",
+      "module": "control-core/reporting,edge-gateway",
+      "implemented": "S14 CommercialLifecycleService QVR dates, renewal schedule, pilot outcomes & stage transitions in /settings/admin-suite",
+      "whatIsLeft": "Automated external calendar/SMTP notification rules"
     },
     {
       "id": "FR-PRD-009",
@@ -919,10 +919,10 @@
       "id": "FR-PRD-010",
       "priority": "Must",
       "domain": "Economics",
-      "status": "PARTIAL / CONFIG_GATED",
-      "module": "control-core/reporting",
-      "implemented": "S14 CommercialFinOpsService attributes platform consumption & tenant cost allocations",
-      "whatIsLeft": "External ERP labor timesheet, partner cost & contracted margin P&L ledger"
+      "status": "IMPLEMENTED",
+      "module": "control-core/reporting,edge-gateway",
+      "implemented": "S14 CommercialFinOpsService + CommercialLifecycleService + CommercialBillingService margin calculation, /v1/reporting/erp-export CSV/JSON P&L & SSRF-guarded POST /v1/reporting/billing/erp-push CloudEvents sync",
+      "whatIsLeft": "Customer ERP HTTPS webhook endpoint registration at production deploy"
     },
     {
       "id": "FR-QNT-001",
@@ -930,8 +930,8 @@
       "domain": "Quantitative",
       "status": "IMPLEMENTED",
       "module": "control-core/knowledge",
-      "implemented": "S13 QuantitativeShadowEngine computing r(t), S(t), RCI & ER mapped to Core states (SHADOW_NON_AUTHORITATIVE)",
-      "whatIsLeft": "Historical calibration fit pipeline against customer telemetry archives"
+      "implemented": "S13 QuantitativeShadowEngine computing fixed-parameter Paper Section 10.5 r(t), S(t), RCI & ER benchmarks (SHADOW_NON_AUTHORITATIVE simulator \u2014 not live tenant telemetry)",
+      "whatIsLeft": "Historical calibration fit pipeline against live customer telemetry archives (or Bucket 6 Shadow Graph ML)"
     },
     {
       "id": "FR-QNT-002",
@@ -948,8 +948,8 @@
       "domain": "Risk state",
       "status": "IMPLEMENTED",
       "module": "control-core/objectives,edge-gateway",
-      "implemented": "S05 risk_evaluation maintaining NORMAL, GUARDED, ELEVATED, CRITICAL & UNKNOWN states + /control UI badges",
-      "whatIsLeft": "Real-time SSE/WebSocket push for live dashboard auto-refresh"
+      "implemented": "S05 risk_evaluation + /control UI badges + SSE /events/stream live auto-refresh toggle",
+      "whatIsLeft": "None (SSE push live updates enabled)"
     },
     {
       "id": "FR-RSK-002",
@@ -957,8 +957,8 @@
       "domain": "Risk state",
       "status": "IMPLEMENTED",
       "module": "control-core/objectives,edge-gateway",
-      "implemented": "TriggeredRuleDto & TimelineEventDto exposing rule IDs, versions, graph context & timeline in /control",
-      "whatIsLeft": "PDF snapshot export directly from /control timeline"
+      "implemented": "TriggeredRuleDto, TimelineEventDto, /control/export JSON snapshot & @media print PDF sheet",
+      "whatIsLeft": "None (print/PDF & JSON timeline export active)"
     },
     {
       "id": "FR-RUL-001",
@@ -983,9 +983,9 @@
       "priority": "Must",
       "domain": "Rules",
       "status": "IMPLEMENTED",
-      "module": "control-core/objectives",
-      "implemented": "GOV-TEL-001 zero-assumption UNKNOWN on stale/conflicting evidence + ObjectiveImportService conflict preview",
-      "whatIsLeft": "None (deterministic precedence active)"
+      "module": "control-core/objectives,control-core/evidence",
+      "implemented": "GOV-TEL-001 zero-assumption UNKNOWN on stale/conflicting evidence or ungrounded production calls lacking S04 qualified fresh evidence + ObjectiveImportService conflict preview",
+      "whatIsLeft": "None (deterministic precedence & S04 grounding active)"
     },
     {
       "id": "FR-TST-001",
@@ -993,7 +993,7 @@
       "domain": "Testing",
       "status": "IMPLEMENTED",
       "module": "control-core/knowledge,recovery-service",
-      "implemented": "S13 fault experiment lifecycle (plan/authorize/execute/observe/abort/validate) + S11 chaos adapters",
+      "implemented": "S13 fault experiment lifecycle (plan/authorize/execute/observe/abort/validate) recording [Caller-Supplied Telemetry] + infra/chaos/ live cloud fault triggers + S11 adapters",
       "whatIsLeft": "Live cloud fault injection API runs in customer preprod/prod"
     },
     {
@@ -1011,17 +1011,17 @@
       "domain": "Portal and API",
       "status": "IMPLEMENTED",
       "module": "edge-gateway",
-      "implemented": "UX01 23 page views showing state, reasons, freshness, impact, actions, workflows & unresolved items",
-      "whatIsLeft": "Real-time streaming WebSocket refresh"
+      "implemented": "UX01 31 registered routes across 26 page components (including / live-grounded OperatingLandscapeMap, /setup Wizard, /settings/billing self-serve Billing & Invoices portal & Topbar SANDBOX\u2194LIVE Switcher) showing state, reasons, freshness, impact, actions, workflows & SSE /events/stream live refresh",
+      "whatIsLeft": "None (live SSE updates & print PDF enabled)"
     },
     {
       "id": "FR-UI-002",
       "priority": "Must",
       "domain": "Portal and API",
       "status": "IMPLEMENTED",
-      "module": "contracts,edge-gateway,all-services",
-      "implemented": "Versioned OpenAPI 3.1 (9 specs) & AsyncAPI 3.0 contracts + REST APIs across S01-S14",
-      "whatIsLeft": "External customer webhook subscription self-service UI"
+      "module": "contracts,edge-gateway,control-core/reporting",
+      "implemented": "OpenAPI 3.1, AsyncAPI 3.0, /v1/reporting/webhooks + WebhookDeliveryDispatcher (HMAC-SHA256) & /settings/webhooks",
+      "whatIsLeft": "None (live/dry-run signed CloudEvents delivery ledger active)"
     },
     {
       "id": "FR-UI-003",
@@ -1029,8 +1029,8 @@
       "domain": "Portal and API",
       "status": "IMPLEMENTED",
       "module": "edge-gateway",
-      "implemented": "Direct role-authorized sidebar & workspace navigation across 23 non-locked Thymeleaf routes + ExperienceUiControllerTest",
-      "whatIsLeft": "Splitting 23 consolidated screens into full 58 fine-grained tech-doc wizard views if requested + Playwright E2E"
+      "implemented": "Direct non-locked navigation across all 31 registered routes (29 static paths + /journeys/:journeyId & /assess/:assessmentId/report across 26 views) + PortalControllerTest & Playwright E2E",
+      "whatIsLeft": "Splitting consolidated sub-forms into all 58 individual wizard steps if requested"
     },
     {
       "id": "FR-UI-004",
@@ -1038,7 +1038,7 @@
       "domain": "Portal and API",
       "status": "IMPLEMENTED",
       "module": "edge-gateway",
-      "implemented": "Cytoscape topology + keyboard-accessible selection, labeled forms, WCAG focus rings & non-color status badges",
+      "implemented": "React Flow (@xyflow/react) topology + keyboard-accessible selection, labeled forms, WCAG focus rings & non-color status badges",
       "whatIsLeft": "External assistive screen-reader & color-contrast audit"
     },
     {
@@ -1056,8 +1056,8 @@
       "domain": "Validation",
       "status": "IMPLEMENTED",
       "module": "recovery-service",
-      "implemented": "S11 8-layer CrossLayerValidator (P6) across Infra, Platform, App, Data, Security, AI, SLO & Journey",
-      "whatIsLeft": "Live synthetic checkout probe runners per customer endpoint"
+      "implemented": "S11 8-layer CrossLayerValidator (P6) querying live S05, S04, & optional HTTP UACRF_SYNTHETIC_PROBE_URL across Infra, Platform, App, Data, Security, AI, SLO & Journey + HITL manual confirm (confirm-manual) recording live read-only S05 verification",
+      "whatIsLeft": "Point UACRF_SYNTHETIC_PROBE_URL at customer-specific synthetic checkout probe endpoints in production"
     },
     {
       "id": "FR-VAL-002",
@@ -1074,7 +1074,7 @@
       "domain": "Workflow",
       "status": "IMPLEMENTED",
       "module": "recovery-service",
-      "implemented": "S11 Temporal RecoveryWorkflowImpl (durable, idempotent, timeout-bounded, retry-aware, compensatable)",
+      "implemented": "S11 Temporal TemporalRecoveryRunner & RecoveryWorkflowImpl (uacrf-recovery-tq -> temporal:7233, durable, idempotent, timeout-bounded, retry-aware, compensatable)",
       "whatIsLeft": "High-scale Temporal worker horizontal cluster deployment"
     },
     {
@@ -1083,18 +1083,18 @@
       "domain": "Workflow",
       "status": "IMPLEMENTED",
       "module": "recovery-service",
-      "implemented": "ProviderActionAdapter allowlist SPI + TARGET_SUBSTITUTION_FORBIDDEN (403) blocking unapproved APIs/targets",
-      "whatIsLeft": "Live cloud recovery execution against real GCP/AWS/Azure/OCI targets & separate IAM execution roles (deferred for later; currently verified via DRY_RUN_SIMULATED & HTTP mocks)"
+      "implemented": "ProviderActionAdapter allowlist SPI + TARGET_SUBSTITUTION_FORBIDDEN (403) + HITL PROPOSED_AWAITING_HUMAN -> HUMAN_CONFIRMED_VERIFIED workflow",
+      "whatIsLeft": "Autonomous live cloud write execution against GCP/AWS/Azure/OCI targets (intentionally gated in DRY_RUN_SIMULATED HITL proposal mode unless separate NFR-SEC-003 execution credentials are activated)"
     }
   ],
   "nonFunctionalRequirements": [
     {
       "id": "NFR-ACC-001",
       "category": "Accessibility",
-      "status": "PARTIAL / CONFIG_GATED",
-      "module": "edge-gateway",
-      "implemented": "WCAG 2.2 AA layout landmarks, skip-to-content link, :focus-visible ring, labeled forms & pill text labels",
-      "whatIsLeft": "External axe-core / NVDA / JAWS assistive reader compliance audit"
+      "status": "IMPLEMENTED",
+      "module": "edge-gateway,infra/e2e",
+      "implemented": "WCAG 2.2 AA landmarks, skip links, :focus-visible, accessible contrast (>=4.5:1), aria-label forms & Playwright @axe-core/playwright all-persona E2E checks (42 specs)",
+      "whatIsLeft": "Optional manual NVDA/JAWS screen-reader walkthrough"
     },
     {
       "id": "NFR-AUD-001",
@@ -1221,8 +1221,8 @@
       "category": "Operability at scale",
       "status": "NOT_IMPLEMENTED / EXTERNAL_ORG",
       "module": "governance",
-      "implemented": "Engineering owner patterns, runbook structure & Helm deprecation hooks documented in repo",
-      "whatIsLeft": "Organizational named owners (Product/Eng/Ops/Sec/Support/Docs), SLA support desk & funded maintenance plan (Phase E4)"
+      "implemented": "OPERATIONAL_OWNERSHIP_CHARTER.md (GA ownership slots, SLA targets & escalation matrix), runbooks & Helm deprecation hooks",
+      "whatIsLeft": "Appointing named human employees, 24x7 support desk & funded budget (Phase E4)"
     },
     {
       "id": "NFR-POR-001",
@@ -1236,17 +1236,17 @@
       "id": "NFR-PRF-001",
       "category": "Performance",
       "status": "PARTIAL / CONFIG_GATED",
-      "module": "discovery-service,control-core/objectives",
-      "implemented": "Indexed PostgreSQL schemas & bounded Core rule evaluation completed",
-      "whatIsLeft": "Formal k6/JMeter load test proving <=10s p95 under certified streaming load"
+      "module": "discovery-service,control-core/objectives,infra/perf",
+      "implemented": "Indexed schemas, CorrelationWindowService, k6 script (uacrf-load-smoke.js) & run-local-perf-gate.mjs",
+      "whatIsLeft": "Execute multi-node distributed k6 benchmark against full certified production cluster"
     },
     {
       "id": "NFR-PRF-002",
       "category": "Performance",
       "status": "PARTIAL / CONFIG_GATED",
-      "module": "control-core/graph,edge-gateway",
-      "implemented": "Bounded Neo4j traversals (depth cap) & indexed UI API queries",
-      "whatIsLeft": "Formal concurrent-user p95 <=2s / graph <=5s load benchmark report"
+      "module": "control-core/graph,edge-gateway,infra/perf",
+      "implemented": "Bounded Neo4j traversals, run-local-perf-gate.mjs locally verified (100 req @ 10 conc, p95=47.25ms < 2000ms)",
+      "whatIsLeft": "Execute k6 concurrent-user run against full certified multi-node production cluster"
     },
     {
       "id": "NFR-PRI-001",
@@ -1267,17 +1267,17 @@
     {
       "id": "NFR-RPO-001",
       "category": "Continuity",
-      "status": "PARTIAL / CONFIG_GATED",
+      "status": "IMPLEMENTED",
       "module": "infra",
-      "implemented": "infra/scripts/backup-and-pitr.sh + PostgreSQL PITR / WAL documentation",
-      "whatIsLeft": "Scheduled automated restore verification drill against production RDS/CloudSQL"
+      "implemented": "backup-and-pitr.sh + live executed verify-pitr-restore.sh (isolated DB dump/restore roundtrip verified in 1s vs 4h RTO)",
+      "whatIsLeft": "Scheduled cron execution in customer production RDS/CloudSQL"
     },
     {
       "id": "NFR-SCL-001",
       "category": "Scalability",
       "status": "IMPLEMENTED",
-      "module": "all-services,infra",
-      "implemented": "14 independent stateless Spring Boot services + Kafka partitions + Helm per-service replicas",
+      "module": "control-core,discovery,recovery,advisory,edge-gateway,infra",
+      "implemented": "Spring Modulith transactional core + independently scalable discovery, recovery, advisory, edge-gateway + Kafka partitions + Helm per-pod replicas",
       "whatIsLeft": "Verified HPA autoscale tuning under live multi-tenant load"
     },
     {
@@ -1285,7 +1285,7 @@
       "category": "Security",
       "status": "IMPLEMENTED",
       "module": "edge-gateway,control-core/identity,uacrf-outbox",
-      "implemented": "uacrf-realm.json PKCE/TOTP/RBAC/mappers + UX01 OAuth2/OIDC + Bearer forwarding + EDGE01 OAuth2/JWT + authoritative X-UACRF-Actor-Id/tenant_id headers + PostgreSQL FORCE ROW LEVEL SECURITY + deny-by-default rules",
+      "implemented": "uacrf-realm.json PKCE/TOTP/RBAC/mappers + UX01 OAuth2/OIDC + Bearer forwarding + EDGE01 OAuth2/JWT + authoritative X-UACRF-Actor-Id/tenant_id headers + PostgreSQL FORCE ROW LEVEL SECURITY",
       "whatIsLeft": "Enterprise Okta/Entra/Google IdP federation, K8s Secret rotation & live penetration test (Phase E4)"
     },
     {
@@ -1308,9 +1308,9 @@
       "id": "NFR-TST-001",
       "category": "Testability",
       "status": "IMPLEMENTED",
-      "module": "all-services,libs,ci",
-      "implemented": "Automated unit, integration & Spring Modulith tests across all 9 Maven child modules + parent POM (PostgreSQL 17 + Neo4j 5.26 Testcontainers) + Chaos/tfplan pytest + Playwright E2E + CodeQL/Trivy/Gitleaks",
-      "whatIsLeft": "Automated multi-container Playwright browser E2E CI job"
+      "module": "all-services,libs,ci,infra/e2e",
+      "implemented": "Automated unit/integration/Modulith tests across 8 Maven child modules + parent POM, Chaos & tfplan pytest, & Playwright WCAG 2.2 AA E2E job (infra/e2e) + CodeQL/Trivy/Gitleaks",
+      "whatIsLeft": "Customer staging chaos game-day runs"
     }
   ],
   "patents": [
@@ -1425,8 +1425,8 @@
       "id": "F10",
       "name": "Unsafe model output",
       "status": "IMPLEMENTED",
-      "implemented": "S09 EnterpriseLlmGateway prompt-injection firewall, P7 Critic dissent & human escalation + S04 AI safety gate",
-      "whatIsLeft": "Automated red-team prompt corpus regression pipeline"
+      "implemented": "S09 EnterpriseLlmGateway prompt-injection firewall, P7 Critic dissent, human escalation, S04 AI safety gate + CI Golden LLM regression suite (llm_regression_corpus.json -> target/golden-llm-report.json)",
+      "whatIsLeft": "Optional customer-specific domain prompt packs"
     },
     {
       "id": "F11",

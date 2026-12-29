@@ -50,7 +50,7 @@ Monitoring a lone virtual machine tells you CPU is 90%, not whether that VM keep
 ### Key Classes
 | Class | Responsibility |
 |---|---|
-| `CatalogController` | Exposes `/v1/services`, `/v1/agent-workloads`, `/v1/customer-journeys` (including `steps:reorder` and `impact-profile`), `/v1/shared-resources`, `/v1/compute-placements`, `/v1/provider-aliases` |
+| `CatalogController` | Exposes `/v1/services`, `/v1/agent-workloads`, `/v1/customer-journeys` (including `steps:reorder`, `impact-profile`, and `/v1/customer-journeys/rollups`), `/v1/sectors/{templates,profile}`, `/v1/shared-resources`, `/v1/compute-placements`, `/v1/provider-aliases` |
 | `CatalogService` | Manages CRUD, journey step ordering, shared capability assets, agent workload versions, and catalog audit trails |
 | `ComputeAndAliasService` | Maps internal canonical assets to provider-specific IDs (ARNs, GCP selfLinks, Azure ARM IDs, OCI OCIDs) so multi-cloud discovery correlates resources cleanly |
 

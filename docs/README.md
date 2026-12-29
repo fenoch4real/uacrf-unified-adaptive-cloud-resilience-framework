@@ -98,9 +98,9 @@ flowchart LR
 ### Enterprise Mermaid Suites (`diagrams/`)
 | Diagram Suite | Contents | Link |
 |---|---|---|
-| **Class Diagrams (`CD-01`–`CD-08`)** | Shared contracts/crypto, `S01`–`S14` services, practical Sector Profiles & Adaptation (`CD-08`), Edge/UI, and `ml-trainer` Python sidecar | [diagrams/CLASS_DIAGRAMS.md](diagrams/CLASS_DIAGRAMS.md) |
-| **Sequence Diagrams (`SD-01`–`SD-16`)** | Time-ordered API/event interactions including 4-cloud polling, `P1`–`P7`, `S14` webhooks/OSCAL, Ray/Keras ML & `Learn->Adapt` (`SD-16`) | [diagrams/SEQUENCE_DIAGRAMS.md](diagrams/SEQUENCE_DIAGRAMS.md) |
-| **Activity Diagrams (`AD-01`–`AD-15`)** | Decision trees, zero-assumption `UNKNOWN` branches, drift freeze, auto-rollback, ML gates & Sector/Adaptation branches (`AD-15`) | [diagrams/ACTIVITY_DIAGRAMS.md](diagrams/ACTIVITY_DIAGRAMS.md) |
+| **Class Diagrams (`CD-01`–`CD-08`)** | Shared contracts/crypto, `S01`–`S14` services, practical Sector Profiles & Adaptation (`CD-08`), Edge/UI (`OperatingLandscapeMap`), and `ml-trainer` Python sidecar | [diagrams/CLASS_DIAGRAMS.md](diagrams/CLASS_DIAGRAMS.md) |
+| **Sequence Diagrams (`SD-01`–`SD-17`)** | Time-ordered API/event interactions including 4-cloud polling, `P1`–`P7`, `S14` webhooks/OSCAL, Ray/Keras ML, `Learn->Adapt` (`SD-16`), and Journey Rollup + live Overview grounding (`SD-17`) | [diagrams/SEQUENCE_DIAGRAMS.md](diagrams/SEQUENCE_DIAGRAMS.md) |
+| **Activity Diagrams (`AD-01`–`AD-16`)** | Decision trees, zero-assumption `UNKNOWN` branches, Golden LLM CI & 42-spec Playwright E2E gate (`AD-11`), drift freeze, auto-rollback, ML gates, and Sector/Journey Overview (`AD-15`–`AD-16`) | [diagrams/ACTIVITY_DIAGRAMS.md](diagrams/ACTIVITY_DIAGRAMS.md) |
 
 ### Milestone Walkthrough Flows (`flows/`)
 | Milestone Flow | Domain | Link |
@@ -124,4 +124,4 @@ flowchart LR
 | **Enterprise Compliance Roadmap (`E1`–`E4`)** | Completed security/SSDF hardening (`E1`–`E3`) + remaining organizational certification steps (`E4`) | [compliance/ENTERPRISE_COMPLIANCE_AND_ROADMAP.md](compliance/ENTERPRISE_COMPLIANCE_AND_ROADMAP.md) |
 | **Operational Ownership Charter** | Production GA accountability slots (`NFR-OPS-002`) & P0/P1 escalation SLAs | [compliance/OPERATIONAL_OWNERSHIP_CHARTER.md](compliance/OPERATIONAL_OWNERSHIP_CHARTER.md) |
 | **Requirements Traceability Matrix** | Row-by-row status across all `103` FRs, `28` NFRs, `7` SKUs, `14` chaos scenarios, `13` regulations + **Section 7 Pending Work Register** | [traceability/REQUIREMENTS_TRACEABILITY_MATRIX.md](traceability/REQUIREMENTS_TRACEABILITY_MATRIX.md) |
-| **Epics, User Stories & GitHub Sync** | Reverse-engineered `10` Epics & `45` User Stories (`Completed` vs `Pending`) synced idempotently to GitHub Milestones, Issues & Projects v2 via [`infra/scripts/sync-github-project.py`](../infra/scripts/sync-github-project.py) | [traceability/EPICS_AND_USER_STORIES.md](traceability/EPICS_AND_USER_STORIES.md) |
+| **Epics, User Stories & GitHub Sync** | Reverse-engineered `10` Epics & `47` User Stories (`36` Done vs `11` Pending) synced idempotently to GitHub Milestones, Issues & Projects v2 via [`infra/scripts/sync-github-project.py`](../infra/scripts/sync-github-project.py) | [traceability/EPICS_AND_USER_STORIES.md](traceability/EPICS_AND_USER_STORIES.md) |

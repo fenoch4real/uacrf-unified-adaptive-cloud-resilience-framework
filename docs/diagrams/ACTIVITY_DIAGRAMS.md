@@ -328,7 +328,7 @@ flowchart LR
 ```mermaid
 %%{init: {'theme': 'base', 'themeVariables': {'background': '#ffffff', 'fontFamily': '"SF Pro Text", -apple-system, BlinkMacSystemFont, "Inter", "Segoe UI", Roboto, sans-serif', 'fontSize': '12px', 'primaryColor': '#ffffff', 'primaryTextColor': '#0f172a', 'primaryBorderColor': '#cbd5e1', 'lineColor': '#64748b', 'secondaryColor': '#eff6ff', 'secondaryBorderColor': '#2563eb', 'tertiaryColor': '#f8fafc', 'tertiaryBorderColor': '#cbd5e1', 'clusterBkg': '#f8fafc', 'clusterBorder': '#cbd5e1', 'edgeLabelBackground': '#ffffff', 'classText': '#0f172a'}, 'flowchart': {'curve': 'basis', 'nodeSpacing': 22, 'rankSpacing': 30, 'padding': 10, 'htmlLabels': true}}}%%
 flowchart LR
-    Push(["Commit / PR\nto main"]) --> Tests["9-Module Maven Verify\n+ Golden LLM Report\n(US-04-05) + Pytest"]
+    Push(["Commit / PR\nto main"]) --> Tests["8-Module Maven Verify\n(9 Reactor Artifacts)\n+ Golden LLM Report (US-04-05) + Pytest"]
     Tests --> E2E["42-Spec Live-Stack\nPlaywright + WCAG 2.2 AA\n(US-08-06)"]
     E2E --> Scans["Gitleaks Secrets +\nCodeQL SAST"]
     Scans --> SBOM["CycloneDX SBOM +\nTrivy CVE Scan"]

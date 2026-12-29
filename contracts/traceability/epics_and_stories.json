@@ -3,9 +3,9 @@
   "projectTitle": "UACRF Product & Engineering Roadmap",
   "repository": "fenoch4real/uacrf-unified-adaptive-cloud-resilience-framework",
   "owner": "fenoch4real",
-  "sourceBaselineCommit": "e46d3fd",
+  "sourceBaselineCommit": "ee0f9e8",
   "summary": {
-    "notes": "Reverse-engineered from UACRF Requirements Traceability Matrix (103 FRs, 28 NFRs, P1-P7, F01-F14, 13 Regulatory Frameworks), Spring Modulith control-core, 29-route UX01, Chaos Workbench, uacrf-website, GTM playbook, OCI Ampere A1 rollout, and Section 7 Pending Work Register.",
+    "notes": "Reverse-engineered from UACRF Requirements Traceability Matrix (103 FRs, 28 NFRs, P1-P7, F01-F14, 13 Regulatory Frameworks), Spring Modulith control-core, 31-route / 26-view UX01, Chaos Workbench, uacrf-website, GTM playbook, OCI Ampere A1 rollout, and Section 7 Pending Work Register.",
     "invariant": "Signals & AI Advise; Verified Policy Decides (ADR-002)"
   },
   "epics": [
@@ -37,7 +37,7 @@
       "id": "EP-05",
       "title": "EP-05: React 19 Operator Portal (UX01), Onboarding & Accessibility",
       "workstream": "Experience UI",
-      "description": "29-route React 19 + Tailwind v4 + React Flow operator workspace, Essential vs. Advanced persona navigation, 4-tier onboarding flows, full-visibility dependency graph, mobile 390px responsiveness, and WCAG 2.2 AA compliance."
+      "description": "31-route / 26-view React 19 + Tailwind v4 + React Flow operator workspace, Essential vs. Advanced persona navigation, 4-tier onboarding flows, full-visibility dependency graph, mobile 390px responsiveness, and WCAG 2.2 AA compliance."
     },
     {
       "id": "EP-06",
@@ -431,14 +431,14 @@
     {
       "id": "US-05-01",
       "epic": "EP-05",
-      "title": "Deliver 29-Route React 19 + Tailwind v4 Operator Control Plane (UX01)",
+      "title": "Deliver 31-Route / 26-View React 19 + Tailwind v4 Operator Control Plane (UX01)",
       "status": "DONE",
       "priority": "P0",
       "area": "area:ui",
       "persona": "Resilience Operator",
-      "story": "As a Resilience Operator, I want a responsive React 19 + TypeScript BFF/SPA (`services/edge-gateway` :8080) spanning all 29 routes (`/`, `/setup`, `/control`, `/control/approvals`, `/recover`, `/journeys`, `/dependencies`, `/ai-dependencies`, `/assess`, `/assurance`, `/advisory`, `/models`, `/settings/*`) with SSE live pulse so every operational and executive task works from one cohesive console.",
+      "story": "As a Resilience Operator, I want a responsive React 19 + TypeScript BFF/SPA (`services/edge-gateway` :8080) spanning all 31 registered routes across 26 page components (`/`, `/setup`, `/control`, `/control/approvals`, `/recover`, `/journeys`, `/dependencies`, `/ai-dependencies`, `/assess`, `/assurance`, `/advisory`, `/models`, `/settings/*`) with SSE live pulse so every operational and executive task works from one cohesive console.",
       "acceptanceCriteria": [
-        "All 29 SPA routes resolve cleanly with zero broken navigation links or mixed Control/Approvals nav selection.",
+        "All 31 registered SPA routes (29 static routes + 2 parameterized detail/report routes across 26 views) resolve cleanly with zero broken navigation links or mixed Control/Approvals nav selection.",
         "Live BFF invokes EdgeProxyController cleanly in-process to route authenticated Keycloak/JWT calls to `control-core` and sibling trust pods.",
         "Empty sample/hint inputs render solely as greyed-out HTML placeholders rather than prefilled default form values."
       ],
@@ -504,7 +504,7 @@
       "priority": "P2",
       "area": "area:ui",
       "persona": "Accessibility Specialist",
-      "story": "As an Accessibility Specialist, I want a manual human screen-reader (`NVDA`/`JAWS`) keyboard walkthrough across all 29 `UX01` routes (`NFR-ACC-001`) so assistive-technology parity beyond automated Playwright WCAG 2.2 AA rules is formally verified.",
+      "story": "As an Accessibility Specialist, I want a manual human screen-reader (`NVDA`/`JAWS`) keyboard walkthrough across all 31 registered `UX01` routes (`26` views, `NFR-ACC-001`) so assistive-technology parity beyond automated Playwright WCAG 2.2 AA rules is formally verified.",
       "acceptanceCriteria": [
         "Complete NVDA and JAWS manual walkthrough executed across all primary flows and React Flow widgets.",
         "Any focus-trap or ARIA announcement findings resolved and re-verified.",
@@ -694,7 +694,7 @@
       "story": "As a Release Engineer, I want `.github/workflows/ci.yml` enforcing Maven verification, CycloneDX/OWASP SBOMs, Trivy, Gitleaks, and CodeQL alongside a manual `workflow_dispatch` workflow (`.github/workflows/deploy-oci.yml`) that safely pulls `main`, preserves `/opt/uacrf/.oci-runtime/`, rebuilds images, and verifies internal/public endpoints.",
       "acceptanceCriteria": [
         "`.github/workflows/ci.yml` gates merges with Maven build, SBOM, Trivy, Gitleaks, and CodeQL scans.",
-        "`.github/workflows/deploy-oci.yml` supports manual branch selection and optional `skip_build`.",
+        "`.github/workflows/deploy-oci.yml` supports manual branch selection and optional `run_preflight` (default `false`) + `public_domain`.",
         "Deploy workflow protects `/opt/uacrf/.oci-runtime/` secrets and checks public HTTPS + OIDC discovery."
       ],
       "traceability": ["REG-SSDF", "FR-DEP-001", "PLT-CICD"],
@@ -754,19 +754,19 @@
     {
       "id": "US-08-06",
       "epic": "EP-08",
-      "title": "Execute Full 9-Module Release Verification Gate (Maven, Pytest, Playwright WCAG 2.2 AA)",
+      "title": "Execute Full 8-Module (9 Reactor Artifacts) Release Verification Gate (Maven, Pytest, Playwright WCAG 2.2 AA)",
       "status": "DONE",
       "priority": "P0",
       "area": "area:infra",
       "persona": "QA Release Lead",
-      "story": "As a QA Release Lead, I want a clean post-release execution of the full 9-module Maven `mvn -B verify` suite with Testcontainers alongside Chaos `pytest` and all-persona `infra/e2e` Playwright WCAG 2.2 AA suites signed off on target release tags.",
+      "story": "As a QA Release Lead, I want a clean post-release execution of the full Maven `mvn -B verify` suite (all 8 child modules + parent POM = 9 reactor artifacts) with Testcontainers alongside Chaos `pytest` and all-persona `infra/e2e` Playwright WCAG 2.2 AA suites signed off on target release tags.",
       "acceptanceCriteria": [
         "`mvn -B verify` passes across all Maven modules with zero skipped integration tests.",
         "`infra/chaos` pytest and `infra/e2e` Playwright WCAG 2.2 AA tests pass 100% against the live Compose/target stack.",
         "Signed release gate artifacts archived alongside SBOMs."
       ],
       "traceability": ["NFR-TST-001", "REG-SSDF"],
-      "evidence": "Verified 9-module mvn -B verify + 10/10 Chaos/tfplan pytest + 42/42 live-stack Playwright WCAG 2.2 AA E2E specs"
+      "evidence": "Verified 8 child modules (9 reactor artifacts) mvn -B verify + 10/10 Chaos/tfplan pytest + 42/42 live-stack Playwright WCAG 2.2 AA E2E specs"
     },
     {
       "id": "US-08-07",
