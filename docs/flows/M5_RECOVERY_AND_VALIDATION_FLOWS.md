@@ -10,15 +10,16 @@ flowchart TD
     Checks -- Yes --> Nonce{"Consume Single-Use Nonce?"}
     Nonce -- Already Used --> Replay["409 NONCE_REPLAY_DETECTED"]
     Nonce -- Fresh --> Adapter["ProviderActionAdapter.execute(targetVersion)"]
-    Adapter --> DAG["P6 8-Layer Validation DAG (S05 Eval + S04 Evidence + Synthetic Probe URL)"]
+    Adapter --> DAG["P6 8-Layer Validation DAG (S03 Conns + S06 Graph + S05 Eval + S04 Evidence + S10 Policy + S09 Advisory + Optional Synthetic Probe URL)"]
     DAG --> Mandatory{"All Mandatory Layers Passed?"}
     Mandatory -- Yes --> Succeeded["SUCCEEDED + Outbox Event"]
     Mandatory -- No --> Comp["adapter.compensate(previousVersion / compPlanId) -> COMPENSATED"]
+    DryRun["Default DRY_RUN_SIMULATED: PROPOSED_AWAITING_HUMAN"] -. "/recover confirm-manual + S05 Health" .-> Confirmed["HUMAN_CONFIRMED_VERIFIED / HUMAN_ROLLED_BACK"]
 
     classDef coreStyle fill:#ecfdf5,stroke:#059669,color:#064e3b,stroke-width:1.5px;
     classDef advisoryStyle fill:#eff6ff,stroke:#2563eb,color:#1e3a8a,stroke-width:1.5px;
     classDef denyStyle fill:#fef2f2,stroke:#dc2626,color:#991b1b,stroke-width:1.5px;
-    class Checks,DAG,Succeeded coreStyle;
-    class Adapter advisoryStyle;
+    class Checks,DAG,Succeeded,Confirmed coreStyle;
+    class Adapter,DryRun advisoryStyle;
     class Block,Deny,Replay,Comp denyStyle;
 ```

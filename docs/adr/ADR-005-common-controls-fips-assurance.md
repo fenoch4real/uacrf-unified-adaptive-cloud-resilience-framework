@@ -4,7 +4,7 @@
 - **Summary Description:** Embeds regulatory controls directly into shared runtime libraries, CI supply-chain gates, and `S14` external auditor rooms rather than retrofitting compliance spreadsheets after delivery.
 
 ## Context
-Regulated organizations adopting UACRF must demonstrate simultaneous adherence to SOC 2, ISO 27001/22301/42001, GDPR, EU DORA, UK PRA, PCI DSS, HIPAA, FedRAMP, and NIST SSDF without slowing delivery across cloud environments.
+Regulated organizations adopting UACRF must demonstrate simultaneous adherence to SOC 2, ISO 27001/22301/42001, GDPR, EU DORA, UK PRA, PCI DSS, HIPAA, NIST AI RMF / EU AI Act, EU NIS2 / NERC CIP, FedRAMP, and NIST SSDF (`13` frameworks) without slowing delivery across cloud environments.
 
 ## Decision
 1. **Cryptographic Profile (`uacrf-crypto`):** `FipsCryptoProfile` and `VaultOrCloudKmsProvider` enforce minimum `3072`-bit RSA key strength under FIPS mode alongside RFC 8785 canonical digests.

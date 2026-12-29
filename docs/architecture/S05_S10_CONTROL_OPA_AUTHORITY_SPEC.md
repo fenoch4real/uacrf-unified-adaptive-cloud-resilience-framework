@@ -16,7 +16,8 @@
 ## Core Requirements & Invariants
 
 1. **Objectives & Zero-Assumption Rule Engine (`S05`):**
-   - Stores versioned SLI/SLO/RTO/RPO targets and evaluates multi-layer rule packs (`APP-*`, `INF-*`, `AI-*`, `SEC-*`, `GOV-*`) into `RiskState` (`NORMAL`, `GUARDED`, `ELEVATED`, `CRITICAL`, `UNKNOWN`).
+   - Stores versioned SLI/SLO/RTO/RPO targets and evaluates multi-layer rule packs (`APP-*`, `INF-*`, `AI-*`, `SEC-*`, `GOV-*`, including telemetry-driven `POST /v1/control/evaluate-telemetry`) into `RiskState` (`NORMAL`, `GUARDED`, `ELEVATED`, `CRITICAL`, `UNKNOWN`).
+   - `ObjectiveImportService` (`V3__import_conflicts.sql`, `/v1/objectives/import-preview`, `/v1/objectives/import-conflicts`, `/v1/objectives/import-resolve/{conflictId}`) stages conflicting batch SLO updates cleanly until humans resolve them.
    - Missing or expired telemetry strictly transitions to `UNKNOWN` rather than failing open (`GOV-TEL-001`).
 
 2. **Live OPA Policy Gate & Separation of Duties (`S10`):**
@@ -26,4 +27,4 @@
 
 3. **Pre-Execution Graph Delta Check (`P2`):** Before issuing execution authority, `MaterialGraphDeltaClassifier` verifies the live Neo4j topology revision against proposal creation and invalidates authorization (`409 MATERIAL_GRAPH_DELTA_INVALIDATED`) on widening or target shifts.
 
-4. **Single-Use Execution Tokens (`P3`):** Issues short-lived, audience-bound, target-allowlisted RS256 `BoundedRecoveryAuthorization` tokens backed by a transactional nonce ledger. `PolicyAuthorityService` dynamically derives target/action-scoped `validationPlanId` (`val-plan-<targetSlug>`) and `compensationPlanId` (`comp-<actionSlug>-<targetSlug>`) and honors bounded caller-supplied `IssueAuthorizationRequest` overrides (`maximumTrafficPercentage`, `verificationPlanId`, `compensationPlanId`).
+4. **Single-Use Execution Tokens (`P3`), Shift-Left CI Gate & ChatOps Approval (`S10`):** Issues short-lived, audience-bound, target-allowlisted RS256 `BoundedRecoveryAuthorization` tokens backed by a transactional nonce ledger. `PolicyAuthorityService` dynamically derives target/action-scoped `validationPlanId` (`val-plan-<targetSlug>`) and `compensationPlanId` (`comp-<actionSlug>-<targetSlug>`), honors bounded caller overrides, evaluates shift-left Terraform `tfplan` checks via `POST /v1/policy/ci-gate` (`uacrf-ci-gate.sh` + `uacrf_tfplan_parser.py`), and accepts signed ChatOps decisions via `POST /v1/policy/chatops/approve`.

@@ -22,7 +22,7 @@ flowchart LR
 
 ## Phase E1: Core Enterprise Security & Distributed Event Spine (`COMPLETE`)
 Phase E1 hardens tenant boundaries, asynchronous event transport, and cryptographic evidence immutability:
-- **E1.1 Identity Federation & Database Isolation:** `EdgeSecurityConfig` enforces OAuth2 Bearer JWT authentication along with Content Security Policy and clickjacking headers at `EDGE01`, while `TenantRlsSession` and `V2__enable_rls.sql` enforce PostgreSQL `FORCE ROW LEVEL SECURITY` across all `11` database schemas (`9` isolated Spring Modulith schemas in `control-core` + `discovery` + `recovery`).
+- **E1.1 Identity Federation & Database Isolation:** `EdgeSecurityConfig` enforces OAuth2 Bearer JWT authentication along with Content Security Policy and clickjacking headers at `EDGE01`, while `TenantRlsSession` and `V2__enable_rls.sql` enforce PostgreSQL `FORCE ROW LEVEL SECURITY` across all `12` database schemas (`9` isolated Spring Modulith schemas in `control-core` + `discovery` + `recovery` + `advisory`).
 - **E1.2 Asynchronous Outbox Relay:** `OutboxKafkaRelay` (`libs/uacrf-outbox`) reliably publishes transactional outbox events to Redpanda/Kafka partitions (`docker-compose.yml`), verified against live Kafka and PostgreSQL containers.
 - **E1.3 Live OPA & WORM Object Lock:** `ObjectLockWormClient` writes immutable governance-locked evidence objects into S3-compatible WORM storage (`localstack/localstack:3.8` integration-verified), and `S10` executes policy decisions against live `openpolicyagent/opa:1.0.0`.
 - **E1.4 Neo4j Schema Boot & Drift Scanner:** `docker-compose.yml` applies Neo4j constraints on startup, while `GraphDriftReconciler` (`S06`) detects topology divergence between PostgreSQL revisions and Neo4j state (`PROJECTED` vs. `DRIFTED`).

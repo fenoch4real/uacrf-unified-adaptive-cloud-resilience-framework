@@ -209,6 +209,7 @@ classDiagram
         -AzureRuntimeTelemetryPoller azurePoller
         -GcpRuntimeTelemetryPoller gcpPoller
         -OciRuntimeTelemetryPoller ociPoller
+        -OciRuntimeTelemetryPoller ociPoller
         +ingestObservation(req) ObservationDto
         +pollCloudInventory(req) InventoryNormalizationResult
         +loadSampleLocalScenario(req) SampleScenarioResult
@@ -382,8 +383,12 @@ classDiagram
     class GcpLiveRecoveryGateway
     class OciLiveRecoveryGateway
     class CrossLayerValidator {
+        -RestClient discoveryClient
+        -RestClient graphClient
         -RestClient objectivesClient
         -RestClient evidenceClient
+        -RestClient policyClient
+        -RestClient advisoryClient
         -RestClient probeClient
         -String syntheticProbeUrl
         +validateExecution(tenantId, envId, serviceCanonicalId, actionType, simulateProbeFailure, dryRunProposed) ValidationOutcome
@@ -513,18 +518,28 @@ classDiagram
         +listPlans() List~PlanDefinition~
         +getSubscription(tenantId, envId) SubscriptionDto
         +upsertSubscription(req) SubscriptionDto
+        +createCheckoutSession(req) Map
         +handleStripeWebhook(payload, sigHeader) Map
+    }
+    class EcosystemIntegrationService {
+        +listIntegrations(tenantId, envId) List
+        +upsertIntegration(req) Map
+        +manageChaosFreeze(req) Map
     }
     class CommercialLifecycleService {
         +advanceStage(...)
         +exportErpCsv(...)
         +generateOscalSsp() Map
     }
+    class WebhookSubscriptionService
     class WebhookDeliveryDispatcher {
         +dispatchSignedCloudEvent(...)
     }
     class EdgeSecurityConfig
-    class EdgeProxyController
+    class EdgeProxyController {
+        +proxyV1(...)
+        +flushEnvironment(...)
+    }
     class PortalController {
         -UacrfEdgeClient edge
     }
@@ -539,17 +554,18 @@ classDiagram
     AdvisoryAgentService --> AdvisoryContextGroundingService
     AdvisoryAgentService --> OrchestrationRunService
     PortalController --> UacrfEdgeClient
-    UacrfEdgeClient ..> EdgeProxyController
+    UacrfEdgeClient ..> EdgeProxyController : HTTP BFF (/api/v1/** -> :8080)
     EdgeSecurityConfig ..> EdgeProxyController
-    EdgeProxyController ..> KnowledgeGovernanceService
-    EdgeProxyController ..> MlTrainingOrchestrationService
-    EdgeProxyController ..> QuantitativeShadowEngine
-    EdgeProxyController ..> AdvisoryAgentService
-    EdgeProxyController ..> OrchestrationRunService
-    EdgeProxyController ..> ComplianceAssuranceService
-    EdgeProxyController ..> CommercialFinOpsService
-    EdgeProxyController ..> CommercialBillingService
-    EdgeProxyController ..> CommercialLifecycleService
+    EdgeProxyController ..> KnowledgeGovernanceService : HTTP -> control-core (:8082)
+    EdgeProxyController ..> MlTrainingOrchestrationService : HTTP -> control-core (:8082)
+    EdgeProxyController ..> QuantitativeShadowEngine : HTTP -> control-core (:8082)
+    EdgeProxyController ..> AdvisoryAgentService : HTTP -> advisory-service (:8092)
+    EdgeProxyController ..> OrchestrationRunService : HTTP -> advisory-service (:8092)
+    EdgeProxyController ..> ComplianceAssuranceService : HTTP -> control-core (:8082)
+    EdgeProxyController ..> CommercialFinOpsService : HTTP -> control-core (:8082)
+    EdgeProxyController ..> CommercialBillingService : HTTP -> control-core (:8082)
+    EdgeProxyController ..> CommercialLifecycleService : HTTP -> control-core (:8082)
+    EdgeProxyController ..> EcosystemIntegrationService : HTTP -> control-core (:8082)
 ```
 
 ---

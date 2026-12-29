@@ -20,7 +20,7 @@ Before any automated recovery runs, three hard gates protect production:
    - `BreakGlassService`: Emergency bypass requires MFA step-up authentication, strict expiry (`TTL <= 120m`), and triggers a mandatory post-incident review lock until reviewed.
 
 ### REST Routes & Flyway Schema (`policy.*`)
-- **Controller (`PolicyController`):** `/v1/policy/status`, `/v1/policy/proposals*`, `/v1/policy/authorizations*`, `/v1/policy/break-glass`
+- **Controller (`PolicyController`):** `/v1/policy/status`, `/v1/policy/proposals*`, `/v1/policy/authorizations*`, `/v1/policy/break-glass`, `/v1/policy/ci-gate`, `/v1/policy/chatops/approve`
 - **Tables:** `policy.recovery_proposal`, `policy.bounded_authorization`, `policy.break_glass_grant` (`V1__init_policy.sql`, `V2__enable_rls.sql`, `V3__break_glass_and_signed_reviews.sql`, `V4__opa_decision_audit.sql`)
 
 ---
@@ -48,7 +48,7 @@ sequenceDiagram
     else Dual Live Gate Open ("liveModeEnabled + NFR-SEC-003 creds")
         Act->>Cloud: Execute bounded AWS/Azure/GCP/OCI action
     end
-    WF->>Val: Run 8-layer DAG ("S05 Eval + S04 Evidence + Optional Synthetic Probe URL")
+    WF->>Val: Run 8-layer DAG ("S03/S06/S05/S04/S10/S09 + Optional Synthetic Probe URL")
     alt Any layer fails
         WF->>Act: Trigger compensate(previousVersion / compPlanId) automatic rollback!
     else All 8 layers pass
@@ -59,12 +59,12 @@ sequenceDiagram
 ### Key Classes
 | Class | Responsibility |
 |---|---|
-| `RecoveryController` | Controls `/v1/recovery/kill-switch`, `/v1/recovery/live-mode`, and `/v1/recovery/executions` |
+| `RecoveryController` | Controls `/v1/recovery/kill-switch`, `/v1/recovery/live-mode`, `/v1/recovery/executions`, and HITL `/v1/recovery/executions/{id}/confirm-manual` |
 | `RecoveryWorkflow` / `RecoveryWorkflowImpl` | **Temporal durable saga** preserving execution state across worker crashes and orchestrating automatic `compensate()` rollback on validation failure |
 | `RecoveryActivities` / `RecoveryActivitiesImpl` | Executes signature/nonce checks (`recovery.consumed_nonce`), kill-switch enforcement, adapter dispatch, and compensation hooks |
 | `ProviderActionAdapter` (SPI) | Implemented by `CloudComputeScalingAdapter`, `CloudTrafficFailoverAdapter`, and `KubernetesLocalRollbackAdapter` |
 | `{Aws,Azure,Gcp,Oci}LiveRecoveryGateway` | Dual-gated real execution gateways. Default posture is **`DRY_RUN_SIMULATED`**; live mutation requires both an active tenant live-mode policy and dedicated **`NFR-SEC-003`** recovery credentials (isolated from read-only discovery keys) |
-| `CrossLayerValidator` | **Patent 6:** Validates all **8 recovery layers** in dependency order: `Infra -> Platform -> App -> Data -> Security -> AI -> SLO -> Synthetic Customer Journey Probe`. Queries live read-only `S05` (`/v1/control/evaluations`), `S04` (`/v1/evidence/packages`), and optional `uacrf.recovery.validator.synthetic-probe-url` (`UACRF_SYNTHETIC_PROBE_URL`) while keeping `[PROPOSED HITL DRY-RUN PREVIEW]` diagnostics non-fabricated. |
+| `CrossLayerValidator` | **Patent 6:** Validates all **8 recovery layers** in dependency order: `Infra -> Platform -> App -> Data -> Security -> AI -> SLO -> Synthetic Customer Journey Probe`. Queries live read-only `S03` (`/v1/connections`), `S06` (`/v1/graph/reconcile`), `S05` (`/v1/control/evaluations`), `S04` (`/v1/evidence/packages`), `S10` (`/v1/policy/status`), `S09` (`/v1/advisory/config`), and optional `uacrf.recovery.validator.synthetic-probe-url` (`UACRF_SYNTHETIC_PROBE_URL`) while keeping `[PROPOSED HITL DRY-RUN PREVIEW]` diagnostics non-fabricated. |
 
 ### Flyway Database Schema (`recovery.*`)
 - `recovery.kill_switch_state`, `recovery.consumed_nonce`, `recovery.recovery_execution`, `recovery.live_execution_policy` (+ RLS & Outbox)
@@ -81,14 +81,15 @@ Why are `S08`, `S12`, and `S13` together here? They share the learning, experime
 ### Key Classes
 | Class | Domain & Responsibility |
 |---|---|
-| `KnowledgeController` | Endpoints under `/v1/knowledge/articles*`, `/v1/learning/items*`, `/v1/experiments*`, `/v1/quantitative/benchmarks*`, `/v1/models*` |
+| `KnowledgeController` | Endpoints under `/v1/knowledge/articles*`, `/v1/learning/items*`, `/v1/adaptations*`, `/v1/experiments*`, `/v1/quantitative/benchmarks*`, `/v1/models*` |
 | `KnowledgeGovernanceService` | Manages verified knowledge articles, **`FR-LRN-002` closed-loop learning promotions** (lessons from incidents must pass approval/verification before altering playbooks or recommendations), and guardrailed chaos ledger runs labeled `[Caller-Supplied Telemetry]` (separating caller metrics from live `infra/chaos/` fault injection) |
+| `AdaptationLifecycleService` | Manages dual-approved post-incident improvements (`POLICY_THRESHOLD`, `RUNBOOK`, `FAULT_DRILL`) in `knowledge.adaptation_proposal` (`V5__adaptation_proposals.sql`), enforcing `reviewer != proposer` (`403 SELF_APPROVAL_FORBIDDEN`) |
 | `MlPromotionService` | Manages resilience experiment runs, Model Card lifecycle governance, and **`FR-ADP-002` drift-triggered auto-demotion** (`evaluateDriftAndAutoDemote` reverts `BOUNDED_AUTOMATION` -> `SHADOW` if `driftScore > 0.15`) |
 | `MlTrainingOrchestrationService` | Dual-gated coordinator (**both** `UACRF_ML_TRAINING_ENABLED=true` and per-tenant `knowledge.ml_training_policy` toggle required, defaulting to `DISABLED`) dispatching distributed training and `SHADOW` prediction queries to the separate Python **Keras 3 + Ray (Data / Tune / Train / Serve)** sidecar (`services/ml-trainer`, `:8094`) and auto-registering Model Cards in `SHADOW` |
 | `QuantitativeShadowEngine` | Computes **non-authoritative quantitative resilience scores**—step transition predictions `r(t+1)`, survival metric `S(t)`, and Resilience Capability Index `RCI(t)`—plus CSV benchmark exports. Kept strictly in **shadow mode** (`ADR-002`) so probabilistic scores inform operators without overriding deterministic `CoreRuleEvaluator` gates |
 
 ### Flyway Database Schema (`knowledge.*`)
-- `knowledge.knowledge_article`, `knowledge.learning_item`, `knowledge.resilience_experiment`, `knowledge.ai_model_card`, `knowledge.ml_training_policy`, `knowledge.ml_training_job` (+ RLS & Outbox)
+- `knowledge.knowledge_article`, `knowledge.learning_item`, `knowledge.resilience_experiment`, `knowledge.ai_model_card`, `knowledge.ml_training_policy`, `knowledge.ml_training_job`, `knowledge.adaptation_proposal` (`V1`–`V5` + RLS & Outbox)
 
 ---
 
@@ -121,15 +122,17 @@ Large Language Models help triage root causes quickly, **but** they can hallucin
 
 | Class | Responsibility |
 |---|---|
-| `ReportingController` | Exposes `/v1/reporting/{metering,crosswalk,finops,pilots,billing-isolation,billing/*,webhooks*,engagements*,erp-export,oscal-ssp}` and `/v1/assurance-rooms*` |
+| `ReportingController` | Exposes `/v1/reporting/{metering,crosswalk,finops,pilots,billing-isolation,billing/*,billing/checkout-sessions,billing/webhooks/stripe,webhooks*,integrations*,engagements*,erp-export,oscal-ssp}` and `/v1/assurance-rooms*` |
 | `ComplianceAssuranceService` | Builds multi-framework compliance crosswalks and watermarked, expiring **Assurance Rooms** for external auditors and enterprise buyers |
-| `CommercialBillingService` | Manages self-serve subscription plans (`SKU-*`, `ED-*`, with runtime pricing overrides via `UACRF_BILLING_CATALOG_OVERRIDES_JSON`), metered invoice generation from `MTR-*` dimensions, sandbox/live Stripe Checkout, constant-time HMAC-SHA256 `Stripe-Signature` webhook settlement, and SSRF-guarded ERP billing sync (`uacrf.billing.erp_synced`) |
+| `MeteringRecorder` (`ReportingModuleConfig`) | Domain-event metering port invoked across `control-core` modules (`MTR-SVC`, `MTR-ASS`, `MTR-ARM`) into `CommercialFinOpsService` |
+| `CommercialBillingService` | Manages self-serve subscription plans (`SKU-*`, `ED-*`, with runtime pricing overrides via `UACRF_BILLING_CATALOG_OVERRIDES_JSON`), metered invoice generation from `MTR-*` dimensions, sandbox/live Stripe Checkout sessions (`/v1/reporting/billing/checkout-sessions`), constant-time HMAC-SHA256 `Stripe-Signature` webhook settlement (`/v1/reporting/billing/webhooks/stripe`), and SSRF-guarded ERP billing sync (`uacrf.billing.erp_synced`) |
 | `CommercialFinOpsService` | Tracks SKU usage metering (`Assess`, `Control`, `Recover`, `Evidence`), FinOps cost allocation, pilot tracking, and verifies **billing-outage isolation** (a billing glitch can never interrupt live incident recovery!) |
 | `CommercialLifecycleService` | Manages the 6-role commercial RACI workflow, engagement stage progression, ERP CSV/JSON accounting exports, and **OSCAL `1.1.2` System Security Plan (`SSP`)** generation |
+| `EcosystemIntegrationService` | Manages governed third-party ecosystem integrations (ITSM/Slack/PagerDuty/SIEM bindings) and chaos freeze windows (`V8__ecosystem_integrations_and_freeze.sql`) |
 | `WebhookSubscriptionService` & `WebhookDeliveryDispatcher` | Delivers tenant-subscribed events formatted as **CloudEvents v1.0**, signed with **HMAC-SHA256**, protected by SSRF destination validation, and logged in delivery history |
 
 ### Flyway Database Schema (`reporting.*`)
-- `reporting.metering_event`, `reporting.assurance_room`, `reporting.finops_allocation`, `reporting.commercial_pilot`, `reporting.billing_subscription`, `reporting.billing_invoice`, `reporting.webhook_subscription`, `reporting.commercial_engagement`, `reporting.webhook_delivery_log` (+ RLS & Outbox)
+- `reporting.metering_event`, `reporting.assurance_room`, `reporting.finops_allocation`, `reporting.commercial_pilot`, `reporting.billing_subscription`, `reporting.billing_invoice`, `reporting.webhook_subscription`, `reporting.commercial_engagement`, `reporting.webhook_delivery_log`, plus integration & freeze extensions (`V1__init_reporting.sql`–`V8__ecosystem_integrations_and_freeze.sql`, RLS & Outbox)
 
 ---
 
@@ -141,11 +144,11 @@ Large Language Models help triage root causes quickly, **but** they can hallucin
 
 ### `experience-ui` (`io.uacrf.ux`)
 - **`UxSecurityConfig`**: When `uacrf.ux.security.oidc-enabled=true` (production Helm default), enforces Keycloak/corporate **OAuth2 Authorization Code + PKCE** login, rejects dev actor switcher calls (`403 OIDC_MANAGED_IDENTITY`), and applies strict referrer/frame headers.
-- **`PortalController` + `PortalApiController` + `UacrfEdgeClient`**: Serves the air-gapped **React 19 + TypeScript + Tailwind CSS v4 + React Flow (`@xyflow/react`)** operator SPA (`29` routes behind JSON BFF `/api/bootstrap`, `/api/pages/{page}`, `/api/context/*`, `/api/v1/**`, SPA CSRF token repository, topbar `SANDBOX` <-> `LIVE PRODUCTION` Environment Switcher, live **Server-Sent Events (`SSE`) stream at `/events/stream`**, and CSV/OSCAL/JSON exports), extracting `tenantId`/`environmentId`/`actorId`/`roles` from OIDC claims and forwarding `Authorization: Bearer <token>` through `edge-gateway`.
-- **29 React SPA Routes (`services/experience-ui/frontend/src/pages/` -> built into `src/main/resources/static/`):**
-  - **Shared Shell & Not-Found Fallback:** `AppLayout`, `PlaceholderPage`
-  - **Operations & Topology:** `OverviewPage`, `SetupWizardPage`, `ServicesPage`, `AgentsPage`, `AiDependenciesPage`, `JourneysPage`, `JourneyDetailPage`, `ComputePage`, `ResourcesPage`, `DependenciesPage` (`@xyflow/react`)
-  - **Assess, Control & Recover:** `AssessPage`, `AssessReportPage`, `EvidencePage`, `ControlPage`, `RecoverPage`
-  - **AI, Learning & Assurance:** `AdvisoryPage`, `AdvisorySetupPage`, `OrchestrationPage`, `KnowledgePage`, `ExperimentsPage`, `ModelsPage`, `AssurancePage`
-  - **Administration & Integrations:** `AccessPage`, `ConnectionsPage`, `BillingPage`, `WebhooksPage`, `AdminSuitePage`
+- **`PortalController` + `PortalApiController` + `UacrfEdgeClient`**: Serves the air-gapped **React 19 + TypeScript + Tailwind CSS v4 + React Flow (`@xyflow/react`)** operator SPA (`31` registered React Router routes — `29` static paths plus `/journeys/:journeyId` and `/assess/:assessmentId/report` across `26` page components — behind JSON BFF `/api/bootstrap`, `/api/pages/{page}`, `/api/context/*`, `/api/v1/**`, SPA CSRF token repository, topbar `SANDBOX` <-> `LIVE PRODUCTION` Environment Switcher, live **Server-Sent Events (`SSE`) stream at `/events/stream`**, and CSV/OSCAL/JSON exports), extracting `tenantId`/`environmentId`/`actorId`/`roles` from OIDC claims and forwarding `Authorization: Bearer <token>` through `edge-gateway`.
+- **31 Registered React SPA Routes Across 26 Page Components (`services/experience-ui/frontend/src/App.tsx` & `src/pages/*`, built into `src/main/resources/static/`):**
+  - **Shared Shell & Fallback:** `AppShell` (`components/AppShell.tsx`) + inline `*` not-found fallback in `App.tsx`
+  - **Operations & Topology:** `OverviewPage` (`/`), `SetupWizardPage` (`/setup`), `ServicesPage` (`/services`), `AgentsPage` (`/agents`), `AiDependenciesPage` (`/ai-dependencies`), `JourneysPage` (`/journeys`), `JourneyDetailPage` (`/journeys/:journeyId`), `ComputePage` (`/compute`), `ResourcesPage` (`/resources`), `DependenciesPage` (`/dependencies`, `@xyflow/react`)
+  - **Assess, Control & Recover:** `AssessPage` (`/assess`), `AssessReportPage` (`/assess/:assessmentId/report`), `EvidencePage` (`/evidence`, `/evidence/quality`), `ControlPage` (`/control`, `/control/approvals`), `RecoverPage` (`/recover`)
+  - **AI, Learning & Assurance:** `AdvisoryPage` (`/advisory`, `/advisory/setup`), `OrchestrationPage` (`/orchestration`), `KnowledgePage` (`/knowledge`), `ExperimentsPage` (`/experiments`), `ModelsPage` (`/models`), `AssurancePage` (`/assurance`)
+  - **Administration & Integrations:** `ConnectionsPage` (`/settings/connections`), `AccessRolesAuditPage` (`/settings/access`, `/settings/roles`, `/settings/audit`), `WebhooksAndGatePage` (`/settings/webhooks`), `BillingPage` (`/settings/billing`), `AdminSuitePage` (`/settings/admin-suite`)
 - **Automated Verification:** Covered by Playwright end-to-end & WCAG 2.2 AA accessibility checks across all personas in [`infra/e2e/tests/uacrf-portal.spec.ts`](../../infra/e2e/tests/uacrf-portal.spec.ts) and [`infra/e2e/tests/all-personas.spec.ts`](../../infra/e2e/tests/all-personas.spec.ts).

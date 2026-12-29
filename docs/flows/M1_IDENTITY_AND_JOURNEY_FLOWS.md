@@ -24,8 +24,8 @@ sequenceDiagram
     actor Admin as Bootstrap Admin
     actor Approver as Independent Approver
     participant UX as UX01 / EDGE01
-    participant S01 as S01 Identity Service
-    participant PG as PostgreSQL (uacrf_identity)
+    participant S01 as S01 Identity (control-core :8082)
+    participant PG as PostgreSQL (uacrf_core.foundation)
 
     Admin->>UX: Admit principal (HUMAN)
     UX->>S01: POST /v1/principals (Idempotency-Key)
@@ -51,8 +51,8 @@ sequenceDiagram
     actor Owner as Journey Owner
     actor Reviewer as Distinct Reviewer
     participant UX as UX01 / EDGE01
-    participant S02 as S02 Catalog Service
-    participant PG as PostgreSQL (uacrf_catalog)
+    participant S02 as S02 Catalog (control-core :8082)
+    participant PG as PostgreSQL (uacrf_core.catalog)
 
     Owner->>UX: Open /journeys/:id (Add/Reorder Steps + Link SERVICE/AGENT Capabilities + Impact Draft)
     UX->>S02: POST /v1/customer-journeys, /steps, /steps:reorder, /capabilities & PUT /impact-profile

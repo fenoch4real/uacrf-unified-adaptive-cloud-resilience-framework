@@ -8,7 +8,7 @@
 
 | Service | Module | Port | Owned Database | Exclusive Authority |
 |---|---|---|---|---|
-| **S14** Reporting & Assurance | `services/control-core` (`reporting` module) | `8082` | `uacrf.reporting` | SKU metering, billing-outage isolation, 13-framework crosswalk, OSCAL 1.1.2 SSP, signed webhooks, Assurance Rooms |
+| **S14** Reporting & Assurance | `services/control-core` (`reporting` module) | `8082` | `uacrf_core` (`reporting` schema) | SKU metering, Stripe billing, 13-framework crosswalk, OSCAL 1.1.2 SSP, webhooks, Assurance Rooms |
 
 ---
 
@@ -20,4 +20,4 @@
 
 3. **Watermarked Time-Bound External Assurance Rooms (`/v1/assurance-rooms`):** Allows authorized stewards to mint short-lived, read-only auditor bundles watermarked with the auditor organization, tenant ID, expiration timestamp, and canonical bundle SHA-256 digest (`ComplianceAssuranceService`). Enforces token hash verification (`403 INVALID_ASSURANCE_TOKEN`) and strict expiration (`410 ASSURANCE_ROOM_EXPIRED`), accessible interactively through `EDGE01` and `UX01` (`/assurance`).
 
-4. **OSCAL 1.1.2 SSP, ERP Export, Runtime Catalog Overrides & Signed CloudEvents Webhooks:** Exports machine-readable OSCAL `1.1.2` SSP packages (`/v1/reporting/oscal-ssp`), 6-role commercial RACI lifecycles & ERP CSV/JSON billing exports (`/v1/reporting/engagements*`, `/v1/reporting/erp-export`), SSRF-checked HMAC-SHA256 signed CloudEvents webhooks (`/v1/reporting/webhooks*`), and deployment-configurable SKU base pricing overrides in `CommercialBillingService` via `uacrf.billing.catalog-overrides-json` (`UACRF_BILLING_CATALOG_OVERRIDES_JSON`).
+4. **OSCAL 1.1.2 SSP, Stripe Checkout Billing, Ecosystem Integrations & Signed CloudEvents Webhooks:** Exports machine-readable OSCAL `1.1.2` SSP packages (`/v1/reporting/oscal-ssp`), 6-role commercial RACI lifecycles & ERP CSV/JSON billing exports (`/v1/reporting/engagements*`, `/v1/reporting/erp-export`), and SSRF-checked HMAC-SHA256 (`X-UACRF-Signature-256`) signed CloudEvents webhooks (`/v1/reporting/webhooks*`). `CommercialBillingService` (`V6`, `V7`) drives self-serve/invoice billing, AES-GCM encrypted per-tenant gateway keys (`/v1/reporting/billing/*`), Stripe Checkout sessions, and HMAC-SHA256 `Stripe-Signature` webhook settlement (`/v1/reporting/billing/stripe-webhook`), alongside `EcosystemIntegrationService` (`V8`, `/v1/reporting/integrations/oncall-freeze`, `/v1/reporting/integrations/chatops-dispatch`).

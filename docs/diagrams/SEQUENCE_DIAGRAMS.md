@@ -44,7 +44,7 @@ sequenceDiagram
 
     Operator->>UX: Trigger telemetry intake / view service health
     UX->>EDGE: POST /v1/telemetry/sample-scenario (or live OTel event)
-    EDGE->>S03: Forward with X-UACRF-Actor-Id
+    EDGE->>S03: Forward with X-UACRF-Actor-Id + X-UACRF-Tenant-Id
     S03->>S04: Emit normalized telemetry & observations
     S03->>S06: Project ontology-checked dependency edges to Neo4j 5.26
     S06-->>UX: Return graphRevision + React Flow topology (CONFIRMED & UNCERTAIN edges)
@@ -57,7 +57,7 @@ sequenceDiagram
     S10-->>S11: Signed RS256 BoundedRecoveryAuthorization (single-use nonce)
 
     S11->>S11: Verify bounds, consume nonce, execute KubernetesLocalRollbackAdapter
-    S11->>S11: Run P6 8-Layer Validation DAG (INFRA -> JOURNEY_PROBE)
+    S11->>S11: Run P6 8-Layer Validation DAG (S03/S06/S05/S04/S10/S09 + Journey Probe)
     S11-->>S12: Execution SUCCEEDED -> require LearningItem verification closure
     S12->>S12: Close LearningItem only after verified SHA-256 artifact attached
 ```
@@ -134,7 +134,7 @@ sequenceDiagram
     EDGE->>S04: Forward with X-UACRF-Actor-Id
     S04->>QE: qualify(itemKey, sourceKind, graphRevision, ttlSeconds, payload)
 
-    alt sourceKind in KNOWLEDGE_DOC, ADVISORY_DRAFT, RUNBOOK, LLM_SUMMARY
+    alt sourceKind in 9 blocked kinds ("KNOWLEDGE_DOC, ADVISORY_DRAFT, LLM_SUMMARY, RUNBOOK, SAMPLE_LOCAL, SAMPLE_ONLY, SYNTHETIC, SYNTHETIC_FALLBACK, MOCK")
         QE-->>S04: Reject (No-Synthetic-Fallback invariant)
         S04-->>UX: 422 SYNTHETIC_FALLBACK_FORBIDDEN (Probe stays UNKNOWN)
     else graphRevision mismatch OR ttlSeconds <= 0
@@ -299,8 +299,7 @@ sequenceDiagram
         S11->>ADPT: execute(auth, targetCanonicalId, targetVersion)
         ADPT-->>S11: Workload rolled back to target version (or DRY_RUN_SIMULATED)
         S11->>DAG: validateExecution(tenantId, envId, targetCanonicalId, actionType, simulateProbeFailure, !liveExecution)
-        DAG->>S05: GET /v1/control/evaluations (read-only SLO/riskState)
-        DAG->>S04: GET /v1/evidence/packages (read-only evidence readiness)
+        DAG->>S05: Query read-only S03 / S06 / S05 / S04 / S10 / S09 health & readiness feeds
         opt uacrf.recovery.validator.synthetic-probe-url configured
             DAG->>DAG: GET synthetic-probe-url (HTTP 2xx journey assertion)
         end
@@ -489,7 +488,7 @@ sequenceDiagram
         S03->>GCP: Poll Cloud Asset Inventory & GKE Monitoring
         S03->>AWS: AssumeRole -> Poll AWS Config & CloudWatch
         S03->>AZ: Entra Token -> Poll Azure Resource Graph & Monitor
-        S03->>OCI: Instance/Workload Principal -> Poll OCI Resource Search & APM
+        S03->>OCI: RSA-SHA256 Signature v1 -> Poll OCI Resource Search & APM
     end
 
     S03->>S03: Normalize events + scrub PII/PHI/secrets

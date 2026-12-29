@@ -97,6 +97,10 @@ jobs:
           git checkout "${DEPLOY_BRANCH}"
           git reset --hard "origin/${DEPLOY_BRANCH}"
 
+          if [ -d /opt/uacrf/uacrf-website/.git ]; then
+            git -C /opt/uacrf/uacrf-website pull --ff-only origin main || true
+          fi
+
           sudo docker compose \
             -f docker-compose.yml \
             -f .oci-runtime/docker-compose.oci.yml \
@@ -115,6 +119,10 @@ jobs:
             sleep 3
           done
 
+          if [ -d /opt/uacrf/uacrf-website/.git ]; then
+            curl -sf -o /dev/null http://127.0.0.1:3000/ || true
+          fi
+
           curl -sf http://127.0.0.1:8096/actuator/health
           echo ""
           curl -sf http://127.0.0.1:8080/actuator/health
@@ -131,8 +139,9 @@ jobs:
         run: |
           DOMAIN="${PUBLIC_DOMAIN:-${OCI_HOST}.sslip.io}"
           HTTP_CODE=$(curl -s -o /dev/null -w "%{http_code}" --max-time 15 "https://${DOMAIN}/")
+          WEB_CODE=$(curl -s -o /dev/null -w "%{http_code}" --max-time 15 "https://uacrf.${DOMAIN}/" || echo "000")
           OIDC_STATUS=$(curl -sf --max-time 15 "https://${DOMAIN}/realms/uacrf/.well-known/openid-configuration" | node -e "const fs=require('fs');const d=JSON.parse(fs.readFileSync(0,'utf8'));console.log(d.issuer);")
-          echo "Deployed branch \`${{ inputs.branch }}\` to \`https://${DOMAIN}\` (UI HTTP \`${HTTP_CODE}\`, OIDC issuer \`${OIDC_STATUS}\`)." >> "$GITHUB_STEP_SUMMARY"
+          echo "Deployed branch \`${{ inputs.branch }}\` to \`https://${DOMAIN}\` (Portal HTTP \`${HTTP_CODE}\`, Website \`https://uacrf.${DOMAIN}\` HTTP \`${WEB_CODE}\`, OIDC issuer \`${OIDC_STATUS}\`)." >> "$GITHUB_STEP_SUMMARY"
           if [ "$HTTP_CODE" != "200" ] && [ "$HTTP_CODE" != "302" ]; then
             echo "::error::Unexpected HTTPS status code from https://${DOMAIN}/: ${HTTP_CODE}"
             exit 1

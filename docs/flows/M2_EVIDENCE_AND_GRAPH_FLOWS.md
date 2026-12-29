@@ -5,12 +5,13 @@
 ```mermaid
 %%{init: {'theme': 'base', 'themeVariables': {'background': '#ffffff', 'fontFamily': '"SF Pro Text", -apple-system, BlinkMacSystemFont, "Inter", "Segoe UI", Roboto, sans-serif', 'fontSize': '13px', 'primaryColor': '#ffffff', 'primaryTextColor': '#0f172a', 'primaryBorderColor': '#cbd5e1', 'lineColor': '#64748b', 'secondaryColor': '#eff6ff', 'secondaryBorderColor': '#2563eb', 'tertiaryColor': '#f8fafc', 'tertiaryBorderColor': '#cbd5e1', 'clusterBkg': '#f8fafc', 'clusterBorder': '#cbd5e1', 'edgeLabelBackground': '#ffffff', 'actorBkg': '#ffffff', 'actorBorder': '#059669', 'actorTextColor': '#0f172a', 'activationBkgColor': '#ecfdf5', 'activationBorderColor': '#059669', 'signalColor': '#334155', 'signalTextColor': '#0f172a', 'noteBkgColor': '#fffbeb', 'noteBorderColor': '#d97706', 'noteTextColor': '#78350f', 'labelBoxBkgColor': '#eff6ff', 'labelBoxBorderColor': '#bfdbfe', 'labelTextColor': '#1e3a8a', 'loopTextColor': '#065f46', 'classText': '#0f172a'}, 'flowchart': {'curve': 'basis', 'nodeSpacing': 40, 'rankSpacing': 48, 'padding': 16, 'htmlLabels': true}, 'sequence': {'mirrorActors': false, 'actorMargin': 44, 'messageMargin': 32, 'boxMargin': 10, 'noteMargin': 12}}}%%
 flowchart LR
-    Clouds["GCP / AWS / Azure / OCI / OTel / SAMPLE_LOCAL"] --> S03["S03 Discovery & Adapter SPI (:8084)"]
+    Clouds["GCP / AWS / Azure / OCI / OTel / SAMPLE_LOCAL"] --> S03["S03 Discovery & Verify IAM (:8084)"]
     S03 -->|"Normalized Observations + Edges"| S04["S04 Evidence Qualification (:8082)"]
-    S03 -->|"Ontology-Checked Topology"| S06["S06 Sole Neo4j Writer (:8082)"]
-    S04 -->|"WORM Object Blobs + Verdicts"| PG_EV[("PostgreSQL evidence / MinIO")]
+    S03 -->|"Ontology-Checked Topology + Candidates"| S06["S06 Sole Neo4j Writer (:8082)"]
+    S03 -.-> PG_DI[("PostgreSQL uacrf_discovery")]
+    S04 -->|"WORM Object Blobs + Verdicts"| PG_EV[("PostgreSQL uacrf_core.evidence / S3 Lock")]
     S06 -->|"58-Label / 55-Rel Cypher MERGE"| NEO4J[("Neo4j 5.26")]
-    S06 -->|"Revision Digests"| PG_GR[("PostgreSQL graph")]
+    S06 -->|"Revision Digests"| PG_GR[("PostgreSQL uacrf_core.graph")]
     UX01["UX01 React 19 + React Flow (:8081)"] --> EDGE01["EDGE01 Gateway (:8080)"]
     EDGE01 --> S03
     EDGE01 --> S04
@@ -34,7 +35,7 @@ sequenceDiagram
     actor Owner as Service Owner
     participant UX as UX01 Evidence Hub
     participant EDGE as EDGE01 Gateway
-    participant S04 as S04 Evidence Service
+    participant S04 as S04 Evidence (control-core :8082)
     participant QE as QualificationEngine
     participant WORM as Object Lock Blob Store
 
@@ -88,7 +89,7 @@ flowchart TB
         S04 --> PG
         S06 --> PG
         S06 --> NEO[("Neo4j 5.26 (:7687)")]
-        S04 --> MINIO[("MinIO / S3 Object Lock (:9000)")]
+        S04 --> MINIO[("LocalStack S3 Object Lock (:9010 host / :4566 container)")]
     end
 
     classDef coreStyle fill:#ecfdf5,stroke:#059669,color:#064e3b,stroke-width:1.5px;

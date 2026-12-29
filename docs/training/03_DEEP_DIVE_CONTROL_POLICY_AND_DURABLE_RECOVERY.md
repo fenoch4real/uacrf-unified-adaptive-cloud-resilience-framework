@@ -68,13 +68,13 @@ Weeks or years later, calling `/v1/decision-replays` re-runs the exact determini
 
 ## 4. Step 3 — Policy, Material Delta & Two-Person Authorization (`S10`)
 
-**Code:** `services/control-core` (`policy` module, `:8082`) · **Schema:** `policy.*` · **OPA `1.0.0` (`:8181`)** · **UI:** `/control`, `/control/approvals`
+**Code:** `services/control-core` (`policy` module, `:8082`) · **Schema:** `policy.*` · **OPA `1.0.0` (`:8181`)** · **UI:** `/control`, `/control/approvals` · **CI/ChatOps:** `POST /v1/policy/ci-gate`, `POST /v1/policy/chatops/approve`
 
 Suppose someone proposes restarting a fleet or shifting 40% of traffic during an incident. `S10` acts like a strict airport security checkpoint:
 
 1. **OPA Rego Decision (`PolicyEvaluator` & `policies/baseline.rego`):**
    OPA always defaults to a zero-assumption deny (`"outcome": "DENY"`, `"DEFAULT_FAIL_CLOSED"`), and evaluates conditions in strict priority order:
-   - **Rule 1 (`DENY` — `BLAST_RADIUS_OR_IRREVERSIBILITY_EXCEEDED`):** If `action.reversible != true` OR `action.blastRadius > min(maxBlastRadius, sectorMaxBlastRadius)`. *(Note: even if OPA goes unreachable, `S10` enforces a zero-assumption block with `422 OPA_UNAVAILABLE_FAIL_CLOSED`!)*
+   - **Rule 1 (`DENY` — `BLAST_RADIUS_OR_IRREVERSIBILITY_EXCEEDED`):** If `action.reversible != true` OR `action.blastRadius > min(maxBlastRadius, sectorMaxBlastRadius)`. *(Note: even if OPA goes unreachable, `S10` enforces a zero-assumption block with `422 POLICY_DENIED (reason OPA_UNAVAILABLE_FAIL_CLOSED)`!)*
    - **Rule 2 (`RECOMMEND` — `EVIDENCE_PROVISIONAL_OR_UNKNOWN`):** Evidence is not `QUALIFIED`—advise operators only, do not automate.
    - **Rule 3 (`APPROVAL_REQUIRED` — `PRODUCTION_OR_CRITICAL_REQUIRES_DISTINCT_APPROVAL`):** Evidence *is* `QUALIFIED`, and either `environment == "production"`, `graphReconciliationStatus != "COMPLETE"`, `runbook.certified != true`, or `policy.requireDistinctApproval == true`.
    - **Rule 4 (`PREAUTHORIZED` — `NONPROD_REVERSIBLE_CERTIFIED_PATTERN`):** Allowed automatically *only* in non-production when evidence is `QUALIFIED`, action is reversible within blast limits, topology is `COMPLETE`, runbook is certified, and distinct approval isn't required.
@@ -103,7 +103,7 @@ Look at everything protecting production inside `recovery-service`:
 | **Dual-Gated Live Mode & HITL Confirm** | `liveModeEnabled` + `NFR-SEC-003` + `/recover` `confirm-manual` | Defaults safely to **`DRY_RUN_SIMULATED`** (`PROPOSED_AWAITING_HUMAN`): emits an audited action plan for human execution without write credentials, then confirms via **Confirm & Verify** against live read-only `S05` health (`HUMAN_CONFIRMED_VERIFIED`). |
 | **Temporal Durable Saga** | `RecoveryWorkflowImpl` + `RecoveryActivitiesImpl` | If a Kubernetes pod crashes mid-failover, Temporal resumes the exact workflow state rather than leaving half-broken infrastructure |
 | **Cloud Adapter SPI** | `CloudComputeScalingAdapter`, `CloudTrafficFailoverAdapter`, `KubernetesLocalRollbackAdapter`, `{Aws,Azure,Gcp,Oci}LiveRecoveryGateway` | Keeps action execution tightly bounded to `targetCanonicalIds`, `maximumTargets`, and `maximumTrafficPercentage` |
-| **8-Layer Validation + Auto-Undo** | `CrossLayerValidator` (**Patent 6**) | Verifies **all 8 layers**: `Infra -> Platform -> App -> Data -> Security -> AI -> SLO -> Synthetic Customer Journey Probe`. If *any* layer fails after failover, Temporal automatically triggers `compensate()` rollback! |
+| **8-Layer Validation + Auto-Undo** | `CrossLayerValidator` (**Patent 6**) | Verifies **all 8 layers** against live read-only feeds (`S03 /v1/connections`, `S06 /v1/graph/reconcile`, `S05 /v1/control/evaluations`, `S04 /v1/evidence/packages`, `S10 /v1/policy/status`, `S09 /v1/advisory/config` + optional `synthetic-probe-url`): `Infra -> Platform -> App -> Data -> Security -> AI -> SLO -> Synthetic Customer Journey Probe`. If any mandatory layer fails after failover, Temporal automatically triggers `compensate()` rollback! |
 
 ---
 

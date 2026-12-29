@@ -9,16 +9,17 @@
 | Service | Module | Port | Owned Stores | Exclusive Write Authority |
 |---|---|---|---|---|
 | **S03** Discovery & Telemetry Adapter | `services/discovery-service` | `8084` | `uacrf_discovery` | Connector health, PII-scrubbed observations, discovered edges |
-| **S04** Evidence Qualification & Storage | `services/control-core` (`evidence` module) | `8082` | `uacrf.evidence` + S3 Object Lock | Qualification verdicts, WORM object blobs, package readiness, AI checks |
-| **S06** Knowledge Graph Projection & Query | `services/control-core` (`graph` module) | `8082` | `uacrf.graph` + **Neo4j 5.26** | Sole Neo4j writer, `58`-label / `55`-relationship enforcement, drift detection |
+| **S04** Evidence Qualification & Storage | `services/control-core` (`evidence` module) | `8082` | `uacrf_core` (`evidence` schema) + S3 Object Lock | Qualification verdicts, WORM object blobs, package readiness, AI checks |
+| **S06** Knowledge Graph Projection & Query | `services/control-core` (`graph` module) | `8082` | `uacrf_core` (`graph` schema) + **Neo4j 5.26** | Sole Neo4j writer, `58`-label / `55`-relationship enforcement, drift detection |
 
 ---
 
 ## Core Requirements & Invariants
 
-1. **Multi-Cloud Discovery SPI & Live Cloud Pollers (`S03`):**
-   - Cloud collectors (`AwsTelemetryAdapter`, `GcpTelemetryAdapter`, `AzureTelemetryAdapter`, `OciTelemetryAdapter`, `OtelReceiverAdapter`) implement `TelemetryAdapter`.
-   - `CloudInventoryPollerGateway` and per-cloud credential/telemetry pollers (`{Gcp,Aws,Azure,Oci}CredentialProvider` + `*RuntimeTelemetryPoller`) execute signed REST inventory and runtime metric/log polling across GCP, AWS (native SigV4), Azure (Entra OAuth2), and OCI (Request Signature v1).
+1. **Multi-Cloud Discovery SPI, Live Pollers, IAM Verify & OTel/SLI Importers (`S03`):**
+   - Cloud collectors (`MultiCloudTelemetryAdapters.*`: AWS, GCP, Azure, OCI, OTel) implement `TelemetryAdapter`.
+   - `CloudInventoryPollerGateway` and per-cloud credential/telemetry pollers (`{Gcp,Aws,Azure,Oci}CredentialProvider` + `*RuntimeTelemetryPoller`) execute signed REST inventory and runtime metric/log polling across GCP, AWS (native SigV4), Azure (Entra OAuth2), and OCI (Request Signature v1), plus live **Verify IAM Boundary** (`POST /v1/connections/{connectionId}/verify` -> `VERIFIED_READ_ONLY`) and unregistered **Discovered Service Candidates** (`GET /v1/discovery/service-candidates`) for promotion into `S02`.
+   - `ContinuousTelemetryStreamService` (`/v1/telemetry/stream-policy*`, `POST /v1/telemetry/otel/**`), `CorrelationWindowService` (`/v1/telemetry/correlate-batch`, `/v1/telemetry/correlation-stats`), and `ObservabilityAndIncidentService` (`/v1/telemetry/import/prometheus`, `/v1/telemetry/import/datadog`, `/v1/telemetry/webhooks/pagerduty`, `/v1/telemetry/webhooks/traversal`) handle continuous OTLP JSON streaming, multi-layer correlation, and Day-1 APM/incident imports.
    - Local lab simulations live exclusively in `SampleLocalScenarioGenerator` tagged `SAMPLE_LOCAL` / `SAMPLE_ONLY`.
 
 2. **Pre-Storage PII/PHI Sanitization (`S03`):** `PiiPhiScrubber` redacts email addresses, SSNs, PCI card numbers, Bearer tokens, and cloud access keys before observations enter PostgreSQL or the outbox bus.

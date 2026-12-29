@@ -15,7 +15,7 @@
 To make every case study runnable immediately on a single laptop **and** usable against live UACRF containers or upstream cloud clusters:
 
 1. **Mode 1 — Standalone Multi-Topology Simulator + Toxiproxy (`run_sandbox.py` & `standalone` state):**
-   - A compact Python/FastAPI target cluster in `infra/chaos/uacrf_chaos/target_server.py` (with profiles in `profiles.py` and light-theme UI in `dashboard.py`) boots the selected case study's exact service graph (`northstar`, `aws-retail`, `gcp-boutique`, `azure-store`), routes inter-service/DB/queue calls through **Toxiproxy**, exposes synthetic `/checkout` and `/health` probes, and enforces UACRF's exact `P1`–`P7` safety checks.
+   - A compact Python/FastAPI target cluster in `infra/chaos/uacrf_chaos/target_server.py` (with profiles in `profiles.py` and light-theme UI in `dashboard.py`) boots the selected case study's exact service graph (`northstar`, `aws-retail`, `gcp-boutique`, `azure-store`, `oci-cloud`), routes inter-service/DB/queue calls through **Toxiproxy**, exposes synthetic `/checkout` and `/health` probes, and enforces UACRF's exact `P1`–`P7` safety checks.
    - Runs automatically via an embedded FastAPI server in `run_sandbox.py --case-study all`, or via `docker compose -f infra/chaos/docker-compose.chaos.yml up -d` and `--sandbox-url http://127.0.0.1:8490`.
 
 2. **Mode 2 — Interactive Chaos Workbench UI (`GET /` on `:8490` & Live UACRF Push):**

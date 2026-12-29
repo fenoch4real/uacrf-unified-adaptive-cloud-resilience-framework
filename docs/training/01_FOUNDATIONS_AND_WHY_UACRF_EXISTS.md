@@ -85,7 +85,7 @@ Externally, the platform maps onto **commercial product SKUs** tracked by `S14` 
 
 ## 4. Two Invisible Protections Inside Every Stateful Service
 
-Every time any stateful UACRF schema (`11` PostgreSQL RLS schemas across `control-core`, `discovery-service`, and `recovery-service`) reads or writes data, two quiet libraries from [`libs/uacrf-outbox`](../../libs/uacrf-outbox) run underneath:
+Every time any stateful UACRF schema (`12` PostgreSQL RLS schemas across `control-core`, `discovery-service`, `recovery-service`, and `advisory-service`) reads or writes data, two quiet libraries from [`libs/uacrf-outbox`](../../libs/uacrf-outbox) run underneath:
 
 1. **Database-Level Tenant Walls (`TenantRlsDataSource`):**
    - *Plain English:* Imagine a shared office filing cabinet where every drawer checks your company ID badge electronically before unlocking—even if a clumsy clerk asks for *"all files"*.

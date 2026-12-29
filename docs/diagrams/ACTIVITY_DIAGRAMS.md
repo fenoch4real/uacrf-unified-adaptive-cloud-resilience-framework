@@ -181,7 +181,7 @@ flowchart LR
 ---
 
 ## `AD-06`: Pre-Execution `MaterialGraphDelta` (`P2`) & Bounded Recovery Activity (`S10`, `S11`)
-*Verifies kill switches, live topology deltas, token bounds, and single-use nonces prior to execution, then runs the 8-layer P6 validation DAG against live `S05`/`S04`/synthetic HTTP probe feeds with automatic rollback compensation.*
+*Verifies kill switches, live topology deltas, token bounds, and single-use nonces prior to execution, then runs the 8-layer P6 validation DAG against live `S03`/`S06`/`S05`/`S04`/`S10`/`S09`/synthetic HTTP probe feeds with automatic rollback compensation.*
 
 ```mermaid
 %%{init: {'theme': 'base', 'themeVariables': {'background': '#ffffff', 'fontFamily': '"SF Pro Text", -apple-system, BlinkMacSystemFont, "Inter", "Segoe UI", Roboto, sans-serif', 'fontSize': '12px', 'primaryColor': '#ffffff', 'primaryTextColor': '#0f172a', 'primaryBorderColor': '#cbd5e1', 'lineColor': '#64748b', 'secondaryColor': '#eff6ff', 'secondaryBorderColor': '#2563eb', 'tertiaryColor': '#f8fafc', 'tertiaryBorderColor': '#cbd5e1', 'clusterBkg': '#f8fafc', 'clusterBorder': '#cbd5e1', 'edgeLabelBackground': '#ffffff', 'classText': '#0f172a'}, 'flowchart': {'curve': 'basis', 'nodeSpacing': 22, 'rankSpacing': 30, 'padding': 10, 'htmlLabels': true}}}%%
@@ -194,7 +194,7 @@ flowchart LR
     Bounds -- "Bad Scope" --> Block403["403 TARGET /\nAUDIENCE_MISMATCH"]
     Bounds -- "Replay" --> BlockReplay["409 NONCE_\nREPLAY_DETECTED"]
     Bounds -- "Valid" --> RunAdapter["Run ProviderActionAdapter\n(targetVersion)"]
-    RunAdapter --> DAG["P6 8-Layer DAG\n(S05 + S04 + Synthetic Probe)"]
+    RunAdapter --> DAG["P6 8-Layer DAG\n(S03/S06/S05/S04/S10/S09 + Synthetic Probe)"]
     DAG --> Mandatory{"All Mandatory\nPassed?"}
     Mandatory -- "Yes" --> Done["SUCCEEDED"]
     Mandatory -- "No" --> Compensate["adapter.compensate(\npreviousVersion / compPlanId)\n-> COMPENSATED"]

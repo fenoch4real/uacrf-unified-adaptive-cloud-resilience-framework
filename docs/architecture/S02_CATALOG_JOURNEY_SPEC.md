@@ -25,3 +25,5 @@
 5. **Critical Sector Resilience Profiles (`V4__sector_resilience_profiles.sql` — `SectorProfileService`):**
    - Operationalize NJBEI 2026 Table 7/Table 8 profiles (`FINANCIAL_SERVICES`, `HEALTHCARE`, `GOVERNMENT`, `TELECOMMUNICATIONS`, `ENERGY_INDUSTRIAL`, plus `GENERAL_ENTERPRISE`) via `GET /v1/sectors/templates` and `GET/PUT /v1/sectors/profile`.
    - Bind recommended regulatory crosswalks, governed-autonomy ceilings (`0..4`), and mandatory dual-approval rules per sector.
+
+6. **Multi-Cloud Compute Placements & Provider Resource Aliases (`V3__compute_placement_and_aliases.sql` — `ComputeAndAliasService`):** Track normalized cluster/compute placements (`GET/POST /v1/compute-placements` across `EKS`, `AKS`, `GKE`, `OKE`, `ECS`, `LAMBDA`, `CLOUD_RUN`, etc.) and external cloud resource IDs (`GET/POST /v1/provider-aliases` — AWS ARNs, GCP selfLinks, Azure ARM IDs, OCI OCIDs) so multi-cloud discovery correlates resources cleanly.

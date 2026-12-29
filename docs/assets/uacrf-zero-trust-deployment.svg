@@ -52,9 +52,9 @@
     <text x="278" y="114" font-family="-apple-system, BlinkMacSystemFont, 'SF Pro Text', Inter, 'Segoe UI', Roboto, sans-serif" font-size="10.5" font-weight="600" fill="#059669">V4 SHA-256 Decision Digest</text>
 
     <rect x="514" y="38" width="234" height="92" rx="10" fill="#ffffff" stroke="#cbd5e1" stroke-width="1.2"/>
-    <text x="526" y="60" font-family="'SF Pro Display', -apple-system, BlinkMacSystemFont, Inter, sans-serif" font-size="13" font-weight="700" fill="#0f172a">Core Plane &amp; S11</text>
-    <text x="526" y="79" font-family="-apple-system, BlinkMacSystemFont, 'SF Pro Text', Inter, 'Segoe UI', Roboto, sans-serif" font-size="11" fill="#475569">S01..S09, S14 (non-root RO pods)</text>
-    <text x="526" y="96" font-family="-apple-system, BlinkMacSystemFont, 'SF Pro Text', Inter, 'Segoe UI', Roboto, sans-serif" font-size="11" fill="#475569">Temporal sagas + 8-layer validator</text>
+    <text x="526" y="60" font-family="'SF Pro Display', -apple-system, BlinkMacSystemFont, Inter, sans-serif" font-size="13" font-weight="700" fill="#0f172a">control-core &amp; Trust Pods</text>
+    <text x="526" y="79" font-family="-apple-system, BlinkMacSystemFont, 'SF Pro Text', Inter, 'Segoe UI', Roboto, sans-serif" font-size="11" fill="#475569">Modulith (S01,2,4-8,10,14) + S03,S09</text>
+    <text x="526" y="96" font-family="-apple-system, BlinkMacSystemFont, 'SF Pro Text', Inter, 'Segoe UI', Roboto, sans-serif" font-size="11" fill="#475569">S11 Temporal + 8-layer P6 validator</text>
     <text x="526" y="114" font-family="-apple-system, BlinkMacSystemFont, 'SF Pro Text', Inter, 'Segoe UI', Roboto, sans-serif" font-size="10.5" font-weight="600" fill="#059669">Optional mlTrainer sidecar (:8094)</text>
 
     <rect x="762" y="38" width="236" height="92" rx="10" fill="#ffffff" stroke="#cbd5e1" stroke-width="1.2"/>

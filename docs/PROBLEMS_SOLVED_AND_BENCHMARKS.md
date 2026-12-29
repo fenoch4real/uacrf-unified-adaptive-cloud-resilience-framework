@@ -37,7 +37,7 @@
 * **Industry Evidence:** **89%** of enterprises operate multi-cloud estates (*Flexera State of the Cloud Reports, 2024–2025*), **~66%** of major public outages involve third-party cloud, network, or hosting dependencies (*Uptime Institute*), and **35.5%** of security breaches originate from third-party compromises—climbing to **46.7%** in Energy & Utilities (*SecurityScorecard*).
 * **UACRF Implementation Today:** `LIVE IN CODE` *(requires target cloud account credentials during customer onboarding; native cloud AI agent discovery rules tracked in [Traceability Matrix Bucket 6](traceability/REQUIREMENTS_TRACEABILITY_MATRIX.md#7-consolidated-pending-work-register-plain-english-checklist))*.
   * `PathIndependenceCertifier` ([`control-core` `assessment` module](Platform-reference.md), `S07` `Patent 5`) tests separation across **9 failure correlation domains**: `REGION`, `ZONE`, `CLUSTER`, `IDP`, `KMS_KEY`, `DNS`, `DATA_STORE`, `RELEASE`, and `VENDOR`.
-  * Shift-Left CI/CD SPOF Gates (`/settings/webhooks`, `uacrf-ci-gate.sh`) catch shared traps in pull requests before merge *(expanded native `tfplan.json`/CloudFormation/Bicep PR check-run parser `uacrf-ci-gate` v2 and AI-SRE/APM signal adapters `Traversal`/`Datadog`/`Prometheus` tracked in [Bucket 6](traceability/REQUIREMENTS_TRACEABILITY_MATRIX.md#7-consolidated-pending-work-register-plain-english-checklist))*.
+  * Shift-Left CI/CD SPOF Gates (`/settings/webhooks`, `uacrf-ci-gate.sh`, `POST /v1/policy/ci-gate`, plus `tfplan.json` and `Traversal`/`Datadog`/`Prometheus` adapters live in code; expanded CloudFormation/Bicep PR parsers tracked in [Bucket 6](traceability/REQUIREMENTS_TRACEABILITY_MATRIX.md#7-consolidated-pending-work-register-plain-english-checklist)).
 
 ### 3. Prolonged High-Cost Outages Without Business Journey Visibility
 * **Problem:** Individual host/pod alerts do not answer *"is Checkout, Claims Settlement, or Patient Intake actually healthy across all upstream clouds and models?"*
@@ -77,7 +77,7 @@
 * **Problem:** Centralizing operational traces, logs, and AI prompts across business units risks storing raw customer credentials, health records, or payment cards—or leaking tenant state across multi-tenant services.
 * **Industry Evidence:** Global average data breach cost reached **$4.44M** in 2025, climbing to a record **$10.22M** in the United States (*IBM Cost of a Data Breach, 2025*).
 * **UACRF Implementation Today:** `LIVE IN CODE`.
-  * `PiiPhiScrubber` (`S03`) redacts sensitive markers prior to disk storage and external LLM routing; Neo4j enforces prohibited-key bans inside `Neo4jOntology`; all `11` PostgreSQL domain schemas enforce **`FORCE ROW LEVEL SECURITY`** via `TenantRlsSession` (`V2__enable_rls.sql`); and `EDGE01` binds tenant/actor claims on every request (`Cache-Control: no-store`).
+  * `PiiPhiScrubber` (`S03`) redacts sensitive markers prior to disk storage and external LLM routing; Neo4j enforces prohibited-key bans inside `Neo4jOntology`; all `12` PostgreSQL domain schemas (`9` in `control-core` + `discovery`, `recovery`, `advisory`) enforce **`FORCE ROW LEVEL SECURITY`** via `TenantRlsSession` (`V2__enable_rls.sql`); and `EDGE01` binds tenant/actor claims on every request (`Cache-Control: no-store`).
 
 ### 9. Multi-Week Audit Hunts & Tamper-Prone Post-Outage Evidence
 * **Problem:** Engineering teams burn massive hours taking static screenshots for SOC 2, DORA, ISO, and HIPAA audits while still lacking cryptographic proof that outage logs and approvals were not altered retroactively.
