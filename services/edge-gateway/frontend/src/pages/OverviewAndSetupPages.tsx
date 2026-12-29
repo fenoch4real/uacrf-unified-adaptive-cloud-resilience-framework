@@ -375,7 +375,7 @@ export function OverviewPage({ bootstrap, data }: PageProps) {
         </Card>
       </div>
 
-      <OperatingLandscapeMap />
+      <OperatingLandscapeMap bootstrap={bootstrap} data={data} />
     </div>
   );
 }

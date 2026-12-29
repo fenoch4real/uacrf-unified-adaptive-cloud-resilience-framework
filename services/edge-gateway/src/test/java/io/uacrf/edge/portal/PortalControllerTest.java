@@ -67,6 +67,14 @@ class PortalControllerTest {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.fleetSummary").exists());
 
+        mockMvc.perform(get("/api/pages/overview"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.valueSummary").exists())
+                .andExpect(jsonPath("$.sectorProfile").exists())
+                .andExpect(jsonPath("$.policyStatus").exists())
+                .andExpect(jsonPath("$.learningItems").isArray())
+                .andExpect(jsonPath("$.adaptations").isArray());
+
         // Verify CSV & OSCAL exports remain directly downloadable
         mockMvc.perform(get("/settings/admin-suite/erp-export"))
                 .andExpect(status().isOk())

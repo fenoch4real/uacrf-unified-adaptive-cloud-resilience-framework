@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import { Link } from 'react-router-dom';
+import type { BootstrapData } from '../lib/api';
 import {
   Activity,
   ArrowDown,
@@ -407,29 +408,245 @@ const CORE_STAGES: {
   },
 ];
 
+interface LiveNodeSignal {
+  pill: string;
+  tone: 'emerald' | 'blue' | 'slate' | 'amber';
+  headline: string;
+  detail: string;
+}
+
 const SECTORS: {
   id: LandscapeNodeId;
+  sectorCode: string;
   label: string;
   sub: string;
   icon: typeof Landmark;
 }[] = [
-  { id: 'sec-finance', label: 'Financial Services', sub: 'DORA · PCI · SOC 2', icon: Landmark },
-  { id: 'sec-health', label: 'Healthcare', sub: 'HIPAA · ISO 42001', icon: HeartPulse },
-  { id: 'sec-gov', label: 'Government', sub: 'FedRAMP · OSCAL', icon: Building2 },
-  { id: 'sec-telecom', label: 'Telecom & Edge', sub: 'NIS2 · K8s Edge', icon: Radio },
-  { id: 'sec-energy', label: 'Energy & Industrial', sub: 'NERC CIP · NIS2', icon: Factory },
-  { id: 'sec-enterprise', label: 'General Enterprise', sub: 'SOC 2 · ISO 27001', icon: Server },
+  { id: 'sec-finance', sectorCode: 'FINANCIAL_SERVICES', label: 'Financial Services', sub: 'DORA · PCI · SOC 2', icon: Landmark },
+  { id: 'sec-health', sectorCode: 'HEALTHCARE', label: 'Healthcare', sub: 'HIPAA · ISO 42001', icon: HeartPulse },
+  { id: 'sec-gov', sectorCode: 'GOVERNMENT', label: 'Government', sub: 'FedRAMP · OSCAL', icon: Building2 },
+  { id: 'sec-telecom', sectorCode: 'TELECOMMUNICATIONS', label: 'Telecom & Edge', sub: 'NIS2 · K8s Edge', icon: Radio },
+  { id: 'sec-energy', sectorCode: 'ENERGY_INDUSTRIAL', label: 'Energy & Industrial', sub: 'NERC CIP · NIS2', icon: Factory },
+  { id: 'sec-enterprise', sectorCode: 'GENERAL_ENTERPRISE', label: 'General Enterprise', sub: 'SOC 2 · ISO 27001', icon: Server },
 ];
 
-export function OperatingLandscapeMap() {
+const asArray = (v: unknown): any[] => (Array.isArray(v) ? v : []);
+const asObj = (v: unknown): Record<string, any> =>
+  v && typeof v === 'object' && !Array.isArray(v) ? (v as Record<string, any>) : {};
+
+function buildLiveSignals(
+  bootstrap?: BootstrapData,
+  data?: Record<string, any>,
+): { signals: Record<LandscapeNodeId, LiveNodeSignal>; activeSectorCode: string; isDefaultSector: boolean } {
+  const evals = asArray(data?.evaluations);
+  const conns = asArray(data?.connections);
+  const assessments = asArray(data?.assessments);
+  const proposals = asArray(data?.proposals);
+  const services = asArray(data?.services);
+  const agents = asArray(data?.agents);
+  const aiDependencies = asArray(data?.aiDependencies);
+  const models = asArray(data?.models);
+  const certifications = asArray(data?.certifications);
+  const journeys = asArray(data?.journeys);
+  const executions = asArray(data?.executions);
+  const learningItems = asArray(data?.learningItems);
+  const adaptations = asArray(data?.adaptations);
+  const valueSummary = asObj(data?.valueSummary);
+  const sectorProfile = asObj(data?.sectorProfile);
+  const policyStatus = asObj(data?.policyStatus);
+
+  const activeSectorCode = String(sectorProfile.sectorCode || 'GENERAL_ENTERPRISE')
+    .trim()
+    .toUpperCase()
+    .replace(/[\s-]+/g, '_');
+  const isDefaultSector = !sectorProfile.sectorCode || String(sectorProfile.updatedBy || '') === 'default';
+  const sectorAutonomy = sectorProfile.maxAutonomyLevel ?? 3;
+  const sectorDual = sectorProfile.requiresDualApproval !== false;
+  const envName = String(bootstrap?.activeEnvironment?.name || 'Workspace');
+  const isProd = Boolean(bootstrap?.activeEnvironment?.production);
+
+  const firstEval = evals[0] || null;
+  const riskState = firstEval ? String(firstEval.riskState || 'UNKNOWN') : 'UNKNOWN';
+  const nonNormalEvals = evals.filter((e) => {
+    const st = String(e?.riskState || 'UNKNOWN').toUpperCase();
+    return st !== 'NORMAL';
+  });
+  const pendingProposals = proposals.filter(
+    (p) => String(p?.approvalStatus || '').toUpperCase() === 'PENDING_APPROVAL',
+  );
+  const pendingAdaptations = adaptations.filter((a) => {
+    const st = String(a?.status || a?.approvalStatus || '').toUpperCase();
+    return st === 'PROPOSED' || st === 'PENDING' || st === 'PENDING_APPROVAL';
+  });
+  const openLearnings = learningItems.filter(
+    (l) => String(l?.status || '').toUpperCase() !== 'CLOSED',
+  );
+
+  const providers: string[] = asArray(valueSummary.connectedProviders).map(String);
+  const blockingDomains: string[] = asArray(valueSummary.blockingSharedDomains).map(String);
+  const spofsBlocked = Number(valueSummary.spofsBlocked ?? 0);
+  const pathsCertified = Number(valueSummary.pathsCertified ?? 0);
+  const aiTotal = Number(valueSummary.aiDependenciesTotal ?? aiDependencies.length);
+  const aiQualified = Number(valueSummary.aiDependenciesQualified ?? 0);
+  const shadowModels = Number(
+    valueSummary.modelsShadow ?? models.filter((m) => String(m?.promotionStage || '') === 'SHADOW').length,
+  );
+  const journeysApproved = Number(valueSummary.journeysWithApprovedImpact ?? 0);
+  const meteredEvents = Number(valueSummary.meteredEvents ?? 0);
+  const latestExec = executions[0] || null;
+  const latestExecStatus = latestExec ? String(latestExec.executionStatus || 'UNKNOWN').toUpperCase() : '';
+  const hasOpaStatus = Object.keys(policyStatus).length > 0;
+  const opaEnabled = Boolean(policyStatus.opaEnabled);
+  const opaReachable = Boolean(policyStatus.opaReachable);
+
+  let gatePill = 'Guard Standby';
+  let gateTone: LiveNodeSignal['tone'] = 'slate';
+  if (opaEnabled && !opaReachable && hasOpaStatus) {
+    gatePill = 'OPA Unreachable';
+    gateTone = 'amber';
+  } else if (pendingProposals.length > 0) {
+    gatePill = `${pendingProposals.length} Pending`;
+    gateTone = 'amber';
+  } else if (opaReachable) {
+    gatePill = isProd ? 'OPA Strict Prod' : 'OPA Enforced';
+    gateTone = 'emerald';
+  } else if (hasOpaStatus) {
+    gatePill = isProd ? 'Prod Guard On' : 'Core Guard Ready';
+    gateTone = 'emerald';
+  }
+
+  let orchTone: LiveNodeSignal['tone'] = 'slate';
+  if (latestExec) {
+    orchTone = latestExecStatus === 'EXECUTED_AND_VERIFIED' ? 'emerald' : 'amber';
+  }
+
+  const signals: Record<LandscapeNodeId, LiveNodeSignal> = {
+    threats: {
+      pill: nonNormalEvals.length > 0 || spofsBlocked > 0
+        ? `${nonNormalEvals.length} Alert · ${spofsBlocked} SPOF`
+        : evals.length > 0 ? 'Nominal' : 'Awaiting Signals',
+      tone: nonNormalEvals.length > 0 || spofsBlocked > 0 ? 'amber' : evals.length > 0 ? 'emerald' : 'slate',
+      headline: `${nonNormalEvals.length} non-normal evaluation(s) · ${spofsBlocked} shared-fate blocker(s)`,
+      detail: blockingDomains.length > 0
+        ? `Shared domains blocking failover: ${blockingDomains.join(', ')}.`
+        : evals.length > 0
+          ? `Monitoring ${evals.length} objective evaluation(s) in ${envName}.`
+          : `Zero-Assumption active in ${envName}: no synthetic fault triggers injected.`,
+    },
+    observe: {
+      pill: conns.length > 0 ? `${conns.length} Feed${conns.length === 1 ? '' : 's'}` : '0 Feeds',
+      tone: conns.length > 0 ? 'emerald' : 'slate',
+      headline: conns.length > 0
+        ? `${conns.length} cloud connection(s) (${providers.join(', ') || 'configured'})`
+        : 'No read-only cloud feeds attached yet',
+      detail: conns.length > 0
+        ? `Polling ${services.length} workload(s) and ${agents.length} AI agent(s) on ${envName}.`
+        : 'Connect AWS, GCP, Azure, OCI, or OTel in /settings/connections to ingest live inventory.',
+    },
+    intelligence: {
+      pill: spofsBlocked > 0 ? `${spofsBlocked} SPOF Blocked` : pathsCertified > 0 ? `${pathsCertified} Certified` : `${assessments.length} Assess`,
+      tone: spofsBlocked > 0 ? 'amber' : pathsCertified > 0 || aiQualified > 0 ? 'emerald' : 'slate',
+      headline: `${pathsCertified} certified path(s), ${spofsBlocked} SPOF(s), ${aiQualified}/${aiTotal} AI fallbacks`,
+      detail: `${assessments.length} P1/P5 assessment(s) · ${models.length} ML card(s) (${shadowModels} SHADOW).`,
+    },
+    decision: {
+      pill: riskState,
+      tone: riskState === 'NORMAL' ? 'emerald' : riskState === 'UNKNOWN' ? 'slate' : 'amber',
+      headline: `Primary risk posture: ${riskState} · ${agents.length} AI agent(s)`,
+      detail: firstEval
+        ? `Latest SLI observation: ${firstEval.observedSliValue ?? '--'} (evaluated against S05 rules).`
+        : 'GOV-TEL-001 active: risk stays UNKNOWN until fresh verified telemetry arrives.',
+    },
+    gate: {
+      pill: gatePill,
+      tone: gateTone,
+      headline: `${pendingProposals.length} approval proposal(s) queued · ${proposals.length} total`,
+      detail: `${opaReachable ? 'Live OPA Rego policy sidecar verified' : hasOpaStatus && opaEnabled ? 'OPA sidecar unreachable — fail-closed active' : 'Deterministic Core policy guard active'} on ${isProd ? 'LIVE PRODUCTION' : 'SANDBOX'} boundary.`,
+    },
+    orchestration: {
+      pill: latestExec ? latestExecStatus : `${executions.length} Runs`,
+      tone: orchTone,
+      headline: latestExec
+        ? `Latest S11 run: ${latestExecStatus}`
+        : '0 recovery executions recorded (HITL standby)',
+      detail: `Total tracked S11 workflows: ${executions.length}. Default safety mode stays HITL / DRY_RUN_SIMULATED.`,
+    },
+    layers: {
+      pill: `${services.length + agents.length} Assets · ${journeys.length} Journeys`,
+      tone: services.length + agents.length > 0 ? 'blue' : 'slate',
+      headline: `${services.length} services, ${agents.length} AI workloads across ${journeys.length} journey(s)`,
+      detail: `${journeysApproved}/${journeys.length} critical customer journey(s) have dual-approved business impact profiles.`,
+    },
+    outcomes: {
+      pill: `${assessments.length} Reports · ${meteredEvents} Metered`,
+      tone: assessments.length > 0 ? 'emerald' : 'slate',
+      headline: `${assessments.length} sealed P1 report(s) · ${certifications.length} P5 certification(s)`,
+      detail: `${meteredEvents} commercial metering event(s) & immutable WORM verification records tracked in S14.`,
+    },
+    learning: {
+      pill: `${openLearnings.length} Open · ${pendingAdaptations.length} Adapt`,
+      tone: pendingAdaptations.length > 0 || openLearnings.length > 0 ? 'amber' : learningItems.length + adaptations.length > 0 ? 'blue' : 'slate',
+      headline: `${openLearnings.length}/${learningItems.length} open learning item(s) · ${adaptations.length} adaptation proposal(s)`,
+      detail: `${pendingAdaptations.length} adaptation proposal(s) awaiting independent second-person approval.`,
+    },
+    governance: {
+      pill: `${activeSectorCode.replace(/_/g, ' ')} · L${sectorAutonomy}`,
+      tone: isDefaultSector ? 'blue' : 'emerald',
+      headline: `${isDefaultSector ? 'Default' : 'Bound'} Sector: ${sectorProfile.displayName || activeSectorCode} (Max Autonomy L${sectorAutonomy})`,
+      detail: `Dual-person approval: ${sectorDual ? 'MANDATORY' : 'OPTIONAL'} · 13-framework OSCAL crosswalk active.`,
+    },
+    'sec-finance': { pill: 'DORA / PCI', tone: 'slate', headline: '', detail: '' },
+    'sec-health': { pill: 'HIPAA / AI', tone: 'slate', headline: '', detail: '' },
+    'sec-gov': { pill: 'FedRAMP', tone: 'slate', headline: '', detail: '' },
+    'sec-telecom': { pill: 'NIS2', tone: 'slate', headline: '', detail: '' },
+    'sec-energy': { pill: 'NERC CIP', tone: 'slate', headline: '', detail: '' },
+    'sec-enterprise': { pill: 'SOC 2 / ISO', tone: 'slate', headline: '', detail: '' },
+  };
+
+  for (const sec of SECTORS) {
+    const isBound = sec.sectorCode === activeSectorCode;
+    const fws = asArray(sectorProfile.recommendedFrameworks).length > 0
+      ? asArray(sectorProfile.recommendedFrameworks).join(', ')
+      : sec.sub;
+    signals[sec.id] = {
+      pill: isBound ? `${isDefaultSector ? 'DEFAULT' : 'ACTIVE'} · L${sectorAutonomy}` : sec.sub,
+      tone: isBound ? (isDefaultSector ? 'blue' : 'emerald') : 'slate',
+      headline: isBound
+        ? `${isDefaultSector ? 'DEFAULT TEMPLATE' : 'ACTIVE TENANT PROFILE'} · Max Autonomy Level ${sectorAutonomy} · Dual Approval ${sectorDual ? 'ON' : 'OFF'}`
+        : `Standby template (${sec.sub}) — switch in /setup or Admin Suite`,
+      detail: isBound
+        ? `Active recommended frameworks: ${fws}.`
+        : `Currently running ${sectorProfile.displayName || activeSectorCode}; click Configure Sector Profile to bind ${sec.label}.`,
+    };
+  }
+
+  return { signals, activeSectorCode, isDefaultSector };
+}
+
+export function OperatingLandscapeMap({
+  bootstrap,
+  data,
+}: {
+  bootstrap?: BootstrapData;
+  data?: Record<string, any>;
+} = {}) {
   const [selected, setSelected] = useState<LandscapeNodeId>('gate');
   const active = NODE_SPECS[selected];
+  const { signals, activeSectorCode, isDefaultSector } = buildLiveSignals(bootstrap, data);
+  const liveActive = signals[selected];
 
   const badgeStyles: Record<NodeSpec['badgeTone'], string> = {
     emerald: 'border-emerald-200 bg-emerald-50 text-emerald-800',
     blue: 'border-blue-200 bg-blue-50 text-blue-800',
     slate: 'border-slate-200 bg-slate-100 text-slate-700',
     amber: 'border-amber-200 bg-amber-50 text-amber-800',
+  };
+
+  const dotStyles: Record<LiveNodeSignal['tone'], string> = {
+    emerald: 'bg-emerald-500',
+    blue: 'bg-blue-500',
+    slate: 'bg-slate-400',
+    amber: 'bg-amber-500',
   };
 
   const buttonRing = (id: LandscapeNodeId) =>
@@ -446,7 +663,7 @@ export function OperatingLandscapeMap() {
       <div className="flex flex-wrap items-center justify-between gap-4 border-b border-slate-200 bg-slate-50/80 px-6 py-4">
         <div>
           <p className="text-[11px] font-bold tracking-widest text-emerald-700 uppercase">
-            UACRF Operating Model · NJBEI 2026 Landscape
+            Live Control Plane Telemetry · {bootstrap?.activeEnvironment?.name || 'Workspace'}
           </p>
           <h2 className="font-display mt-0.5 text-lg font-bold text-slate-950 sm:text-xl">
             Interactive Closed-Loop Architecture &amp; Critical Sector Map
@@ -455,15 +672,15 @@ export function OperatingLandscapeMap() {
         <div className="flex flex-wrap items-center gap-3 text-[11px] font-medium text-slate-600">
           <span className="inline-flex items-center gap-1.5">
             <span className="h-2 w-2 rounded-full bg-emerald-500" />
-            Implemented in Core Services
+            Verified / Healthy
           </span>
           <span className="inline-flex items-center gap-1.5">
-            <span className="h-2 w-2 rounded-full bg-blue-500" />
-            Crosswalk / Advisory Layer
+            <span className="h-2 w-2 rounded-full bg-amber-500" />
+            Attention / Pending
           </span>
           <span className="inline-flex items-center gap-1.5">
             <span className="h-2 w-2 rounded-full bg-slate-400" />
-            Click any block to inspect
+            Awaiting Data / Standby
           </span>
         </div>
       </div>
@@ -485,10 +702,13 @@ export function OperatingLandscapeMap() {
             >
               <div className="flex items-center justify-center gap-2 text-xs font-bold text-amber-900">
                 <ShieldAlert className="h-4 w-4 text-amber-600" />
-                External Threats &amp; Operational Changes
+                <span>External Threats &amp; Operational Changes</span>
+                <span className={`rounded-full border px-2 py-0.5 text-[10px] font-semibold ${badgeStyles[signals.threats.tone]}`}>
+                  {signals.threats.pill}
+                </span>
               </div>
               <p className="mt-0.5 text-[11px] text-amber-800/80">
-                Disturbances · regional failures · config drift · AI degradation
+                {signals.threats.headline}
               </p>
             </button>
             <div className="my-1.5 flex items-center gap-1.5 text-[10px] font-medium text-slate-500">
@@ -526,7 +746,7 @@ export function OperatingLandscapeMap() {
                 <div>
                   <p className="text-xs font-bold text-blue-950">Learning &amp; Adaptation</p>
                   <p className="mt-1 text-[10px] leading-snug text-blue-800/80">
-                    Runbooks, thresholds &amp; shadow ML calibration
+                    {signals.learning.pill}
                   </p>
                 </div>
               </button>
@@ -535,6 +755,7 @@ export function OperatingLandscapeMap() {
               <div className="space-y-1.5 sm:col-span-8">
                 {CORE_STAGES.map((stage) => {
                   const Icon = stage.icon;
+                  const sig = signals[stage.id];
                   return (
                     <button
                       key={stage.id}
@@ -558,9 +779,14 @@ export function OperatingLandscapeMap() {
                           <span className="truncate text-xs font-bold text-slate-900">
                             {stage.step}. {stage.label}
                           </span>
-                          <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-emerald-500" />
+                          <span className="inline-flex shrink-0 items-center gap-1.5">
+                            <span className={`rounded-full border px-1.5 py-0.5 text-[10px] font-semibold ${badgeStyles[sig.tone]}`}>
+                              {sig.pill}
+                            </span>
+                            <span className={`h-1.5 w-1.5 rounded-full ${dotStyles[sig.tone]}`} />
+                          </span>
                         </div>
-                        <p className="truncate text-[10px] text-slate-500">{stage.sublabel}</p>
+                        <p className="truncate text-[10px] text-slate-500">{sig.headline}</p>
                       </div>
                     </button>
                   );
@@ -576,12 +802,12 @@ export function OperatingLandscapeMap() {
                       : 'border-slate-200 bg-slate-50 hover:border-slate-300'
                   }`}
                 >
-                  <div className="mb-1.5 flex items-center justify-between">
+                  <div className="mb-1.5 flex items-center justify-between gap-2">
                     <span className="inline-flex items-center gap-1.5 text-[11px] font-bold text-slate-800">
                       <Layers className="h-3.5 w-3.5 text-blue-600" />
                       Operational System Layers
                     </span>
-                    <span className="text-[10px] font-semibold text-blue-700">3 Coupled Tiers</span>
+                    <span className="text-[10px] font-semibold text-blue-700">{signals.layers.pill}</span>
                   </div>
                   <div className="grid grid-cols-1 gap-1.5 text-center sm:grid-cols-3">
                     {[
@@ -611,21 +837,21 @@ export function OperatingLandscapeMap() {
                     'outcomes',
                   )}`}
                 >
-                  <div className="flex items-center gap-2.5">
+                  <div className="flex items-center gap-2.5 min-w-0">
                     <div className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-emerald-100 text-emerald-700">
                       <FileCheck2 className="h-3.5 w-3.5" />
                     </div>
-                    <div>
+                    <div className="min-w-0">
                       <p className="text-xs font-bold text-slate-900">
                         Resilience &amp; Service Outcomes
                       </p>
-                      <p className="text-[10px] text-slate-500">
-                        Verified continuity · Object Lock digests · OSCAL &amp; signed webhooks
+                      <p className="truncate text-[10px] text-slate-500">
+                        {signals.outcomes.headline}
                       </p>
                     </div>
                   </div>
-                  <span className="rounded-full border border-emerald-200 bg-emerald-50 px-2 py-0.5 text-[10px] font-semibold text-emerald-700">
-                    Proof
+                  <span className={`shrink-0 rounded-full border px-2 py-0.5 text-[10px] font-semibold ${badgeStyles[signals.outcomes.tone]}`}>
+                    {signals.outcomes.pill}
                   </span>
                 </button>
               </div>
@@ -646,7 +872,7 @@ export function OperatingLandscapeMap() {
                 <div>
                   <p className="text-xs font-bold text-emerald-950">Governance &amp; Compliance</p>
                   <p className="mt-1 text-[10px] leading-snug text-emerald-900/75">
-                    Authority tiers, 13 frameworks &amp; immutable audit trail
+                    {signals.governance.pill}
                   </p>
                 </div>
               </button>
@@ -661,16 +887,20 @@ export function OperatingLandscapeMap() {
 
           {/* Bottom Bar: 6 Digital Infrastructure Sector Profiles */}
           <div className="rounded-2xl border border-slate-200 bg-white p-3">
-            <div className="mb-2 flex items-center justify-between">
+            <div className="mb-2 flex items-center justify-between gap-2">
               <span className="text-[11px] font-bold tracking-wider text-slate-800 uppercase">
                 Protected Critical Digital Services (6 Sector Profiles)
               </span>
-              <span className="text-[10px] text-slate-500">Select a sector to inspect profile</span>
+              <span className="text-[10px] font-medium text-emerald-700">
+                {isDefaultSector ? 'Default: ' : 'Active: '}
+                {activeSectorCode.replace(/_/g, ' ')}
+              </span>
             </div>
             <div className="grid grid-cols-2 gap-1.5 sm:grid-cols-3 lg:grid-cols-6">
               {SECTORS.map((sec) => {
                 const SecIcon = sec.icon;
                 const isSel = selected === sec.id;
+                const isBound = sec.sectorCode === activeSectorCode;
                 return (
                   <button
                     key={sec.id}
@@ -679,14 +909,20 @@ export function OperatingLandscapeMap() {
                     className={`min-w-0 overflow-hidden rounded-xl border px-2 py-2 text-center transition ${
                       isSel
                         ? 'border-blue-600 bg-blue-50 text-blue-950 ring-2 ring-blue-600/20'
-                        : 'border-slate-200 bg-slate-50/70 text-slate-800 hover:border-slate-300 hover:bg-white'
+                        : isBound
+                          ? isDefaultSector
+                            ? 'border-blue-300 bg-blue-50/40 text-slate-900'
+                            : 'border-emerald-400 bg-emerald-50/70 text-emerald-950'
+                          : 'border-slate-200 bg-slate-50/70 text-slate-800 hover:border-slate-300 hover:bg-white'
                     }`}
                   >
                     <SecIcon
-                      className={`mx-auto h-4 w-4 ${isSel ? 'text-blue-600' : 'text-slate-600'}`}
+                      className={`mx-auto h-4 w-4 ${isSel ? 'text-blue-600' : isBound ? (isDefaultSector ? 'text-blue-600' : 'text-emerald-700') : 'text-slate-600'}`}
                     />
                     <p className="mt-1 text-[11px] leading-tight font-bold">{sec.label}</p>
-                    <p className="mt-0.5 text-[9px] font-medium text-slate-500">{sec.sub}</p>
+                    <p className="mt-0.5 text-[9px] font-semibold text-slate-500">
+                      {isBound ? `${isDefaultSector ? 'DEFAULT' : 'ACTIVE'} · ${sec.sub}` : sec.sub}
+                    </p>
                   </button>
                 );
               })}
@@ -703,15 +939,24 @@ export function OperatingLandscapeMap() {
               </span>
               <span
                 className={`rounded-full border px-2.5 py-0.5 text-[11px] font-semibold ${
-                  badgeStyles[active.badgeTone]
+                  badgeStyles[liveActive.tone]
                 }`}
               >
-                {active.badge}
+                {liveActive.pill}
               </span>
             </div>
 
             <h3 className="font-display mt-3 text-2xl font-bold text-slate-950">{active.title}</h3>
             <p className="mt-3 text-sm leading-relaxed text-slate-600">{active.summary}</p>
+
+            {/* Live Environment Signal */}
+            <div className={`mt-4 rounded-xl border p-3.5 ${badgeStyles[liveActive.tone]}`}>
+              <p className="text-[10px] font-bold tracking-wider uppercase opacity-80">
+                Live Environment Signal ({bootstrap?.activeEnvironment?.name || 'Workspace'})
+              </p>
+              <p className="mt-1 text-xs font-bold">{liveActive.headline}</p>
+              <p className="mt-1 text-[11px] leading-relaxed opacity-90">{liveActive.detail}</p>
+            </div>
 
             <div className="mt-6">
               <p className="text-xs font-bold tracking-wider text-slate-800 uppercase">

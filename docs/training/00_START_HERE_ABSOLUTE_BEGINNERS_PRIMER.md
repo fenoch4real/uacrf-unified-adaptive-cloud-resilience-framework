@@ -173,7 +173,7 @@ Think of UACRF's `5` Java runtime services (Spring Modulith `control-core` hosti
 
 | Code | Service Name & Port | Everyday Tower Job |
 |---|---|---|
-| **`EDGE01` / `UX01`** | `edge-gateway` (`:8080`) | **Unified Front Security Gate & Operator Glass Dashboard** — Combines API Bearer JWT validation (`@Order(1)`) and cross-tenant guards (`403`) with the OIDC PKCE web portal (`@Order(2)`, `31` routes across `26` views including `/` Value & Journey Coverage, `/setup` Onboarding Wizard, `/journeys/:id`, `/settings/billing`, `/settings/admin-suite`, & Environment Switcher) cleanly in one container. |
+| **`EDGE01` / `UX01`** | `edge-gateway` (`:8080`) | **Unified Front Security Gate & Operator Glass Dashboard** — Combines API Bearer JWT validation (`@Order(1)`) and cross-tenant guards (`403`) with the OIDC PKCE web portal (`@Order(2)`, `31` routes across `26` views including `/` Value Coverage & live telemetry-grounded Closed-Loop Sector Map, `/setup` Onboarding Wizard, `/journeys/:id`, `/settings/billing`, `/settings/admin-suite`, & Environment Switcher) cleanly in one container. |
 | **`S01`** | `control-core` `identity` (`:8082`) | **Security Desk & Delegation** — Roles, two-person delegation requests, break-glass user directory. |
 | **`S02`** | `control-core` `catalog` (`:8082`) | **Master Directory** — Services, Customer Journeys (`/journeys/:id` + `GET /v1/customer-journeys/rollups`), AI workloads, compute cluster mappings, and **6 Critical Sector Profiles**. |
 | **`S03`** | `discovery-service` (`:8084`) | **Cloud Scanners** — Read-only connectors pulling assets & live metrics from `AWS`, `GCP`, `Azure`, `OCI`, `OTel`, and Prom/Datadog/PagerDuty/Traversal webhooks, while scrubbing personal info (`PII`/`PHI`). |

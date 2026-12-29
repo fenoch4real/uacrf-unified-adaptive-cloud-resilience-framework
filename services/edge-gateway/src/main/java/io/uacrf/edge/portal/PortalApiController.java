@@ -367,6 +367,10 @@ public class PortalApiController {
         var certifications = edge.getList("/v1/path-certifications" + qs, Map.class);
         var engagements = edge.getList("/v1/reporting/engagements" + qs, Map.class);
         var metering = edge.getList("/v1/reporting/metering" + qs, Map.class);
+        var learningItems = edge.getList("/v1/learning/items" + qs, Map.class);
+        var adaptations = edge.getList("/v1/adaptations" + qs, Map.class);
+        var sectorProfile = edge.getObjectOrEmpty("/v1/sectors/profile" + qs);
+        var policyStatus = edge.getObjectOrEmpty("/v1/policy/status");
 
         List<Map<String, Object>> journeyHealthRows = computeJourneyHealthRows(rollups, services, agents, evals, certifications);
         long certifiedCount = certifications.stream()
@@ -454,6 +458,10 @@ public class PortalApiController {
         out.put("executions", executions);
         out.put("engagements", engagements);
         out.put("metering", metering);
+        out.put("learningItems", learningItems);
+        out.put("adaptations", adaptations);
+        out.put("sectorProfile", sectorProfile);
+        out.put("policyStatus", policyStatus);
         out.put("valueSummary", valueSummary);
         return out;
     }
