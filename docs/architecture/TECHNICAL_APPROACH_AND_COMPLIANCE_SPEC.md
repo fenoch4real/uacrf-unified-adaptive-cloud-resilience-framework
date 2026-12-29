@@ -6,7 +6,7 @@
 
 ## 1. End-to-End Platform Capabilities & Requirements Summary
 
-The UACRF Technical Approach organizes resilience engineering and enterprise assurance into nine cohesive capability pillars. Every capability below maps directly to concrete microservices, automated tests, and regulatory controls.
+The UACRF Technical Approach organizes resilience engineering and enterprise assurance into nine cohesive capability pillars. Every capability below maps directly to concrete **Spring Modulith domains (`control-core`)**, isolated trust services (`discovery`, `recovery`, `advisory`, `edge`, `ui`), automated tests, and regulatory controls.
 
 ### 1.1 Identity, Segregation of Duties & Bounded Authority (`S01`, `S10`, `P3`)
 - **Explicit Identity Typing:** Every user, workload, and agent identity is typed (`HUMAN`, `SYSTEM`, `AGENT`) with zero runtime permissions granted on initial admission.
@@ -41,7 +41,7 @@ The UACRF Technical Approach organizes resilience engineering and enterprise ass
 - **Sandboxed AI & Critic Dissent:** Solution-Specific Agent Advisors (`S09`) run behind a prompt-injection and SSRF firewall, token budgets, kill switches, and permutation-invariant arbitration (`P7`) that never suppresses blocking Critic dissent.
 
 ### 1.9 Commercial Metering, External Assurance Rooms & Multi-Cloud DevSecOps (`S14`, `uacrf-crypto`, `EDGE01`, `UX01`)
-- **Commercial & Auditor Proof:** `S14` (`reporting-service`) meters protected assets/evaluations, computes 13-framework crosswalks, exports OSCAL 1.1.2 SSPs, and serves time-bound watermarked External Assurance Rooms.
+- **Commercial & Auditor Proof:** `S14` (`control-core` `reporting` module) meters protected assets/evaluations, computes 13-framework crosswalks, exports OSCAL 1.1.2 SSPs, and serves time-bound watermarked External Assurance Rooms.
 - **Supply-Chain & Runtime Hardening:** Deployment enforces non-root containers, Kubernetes `NetworkPolicy`, Istio `STRICT` mTLS, multi-cloud KMS/WORM storage, FIPS 140-3 crypto profiles, PITR snapshots, and SSDF CI gates (`Gitleaks`, `Trivy`, `CodeQL`, `CycloneDX SBOM`, `Cosign`).
 
 ---

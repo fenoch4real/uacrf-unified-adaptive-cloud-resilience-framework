@@ -9,7 +9,7 @@ UACRF requires strong transactional guarantees for tenant isolation, separation-
 ## Decision
 1. **PostgreSQL (`S01`–`S14`):** Owns all system-of-record configuration, customer journeys, impact profiles, objectives, rules, policy approvals, nonces, and transactional outbox queues with kernel-level `FORCE ROW LEVEL SECURITY`.
 2. **Neo4j (`58` Node Labels, `55` Relationship Types):** Owns resolved multi-layer dependency topology, failure domains, and bounded witness-path traversals.
-3. **Sole Graph Writer (`S06`):** `graph-service` is the exclusive writer to Neo4j via idempotent `MERGE` projections and lease-fenced Kafka outbox consumption (`OutboxKafkaRelay`); application-level dual-writes and distributed two-phase commits are prohibited.
+3. **Sole Graph Writer (`S06`):** `control-core`'s `graph` module is the exclusive writer to Neo4j via idempotent `MERGE` projections and lease-fenced Kafka outbox consumption (`OutboxKafkaRelay`); application-level dual-writes and distributed two-phase commits are prohibited.
 4. **WORM Object Storage:** Immutable Object Lock buckets persist raw qualifying evidence payloads, sealed `DecisionEnvelope` bundles, and external auditor artifacts.
 
 ## Consequences

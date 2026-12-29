@@ -1,8 +1,8 @@
 # UACRF System Architecture Overview (Multi-Cloud & Enterprise Compliance)
 
-> **In Plain English:** Think of UACRF like an airport air-traffic control tower. Every microservice has one clear job—watching incoming weather (`S03`), checking whether instruments are trustworthy (`S04`), maintaining the live runway map (`S06`), watching safety limits (`S05`/`S07`), requiring two-person clearance before moving traffic (`S10`), verifying the runway is actually clear after a move (`S11`), and locking every black-box recording (`S14`). Optional AI advisors (`S09`) and ML forecasters (`ml-trainer`) only suggest improvements; they can **never** grab the controls directly.
+> **In Plain English:** Think of UACRF like an airport air-traffic control tower. Inside a **Spring Modulith `control-core` (`:8082`)** core plus **three isolated trust-boundary pods** (`S03` Discovery `:8084`, `S11` Recovery `:8090`, `S09` Advisory `:8092`), each module has one clear job—watching incoming weather (`S03`), checking whether instruments are trustworthy (`S04`), maintaining the live runway map (`S06`), watching safety limits (`S05`/`S07`), requiring two-person clearance before moving traffic (`S10`), verifying the runway is actually clear after a move (`S11`), and locking every black-box recording (`S14`). Optional AI advisors (`S09`) and ML forecasters (`ml-trainer`) only suggest improvements; they can **never** grab the controls directly.
 
-## 1. Enterprise Logical Microservice & Polyglot Authority Architecture
+## 1. Enterprise Spring Modulith & Polyglot Authority Architecture
 
 ![UACRF Polyglot Control Plane Blueprint](../assets/uacrf-control-plane-blueprint.svg)
 
@@ -42,7 +42,7 @@ flowchart LR
     GCP_INV & AWS_INV & AZ_INV & OCI_INV -->|"Read-Only Federated Telemetry & PII Scrubber"| S03["S03 Discovery SPI (:8084)"]
     S03 --> S04["S04 Evidence Engine (control-core :8082)"]
     S04 -->|"WORM Archive"| GCP_SEC & AWS_SEC & AZ_SEC & OCI_SEC
-    S03 --> S06["S06 Neo4j Topology & P5 Domains (:8086)"]
+    S03 --> S06["S06 Neo4j Topology & P5 Domains (control-core :8082)"]
     S11["S11 Recovery Orchestrator P3/P6 (:8090)"] -.->|"Single-Use RS256 Token + Nonce"| GCP_RUN & AWS_RUN & AZ_RUN & OCI_RUN
 
     classDef coreStyle fill:#ecfdf5,stroke:#059669,color:#064e3b,stroke-width:1.5px;
@@ -124,7 +124,7 @@ flowchart LR
         MODES --> LED
     end
 
-    subgraph MLB["3. Toggle-Gated Predictive ML (S08 :8091 + MLT01 :8094)"]
+    subgraph MLB["3. Toggle-Gated Predictive ML (S08 control-core :8082 + MLT01 :8094)"]
         MGT["MlTrainingOrchestrationService\nDual Gate: Server Flag + Tenant Toggle"]
         LOAD["ml-trainer features.py\nParquet (s3/gs/file) or SQL (psycopg/sqlite)\n422 LIVE_DATASET_REQUIRED Guard"]
         RAY["Keras 3 (torch/jax/tf) +\nRay Data -> Tune -> Train -> Serve"]

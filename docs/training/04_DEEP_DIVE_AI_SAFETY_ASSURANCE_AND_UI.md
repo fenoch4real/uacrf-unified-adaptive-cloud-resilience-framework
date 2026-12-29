@@ -133,7 +133,7 @@ docker compose --profile uacrf ps
 
 Test your understanding before checking the answer key below:
 
-1. **Q1:** Why must all services read and write Neo4j **only** through `S06` (`graph-service`)?
+1. **Q1:** Why must all modules and trust services read and write Neo4j **only** through `S06` (`control-core` `graph` module)?
 2. **Q2:** A recovery proposal was approved at `graphRevision = 12`. Before execution, a new external AI agent connects to the target database (`graphRevision = 13`). What does `S10`'s `MaterialGraphDeltaClassifier` do?
 3. **Q3:** How many layers does `CrossLayerValidator` (`S11`) verify after executing a recovery step, and what happens if Layer 7 (`SLO`) passes while Layer 8 (`Synthetic Customer Journey Probe`) fails?
 4. **Q4:** In `S09`, two LLM agents recommend restarting a database immediately, while one Critic agent issues a blocking security warning. Can majority voting hide the warning?

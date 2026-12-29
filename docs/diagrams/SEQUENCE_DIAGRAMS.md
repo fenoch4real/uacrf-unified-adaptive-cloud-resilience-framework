@@ -35,12 +35,12 @@ sequenceDiagram
     participant UX as UX01 Portal (:8081)
     participant EDGE as EDGE01 Gateway (:8080)
     participant S03 as S03 Discovery (:8084)
-    participant S04 as S04 Evidence (:8085)
-    participant S06 as S06 Graph / Neo4j (:8086)
-    participant S05 as S05 Objectives/Rules (:8088)
-    participant S10 as S10 OPA/Authority (:8089)
+    participant S04 as S04 Evidence (control-core :8082)
+    participant S06 as S06 Graph / Neo4j (control-core :8082)
+    participant S05 as S05 Objectives/Rules (control-core :8082)
+    participant S10 as S10 OPA/Authority (control-core :8082)
     participant S11 as S11 Recovery/Validation (:8090)
-    participant S12 as S08/S12 Learning (:8091)
+    participant S12 as S08/S12 Learning (control-core :8082)
 
     Operator->>UX: Trigger telemetry intake / view service health
     UX->>EDGE: POST /v1/telemetry/sample-scenario (or live OTel event)
@@ -75,7 +75,7 @@ sequenceDiagram
     actor Manager as Membership Manager
     participant UX as UX01 Customer Admin
     participant EDGE as EDGE01 Gateway
-    participant S01 as S01 Identity Service (:8082)
+    participant S01 as S01 Identity (control-core :8082)
     participant PG as PostgreSQL (uacrf_identity)
 
     Note over UX,EDGE: EDGE01 blocks /v1/delegations/exchange from external ingress (404)
@@ -119,7 +119,7 @@ sequenceDiagram
     participant UX as UX01 Connections / Evidence
     participant EDGE as EDGE01 Gateway
     participant S03 as S03 Discovery (:8084)
-    participant S04 as S04 Evidence (:8085)
+    participant S04 as S04 Evidence (control-core :8082)
     participant QE as QualificationEngine
     participant BLOB as WORM Object Store
 
@@ -157,7 +157,7 @@ sequenceDiagram
 %%{init: {'theme': 'base', 'themeVariables': {'background': '#ffffff', 'fontFamily': '"SF Pro Text", -apple-system, BlinkMacSystemFont, "Inter", "Segoe UI", Roboto, sans-serif', 'fontSize': '13px', 'primaryColor': '#ffffff', 'primaryTextColor': '#0f172a', 'primaryBorderColor': '#cbd5e1', 'lineColor': '#64748b', 'secondaryColor': '#eff6ff', 'secondaryBorderColor': '#2563eb', 'tertiaryColor': '#f8fafc', 'tertiaryBorderColor': '#cbd5e1', 'clusterBkg': '#f8fafc', 'clusterBorder': '#cbd5e1', 'edgeLabelBackground': '#ffffff', 'actorBkg': '#ffffff', 'actorBorder': '#059669', 'actorTextColor': '#0f172a', 'activationBkgColor': '#ecfdf5', 'activationBorderColor': '#059669', 'signalColor': '#334155', 'signalTextColor': '#0f172a', 'noteBkgColor': '#fffbeb', 'noteBorderColor': '#d97706', 'noteTextColor': '#78350f', 'labelBoxBkgColor': '#eff6ff', 'labelBoxBorderColor': '#bfdbfe', 'labelTextColor': '#1e3a8a', 'loopTextColor': '#065f46', 'classText': '#0f172a'}, 'flowchart': {'curve': 'basis', 'nodeSpacing': 40, 'rankSpacing': 48, 'padding': 16, 'htmlLabels': true}, 'sequence': {'mirrorActors': false, 'actorMargin': 44, 'messageMargin': 32, 'boxMargin': 10, 'noteMargin': 12}}}%%
 sequenceDiagram
     participant Caller as S03 Discovery / Graph Client
-    participant S06 as S06 Graph Service (:8086)
+    participant S06 as S06 Graph (control-core :8082)
     participant ONT as Neo4jOntology Validator
     participant PG as PostgreSQL (uacrf_graph)
     participant NEO as Neo4j 5.26 Driver
@@ -190,7 +190,7 @@ sequenceDiagram
     actor Owner as Technical Reviewer (Maya)
     actor Indep as Independent Reviewer (Aisha)
     participant UX as UX01 Assess / Report
-    participant S07 as S07 Assessment Service (:8082)
+    participant S07 as S07 Assessment (control-core :8082)
     participant S06 as S06 GraphTopologyQuery
     participant CERT as PathIndependenceCertifier (P5)
     participant SIGN as EnvelopeSigner (P1 / RS256)
@@ -237,8 +237,8 @@ sequenceDiagram
 sequenceDiagram
     actor Proposer as SRE Proposer (Luis)
     actor Owner as Service Owner (Maya)
-    participant S05 as S05 Objectives/Rules (:8088)
-    participant S10 as S10 Policy Authority (:8089)
+    participant S05 as S05 Objectives/Rules (control-core :8082)
+    participant S10 as S10 Policy Authority (control-core :8082)
     participant OPA as OPA / PolicyEvaluator
     participant P2 as MaterialGraphDeltaClassifier (P2)
     participant SGN as EnvelopeSigner (P3)
@@ -282,8 +282,8 @@ sequenceDiagram
     participant S11 as S11 Recovery Service (:8090)
     participant ADPT as KubernetesLocalRollbackAdapter (P3)
     participant DAG as CrossLayerValidator (P6)
-    participant S05 as S05 Objectives (:8088)
-    participant S04 as S04 Evidence (:8085)
+    participant S05 as S05 Objectives (control-core :8082)
+    participant S04 as S04 Evidence (control-core :8082)
 
     Operator->>EDGE: POST /v1/recovery/executions (BoundedRecoveryAuthorization + optional previousVersion)
     EDGE->>S11: Forward
@@ -512,7 +512,7 @@ sequenceDiagram
 sequenceDiagram
     actor Operator as ML / SRE Operator
     participant UX as UX01 /models (:8081)
-    participant S08 as S08 Knowledge Service (:8091)
+    participant S08 as S08 Knowledge (control-core :8082)
     participant MLT as ml-trainer (:8094 Python)
     participant RAY as Ray ("Data -> Tune -> Train -> Serve")
 
@@ -556,7 +556,7 @@ sequenceDiagram
     actor Ops as GTM / Engagement Admin
     participant WEB as Website /ops & s14-bridge (:3000)
     participant EDGE as EDGE01 Gateway (:8080)
-    participant S02 as S02 Catalog Service
+    participant S02 as S02 Catalog (control-core :8082)
     participant UX as UX01 Admin Suite / Webhooks
     participant S14 as S14 Reporting (control-core :8082)
     participant WH as Customer HTTPS Webhook Endpoint
@@ -592,8 +592,8 @@ sequenceDiagram
     actor Lead as Second Approver
     participant UX as UX01 Portal (:8081)
     participant EDGE as EDGE01 Gateway (:8080)
-    participant S02 as S02 Catalog / Sectors (:8083)
-    participant S08 as S08 Knowledge / Adapt (:8091)
+    participant S02 as S02 Catalog / Sectors (control-core :8082)
+    participant S08 as S08 Knowledge / Adapt (control-core :8082)
 
     Admin->>UX: Select HEALTHCARE (Max Level 2, Dual Approval ON)
     UX->>EDGE: PUT /v1/sectors/profile
@@ -621,7 +621,7 @@ sequenceDiagram
     actor Reviewer as Independent Approver
     participant UX as UX01 (/setup, /journeys/:id, /control)
     participant EDGE as EDGE01 Gateway (:8080)
-    participant S02 as S02 Catalog Service
+    participant S02 as S02 Catalog (control-core :8082)
     participant S05 as S05 Objectives Control
     participant S14 as S14 MeteringRecorder
 

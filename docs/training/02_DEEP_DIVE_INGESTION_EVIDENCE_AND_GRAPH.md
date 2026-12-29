@@ -110,7 +110,7 @@ Important extra guarantees in `S04`:
 
 **Code:** `services/control-core` (`:8082`, `graph` module) · **Schema:** `graph.*` · **Neo4j `5.26`** · **UI:** `/dependencies`
 
-### Why Only `graph-service` Touches Neo4j
+### Why Only `S06` (`control-core` `graph` module) Touches Neo4j
 If four different services ran random Cypher `MERGE` statements directly against Neo4j, nobody could say when a dependency appeared, who verified it, or whether it violates naming standards.
 
 In UACRF, `Neo4jGraphGateway` is the **sole writer** to Neo4j:
@@ -148,7 +148,7 @@ Suppose someone logs directly into the Neo4j browser (`:7474`) and deletes an in
 
 ## 8. Module 2 Self-Check Quiz
 
-1. **Q1:** Why does `S01` (`identity-service`) mint internal **30-second delegation JWTs**, and why does `edge-gateway` block `/v1/delegations/exchange` externally?
+1. **Q1:** Why does `S01` (`control-core` `identity` module) mint internal **30-second delegation JWTs**, and why does `edge-gateway` block `/v1/delegations/exchange` externally?
 2. **Q2:** Why does `SectorProfileService` assign `HEALTHCARE` and `ENERGY_INDUSTRIAL` a lower `max_autonomy_level` (`2`) than `FINANCIAL_SERVICES` (`3`), while keeping `requires_dual_approval = TRUE` for both?
 3. **Q3:** At which exact stage does `PiiPhiScrubber` sanitize emails, tokens, and personal data—before disk/AI storage or only when exporting reports?
 4. **Q4:** What is the difference between `REJECTED`, `PROVISIONAL`, and `VERIFIED` inside `S04 QualificationEngine`?

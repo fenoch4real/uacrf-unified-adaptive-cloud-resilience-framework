@@ -5,12 +5,12 @@
 ```mermaid
 %%{init: {'theme': 'base', 'themeVariables': {'background': '#ffffff', 'fontFamily': '"SF Pro Text", -apple-system, BlinkMacSystemFont, "Inter", "Segoe UI", Roboto, sans-serif', 'fontSize': '13px', 'primaryColor': '#ffffff', 'primaryTextColor': '#0f172a', 'primaryBorderColor': '#cbd5e1', 'lineColor': '#64748b', 'secondaryColor': '#eff6ff', 'secondaryBorderColor': '#2563eb', 'tertiaryColor': '#f8fafc', 'tertiaryBorderColor': '#cbd5e1', 'clusterBkg': '#f8fafc', 'clusterBorder': '#cbd5e1', 'edgeLabelBackground': '#ffffff', 'actorBkg': '#ffffff', 'actorBorder': '#059669', 'actorTextColor': '#0f172a', 'activationBkgColor': '#ecfdf5', 'activationBorderColor': '#059669', 'signalColor': '#334155', 'signalTextColor': '#0f172a', 'noteBkgColor': '#fffbeb', 'noteBorderColor': '#d97706', 'noteTextColor': '#78350f', 'labelBoxBkgColor': '#eff6ff', 'labelBoxBorderColor': '#bfdbfe', 'labelTextColor': '#1e3a8a', 'loopTextColor': '#065f46', 'classText': '#0f172a'}, 'flowchart': {'curve': 'basis', 'nodeSpacing': 40, 'rankSpacing': 48, 'padding': 16, 'htmlLabels': true}, 'sequence': {'mirrorActors': false, 'actorMargin': 44, 'messageMargin': 32, 'boxMargin': 10, 'noteMargin': 12}}}%%
 flowchart LR
-    S01["S01 identity-service\n(:8082) Grants & JWTs"] -.->|"delegates / scopes"| S02
-    S02["S02 catalog-service\n(:8083) Services, Journeys & AI"] --> S03["S03 discovery-service\n(:8084) 4-Cloud Polling & PII Scrub"]
-    S03 -->|"raw telemetry batch"| S04["S04 evidence-service\n(:8085) No-Synthetic-Fallback & WORM"]
-    S04 -->|"VERIFIED batches"| S06["S06 graph-service\n(:8086) Neo4j 5.26 & Drift Check"]
-    S06 -->|"graphRevision"| S05["S05 objectives-service\n(:8088) Rules & RiskState"]
-    S06 -->|"paths"| S07["S07 assessment-service\n(:8087) P5 Certs & P1 Sealed Envelopes"]
+    S01["S01 identity\n(control-core :8082)"] -.->|"delegates / scopes"| S02
+    S02["S02 catalog\n(control-core :8082) Services, Journeys & AI"] --> S03["S03 discovery-service\n(:8084) 4-Cloud Polling & PII Scrub"]
+    S03 -->|"raw telemetry batch"| S04["S04 evidence\n(control-core :8082) No-Synthetic-Fallback & WORM"]
+    S04 -->|"VERIFIED batches"| S06["S06 graph\n(control-core :8082) Neo4j 5.26 & Drift Check"]
+    S06 -->|"graphRevision"| S05["S05 objectives\n(control-core :8082) Rules & RiskState"]
+    S06 -->|"paths"| S07["S07 assessment\n(control-core :8082) P5 Certs & P1 Sealed Envelopes"]
     S05 --> S07
 
     classDef coreStyle fill:#ecfdf5,stroke:#059669,color:#064e3b,stroke-width:1.5px;
@@ -25,7 +25,7 @@ flowchart LR
 
 **Module:** [`services/control-core`](../../services/control-core) (`identity` module) · **Package:** `io.uacrf.core.identity`  
 **Core Concept:** *Zero-trust identity, separation of duties, and short-lived authority.*  
-In regulated operations, nobody should approve their own high-risk permission change, and you should never accidentally delete the last administrator and lock your company out. Also, downstream microservices need a fast, verifiable way to know which human or agent initiated a request without sharing master secrets.
+In regulated operations, nobody should approve their own high-risk permission change, and you should never accidentally delete the last administrator and lock your company out. Also, downstream trust-boundary pods (`discovery`, `recovery`, `advisory`) need a fast, verifiable way to know which human or agent initiated a request without sharing master secrets.
 
 ### Key Classes
 | Class | Responsibility |
@@ -98,11 +98,11 @@ If telemetry looks fake, stale, unsigned, or disconnected from any real asset in
 
 ---
 
-## 5. `S06` — `graph-service` (`:8086`)
+## 5. `S06` — `graph` module (`control-core :8082`)
 
 **Module:** [`services/control-core`](../../services/control-core) (`:8082`, `graph` module) · **Package:** `io.uacrf.core.graph`  
 **Core Concept:** *One authorized mapmaker, plus a silent tamper alarm.*  
-If multiple services wrote directly into Neo4j, nobody could trust which dependencies were authentic. `graph-service` is the **sole writer** to Neo4j `5.26`, keeps PostgreSQL projection tables in sync with each versioned `graphRevision`, and runs continuous drift reconciliation to spot unapproved edits (`DRIFTED` vs `PROJECTED`).
+If multiple modules wrote directly into Neo4j, nobody could trust which dependencies were authentic. `control-core`'s `graph` module (`Neo4jGraphGateway`) is the **sole writer** to Neo4j `5.26`, keeps PostgreSQL projection tables in sync with each versioned `graphRevision`, and runs continuous drift reconciliation to spot unapproved edits (`DRIFTED` vs `PROJECTED`).
 
 ### Key Classes
 | Class | Responsibility |

@@ -94,7 +94,7 @@ Per [`docs/deployment/LOCAL_AND_TARGET_INFRA.md`](../deployment/LOCAL_AND_TARGET
 ## 4. Database Engineering: `FORCE RLS`, Flyway & Connection Pool Math
 
 ### Why `postgres` Requires `max_connections=300` (and Production Pool Sizing)
-With `control-core` (hosting 9 domain Flyway schemas) plus isolated Java microservices (`discovery-service`, `recovery-service`, `advisory-service`, `edge-gateway`, `experience-ui`), Temporal (`temporal-postgres`), and Keycloak booting concurrently, each schema pool + Flyway check consumes connections. Leaving PostgreSQL at its factory default (`max_connections = 100`) triggers `FATAL: sorry, too many clients already` during parallel startup or traffic spikes!
+With `control-core` (hosting 9 domain Flyway schemas) plus `5` focused Java pods (`discovery-service`, `recovery-service`, `advisory-service`, `edge-gateway`, `experience-ui`), Temporal (`temporal-postgres`), and Keycloak booting concurrently, each schema pool + Flyway check consumes connections. Leaving PostgreSQL at its factory default (`max_connections = 100`) triggers `FATAL: sorry, too many clients already` during parallel startup or traffic spikes!
 - **Local Compose Setting (`docker-compose.yml` line 5):** Explicit `command: ["postgres", "-c", "max_connections=300"]`.
 - **Production Rule of Thumb:** Calculate `(num_services * replicas * hikari_max_pool_size) + Temporal + Keycloak + superuser_reserve (20)` and front PostgreSQL with PgBouncer transaction pooling (or managed RDS/Cloud SQL connection headroom) before scaling replicas above `2`.
 
@@ -152,7 +152,7 @@ Always verify these remaining non-code external gates before serving live enterp
 | **`TAMPER_DETECTED` on replay** | `S07` | Row/payload hash inside `assessment.decision_envelope` altered post-sealing | Treat as security integrity incident: compare against immutable WORM copy in `S04` (`evidence.object_blob`), preserve logs |
 | **`403 SELF_APPROVAL_FORBIDDEN`** | `S01`/`S08`/`S10` | Same actor UUID attempted to approve their own grant, adaptation, or recovery plan | Hand off approval queue (`/control/approvals` or `/knowledge`) to a distinct authorized peer; use Break-Glass (`TTL<=120m`) only in P0 emergency |
 | **`422` Prompt Block / `ml` demotion** | `S09` / `S08` | Prompt injection caught by `S09` firewall OR `MlPromotionService` saw `driftScore > 0.15` | Review `/advisory` & `/orchestration` event trace or inspect `/models` training data shift; system remains safely in `SHADOW` |
-| **`too many clients already` (Postgres)** | Infra / All | Container `max_connections` exceeded across `14` Spring Boot HikariCP pools | Verify `max_connections=300` (Compose) or right-size Hikari pools + PgBouncer in Kubernetes |
+| **`too many clients already` (Postgres)** | Infra / All | Container `max_connections` exceeded across `control-core` schemas and isolated trust pods | Verify `max_connections=300` (Compose) or right-size Hikari pools + PgBouncer in Kubernetes |
 
 ---
 
@@ -188,9 +188,9 @@ During a pre-launch security review of a Kubernetes cluster:
 
 ### Solution — Scenario B
 1. **`S03 discovery-service` (`PiiPhiScrubber`):** Strips `"alice@example.com"` at ingestion before persistence in `discovery.telemetry_observation`.
-2. **`S04 evidence-service` (`QualificationEngine`, Patent 4):** Rejects the fabricated synthetic `12.0ms` heartbeats as **`REJECTED`** (`SYNTHETIC_FALLBACK_FORBIDDEN`)—they never become `VERIFIED`.
-3. **`S05 objectives-service` (`CoreRuleEvaluator`):** Seeing zero fresh `VERIFIED` telemetry, triggers **`GOV-TEL-001`** and shifts state to **`UNKNOWN`** rather than faking `NORMAL`.
-4. **`S06 graph-service` (`GraphDriftReconciler` + `Neo4jOntology`):** Detects the out-of-band `:7474` Cypher edit vs. `graph.projected_*` and freezes topology as **`DRIFTED`** (meanwhile direct Neo4j PII attributes are banned by `Neo4jOntology`).
+2. **`S04` (`control-core` `evidence` module, `QualificationEngine`, Patent 4):** Rejects the fabricated synthetic `12.0ms` heartbeats as **`REJECTED`** (`SYNTHETIC_FALLBACK_FORBIDDEN`)—they never become `VERIFIED`.
+3. **`S05` (`control-core` `objectives` module, `CoreRuleEvaluator`):** Seeing zero fresh `VERIFIED` telemetry, triggers **`GOV-TEL-001`** and shifts state to **`UNKNOWN`** rather than faking `NORMAL`.
+4. **`S06` (`control-core` `graph` module, `GraphDriftReconciler` + `Neo4jOntology`):** Detects the out-of-band `:7474` Cypher edit vs. `graph.projected_*` and freezes topology as **`DRIFTED`** (meanwhile direct Neo4j PII attributes are banned by `Neo4jOntology`).
 
 ### Solution — Scenario C
 1. **Billing Outage Isolation (`CommercialFinOpsService` in `S14`):** FinOps/billing interruptions remain isolated cleanly—core `S05` control, `S10` policy, and `S11` recovery continue uninterrupted without billing lockouts.

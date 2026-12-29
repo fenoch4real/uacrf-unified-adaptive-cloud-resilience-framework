@@ -11,7 +11,7 @@
 
 ### Why It Exists (The Everyday Analogy)
 Imagine fourteen airport teams where one team calls an emergency `"RED"`, another calls it `"CRITICAL"`, and a third writes passenger Social Security numbers into luggage tags. Chaos follows immediately.  
-`uacrf-contracts` prevents that by acting as the **single rulebook and dictionary** compiled into every microservice.
+`uacrf-contracts` prevents that by acting as the **single rulebook and dictionary** compiled into `control-core` and every isolated trust pod.
 
 ### Key Classes & Records
 
@@ -119,7 +119,7 @@ sequenceDiagram
 - Paired with `V2__enable_rls.sql` in every stateful service (enabled with `ALTER TABLE ... ENABLE ROW LEVEL SECURITY` and `FORCE ROW LEVEL SECURITY` so even table owners cannot skip tenant filtering when `app.tenant_id` is active).
 
 ### Concept 2: The Transactional Outbox & Lease Fencing
-Suppose `policy-service` commits an approval to PostgreSQL, then tries to send a Kafka message—and crashes right in between. The database says "approved," but Kafka never heard about it!  
+Suppose `control-core` (`policy` module) commits an approval to PostgreSQL, then tries to send a Kafka message—and crashes right in between. The database says "approved," but Kafka never heard about it!  
 The **Transactional Outbox** fixes this in three steps:
 
 1. Write the domain row *and* an `integration.outbox_event` row in the **same SQL transaction** (`V3__outbox.sql`). Either both save, or neither saves.

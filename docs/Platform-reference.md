@@ -39,7 +39,7 @@ Everything in `UACRF_Technical_Approach_v1.0_rev23` (`7` Commercial Package SKUs
 
 > **Plain-English Commercial Legend:**
 > - **SKU (`SKU-*`, Stock Keeping Unit):** A distinct sellable software package or add-on module billed as a base subscription or diagnostic line item (for example, `SKU-CONTROL` or `SKU-ASSESS`).
-> - **Metering Unit (`MTR-*`):** A counted usage dimension measured by `S14 reporting-service` (protected services, cloud connectors, recovery runs, WORM storage, etc.) that adds metered line items to invoices.
+> - **Metering Unit (`MTR-*`):** A counted usage dimension measured by `S14` (`control-core` `reporting` module: protected services, cloud connectors, recovery runs, WORM storage, etc.) that adds metered line items to invoices.
 > - **Deployment Edition (`ED-*`):** Where the platform runs and its tenancy/compliance boundary (`ED-SAAS-MT`, `ED-SAAS-DED`, `ED-CUST-CLOUD`, or `ED-REG-BOUNDARY`).
 
 ### Product and commercial catalog SKUs (Section 25 and Section 32)
