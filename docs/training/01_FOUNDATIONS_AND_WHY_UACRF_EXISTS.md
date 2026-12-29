@@ -4,7 +4,7 @@
 >
 > **Level:** `Level 1 — Foundations` · **Time:** `35 minutes` · **Prerequisites:** [Module 0](00_START_HERE_ABSOLUTE_BEGINNERS_PRIMER.md) *(or basic familiarity with APIs & cloud servers)*
 
-> **Core Idea in One Sentence:** Normal monitoring guesses when telemetry disappears, mixes AI hunches with production power, and leaves weak paper trails; UACRF solves all three with **zero-assumption determinism, cryptographic proof, and bounded automation**.
+> **Core Idea in One Sentence:** UACRF unifies **operational resilience** (keeping critical multi-cloud & AI customer journeys online) with **executable governance** (**zero-assumption determinism, OPA/two-person custody, bounded 8-layer recovery, and WORM/OSCAL cryptographic proof across 7 core patents `P1`–`P7`**)—sitting underneath GRC and APM tools without letting AI hunches hijack production.
 
 ---
 

@@ -1,6 +1,6 @@
 # UACRF Documentation Hub — Organized Table of Contents
 
-> **Welcome to the UACRF Knowledge Center!** Every document in this folder is organized below by **why you are here today**—whether you are learning the concepts for the first time, tracing Java & Python classes, checking architecture diagrams, deploying across `AWS`/`GCP`/`Azure`/`OCI`, or reviewing what work remains for production launch.
+> **Welcome to the UACRF Knowledge Center!** UACRF is an independent **Unified Operational Resilience & Executable Governance Control Plane** (*Signals & AI Advise; Verified Policy Decides*, [`ADR-002`](adr/ADR-002-advice-not-authority.md)). Every document in this folder is organized below by **why you are here today**—whether you are learning the concepts for the first time, tracing Java & Python classes, checking architecture diagrams, deploying across `AWS`/`GCP`/`Azure`/`OCI`, mapping [how UACRF sits alongside 13 industry standards](compliance/ENTERPRISE_COMPLIANCE_AND_ROADMAP.md), or reviewing what work remains for production launch.
 
 > [!TIP]
 > **First time here?** Read in this order:
