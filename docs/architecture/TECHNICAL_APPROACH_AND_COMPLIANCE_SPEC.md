@@ -56,6 +56,12 @@ Rather than building fragmented compliance silos, UACRF implements a unified **C
 | **Wave 2: Financial & Regulated AI** | **EU DORA**, **UK PRA/FCA Operational Resilience**, **US FFIEC / NYDFS 23 NYCRR 500**, **PCI DSS v4.0**, **ISO/IEC 42001**, **NIST AI RMF 1.0 + GenAI Profile**, **EU AI Act** | `CustomerJourney` impact tolerances (`S02`), `P5` cross-cloud path independence across `AWS`/`GCP`/`Azure`/`OCI` (`S07`), fault drills (`S13`), `P1` signed envelopes, PCI PAN redaction + CDE segmentation, 6-aspect customer AI verification (`S04`), and `S09` human oversight + Critic dissent |
 | **Wave 3: Healthcare, Energy & Public Sector** | **HIPAA / HITECH + HITRUST CSF**, **FedRAMP (NIST SP 800-53 Rev 5) / StateRAMP**, **EU NIS2**, **NERC CIP** | Pre-storage PHI/SSN redaction (`S03`/`S09`), sovereign multi-cloud Terraform regions, `FipsCryptoProfile` (`RSA >= 3072` + KMS abstraction), zero standing execution privilege (`P3`), and hardened non-root Helm/Istio mTLS deployments |
 
+### Practical Stack Placement: Inputs, Runtime Enforcement & GRC/Auditor Outputs
+UACRF complements rather than replaces existing GRC platforms (ServiceNow GRC, Vanta, Drata), observability pipelines (OpenTelemetry, Prometheus, Datadog), and third-party auditors:
+1. **Inputs (Read-Only):** Polls multi-cloud APIs, OpenTelemetry (`:4317`/`:4318`), and CI PR plans (`uacrf-ci-gate.sh`) with PII/PHI scrubbing (`S03`) and zero production write keys.
+2. **Runtime Backbone:** Translates live telemetry into business `CustomerJourney` exposure (`S02`), `P5` path-independence certification (`S07`), fail-closed OPA & two-person approval (`S10`), and WORM-locked receipts (`S04`).
+3. **GRC & Auditor Outputs (`S14`):** Emits HMAC-signed CloudEvents webhooks, **OSCAL `1.1.2` SSP JSON** exports, 13-framework crosswalks, and watermarked expiring **Assurance Rooms** (`/assurance`), while legal DPAs/BAAs, corporate policies, and CPA/3PAO sign-offs remain organizational `Phase E4` workflows (see [ENTERPRISE_COMPLIANCE_AND_ROADMAP.md](../compliance/ENTERPRISE_COMPLIANCE_AND_ROADMAP.md)).
+
 ---
 
 ## 3. Product Suite Alignment (`Assess`, `Control`, `Recover`, `Evidence`)
