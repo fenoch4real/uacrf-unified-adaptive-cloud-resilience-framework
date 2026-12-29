@@ -134,7 +134,7 @@ DASHBOARD_HTML = """<!DOCTYPE html>
     </div>
     <div style="display:flex;gap:8px;flex-wrap:wrap">
       <a id="docsLink" href="/docs" class="btn">OpenAPI /docs</a>
-      <a id="portalTopLink" href="http://127.0.0.1:8081/control" target="_blank" rel="noreferrer" class="btn">Open UACRF Portal (:8081)</a>
+      <a id="portalTopLink" href="http://127.0.0.1:8080/control" target="_blank" rel="noreferrer" class="btn">Open UACRF Portal (:8080)</a>
       <a id="guideTopLink" href="http://127.0.0.1:3000/guide#setup-chaos" target="_blank" rel="noreferrer" class="btn">Open Website /guide</a>
     </div>
   </header>
@@ -188,7 +188,7 @@ DASHBOARD_HTML = """<!DOCTYPE html>
                 <option value="">-- Case Study Default Target --</option>
               </select>
             </div>
-            <a class="btn portal-deep" data-path="/settings/connections" href="http://127.0.0.1:8081/settings/connections" target="_top">Manage Connections</a>
+            <a class="btn portal-deep" data-path="/settings/connections" href="http://127.0.0.1:8080/settings/connections" target="_top">Manage Connections</a>
           </div>
         </div>
         <div id="connBadgesRow" style="display:flex;flex-wrap:wrap;gap:6px;margin-top:8px;font-size:11px;color:var(--muted)"></div>
@@ -218,8 +218,8 @@ DASHBOARD_HTML = """<!DOCTYPE html>
           </div>
           <div style="display:flex;gap:8px;flex-wrap:wrap">
             <button id="applyCustomTopoBtn" class="btn btn-primary" onclick="applyCustomTerraform()">Apply &amp; Push Terraform Config</button>
-            <a class="btn portal-deep" data-path="/dependencies" href="http://127.0.0.1:8081/dependencies" target="_blank" rel="noreferrer">View Dependency Graph →</a>
-            <a class="btn portal-deep" data-path="/assess" href="http://127.0.0.1:8081/assess" target="_blank" rel="noreferrer">View P4/P5 Assessment →</a>
+            <a class="btn portal-deep" data-path="/dependencies" href="http://127.0.0.1:8080/dependencies" target="_blank" rel="noreferrer">View Dependency Graph →</a>
+            <a class="btn portal-deep" data-path="/assess" href="http://127.0.0.1:8080/assess" target="_blank" rel="noreferrer">View P4/P5 Assessment →</a>
           </div>
         </div>
         <div class="tf-controls">
@@ -319,11 +319,11 @@ DASHBOARD_HTML = """<!DOCTYPE html>
           <div id="portalLinksBar" style="display:none;margin-top:14px;padding:12px 14px;border-radius:14px;border:1px solid var(--emerald-bd);background:var(--emerald-bg);align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px">
             <span style="font-size:11px;font-weight:700;color:var(--emerald)">Inspect live state created in UACRF Portal:</span>
             <div style="display:flex;gap:6px;flex-wrap:wrap">
-              <a class="btn portal-deep" data-path="/dependencies" href="http://127.0.0.1:8081/dependencies" target="_top">Dependency Graph</a>
-              <a class="btn portal-deep" data-path="/control" href="http://127.0.0.1:8081/control" target="_top">Control Evaluations</a>
-              <a class="btn portal-deep" data-path="/control/approvals" href="http://127.0.0.1:8081/control/approvals" target="_top">Policy Proposals</a>
-              <a class="btn portal-deep" data-path="/assess" href="http://127.0.0.1:8081/assess" target="_top">Path Assessments</a>
-              <a class="btn portal-deep" data-path="/advisory" href="http://127.0.0.1:8081/advisory" target="_top">AI Advisory</a>
+              <a class="btn portal-deep" data-path="/dependencies" href="http://127.0.0.1:8080/dependencies" target="_top">Dependency Graph</a>
+              <a class="btn portal-deep" data-path="/control" href="http://127.0.0.1:8080/control" target="_top">Control Evaluations</a>
+              <a class="btn portal-deep" data-path="/control/approvals" href="http://127.0.0.1:8080/control/approvals" target="_top">Policy Proposals</a>
+              <a class="btn portal-deep" data-path="/assess" href="http://127.0.0.1:8080/assess" target="_top">Path Assessments</a>
+              <a class="btn portal-deep" data-path="/advisory" href="http://127.0.0.1:8080/advisory" target="_top">AI Advisory</a>
             </div>
           </div>
         </div>
@@ -358,12 +358,12 @@ DASHBOARD_HTML = """<!DOCTYPE html>
     }
     const HOST_ORIGIN = window.location.protocol + "//" + (window.location.hostname || "127.0.0.1");
     const portalTop = document.getElementById("portalTopLink");
-    if (portalTop) portalTop.href = HOST_ORIGIN + ":8081/control";
+    if (portalTop) portalTop.href = HOST_ORIGIN + ":8080/control";
     const guideTop = document.getElementById("guideTopLink");
     if (guideTop) guideTop.href = HOST_ORIGIN + ":3000/guide#setup-chaos";
     if (!IS_EMBEDDED) {
       document.querySelectorAll("a.portal-deep").forEach(a => {
-        a.setAttribute("href", HOST_ORIGIN + ":8081" + a.getAttribute("data-path"));
+        a.setAttribute("href", HOST_ORIGIN + ":8080" + a.getAttribute("data-path"));
       });
     }
     const dl = document.getElementById("docsLink");

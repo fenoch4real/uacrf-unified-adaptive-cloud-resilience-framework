@@ -12,7 +12,7 @@ You do **not** need to know Java, Python, Docker, Kubernetes, or cybersecurity a
 1. How modern websites and apps actually work behind the scenes.
 2. What breaks in real-world cloud systems—and why standard monitoring dashboards often fail when it matters most.
 3. What UACRF actually does using an everyday **Air-Traffic Control** picture.
-4. How to click through a live running UACRF portal (`:8081`) and interactive Chaos Workbench (`:8490`) in 10 minutes without writing code.
+4. How to click through a live running UACRF portal (`:8080`) and interactive Chaos Workbench (`:8490`) in 10 minutes without writing code.
 5. Every acronym and internal UACRF code (`S01`–`S14`, `P1`–`P7`, `OPA`, `RLS`, `WORM`, `SLI`/`SLO`, `PITR`) translated into plain English.
 
 ---
@@ -43,7 +43,7 @@ Here are the **seven building blocks** shown above, explained from zero:
 | Term You Will Hear | Everyday Analogy | What It Actually Does |
 |---|---|---|
 | **Server & Cloud (`AWS`, `GCP`, `Azure`, `OCI`)** | Renting kitchen space in different cities instead of owning a building | **The Cloud** means renting computers (`servers`), storage drives, and databases over the internet from providers like Amazon (`AWS`), Google (`GCP`), Microsoft (`Azure`), or Oracle (`OCI`). |
-| **Modulith & Trust Pods** | Central kitchen + isolated security docks (one team prepares recipes safely inside `control-core`, separate hardened docks handle external feeds, recovery, and AI) | UACRF consolidates its `9` core governance capabilities (`S01`, `S02`, `S04`–`S08`, `S10`, `S12`–`S14`) inside one **Spring Modulith** (`control-core :8082`) plus **five dedicated pods** separated by trust boundary: `EDGE01` (`:8080`), `UX01` (`:8081`), `S03` Discovery (`:8084`), `S11` Recovery (`:8090`), and `S09` AI Advisory (`:8092`), plus optional `ml-trainer` (`:8094`). |
+| **Modulith & Trust Pods** | Central kitchen + isolated security docks (one team prepares recipes safely inside `control-core`, separate hardened docks handle external feeds, recovery, and AI) | UACRF consolidates its `9` core governance capabilities (`S01`, `S02`, `S04`–`S08`, `S10`, `S12`–`S14`) inside one **Spring Modulith** (`control-core :8082`) plus **four dedicated pods** separated by trust boundary: unified `EDGE01`+`UX01` (`:8080`), `S03` Discovery (`:8084`), `S11` Recovery (`:8090`), and `S09` AI Advisory (`:8092`), plus optional `ml-trainer` (`:8094`). |
 | **API & JSON** | The restaurant waiter + standardized paper order ticket | An **API** (Application Programming Interface) is how two computer programs talk to each other over HTTP (`GET` to read, `POST` to submit). They pass structured text notes called **JSON** (key-value labels like `{"service": "checkout", "latencyMs": 142}`). |
 | **Container & Docker** | Standardized shipping containers that snap onto any ship or truck | On different laptops, software often fails ("worked on my machine!"). **Docker** packages each UACRF service + its exact runtime inside a sealed box called a **container**. **Docker Compose** launches the stack together locally; **Kubernetes (`Helm`)** runs and heals containers across fleets of production servers. |
 | **Database (`PostgreSQL`) vs. Graph Database (`Neo4j`)** | Filing cabinet / spreadsheet **vs.** Spiderweb subway map | **PostgreSQL** stores orderly tables of rows (invoices, user permissions, tenant policies). **Neo4j** stores *connections* (`Frontend -> calls -> Checkout -> reads -> Database`), which is vastly better for answering *"If this database breaks, which customer journeys collapse?"* |
@@ -129,7 +129,7 @@ In real life, cloud providers know *which servers and AI endpoints exist*, **not
 
 If your local stack is running (`docker compose --profile uacrf up -d --build` from the repository root), open **two browser tabs** side by side:
 
-1. **Tab A — UACRF Operator Portal (`UX01`):** [http://127.0.0.1:8081/](http://127.0.0.1:8081/)
+1. **Tab A — UACRF Operator Portal (`EDGE01` + `UX01`):** [http://127.0.0.1:8080/](http://127.0.0.1:8080/)
 2. **Tab B — Chaos Simulation Workbench (`chaos-workbench`):** [http://127.0.0.1:8490/](http://127.0.0.1:8490/)
 
 Try this 5-click guided tour to watch UACRF react in real time:
@@ -143,7 +143,7 @@ Try this 5-click guided tour to watch UACRF react in real time:
 | **5. Test Safety Blocks** | Tab B (`:8490`) -> Click **`5. Prompt Injection Block`** and **`7. Telemetry Blackout (UNKNOWN)`** -> Check Tab A **`/advisory`** and **`/control`** | Watch how an injected instruction gets stopped (`422` firewall), missing telemetry shifts status to amber **`UNKNOWN`** rather than faking green, and **`/assurance`** shows how compliance frameworks (`SOC 2`, `DORA`, `HIPAA`, etc.) map onto every verified action. |
 
 > [!TIP]
-> You will explore every single screen of `UX01` (all `29` portal routes, including the topbar **Environment Switcher**, **`/setup`** clean 4-step Onboarding & external Chaos Sandbox link, **`/settings/connections`**, `/assess`, `/dependencies` auto-fitted full-visibility graph, `/resources`, `/compute`, `/recover`, `/knowledge`, `/models`, `/webhooks`, `/assurance`, and `/settings/admin-suite`) across Modules `02`–`04`.
+> You will explore every single screen of `UX01` (all `31` registered portal routes across `26` views on `:8080`, including the topbar **Environment Switcher**, **`/setup`** clean 4-step Onboarding & external Chaos Sandbox link, **`/settings/connections`**, `/assess`, `/dependencies` auto-fitted full-visibility graph, `/resources`, `/compute`, `/recover`, `/knowledge`, `/models`, `/webhooks`, `/assurance`, and `/settings/admin-suite`) across Modules `02`–`04`.
 
 ---
 
@@ -169,12 +169,11 @@ Bookmark this section. Whenever another module mentions a short code, look it up
 | **`Ray` + `Keras 3`** | Distributed ML Runtime | Python sidecar (`services/ml-trainer`, port `8094`) that trains **shadow-only** outage risk forecasts. |
 
 ### B. UACRF Internal Service & Module Codes (`S01`–`S14`, `EDGE01`, `UX01`)
-Think of UACRF's `6` Java runtime services (Spring Modulith `control-core` hosting `9` core governance capabilities + `5` isolated pods, plus `3` shared libraries = `9` Maven child modules + `1` optional `ml-trainer` Python sidecar) as an air-traffic tower team:
+Think of UACRF's `5` Java runtime services (Spring Modulith `control-core` hosting `9` core governance capabilities + unified `edge-gateway` + `3` isolated trust pods, with `3` shared libraries = `8` Maven child modules + `1` optional `ml-trainer` Python sidecar) as an air-traffic tower team:
 
 | Code | Service Name & Port | Everyday Tower Job |
 |---|---|---|
-| **`EDGE01`** | `edge-gateway` (`:8080`) | **Front Security Gate** — Checks login badges (`JWT`), enforces rate limits, blocks cross-tenant impersonation (`403`). |
-| **`UX01`** | `experience-ui` (`:8081`) | **Operator Glass Dashboard** — The web screens (`29` routes including `/` Value & Journey Coverage, `/setup` Onboarding Wizard, `/journeys/:id` step/capability/impact authoring, `/settings/billing`, `/settings/admin-suite`, & Environment Switcher) humans use to inspect journeys, approve fixes, and download audit proof. |
+| **`EDGE01` / `UX01`** | `edge-gateway` (`:8080`) | **Unified Front Security Gate & Operator Glass Dashboard** — Combines API Bearer JWT validation (`@Order(1)`) and cross-tenant guards (`403`) with the OIDC PKCE web portal (`@Order(2)`, `31` routes across `26` views including `/` Value & Journey Coverage, `/setup` Onboarding Wizard, `/journeys/:id`, `/settings/billing`, `/settings/admin-suite`, & Environment Switcher) cleanly in one container. |
 | **`S01`** | `control-core` `identity` (`:8082`) | **Security Desk & Delegation** — Roles, two-person delegation requests, break-glass user directory. |
 | **`S02`** | `control-core` `catalog` (`:8082`) | **Master Directory** — Services, Customer Journeys (`/journeys/:id` + `GET /v1/customer-journeys/rollups`), AI workloads, compute cluster mappings, and **6 Critical Sector Profiles**. |
 | **`S03`** | `discovery-service` (`:8084`) | **Cloud Scanners** — Read-only connectors pulling assets & live metrics from `AWS`, `GCP`, `Azure`, `OCI`, `OTel`, and Prom/Datadog/PagerDuty/Traversal webhooks, while scrubbing personal info (`PII`/`PHI`). |

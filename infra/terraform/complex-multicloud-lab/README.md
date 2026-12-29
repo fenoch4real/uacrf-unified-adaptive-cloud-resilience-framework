@@ -58,7 +58,7 @@ cp terraform.tfvars.example terraform.tfvars
 ./run-lab.sh destroy      # 7. Destroy all provisioned multi-cloud resources cleanly
 ```
 
-### What to Verify in UACRF (`http://127.0.0.1:8081`) After `./run-lab.sh wire-uacrf`
+### What to Verify in UACRF (`http://127.0.0.1:8080`) After `./run-lab.sh wire-uacrf`
 1. **`/settings/connections`:** Inspect your newly registered `AWS` / `GCP` / `Azure` / `OCI` `READ_ONLY` connectors with exact account IDs, regions, and role ARNs/SA emails.
 2. **`/services#promotion-inbox`:** Promote the real discovered services (`checkout-api`, `payments-core`, `settlement-worker`, `claims-gateway`, `ledger-archive`, plus normalized AI agents `ai-triage-agent`, `ai-concierge`, `ai-claims-agent`, `ai-ledger-advisor`) into your governed catalog.
 3. **`/journeys`, `/dependencies` & `/agents`:** Map them into a customer workflow (e.g., *Global Checkout & Settlement*) and inspect both conventional services and `AIModel` (`USES_MODEL`) nodes on one cross-cloud Neo4j graph (`S06`).

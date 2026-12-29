@@ -45,7 +45,7 @@ Pick your persona track below across **Application Operators**, **Assessment & A
 
 | Persona Group & Role | Target Outcome & Portal Focus | Recommended Sequence | Practical Checkpoint |
 |---|---|---|---|
-| **Absolute Novice / Business Stakeholder** *(Product / BIA Owner)* | Understand cloud/AI risk in plain English, author Customer Journey steps & `$ / hr` BIA drafts (`/journeys`), explore `:8490` safely | **`00 -> 01 -> 04 (Path A Visual Lab)`** | Complete Quizzes `00`–`01` and run a Journey + BIA walkthrough on `:8081` |
+| **Absolute Novice / Business Stakeholder** *(Product / BIA Owner)* | Understand cloud/AI risk in plain English, author Customer Journey steps & `$ / hr` BIA drafts (`/journeys`), explore `:8490` safely | **`00 -> 01 -> 04 (Path A Visual Lab)`** | Complete Quizzes `00`–`01` and run a Journey + BIA walkthrough on `:8080` |
 | **Application · Platform / SRE Operator** *(e.g., Daniel Reed)* | Wire read-only connectors (`/settings/connections`), promote services (`/services`), triage `UNKNOWN`/`CRITICAL` (`/control`), run `DRY_RUN_SIMULATED` (`/recover`) | **`00 (§3B–5) -> 01 -> 02 -> 03 -> 04 (Lab) -> 05 (§6)`** | Triage multi-cloud faults, inspect 19-node `/dependencies`, execute staging `DRY_RUN` |
 | **Application · 2nd-Person Security Approver** *(e.g., Maya Chen / SecOps)* | Enforce Two-Person Custody (`/control/approvals`), `OPA` strict fail-safe rules, `409 WIDENING`, Break-Glass audits, & 2nd-person BIA sign-off | **`01 -> 02 (§2, §5) -> 03 (§4–5) -> 05 (§2 Rego)`** | Verify `403 SELF_REVIEW_PROHIBITED`, `409 WIDENING`, & approve a control proposal |
 | **Application · AI Safety & MLOps Lead** | Govern normalized multi-cloud AI workloads (`/agents`), verify deterministic fallback proofs (`/ai-dependencies`), manage `SHADOW` cards (`/models`) & `P7` dissent (`/advisory`) | **`01 -> 02 (§3, §5) -> 04 (§1–4) -> 05 (§1)`** | Confirm `QUALIFIED` fallback aspects, test `422` injection block & `> 0.15` drift demotion |
@@ -64,13 +64,13 @@ Every command and UI walkthrough in Modules `00`–`05` works on your local work
 # First build compiles the Java runtime images cleanly; wait ~60s for health checks:
 docker compose --profile uacrf up -d --build
 
-# 2. Verify all containers are healthy (postgres, neo4j, opa, keycloak, control-core, discovery, recovery, advisory, edge-gateway, experience-ui, chaos-workbench)
+# 2. Verify all containers are healthy (postgres, neo4j, opa, keycloak, control-core, discovery, recovery, advisory, edge-gateway, chaos-workbench)
 docker compose --profile uacrf ps
 
 # 3. Open your training browser tabs:
-#    Operator Portal (UX01):       http://127.0.0.1:8081/
+#    Unified Portal (EDGE01+UX01): http://127.0.0.1:8080/
 #    Chaos Simulation Workbench:   http://127.0.0.1:8490/
-#    API Edge Gateway (EDGE01):    http://127.0.0.1:8080/actuator/health
+#    Edge API Health (EDGE01):     http://127.0.0.1:8080/actuator/health
 ```
 
 > [!TIP]
@@ -80,8 +80,7 @@ docker compose --profile uacrf ps
 
 | Service / Container | Code / Role | Host Port | Primary Use During Training |
 |---|---|---|---|
-| `uacrf-experience-ui` | `UX01` (`Operator Portal`) | `8081` | **Your main browser console** (`React 19 + Tailwind v4 + React Flow` SPA: `/journeys`, `/control`, `/advisory`, `/assurance`) |
-| `uacrf-edge-gateway` | `EDGE01` (`Edge Gateway`) | `8080` | Central JWT-enforced API entry point (`GET/POST /v1/...`) |
+| `uacrf-edge-gateway` | `EDGE01` + `UX01` (`Edge Gateway & Portal`) | `8080` | **Unified front entry point & main browser console** — `@Order(1)` `/v1/**` JWT API routing + `@Order(2)` OIDC PKCE **React 19 + Tailwind v4 + React Flow** SPA (`/journeys`, `/control`, `/advisory`, `/assurance`) |
 | `uacrf-chaos-workbench` | `Chaos Workbench` (`live` mode) | `8490` | One-click multi-cloud case studies (`northstar`, `aws-retail`, `gcp-boutique`, `azure-store`) |
 | `uacrf-control-core` | `control-core` (**Spring Modulith**: `S01`, `S02`, `S04`, `S05`, `S06`, `S07`, `S08/12/13`, `S10`, `S14`) | `8096` (host) -> `8082` | Unified JVM hosting 9 schema-isolated governance modules (`identity`, `catalog`, `evidence`, `graph`, `objectives`, `assessment`, `policy`, `knowledge`, `reporting`) |
 | `uacrf-discovery-service` | `S03` (`4-Cloud & Telemetry Pollers`) | `8084` | Isolated read-only ingestion pod (`GCP`/`AWS`/`Azure`/`OCI`/`Prometheus`/`Datadog`/`PagerDuty`/`Traversal`/`OTel` + PII scrubbers) |

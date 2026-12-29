@@ -71,8 +71,7 @@ flowchart LR
 
 ## 4. Zero-Trust Edge Gateway & Web Portal (`EDGE01` & `UX01`)
 
-- **`edge-gateway` (`:8080`, `EdgeSecurityConfig` + `EdgeProxyController`):** Validates OAuth2 Bearer JWTs (issued by Keycloak `:8180` locally or enterprise IdPs), attaches hardened `CSP` + `Cache-Control: no-store` headers, blocks public access to internal routes like `/v1/delegations/exchange`, and gates non-prod environment resets (`/v1/environments/{id}:flush`, rejecting `PRODUCTION`/`REGULATED` or when `uacrf.sandbox.flush-enabled=false`).
-- **`experience-ui` (`:8081`, `PortalController` + `PortalApiController` + `UacrfEdgeClient`):** Serves the air-gapped **React 19 + TypeScript + Tailwind CSS v4 + React Flow (`@xyflow/react`)** SPA (`29` operator routes behind a JSON BFF `/api/bootstrap`, `/api/pages/{page}`, `/api/v1/**`, SPA CSRF protection, topbar **Environment Switcher (`SANDBOX` vs `LIVE PRODUCTION`)**, **Flush Sandbox Data**, and live **`/events/stream` (SSE)** updates). Verified end-to-end across all personas (including WCAG 2.2 AA accessibility) by [`infra/e2e/tests/uacrf-portal.spec.ts`](../../infra/e2e/tests/uacrf-portal.spec.ts) and [`infra/e2e/tests/all-personas.spec.ts`](../../infra/e2e/tests/all-personas.spec.ts).
+- **Unified `edge-gateway` (`:8080`, `EdgeSecurityConfig` + `EdgeProxyController` + `PortalController` + `PortalApiController`):** Pairs `@Order(1)` stateless OAuth2 Bearer JWT validation and hardened API headers on `/v1/**` with `@Order(2)` Keycloak/IdP OAuth2 PKCE + XOR SPA CSRF serving the air-gapped **React 19 + TypeScript + Tailwind CSS v4 + React Flow (`@xyflow/react`)** SPA (`31` registered routes across `26` views, `/api/bootstrap`, `/api/pages/{page}`, `/api/v1/**`, topbar **Environment Switcher**, **Flush Sandbox Data**, and live **`/events/stream` SSE** updates) cleanly in-process. Verified end-to-end across all personas (including WCAG 2.2 AA accessibility) by [`infra/e2e/tests/uacrf-portal.spec.ts`](../../infra/e2e/tests/uacrf-portal.spec.ts) and [`infra/e2e/tests/all-personas.spec.ts`](../../infra/e2e/tests/all-personas.spec.ts).
 
 ---
 
@@ -90,7 +89,7 @@ docker compose --profile uacrf ps
 ### Path A — Visual Browser Lab (No Coding Required)
 1. **Open Both Consoles Side by Side:**
    - **Chaos Workbench (`:8490`):** [http://127.0.0.1:8490/](http://127.0.0.1:8490/) *(verify indicator shows Live UACRF mode targeting `:8080`)*
-   - **Operator Portal (`:8081`):** [http://127.0.0.1:8081/](http://127.0.0.1:8081/)
+   - **Operator Portal (`EDGE01` / `UX01` `:8080`):** [http://127.0.0.1:8080/](http://127.0.0.1:8080/)
 2. **Load a Multi-Cloud Store / Terraform Lab or Connect Real Cloud Telemetry:** Use **Open Chaos Sandbox (:8490)** from **`/setup`** (which keeps UACRF itself free of demo fixtures) and click **`GCP Online Boutique`** (`gcp-boutique`), **`AWS Retail Store`** (`aws-retail`), **`Terraform 4-Cloud Complex Lab`** (`tf-lab-all` — `19` nodes across AWS, GCP, Azure, and OCI including normalized AI agents, `USES_MODEL` edges, AI dependency proofs, and `SHADOW` model cards), or customize clouds & `Shared KMS/IdP/DNS` SPOFs in Chaos Sandbox — **or** stay inside clean UACRF `/setup` and `/services#promotion-inbox` to onboard real read-only cloud accounts and link each service to its step in **`/journeys`** (any unlinked service stays honestly labeled **`Unmapped (link)`** and any un-evaluated service stays **`UNKNOWN`** per `GOV-TEL-001`).
 3. **Inspect Overview Safety Guarantees, Fleet Heatmap, Trigger Fault & CI/ChatOps Controls:**
    - Open **`/` (Overview)** to see normalized multi-cloud feeds, AI fallback & `SHADOW` counts, `P5` shared-fate domain blockers (`KMS_KEY`, `IDP`, `DNS`), and active **Advice != Authority** guardrails (and use the topbar **Quick Guide** button on any screen for novice step-by-step hints).
@@ -104,7 +103,7 @@ docker compose --profile uacrf ps
 
 ### Path B — CLI & Test Verification Lab
 
-1. **Compile All 10 Maven Modules (`Java 25`)** *(parent POM + `3` shared libs + `1` Spring Modulith core + `3` isolated trust services + `edge-gateway` + `experience-ui`)*:
+1. **Compile All 9 Maven Modules (`Java 25`)** *(parent POM + `3` shared libs + `1` Spring Modulith core + `3` isolated trust services + unified `edge-gateway` [`EDGE01` + `UX01`])*:
    ```bash
    docker run --rm -v "$(pwd)":/workspace -w /workspace \
      maven:3.9-eclipse-temurin-25 mvn -B -T 1C test-compile
@@ -125,7 +124,7 @@ docker compose --profile uacrf ps
    - Neo4j Browser (`http://localhost:7474`) with `58`-label ontology constraints applied
    - Keycloak Admin (`http://localhost:8180`) with `uacrf-realm.json`
    - OPA Policies (`http://localhost:8181`) serving [`policies/baseline.rego`](../../policies/baseline.rego)
-   - Recovery Execution Ledger (`http://localhost:8081/recover`) backed by Temporal gRPC (`localhost:7233`)
+   - Recovery Execution Ledger (`http://localhost:8080/recover`) backed by Temporal gRPC (`localhost:7233`)
 
 ---
 

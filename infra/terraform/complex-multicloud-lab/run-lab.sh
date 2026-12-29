@@ -245,12 +245,12 @@ if oci and oci.get("enabled"):
     })
     print(f"[OCI] Normalized {res.get('assetsNormalized', 0)} real resources into S03 -> Promotion Inbox / Graph.")
 
-print("[LAB] Done. Open http://127.0.0.1:8081/services#promotion-inbox and http://127.0.0.1:8081/dependencies")
+print("[LAB] Done. Open http://127.0.0.1:8080/services#promotion-inbox and http://127.0.0.1:8080/dependencies")
 PY
 }
 
 cmd_chaos_drift() {
-  echo "[LAB] Injecting live telemetry fault signal against complex lab services -> check :8081/control"
+  echo "[LAB] Injecting live telemetry fault signal against complex lab services -> check :8080/control"
   curl -fsS -X POST "${EDGE_URL}/v1/telemetry/events" \
     -H "Content-Type: application/json" \
     -H "X-UACRF-Tenant-Id: ${TENANT_ID}" \

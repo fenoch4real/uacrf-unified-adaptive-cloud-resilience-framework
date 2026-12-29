@@ -537,12 +537,13 @@ classDiagram
     }
     class EdgeSecurityConfig
     class EdgeProxyController {
-        +proxyV1(...)
-        +flushEnvironment(...)
+        +forwardInProcess(...)
+        +flushSandboxEnvironment(...)
     }
     class PortalController {
         -UacrfEdgeClient edge
     }
+    class PortalApiController
 
     MlTrainingOrchestrationService --> MlPromotionService
     MlTrainingOrchestrationService ..> FastApiSidecarApp : HTTP POST /v1/train & /v1/predict (CD-07)
@@ -554,8 +555,9 @@ classDiagram
     AdvisoryAgentService --> AdvisoryContextGroundingService
     AdvisoryAgentService --> OrchestrationRunService
     PortalController --> UacrfEdgeClient
-    UacrfEdgeClient ..> EdgeProxyController : HTTP BFF (/api/v1/** -> :8080)
-    EdgeSecurityConfig ..> EdgeProxyController
+    PortalApiController --> UacrfEdgeClient
+    UacrfEdgeClient --> EdgeProxyController : In-Process (edge.portal :8080)
+    EdgeSecurityConfig ..> EdgeProxyController : @Order(1) /v1/** + @Order(2) Portal
     EdgeProxyController ..> KnowledgeGovernanceService : HTTP -> control-core (:8082)
     EdgeProxyController ..> MlTrainingOrchestrationService : HTTP -> control-core (:8082)
     EdgeProxyController ..> QuantitativeShadowEngine : HTTP -> control-core (:8082)

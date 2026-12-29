@@ -1,7 +1,7 @@
 // NFR-PRF-001 / NFR-PRF-002 Local Concurrent Load Gate Runner (Node 20+ native fetch)
 // Verifies interactive portal latency p95 < 2000ms and error rate < 1% under concurrent load.
 
-const TARGET_URL = process.env.UACRF_UX_URL || 'http://localhost:18081';
+const TARGET_URL = process.env.UACRF_UX_URL || 'http://localhost:8080';
 const CONCURRENCY = Number(process.env.CONCURRENCY || 10);
 const TOTAL_REQUESTS = Number(process.env.TOTAL_REQUESTS || 100);
 const ROUTES = ['/', '/control', '/settings/connections', '/settings/webhooks', '/experiments', '/dependencies'];

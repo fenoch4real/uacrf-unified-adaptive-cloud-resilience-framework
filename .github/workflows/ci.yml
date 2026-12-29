@@ -116,21 +116,21 @@ jobs:
         working-directory: infra/e2e
         run: npm install && npx playwright install --with-deps chromium
 
-      - name: Build UX01 React SPA & experience-ui bootable jar
+      - name: Build EDGE01 React SPA & unified edge-gateway bootable jar
         run: |
-          cd services/experience-ui/frontend && npm ci && npm run build
+          cd services/edge-gateway/frontend && npm ci && npm run build
           cd ../../..
-          mvn -B -pl services/experience-ui -am package -DskipTests
-      - name: Run Playwright WCAG 2.2 AA E2E verification against UX01
+          mvn -B -pl services/edge-gateway -am package -DskipTests
+      - name: Run Playwright WCAG 2.2 AA E2E verification against EDGE01 Portal
         run: |
-          java -jar services/experience-ui/target/experience-ui-1.0.0-SNAPSHOT.jar --server.port=8081 &
-          UX_PID=$!
-          trap "kill $UX_PID || true" EXIT
+          java -jar services/edge-gateway/target/edge-gateway-1.0.0-SNAPSHOT.jar --server.port=8080 &
+          EDGE_PID=$!
+          trap "kill $EDGE_PID || true" EXIT
           for i in $(seq 1 30); do
-            if curl -fsS http://localhost:8081/actuator/health >/dev/null; then break; fi
+            if curl -fsS http://localhost:8080/actuator/health >/dev/null; then break; fi
             sleep 2
           done
-          cd infra/e2e && npx playwright test
+          cd infra/e2e && UACRF_UX_URL=http://localhost:8080 npx playwright test
 
   python-ml-trainer-test:
     runs-on: ubuntu-latest

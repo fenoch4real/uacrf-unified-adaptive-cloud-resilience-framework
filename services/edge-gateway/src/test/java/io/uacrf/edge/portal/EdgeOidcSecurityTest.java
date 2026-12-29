@@ -1,10 +1,14 @@
-package io.uacrf.ux;
+package io.uacrf.edge.portal;
 
 import com.sun.net.httpserver.HttpServer;
+import io.uacrf.crypto.EnvelopeSigner;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.boot.test.context.TestConfiguration;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
+import org.springframework.context.annotation.Bean;
+import org.springframework.http.MediaType;
 import org.springframework.security.core.authority.SimpleGrantedAuthority;
 import org.springframework.security.oauth2.client.OAuth2AuthorizedClient;
 import org.springframework.security.oauth2.client.OAuth2AuthorizedClientService;
@@ -13,6 +17,8 @@ import org.springframework.security.oauth2.client.registration.ClientRegistratio
 import org.springframework.security.oauth2.core.OAuth2AccessToken;
 import org.springframework.security.oauth2.core.oidc.OidcIdToken;
 import org.springframework.security.oauth2.core.oidc.user.DefaultOidcUser;
+import org.springframework.security.oauth2.jwt.JwtDecoder;
+import org.springframework.security.oauth2.jwt.NimbusJwtDecoder;
 import org.springframework.test.context.TestPropertySource;
 import org.springframework.test.web.servlet.MockMvc;
 
@@ -24,7 +30,6 @@ import java.util.Map;
 import java.util.UUID;
 import java.util.concurrent.atomic.AtomicReference;
 
-import org.springframework.http.MediaType;
 import static org.hamcrest.Matchers.containsString;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.authentication;
@@ -37,9 +42,20 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 @AutoConfigureMockMvc
 @TestPropertySource(properties = {
         "uacrf.ux.security.oidc-enabled=true",
+        "uacrf.edge.security.jwt-enabled=true",
         "UACRF_OIDC_ISSUER_URI=http://127.0.0.1:8180/realms/uacrf"
 })
-class UxOidcSecurityTest {
+class EdgeOidcSecurityTest {
+
+    @TestConfiguration
+    static class JwtDecoderConfig {
+        @Bean
+        JwtDecoder jwtDecoder() throws Exception {
+            return NimbusJwtDecoder.withPublicKey(
+                    EnvelopeSigner.generateEphemeralRsaKey("edge-oidc-jwt-test").toRSAPublicKey()
+            ).build();
+        }
+    }
 
     @Autowired
     private MockMvc mockMvc;
@@ -51,13 +67,16 @@ class UxOidcSecurityTest {
     private OAuth2AuthorizedClientService authorizedClientService;
 
     @Test
-    void enforcesOidcLoginBlocksDevActorSwitchAndForwardsBearerJwt() throws Exception {
-        // 1. Unauthenticated access must redirect to Keycloak OIDC login
+    void enforcesOidcForPortalJwtForApiBlocksDevActorSwitchAndForwardsBearerJwt() throws Exception {
+        // 1. Unauthenticated Portal access redirects to Keycloak OIDC login; API /v1/** returns 401
         mockMvc.perform(get("/"))
                 .andExpect(status().is3xxRedirection())
                 .andExpect(redirectedUrl("/oauth2/authorization/keycloak"));
 
-        // 2. Start lightweight local stub Edge server to verify Authorization: Bearer forwarding
+        mockMvc.perform(get("/v1/services"))
+                .andExpect(status().isUnauthorized());
+
+        // 2. Start lightweight local stub downstream server to verify Authorization: Bearer forwarding
         AtomicReference<String> capturedAuthHeader = new AtomicReference<>();
         AtomicReference<String> capturedActorHeader = new AtomicReference<>();
         HttpServer stubEdge = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);

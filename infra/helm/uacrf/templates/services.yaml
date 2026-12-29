@@ -47,18 +47,6 @@ spec:
             - name: SPRING_SECURITY_OAUTH2_RESOURCESERVER_JWT_JWK_SET_URI
               value: "{{ $.Values.oauth2.jwkSetUri }}"
             {{- end }}
-            - name: UACRF_CONTROL_CORE_URL
-              value: "http://uacrf-control-core:{{ (index $.Values.services "control-core").port }}"
-            - name: UACRF_DISCOVERY_URL
-              value: "http://uacrf-discovery-service:{{ (index $.Values.services "discovery-service").port }}"
-            - name: UACRF_RECOVERY_URL
-              value: "http://uacrf-recovery-service:{{ (index $.Values.services "recovery-service").port }}"
-            - name: UACRF_ADVISORY_URL
-              value: "http://uacrf-advisory-service:{{ (index $.Values.services "advisory-service").port }}"
-            {{- end }}
-            {{- if eq $name "experience-ui" }}
-            - name: UACRF_EDGE_URL
-              value: "http://uacrf-edge-gateway:{{ (index $.Values.services "edge-gateway").port }}"
             {{- if $.Values.oauth2.uxOidcEnabled }}
             - name: UACRF_UX_OIDC_ENABLED
               value: "true"
@@ -72,6 +60,14 @@ spec:
                   name: {{ $.Values.oauth2.uxSecretName }}
                   key: {{ $.Values.oauth2.uxSecretKey }}
             {{- end }}
+            - name: UACRF_CONTROL_CORE_URL
+              value: "http://uacrf-control-core:{{ (index $.Values.services "control-core").port }}"
+            - name: UACRF_DISCOVERY_URL
+              value: "http://uacrf-discovery-service:{{ (index $.Values.services "discovery-service").port }}"
+            - name: UACRF_RECOVERY_URL
+              value: "http://uacrf-recovery-service:{{ (index $.Values.services "recovery-service").port }}"
+            - name: UACRF_ADVISORY_URL
+              value: "http://uacrf-advisory-service:{{ (index $.Values.services "advisory-service").port }}"
             {{- end }}
             {{- if and (eq $name "control-core") $.Values.mlTrainer.enabled }}
             - name: UACRF_ML_TRAINING_ENABLED

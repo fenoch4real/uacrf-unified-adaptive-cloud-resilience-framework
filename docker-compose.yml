@@ -217,7 +217,7 @@ services:
       UACRF_OPA_STRICT_FAIL_CLOSED: ${UACRF_OPA_STRICT_FAIL_CLOSED:-true}
       UACRF_OPA_URL: http://opa:8181/v1/data/uacrf/authz/decision
       UACRF_STRIPE_LIVE_ENABLED: ${UACRF_STRIPE_LIVE_ENABLED:-false}
-      UACRF_BILLING_PUBLIC_BASE_URL: ${UACRF_BILLING_PUBLIC_BASE_URL:-http://localhost:8081}
+      UACRF_BILLING_PUBLIC_BASE_URL: ${UACRF_BILLING_PUBLIC_BASE_URL:-http://localhost:8080}
     ports:
       - "${UACRF_CONTROL_CORE_HOST_PORT:-8096}:8082"
 
@@ -330,37 +330,17 @@ services:
       advisory-service:
         condition: service_started
     environment:
-      JAVA_TOOL_OPTIONS: "-Xms64m -Xmx192m -Djava.security.egd=file:/dev/./urandom"
+      JAVA_TOOL_OPTIONS: "-Xms96m -Xmx256m -Djava.security.egd=file:/dev/./urandom"
       UACRF_SANDBOX_FLUSH_ENABLED: ${UACRF_SANDBOX_FLUSH_ENABLED:-true}
       UACRF_EDGE_SECURITY_JWT_ENABLED: ${UACRF_EDGE_SECURITY_JWT_ENABLED:-false}
+      UACRF_UX_OIDC_ENABLED: ${UACRF_UX_OIDC_ENABLED:-false}
+      UACRF_CHAOS_SANDBOX_URL: ${UACRF_CHAOS_SANDBOX_URL:-http://localhost:8490}
       UACRF_CONTROL_CORE_URL: http://control-core:8082
       UACRF_DISCOVERY_URL: http://discovery-service:8084
       UACRF_RECOVERY_URL: http://recovery-service:8090
       UACRF_ADVISORY_URL: http://advisory-service:8092
     ports:
       - "8080:8080"
-
-  experience-ui:
-    build:
-      context: .
-      dockerfile: Dockerfile.service
-      args:
-        SERVICE_PATH: services/experience-ui
-        SERVER_PORT: "8081"
-    container_name: uacrf-experience-ui
-    restart: unless-stopped
-    profiles: ["uacrf"]
-    depends_on:
-      edge-gateway:
-        condition: service_started
-    environment:
-      JAVA_TOOL_OPTIONS: "-Xms64m -Xmx192m -Djava.security.egd=file:/dev/./urandom"
-      UACRF_SANDBOX_FLUSH_ENABLED: ${UACRF_SANDBOX_FLUSH_ENABLED:-true}
-      UACRF_EDGE_URL: http://edge-gateway:8080
-      UACRF_UX_OIDC_ENABLED: ${UACRF_UX_OIDC_ENABLED:-false}
-      UACRF_CHAOS_SANDBOX_URL: ${UACRF_CHAOS_SANDBOX_URL:-http://localhost:8490}
-    ports:
-      - "8081:8081"
 
   chaos-workbench:
     build:

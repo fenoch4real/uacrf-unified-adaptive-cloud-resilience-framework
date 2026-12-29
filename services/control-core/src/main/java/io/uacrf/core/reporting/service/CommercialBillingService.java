@@ -94,7 +94,7 @@ public class CommercialBillingService {
             @Value("${uacrf.billing.stripe.live-enabled:false}") boolean stripeLiveEnabled,
             @Value("${uacrf.billing.stripe.api-key:}") String stripeApiKey,
             @Value("${uacrf.billing.stripe.webhook-secret:}") String stripeWebhookSecret,
-            @Value("${uacrf.billing.public-base-url:http://localhost:8081}") String publicBaseUrl,
+            @Value("${uacrf.billing.public-base-url:http://localhost:8080}") String publicBaseUrl,
             @Value("${uacrf.billing.config-encryption-key:uacrf-dev-billing-seal-key-rotate-in-prod}") String configEncryptionKey) {
         this.jdbc = jdbc;
         this.reportingRepository = reportingRepository;
@@ -102,7 +102,7 @@ public class CommercialBillingService {
         this.stripeLiveEnabled = stripeLiveEnabled;
         this.stripeApiKey = stripeApiKey != null ? stripeApiKey.trim() : "";
         this.stripeWebhookSecret = stripeWebhookSecret != null ? stripeWebhookSecret.trim() : "";
-        this.publicBaseUrl = normalizeBaseUrl(publicBaseUrl, "http://localhost:8081");
+        this.publicBaseUrl = normalizeBaseUrl(publicBaseUrl, "http://localhost:8080");
         this.configAesKey = deriveAesKey(configEncryptionKey);
         SimpleClientHttpRequestFactory factory = new SimpleClientHttpRequestFactory();
         factory.setConnectTimeout(4000);

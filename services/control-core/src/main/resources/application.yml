@@ -65,7 +65,7 @@ uacrf:
       default-keras-backend: ${UACRF_KERAS_BACKEND:torch}
       default-ray-workers: ${UACRF_RAY_WORKERS:2}
   billing:
-    public-base-url: ${UACRF_BILLING_PUBLIC_BASE_URL:http://localhost:8081}
+    public-base-url: ${UACRF_BILLING_PUBLIC_BASE_URL:http://localhost:8080}
     config-encryption-key: ${UACRF_BILLING_CONFIG_KEY:uacrf-dev-billing-seal-key-rotate-in-prod}
     catalog-overrides-json: ${UACRF_BILLING_CATALOG_OVERRIDES_JSON:}
     stripe:

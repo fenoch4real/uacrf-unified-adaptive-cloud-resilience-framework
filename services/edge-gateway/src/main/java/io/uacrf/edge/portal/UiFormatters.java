@@ -1,4 +1,4 @@
-package io.uacrf.ux;
+package io.uacrf.edge.portal;
 
 import org.springframework.web.bind.annotation.ControllerAdvice;
 import org.springframework.web.bind.annotation.ModelAttribute;

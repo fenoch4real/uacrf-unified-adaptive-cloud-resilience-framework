@@ -25,8 +25,8 @@ Notice carefully what changes when promoting UACRF from local evaluation (`docke
 ```mermaid
 %%{init: {'theme': 'base', 'themeVariables': {'background': '#ffffff', 'fontFamily': '"SF Pro Text", -apple-system, BlinkMacSystemFont, "Inter", "Segoe UI", Roboto, sans-serif', 'fontSize': '13px', 'primaryColor': '#ffffff', 'primaryTextColor': '#0f172a', 'primaryBorderColor': '#cbd5e1', 'lineColor': '#64748b', 'secondaryColor': '#eff6ff', 'secondaryBorderColor': '#2563eb', 'tertiaryColor': '#f8fafc', 'tertiaryBorderColor': '#cbd5e1', 'clusterBkg': '#f8fafc', 'clusterBorder': '#cbd5e1', 'edgeLabelBackground': '#ffffff', 'actorBkg': '#ffffff', 'actorBorder': '#059669', 'actorTextColor': '#0f172a', 'activationBkgColor': '#ecfdf5', 'activationBorderColor': '#059669', 'signalColor': '#334155', 'signalTextColor': '#0f172a', 'noteBkgColor': '#fffbeb', 'noteBorderColor': '#d97706', 'noteTextColor': '#78350f', 'labelBoxBkgColor': '#eff6ff', 'labelBoxBorderColor': '#bfdbfe', 'labelTextColor': '#1e3a8a', 'loopTextColor': '#065f46', 'classText': '#0f172a'}, 'flowchart': {'curve': 'basis', 'nodeSpacing': 40, 'rankSpacing': 48, 'padding': 16, 'htmlLabels': true}}}%%
 flowchart LR
-    Caller["Authenticated Operator\nOIDC PKCE / Bearer JWT"] -->|"HTTPS / TLS"| Edge["edge-gateway (:8080)\n& experience-ui (:8081)"]
-    Edge -->|"Istio STRICT mTLS +\n30s S01 Delegation JWT"| Mesh["14 Replicated Services (replicas >= 2)\nNon-Root ReadOnly + Deny-All NetworkPolicy"]
+    Caller["Authenticated Operator\nOIDC PKCE / Bearer JWT"] -->|"HTTPS / TLS"| Edge["edge-gateway (:8080)\nEDGE01 API + UX01 Portal"]
+    Edge -->|"Istio STRICT mTLS +\n30s S01 Delegation JWT"| Mesh["Replicated Services (replicas >= 2)\ncontrol-core + 3 Trust Pods"]
     Mesh -->|"Zero-Assumption\n(:8181)"| OPA["OPA 1.0.0\nbaseline.rego"]
     Mesh -->|"FORCE RLS +\napp.tenant_id"| PG["PostgreSQL 17\n+ PITR WAL Archive"]
     Mesh -->|"S06 Only"| Neo["Neo4j 5.26\nOntology Guard"]
@@ -94,7 +94,7 @@ Per [`docs/deployment/LOCAL_AND_TARGET_INFRA.md`](../deployment/LOCAL_AND_TARGET
 ## 4. Database Engineering: `FORCE RLS`, Flyway & Connection Pool Math
 
 ### Why `postgres` Requires `max_connections=300` (and Production Pool Sizing)
-With `control-core` (hosting 9 domain Flyway schemas) plus `5` focused Java pods (`discovery-service`, `recovery-service`, `advisory-service`, `edge-gateway`, `experience-ui`), Temporal (`temporal-postgres`), and Keycloak booting concurrently, each schema pool + Flyway check consumes connections. Leaving PostgreSQL at its factory default (`max_connections = 100`) triggers `FATAL: sorry, too many clients already` during parallel startup or traffic spikes!
+With `control-core` (hosting 9 domain Flyway schemas) plus `4` focused Java pods (`discovery-service`, `recovery-service`, `advisory-service`, and unified `edge-gateway` [`EDGE01` + `UX01`]), Temporal (`temporal-postgres`), and Keycloak booting concurrently, each schema pool + Flyway check consumes connections. Leaving PostgreSQL at its factory default (`max_connections = 100`) triggers `FATAL: sorry, too many clients already` during parallel startup or traffic spikes!
 - **Local Compose Setting (`docker-compose.yml` line 5):** Explicit `command: ["postgres", "-c", "max_connections=300"]`.
 - **Production Rule of Thumb:** Calculate `(num_services * replicas * hikari_max_pool_size) + Temporal + Keycloak + superuser_reserve (20)` and front PostgreSQL with PgBouncer transaction pooling (or managed RDS/Cloud SQL connection headroom) before scaling replicas above `2`.
 

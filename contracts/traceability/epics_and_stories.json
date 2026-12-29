@@ -307,7 +307,7 @@
         "Attempted shared credentials between discovery and recovery fail closed."
       ],
       "traceability": ["NFR-SEC-003", "FR-UI-005"],
-      "evidence": "services/experience-ui/, /settings/connections"
+      "evidence": "services/edge-gateway/, /settings/connections"
     },
     {
       "id": "US-03-06",
@@ -436,14 +436,14 @@
       "priority": "P0",
       "area": "area:ui",
       "persona": "Resilience Operator",
-      "story": "As a Resilience Operator, I want a responsive React 19 + TypeScript BFF/SPA (`services/experience-ui` :8081) spanning all 29 routes (`/`, `/setup`, `/control`, `/control/approvals`, `/recover`, `/journeys`, `/dependencies`, `/ai-dependencies`, `/assess`, `/assurance`, `/advisory`, `/models`, `/settings/*`) with SSE live pulse so every operational and executive task works from one cohesive console.",
+      "story": "As a Resilience Operator, I want a responsive React 19 + TypeScript BFF/SPA (`services/edge-gateway` :8080) spanning all 29 routes (`/`, `/setup`, `/control`, `/control/approvals`, `/recover`, `/journeys`, `/dependencies`, `/ai-dependencies`, `/assess`, `/assurance`, `/advisory`, `/models`, `/settings/*`) with SSE live pulse so every operational and executive task works from one cohesive console.",
       "acceptanceCriteria": [
         "All 29 SPA routes resolve cleanly with zero broken navigation links or mixed Control/Approvals nav selection.",
-        "Live BFF proxies authenticated Keycloak/JWT calls cleanly to `control-core` and sibling trust pods.",
+        "Live BFF invokes EdgeProxyController cleanly in-process to route authenticated Keycloak/JWT calls to `control-core` and sibling trust pods.",
         "Empty sample/hint inputs render solely as greyed-out HTML placeholders rather than prefilled default form values."
       ],
       "traceability": ["FR-UI-001", "FR-UI-002", "FR-UI-003", "NFR-POR-001"],
-      "evidence": "services/experience-ui/frontend/src/App.tsx"
+      "evidence": "services/edge-gateway/frontend/src/App.tsx"
     },
     {
       "id": "US-05-02",
@@ -460,7 +460,7 @@
         "Overview highlights multi-cloud independence, AI agent safety, and zero-assumption verification clearly."
       ],
       "traceability": ["FR-UI-003", "FR-UI-004", "NFR-ACC-001"],
-      "evidence": "services/experience-ui/frontend/src/components/AppShell.tsx"
+      "evidence": "services/edge-gateway/frontend/src/components/AppShell.tsx"
     },
     {
       "id": "US-05-03",
@@ -477,7 +477,7 @@
         "AI model dependencies inspect directly inside `/dependencies` and `/ai-dependencies`."
       ],
       "traceability": ["FR-UI-004", "FR-GPH-006", "FR-AWL-003"],
-      "evidence": "services/experience-ui/frontend/src/pages/CatalogAndTopologyPages.tsx"
+      "evidence": "services/edge-gateway/frontend/src/pages/CatalogAndTopologyPages.tsx"
     },
     {
       "id": "US-05-04",
@@ -678,7 +678,7 @@
       "acceptanceCriteria": [
         "OCI VM connects via `~/.ssh/oci_uacrf.key` and runs full ARM64 container stack cleanly.",
         "Public HTTPS (`https://146.235.236.199.sslip.io`) enforces Keycloak OIDC login and passes actuator/health probes.",
-        "Local Docker Compose (`127.0.0.1:8081`) remains fast and unaffected for day-to-day development."
+        "Local Docker Compose (`127.0.0.1:8080`) remains fast and unaffected for day-to-day development."
       ],
       "traceability": ["FR-DEP-001", "NFR-SEC-001", "NFR-SEC-002"],
       "evidence": "docs/deployment/LOCAL_AND_TARGET_INFRA.md, live VM 146.235.236.199"
@@ -754,12 +754,12 @@
     {
       "id": "US-08-06",
       "epic": "EP-08",
-      "title": "Execute Full 10-Module Release Verification Gate (Maven, Pytest, Playwright WCAG 2.2 AA)",
+      "title": "Execute Full 9-Module Release Verification Gate (Maven, Pytest, Playwright WCAG 2.2 AA)",
       "status": "PENDING",
       "priority": "P0",
       "area": "area:infra",
       "persona": "QA Release Lead",
-      "story": "As a QA Release Lead, I want a clean post-release execution of the full 10-module Maven `mvn -B verify` suite with Testcontainers alongside Chaos `pytest` and all-persona `infra/e2e` Playwright WCAG 2.2 AA suites signed off on target release tags.",
+      "story": "As a QA Release Lead, I want a clean post-release execution of the full 9-module Maven `mvn -B verify` suite with Testcontainers alongside Chaos `pytest` and all-persona `infra/e2e` Playwright WCAG 2.2 AA suites signed off on target release tags.",
       "acceptanceCriteria": [
         "`mvn -B verify` passes across all Maven modules with zero skipped integration tests.",
         "`infra/chaos` pytest and `infra/e2e` Playwright WCAG 2.2 AA tests pass 100% against the live Compose/target stack.",
@@ -776,10 +776,10 @@
       "priority": "P0",
       "area": "area:infra",
       "persona": "Security Engineer",
-      "story": "As a Security Engineer, I want `UACRF_UX_OIDC_ENABLED=\"true\"` (`experience-ui`) and `UACRF_EDGE_SECURITY_JWT_ENABLED=\"true\"` (`edge-gateway`) restored in `/opt/uacrf/.oci-runtime/docker-compose.oci.yml` on `146.235.236.199` before external customer traffic so direct preview URLs revert back to fail-closed OIDC/JWT enforcement.",
+      "story": "As a Security Engineer, I want `UACRF_UX_OIDC_ENABLED=\"true\"` and `UACRF_EDGE_SECURITY_JWT_ENABLED=\"true\"` restored under `edge-gateway` in `/opt/uacrf/.oci-runtime/docker-compose.oci.yml` on `146.235.236.199` before external customer traffic so direct preview URLs revert back to fail-closed OIDC/JWT enforcement.",
       "acceptanceCriteria": [
-        "`UACRF_UX_OIDC_ENABLED=\"true\"` and `UACRF_EDGE_SECURITY_JWT_ENABLED=\"true\"` restored in `/opt/uacrf/.oci-runtime/docker-compose.oci.yml` (backup saved at `.oci-runtime/docker-compose.oci.yml.oidc.bak`).",
-        "`edge-gateway` and `experience-ui` recreated on OCI and verified enforcing `302` OIDC redirect on `/` and `401` on unauthenticated `/v1/*`.",
+        "`UACRF_UX_OIDC_ENABLED=\"true\"` and `UACRF_EDGE_SECURITY_JWT_ENABLED=\"true\"` restored on `edge-gateway` in `/opt/uacrf/.oci-runtime/docker-compose.oci.yml` (backup saved at `.oci-runtime/docker-compose.oci.yml.oidc.bak`).",
+        "`edge-gateway` recreated on OCI and verified enforcing `302` OIDC redirect on `/` and `401` on unauthenticated `/v1/*`.",
         "All public exposure risk eliminated before external pilot or paid SaaS cutover."
       ],
       "traceability": ["FR-UI-005", "NFR-SEC-001", "NFR-SEC-002"],

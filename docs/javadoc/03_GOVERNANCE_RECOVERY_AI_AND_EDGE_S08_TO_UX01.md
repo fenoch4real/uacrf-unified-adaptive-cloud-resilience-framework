@@ -136,16 +136,15 @@ Large Language Models help triage root causes quickly, **but** they can hallucin
 
 ---
 
-## 6. `EDGE01` & `UX01` — `edge-gateway` (`:8080`) & `experience-ui` (`:8081`)
+## 6. `EDGE01` & `UX01` — Unified `edge-gateway` (`:8080`)
 
-### `edge-gateway` (`io.uacrf.edge`)
-- **`EdgeSecurityConfig`**: Configures OAuth2 Resource Server JWT verification, strict Content Security Policy (`CSP`), `Cache-Control: no-store`, and zero-trust route rules.
-- **`EdgeProxyController`**: Proxies authenticated user and API calls to internal `S01`–`S14` upstreams while **authoritatively injecting `X-UACRF-Actor-Id` and `X-UACRF-Tenant-Id` from verified JWT claims**, orchestrating toggle-gated non-prod resets via `/v1/environments/{environmentId}:flush` (enforcing `403 PRODUCTION_FLUSH_FORBIDDEN` on `production=true` environments), and **explicitly concealing internal-only endpoints** (such as `/v1/delegations/exchange`, so external callers cannot forge delegation token swaps).
+### Security (`EdgeSecurityConfig`, `io.uacrf.edge`)
+- **Dual Ordered Filter Chains (`@Order(1)` & `@Order(2)`):** `@Order(1)` enforces stateless OAuth2 Resource Server JWT verification and tight `frame-ancestors 'none'` CSP on `/v1/**`, while `@Order(2)` enforces Keycloak/corporate **OAuth2 Authorization Code + PKCE** login (`uacrf.ux.security.oidc-enabled=true` in Helm prod), Cookie/XOR SPA CSRF tokens, dev actor-switcher blocking (`403 OIDC_MANAGED_IDENTITY`), and SPA security headers on Portal routes.
 
-### `experience-ui` (`io.uacrf.ux`)
-- **`UxSecurityConfig`**: When `uacrf.ux.security.oidc-enabled=true` (production Helm default), enforces Keycloak/corporate **OAuth2 Authorization Code + PKCE** login, rejects dev actor switcher calls (`403 OIDC_MANAGED_IDENTITY`), and applies strict referrer/frame headers.
-- **`PortalController` + `PortalApiController` + `UacrfEdgeClient`**: Serves the air-gapped **React 19 + TypeScript + Tailwind CSS v4 + React Flow (`@xyflow/react`)** operator SPA (`31` registered React Router routes — `29` static paths plus `/journeys/:journeyId` and `/assess/:assessmentId/report` across `26` page components — behind JSON BFF `/api/bootstrap`, `/api/pages/{page}`, `/api/context/*`, `/api/v1/**`, SPA CSRF token repository, topbar `SANDBOX` <-> `LIVE PRODUCTION` Environment Switcher, live **Server-Sent Events (`SSE`) stream at `/events/stream`**, and CSV/OSCAL/JSON exports), extracting `tenantId`/`environmentId`/`actorId`/`roles` from OIDC claims and forwarding `Authorization: Bearer <token>` through `edge-gateway`.
-- **31 Registered React SPA Routes Across 26 Page Components (`services/experience-ui/frontend/src/App.tsx` & `src/pages/*`, built into `src/main/resources/static/`):**
+### API Routing & Portal BFF (`EdgeProxyController` & `io.uacrf.edge.portal`)
+- **`EdgeProxyController`**: Proxies external `/v1/**` calls AND exposes **`forwardInProcess(...)`** for the Portal BFF (eliminating localhost HTTP round-trips), authoritatively injecting `X-UACRF-Actor-Id` and `X-UACRF-Tenant-Id` from verified `Jwt` or `OAuth2User` claims, orchestrating toggle-gated non-prod resets via `/v1/environments/{environmentId}:flush` (`403 PRODUCTION_FLUSH_FORBIDDEN` on `production=true`), and concealing internal endpoints (`/v1/delegations/exchange` -> `404`).
+- **`PortalController` + `PortalApiController` + `UacrfEdgeClient`**: Serves the air-gapped **React 19 + TypeScript + Tailwind CSS v4 + React Flow (`@xyflow/react`)** operator SPA (`31` registered React Router routes — `29` static paths plus `/journeys/:journeyId` and `/assess/:assessmentId/report` across `26` page components — behind JSON BFF `/api/bootstrap`, `/api/pages/{page}`, `/api/context/*`, `/api/v1/**`, topbar `SANDBOX` <-> `LIVE PRODUCTION` switcher, live **SSE stream `/events/stream`**, and CSV/OSCAL/JSON exports).
+- **31 Registered React SPA Routes Across 26 Page Components (`services/edge-gateway/frontend/src/App.tsx` & `src/pages/*`, built into `src/main/resources/static/`):**
   - **Shared Shell & Fallback:** `AppShell` (`components/AppShell.tsx`) + inline `*` not-found fallback in `App.tsx`
   - **Operations & Topology:** `OverviewPage` (`/`), `SetupWizardPage` (`/setup`), `ServicesPage` (`/services`), `AgentsPage` (`/agents`), `AiDependenciesPage` (`/ai-dependencies`), `JourneysPage` (`/journeys`), `JourneyDetailPage` (`/journeys/:journeyId`), `ComputePage` (`/compute`), `ResourcesPage` (`/resources`), `DependenciesPage` (`/dependencies`, `@xyflow/react`)
   - **Assess, Control & Recover:** `AssessPage` (`/assess`), `AssessReportPage` (`/assess/:assessmentId/report`), `EvidencePage` (`/evidence`, `/evidence/quality`), `ControlPage` (`/control`, `/control/approvals`), `RecoverPage` (`/recover`)

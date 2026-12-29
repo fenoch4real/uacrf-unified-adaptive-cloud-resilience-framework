@@ -43,7 +43,6 @@ billing:
 
 services:
   edge-gateway: { port: 8080, replicas: 2, minAvailable: 1 }
-  experience-ui: { port: 8081, replicas: 2, minAvailable: 1 }
   control-core: { port: 8082, replicas: 2, minAvailable: 1 }
   discovery-service: { port: 8084, replicas: 2, minAvailable: 1 }
   recovery-service: { port: 8090, replicas: 2, minAvailable: 1 }

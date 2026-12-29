@@ -796,7 +796,7 @@ export function BillingPage({ bootstrap, data, onRefresh, onNotify }: PageProps)
   const invoices: any[] = data.invoices || [];
 
   const [stripeMode, setStripeMode] = useState(String(gateway.stripeMode || 'SANDBOX_SIMULATION'));
-  const [publicBaseUrl, setPublicBaseUrl] = useState(String(gateway.publicBaseUrl || 'http://localhost:8081'));
+  const [publicBaseUrl, setPublicBaseUrl] = useState(String(gateway.publicBaseUrl || 'http://localhost:8080'));
   const [testApiKey, setTestApiKey] = useState('');
   const [testWebhookSecret, setTestWebhookSecret] = useState('');
   const [liveApiKey, setLiveApiKey] = useState('');
@@ -1007,7 +1007,7 @@ export function BillingPage({ bootstrap, data, onRefresh, onNotify }: PageProps)
                 </select>
               </div>
               <Field label="Checkout Redirect Base URL" htmlFor="publicBaseUrl">
-                <input id="publicBaseUrl" aria-label="Checkout Redirect Base URL" value={publicBaseUrl} onChange={(e) => { dirtyRef.current = true; setPublicBaseUrl(e.target.value); }} placeholder="http://localhost:8081" className={INPUT_CLS} />
+                <input id="publicBaseUrl" aria-label="Checkout Redirect Base URL" value={publicBaseUrl} onChange={(e) => { dirtyRef.current = true; setPublicBaseUrl(e.target.value); }} placeholder="http://localhost:8080" className={INPUT_CLS} />
               </Field>
             </div>
             <div className="grid grid-cols-2 gap-2.5">

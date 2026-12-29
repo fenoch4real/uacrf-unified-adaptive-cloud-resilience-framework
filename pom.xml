@@ -42,7 +42,6 @@
         <module>services/recovery-service</module>
         <module>services/advisory-service</module>
         <module>services/edge-gateway</module>
-        <module>services/experience-ui</module>
     </modules>
 
     <dependencyManagement>

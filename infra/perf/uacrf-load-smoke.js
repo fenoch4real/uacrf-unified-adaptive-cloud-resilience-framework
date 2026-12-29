@@ -14,7 +14,7 @@ export const options = {
 };
 
 const EDGE_URL = __ENV.UACRF_EDGE_URL || 'http://localhost:8080';
-const UX_URL = __ENV.UACRF_UX_URL || 'http://localhost:8081';
+const UX_URL = __ENV.UACRF_UX_URL || 'http://localhost:8080';
 const TENANT_ID = '11111111-1111-7111-8111-111111111111';
 const ENV_ID = '22222222-2222-7222-8222-222222222222';
 

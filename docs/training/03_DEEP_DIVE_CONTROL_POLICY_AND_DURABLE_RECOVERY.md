@@ -110,9 +110,9 @@ Look at everything protecting production inside `recovery-service`:
 ## 6. Hands-On Try-It Exercise (`UX01` + Chaos Workbench)
 
 1. Open **`http://127.0.0.1:8490/`** -> Select **`Azure AKS Store Demo`** (`azure-store`).
-2. Click **`4. Mid-Approval Graph Widening (409)`** to simulate a new dependency attaching mid-review, then check **`http://127.0.0.1:8081/control`** and **`/control/approvals`**.
-3. Open **`http://127.0.0.1:8081/assess`** and compare primary vs. failover path independence checks across `IDP`, `KMS_KEY`, `DNS`, and `REGION`.
-4. Open **`http://127.0.0.1:8081/recover`** and inspect the kill switch banner, proposed HITL dry-run recovery plans (`PROPOSED_AWAITING_HUMAN`), and **Confirm & Verify** audit history.
+2. Click **`4. Mid-Approval Graph Widening (409)`** to simulate a new dependency attaching mid-review, then check **`http://127.0.0.1:8080/control`** and **`/control/approvals`**.
+3. Open **`http://127.0.0.1:8080/assess`** and compare primary vs. failover path independence checks across `IDP`, `KMS_KEY`, `DNS`, and `REGION`.
+4. Open **`http://127.0.0.1:8080/recover`** and inspect the kill switch banner, proposed HITL dry-run recovery plans (`PROPOSED_AWAITING_HUMAN`), and **Confirm & Verify** audit history.
 
 ---
 

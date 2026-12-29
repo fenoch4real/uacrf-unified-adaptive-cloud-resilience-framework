@@ -29,7 +29,7 @@ test.describe('All-Persona End-to-End & WCAG 2.2 AA Audit', () => {
   });
 
   test('Persona 2 (Platform Admin): Setup Wizard, Prometheus/PagerDuty/Traversal ingest, IaC Pack & CI SPOF Gate', async ({ page }) => {
-    test.skip(!LIVE_STACK, 'Requires live UACRF stack at http://localhost:8081');
+    test.skip(!LIVE_STACK, 'Requires live UACRF stack at http://localhost:8080');
     const pageErrors: string[] = [];
     page.on('pageerror', err => pageErrors.push(err.message));
 
@@ -68,7 +68,7 @@ test.describe('All-Persona End-to-End & WCAG 2.2 AA Audit', () => {
   });
 
   test('Persona 3 & 4 (SRE Operator & Security Approver): Control SLI evaluation, Two-Person Rule & Production Isolation', async ({ page }) => {
-    test.skip(!LIVE_STACK, 'Requires live UACRF stack at http://localhost:8081');
+    test.skip(!LIVE_STACK, 'Requires live UACRF stack at http://localhost:8080');
     const pageErrors: string[] = [];
     page.on('pageerror', err => pageErrors.push(err.message));
 
@@ -115,7 +115,7 @@ test.describe('All-Persona End-to-End & WCAG 2.2 AA Audit', () => {
   });
 
   test('Persona 5 (External Auditor): Assessments, Evidence WORM, Assurance Room & OSCAL/ERP Exports', async ({ page, request }) => {
-    test.skip(!LIVE_STACK, 'Requires live UACRF stack at http://localhost:8081');
+    test.skip(!LIVE_STACK, 'Requires live UACRF stack at http://localhost:8080');
 
     await page.goto('/assurance', { waitUntil: 'domcontentloaded' });
     await page.fill('#assureOrgInput', 'Q4 External DORA Audit Firm');
@@ -135,7 +135,7 @@ test.describe('All-Persona End-to-End & WCAG 2.2 AA Audit', () => {
   });
 
   test('Persona 6 (Sandbox Samples, Purge & Clean Live Cloud Flow): Multi-sample switching, workspace purge, and streamlined menu', async ({ page }) => {
-    test.skip(!LIVE_STACK, 'Requires live UACRF stack at http://localhost:8081');
+    test.skip(!LIVE_STACK, 'Requires live UACRF stack at http://localhost:8080');
     test.setTimeout(60_000);
     const pageErrors: string[] = [];
     page.on('pageerror', err => pageErrors.push(err.message));

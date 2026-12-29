@@ -36,15 +36,13 @@ spec:
     matchExpressions:
       - key: app.kubernetes.io/name
         operator: In
-        values: ["edge-gateway", "experience-ui"]
+        values: ["edge-gateway"]
   policyTypes:
     - Ingress
   ingress:
     - ports:
         - protocol: TCP
           port: 8080
-        - protocol: TCP
-          port: 8081
 ---
 apiVersion: security.istio.io/v1beta1
 kind: PeerAuthentication

@@ -44,17 +44,17 @@
   <!-- Top Entry & Identity / ML Sidecar Tier -->
   <g transform="translate(44, 92)" filter="url(#cardShadow)">
     <rect width="324" height="66" rx="12" fill="#ffffff" stroke="#cbd5e1" stroke-width="1.4"/>
-    <text x="15" y="22" font-family="-apple-system, BlinkMacSystemFont, 'SF Pro Text', Inter, sans-serif" font-size="10" font-weight="700" fill="#047857">PORTAL &amp; WEB INGRESS</text>
-    <text x="15" y="42" font-family="'SF Pro Display', -apple-system, BlinkMacSystemFont, Inter, sans-serif" font-size="13.5" font-weight="700" fill="#0f172a">UX01 Portal (:8081) + Web (:3000)</text>
-    <text x="15" y="57" font-family="-apple-system, BlinkMacSystemFont, 'SF Pro Text', Inter, sans-serif" font-size="10.8" fill="#475569">PKCE OAuth2/OIDC + Bearer Token Forwarding</text>
+    <text x="15" y="22" font-family="-apple-system, BlinkMacSystemFont, 'SF Pro Text', Inter, sans-serif" font-size="10" font-weight="700" fill="#047857">PUBLIC SITE &amp; BUYER INTAKE</text>
+    <text x="15" y="42" font-family="'SF Pro Display', -apple-system, BlinkMacSystemFont, Inter, sans-serif" font-size="13.5" font-weight="700" fill="#0f172a">WEB01 Site (:3000) · S14 Bridge</text>
+    <text x="15" y="57" font-family="-apple-system, BlinkMacSystemFont, 'SF Pro Text', Inter, sans-serif" font-size="10.8" fill="#475569">Public /guide, /trust, &amp; /ops Promotion</text>
   </g>
   <line x1="368" y1="125" x2="392" y2="125" stroke="#059669" stroke-width="1.6" marker-end="url(#arrowEmerald)"/>
 
   <g transform="translate(396, 92)" filter="url(#cardShadow)">
     <rect width="332" height="66" rx="12" fill="#ecfdf5" stroke="#059669" stroke-width="1.5"/>
-    <text x="15" y="22" font-family="-apple-system, BlinkMacSystemFont, 'SF Pro Text', Inter, sans-serif" font-size="10" font-weight="700" fill="#047857">ZERO-TRUST API GATEWAY</text>
-    <text x="15" y="42" font-family="'SF Pro Display', -apple-system, BlinkMacSystemFont, Inter, sans-serif" font-size="13.5" font-weight="700" fill="#0f172a">EDGE01 Gateway (:8080)</text>
-    <text x="15" y="57" font-family="-apple-system, BlinkMacSystemFont, 'SF Pro Text', Inter, sans-serif" font-size="10.8" fill="#065f46">JWT Claim Verification · Authoritative Actor &amp; Tenant</text>
+    <text x="15" y="22" font-family="-apple-system, BlinkMacSystemFont, 'SF Pro Text', Inter, sans-serif" font-size="10" font-weight="700" fill="#047857">UNIFIED GATEWAY &amp; PORTAL (:8080)</text>
+    <text x="15" y="42" font-family="'SF Pro Display', -apple-system, BlinkMacSystemFont, Inter, sans-serif" font-size="13.5" font-weight="700" fill="#0f172a">EDGE01 Gateway + UX01 SPA (:8080)</text>
+    <text x="15" y="57" font-family="-apple-system, BlinkMacSystemFont, 'SF Pro Text', Inter, sans-serif" font-size="10.8" fill="#065f46">@Order(1) JWT /v1/** + @Order(2) PKCE SPA/BFF</text>
   </g>
 
   <g transform="translate(752, 92)" filter="url(#cardShadow)">

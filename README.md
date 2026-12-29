@@ -4,7 +4,7 @@
 
 [![License: AGPL v3](https://img.shields.io/badge/License-AGPL_v3-blue.svg)](LICENSE)
 [![Java 25 · Spring Boot 4.1.2](https://img.shields.io/badge/Java-25%20%7C%20Spring%20Boot%204.1.2-059669.svg)](services/control-core)
-[![React 19 · TypeScript · React Flow](https://img.shields.io/badge/UI-React%2019%20%7C%20TypeScript-2563eb.svg)](services/experience-ui)
+[![React 19 · TypeScript · React Flow](https://img.shields.io/badge/UI-React%2019%20%7C%20TypeScript-2563eb.svg)](services/edge-gateway)
 
 ---
 
@@ -24,8 +24,7 @@
 
 | Component / Module | Port | Scope |
 |---|---|---|
-| [`services/edge-gateway`](services/edge-gateway) (`EDGE01`) | `8080` | Public API gateway, OAuth2 Bearer JWT + authoritative `tenant_id`/`X-UACRF-Actor-Id` claims, security headers |
-| [`services/experience-ui`](services/experience-ui) (`UX01`) | `8081` | React 19 + TypeScript + Tailwind v4 + React Flow SPA & BFF (`31` registered routes across `26` views, Keycloak PKCE/CSRF, SSE live pulse) |
+| [`services/edge-gateway`](services/edge-gateway) (`EDGE01` + `UX01`) | `8080` | Unified front door combining OAuth2 Bearer JWT `/v1/**` routing (`@Order(1)`) and the React 19 + TypeScript + Tailwind v4 + React Flow SPA & BFF (`@Order(2)`, `31` registered routes across `26` views, Keycloak PKCE/CSRF, SSE live pulse) |
 | [`services/control-core`](services/control-core) (`S01`–`S14`) | `8082` | Spring Modulith consolidating `identity`, `catalog` (Journeys, `6` Sector Profiles), `evidence`, `graph` (Neo4j), `objectives`, `assessment` (`P1`/`P5`), `policy` (OPA/`P2`/`P3`), `knowledge` (`Learn->Adapt`), & `reporting` (`OSCAL 1.1.2`, RACI, Stripe/ERP, `MeteringRecorder`) across isolated PostgreSQL schemas with `FORCE ROW LEVEL SECURITY` |
 | [`services/discovery-service`](services/discovery-service) (`S03`) | `8084` | Read-only AWS / GCP / Azure / OCI asset & metric pollers, OTel ingest, Prometheus/Datadog SLI + PagerDuty/Traversal webhooks, pre-persist PII/PHI scrubbing |
 | [`services/recovery-service`](services/recovery-service) (`S11`) | `8090` | Temporal `1.25` recovery runner (`uacrf-recovery-tq`), HITL `PROPOSED_AWAITING_HUMAN` -> `confirm-manual`, 8-layer `P6` validation & rollback adapters |
@@ -44,8 +43,8 @@ Builds all Java `25` runtime images via [`Dockerfile.service`](Dockerfile.servic
 docker compose --profile uacrf up -d --build
 ```
 
-* **Operator Portal (`UX01`):** `http://127.0.0.1:8081`
-* **API Edge Gateway (`EDGE01`):** `http://127.0.0.1:8080/actuator/health`
+* **Operator Portal & API Edge (`EDGE01` + `UX01`):** `http://127.0.0.1:8080`
+* **API Health Probe:** `http://127.0.0.1:8080/actuator/health`
 * **Chaos Sandbox Workbench (`Nonproduction Only`):** `http://127.0.0.1:8490`
 * **Restore Clean Configuration-Only Baseline:** `bash infra/scripts/reset-clean-config-only.sh`
 
@@ -74,7 +73,7 @@ Local Docker development remains independent on your workstation (`docker compos
 
 ```bash
 # If you edited React SPA sources, rebuild bundled static assets before committing:
-npm --prefix services/experience-ui/frontend run build
+npm --prefix services/edge-gateway/frontend run build
 git add -A && git commit -m "Your update" && git push origin main
 ```
 

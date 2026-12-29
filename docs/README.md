@@ -31,7 +31,7 @@ flowchart LR
 
 ## 1. Hands-On Zero-to-Expert Training Curriculum (Novice to Principal Practitioner)
 
-*Designed so an absolute novice can start from zero and progress all the way to expert production operations—complete with everyday analogies, UI click-throughs (`:8081` & `:8490`), quizzes + answer keys, and expert capstone scenarios.*
+*Designed so an absolute novice can start from zero and progress all the way to expert production operations—complete with everyday analogies, UI click-throughs (`:8080` & `:8490`), quizzes + answer keys, and expert capstone scenarios.*
 
 | Order | Document | Focus | Link |
 |---|---|---|---|
@@ -51,7 +51,7 @@ flowchart LR
 
 | Part | Document | Modules Covered | Link |
 |---|---|---|---|
-| **Hub** | Javadoc Workspace Guide | `10`-module Maven workspace (`control-core` + `3` libs + `3` isolated services + `edge` + `ui`) + `ml-trainer`, `mvn javadoc:javadoc` | [javadoc/README.md](javadoc/README.md) |
+| **Hub** | Javadoc Workspace Guide | `9`-module Maven workspace (`control-core` + `3` libs + `3` isolated services + unified `edge-gateway` [`EDGE01`+`UX01`]) + `ml-trainer`, `mvn javadoc:javadoc` | [javadoc/README.md](javadoc/README.md) |
 | **Part 1** | Shared Libraries & Concepts | `uacrf-contracts`, `uacrf-crypto`, `uacrf-outbox` (`FORCE RLS` + Outbox) | [javadoc/01_SHARED_LIBRARIES_AND_CONCEPTS.md](javadoc/01_SHARED_LIBRARIES_AND_CONCEPTS.md) |
 | **Part 2** | Core Control Plane (`S01`–`S07`) | Identity, Catalog, 4-Cloud Discovery, WORM Evidence, Neo4j Graph, Rules, Assessments | [javadoc/02_CORE_SERVICES_S01_TO_S07.md](javadoc/02_CORE_SERVICES_S01_TO_S07.md) |
 | **Part 3** | Governance, Recovery, AI & Edge (`S08`–`UX01`) | Policy, Temporal Recovery, Knowledge/ML (`ml-trainer`), Advisory, Reporting, Edge, UI | [javadoc/03_GOVERNANCE_RECOVERY_AI_AND_EDGE_S08_TO_UX01.md](javadoc/03_GOVERNANCE_RECOVERY_AI_AND_EDGE_S08_TO_UX01.md) |

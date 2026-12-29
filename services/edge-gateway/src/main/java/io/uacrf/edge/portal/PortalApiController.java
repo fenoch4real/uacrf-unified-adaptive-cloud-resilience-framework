@@ -1,4 +1,4 @@
-package io.uacrf.ux;
+package io.uacrf.edge.portal;
 
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpSession;

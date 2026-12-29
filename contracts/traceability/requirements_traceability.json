@@ -65,7 +65,7 @@
       "skuId": "SKU-ENTERPRISE",
       "name": "UACRF Enterprise Platform Suite",
       "status": "IMPLEMENTED",
-      "implemented": "EDGE01 JWT/CSP + authoritative JWT actor/tenant claims, UX01 UxSecurityConfig PKCE OIDC + Bearer forwarding, uacrf-realm.json RBAC roles/mappers/TOTP, V2__enable_rls.sql across all 12 DBs, FipsCryptoProfile, Dockerfile.service, Helm (NetworkPolicy + Istio STRICT mTLS + OPA sidecar), Terraform, .github/workflows/ci.yml",
+      "implemented": "EDGE01 JWT/CSP + authoritative JWT actor/tenant claims, UX01 EdgeSecurityConfig PKCE OIDC + Bearer forwarding, uacrf-realm.json RBAC roles/mappers/TOTP, V2__enable_rls.sql across all 12 DBs, FipsCryptoProfile, Dockerfile.service, Helm (NetworkPolicy + Istio STRICT mTLS + OPA sidecar), Terraform, .github/workflows/ci.yml",
       "whatIsLeft": "Customer Kubernetes cluster deployment, corporate IdP brokering & secret rotation (uacrf-oidc-secrets), hardware HSM/KMS key binding & enterprise GitHub branch protection"
     },
     {
@@ -172,7 +172,7 @@
       "priority": "Could",
       "domain": "Adaptive",
       "status": "IMPLEMENTED",
-      "module": "control-core/knowledge,experience-ui",
+      "module": "control-core/knowledge,edge-gateway",
       "implemented": "S08 MlPromotionService enforcing safety, utility, calibration, drift, explanation, rollback & dual-approval gates + /models",
       "whatIsLeft": "Automated drift-triggered demotion webhook"
     },
@@ -253,7 +253,7 @@
       "priority": "Could",
       "domain": "Human override",
       "status": "IMPLEMENTED",
-      "module": "advisory-service,experience-ui",
+      "module": "advisory-service,edge-gateway",
       "implemented": "reviewFinding endpoint & /advisory UI allow authorized humans to reject, narrow, defer or replace with reason",
       "whatIsLeft": "Bulk multi-finding disposition action in UI"
     },
@@ -280,7 +280,7 @@
       "priority": "Must",
       "domain": "Approval",
       "status": "IMPLEMENTED",
-      "module": "control-core/policy,experience-ui",
+      "module": "control-core/policy,edge-gateway",
       "implemented": "BreakGlassService (S10) + POST /v1/policy/break-glass (MFA assurance, max TTL, post-incident review lock) + UI",
       "whatIsLeft": "Live PagerDuty/Email notification webhook on break-glass trigger"
     },
@@ -640,7 +640,7 @@
       "priority": "Must",
       "domain": "Journeys",
       "status": "IMPLEMENTED",
-      "module": "control-core/catalog,experience-ui",
+      "module": "control-core/catalog,edge-gateway",
       "implemented": "S02 CatalogService & /journeys UI let accountable humans define & version journeys and ordered steps",
       "whatIsLeft": "Journey template gallery library"
     },
@@ -658,7 +658,7 @@
       "priority": "Must",
       "domain": "Journeys",
       "status": "IMPLEMENTED",
-      "module": "control-core/catalog,experience-ui",
+      "module": "control-core/catalog,edge-gateway",
       "implemented": "Typed SERVICE and PROTECTED_AGENT associations to journeys/steps with rationale in /journeys/{id}",
       "whatIsLeft": "Visual step-by-step drag-and-drop canvas editor"
     },
@@ -730,7 +730,7 @@
       "priority": "Must",
       "domain": "Learning",
       "status": "IMPLEMENTED",
-      "module": "control-core/knowledge,experience-ui",
+      "module": "control-core/knowledge,edge-gateway",
       "implemented": "S12 knowledge.learning_item linking incidents/experiments to findings, root causes, owners & dates + /knowledge",
       "whatIsLeft": "Jira/ServiceNow bi-directional ticket sync"
     },
@@ -749,7 +749,7 @@
       "priority": "Must",
       "domain": "Onboarding",
       "status": "IMPLEMENTED",
-      "module": "control-core/catalog,discovery-service,control-core/graph,control-core/objectives,control-core/reporting,experience-ui",
+      "module": "control-core/catalog,discovery-service,control-core/graph,control-core/objectives,control-core/reporting,edge-gateway",
       "implemented": "/journeys, /compute, /settings/connections, /settings/admin-suite + S14 commercial_pilot gates",
       "whatIsLeft": "Automated customer SSO self-serve provisioning wizard"
     },
@@ -803,7 +803,7 @@
       "priority": "Could",
       "domain": "Agent Runtime",
       "status": "IMPLEMENTED",
-      "module": "advisory-service,experience-ui",
+      "module": "advisory-service,edge-gateway",
       "implemented": "Scoped advisory kill switch (toggle endpoint + UI), grant revocation on cancel & human Core continuity",
       "whatIsLeft": "None (verified in S09)"
     },
@@ -839,7 +839,7 @@
       "priority": "Must",
       "domain": "Product scope",
       "status": "IMPLEMENTED",
-      "module": "control-core/reporting,experience-ui",
+      "module": "control-core/reporting,edge-gateway",
       "implemented": "Critical Journey Assessment product boundary & capability gating in S14 & UX01",
       "whatIsLeft": "License entitlement key signing server for external SaaS"
     },
@@ -884,7 +884,7 @@
       "priority": "Must",
       "domain": "Onboarding accountability",
       "status": "PARTIAL / CONFIG_GATED",
-      "module": "control-core/reporting,experience-ui",
+      "module": "control-core/reporting,edge-gateway",
       "implemented": "Pilot onboarding tracking & /settings/admin-suite implemented in S14 & UX01",
       "whatIsLeft": "Full multi-stage onboarding RACI gate sign-off UI workflow & CRM sync"
     },
@@ -947,7 +947,7 @@
       "priority": "Must",
       "domain": "Risk state",
       "status": "IMPLEMENTED",
-      "module": "control-core/objectives,experience-ui",
+      "module": "control-core/objectives,edge-gateway",
       "implemented": "S05 risk_evaluation maintaining NORMAL, GUARDED, ELEVATED, CRITICAL & UNKNOWN states + /control UI badges",
       "whatIsLeft": "Real-time SSE/WebSocket push for live dashboard auto-refresh"
     },
@@ -956,7 +956,7 @@
       "priority": "Must",
       "domain": "Risk state",
       "status": "IMPLEMENTED",
-      "module": "control-core/objectives,experience-ui",
+      "module": "control-core/objectives,edge-gateway",
       "implemented": "TriggeredRuleDto & TimelineEventDto exposing rule IDs, versions, graph context & timeline in /control",
       "whatIsLeft": "PDF snapshot export directly from /control timeline"
     },
@@ -1010,7 +1010,7 @@
       "priority": "Must",
       "domain": "Portal and API",
       "status": "IMPLEMENTED",
-      "module": "experience-ui",
+      "module": "edge-gateway",
       "implemented": "UX01 23 page views showing state, reasons, freshness, impact, actions, workflows & unresolved items",
       "whatIsLeft": "Real-time streaming WebSocket refresh"
     },
@@ -1028,7 +1028,7 @@
       "priority": "Must",
       "domain": "Portal and API",
       "status": "IMPLEMENTED",
-      "module": "experience-ui",
+      "module": "edge-gateway",
       "implemented": "Direct role-authorized sidebar & workspace navigation across 23 non-locked Thymeleaf routes + ExperienceUiControllerTest",
       "whatIsLeft": "Splitting 23 consolidated screens into full 58 fine-grained tech-doc wizard views if requested + Playwright E2E"
     },
@@ -1037,7 +1037,7 @@
       "priority": "Must",
       "domain": "Portal and API",
       "status": "IMPLEMENTED",
-      "module": "experience-ui",
+      "module": "edge-gateway",
       "implemented": "Cytoscape topology + keyboard-accessible selection, labeled forms, WCAG focus rings & non-color status badges",
       "whatIsLeft": "External assistive screen-reader & color-contrast audit"
     },
@@ -1046,8 +1046,8 @@
       "priority": "Must",
       "domain": "Portal and API",
       "status": "IMPLEMENTED",
-      "module": "experience-ui,control-core/identity",
-      "implemented": "/settings/admin-suite + UxSecurityConfig PKCE OIDC + Bearer forwarding + uacrf-realm.json 5 delegated realm roles (uacrf_viewer..uacrf_platform_auditor) & tenant_id/uacrf_actor_id mappers while keeping platform ops separate",
+      "module": "edge-gateway,control-core/identity",
+      "implemented": "/settings/admin-suite + EdgeSecurityConfig PKCE OIDC + Bearer forwarding + uacrf-realm.json 5 delegated realm roles (uacrf_viewer..uacrf_platform_auditor) & tenant_id/uacrf_actor_id mappers while keeping platform ops separate",
       "whatIsLeft": "Corporate IdP federation & customer secret rotation in target Keycloak realm"
     },
     {
@@ -1092,7 +1092,7 @@
       "id": "NFR-ACC-001",
       "category": "Accessibility",
       "status": "PARTIAL / CONFIG_GATED",
-      "module": "experience-ui",
+      "module": "edge-gateway",
       "implemented": "WCAG 2.2 AA layout landmarks, skip-to-content link, :focus-visible ring, labeled forms & pill text labels",
       "whatIsLeft": "External axe-core / NVDA / JAWS assistive reader compliance audit"
     },
@@ -1132,7 +1132,7 @@
       "id": "NFR-CST-001",
       "category": "Cost control",
       "status": "IMPLEMENTED",
-      "module": "control-core/reporting,experience-ui",
+      "module": "control-core/reporting,edge-gateway",
       "implemented": "S14 CommercialFinOpsService attributing ingestion, storage, graph, workflow & model costs + quotas",
       "whatIsLeft": "Live cloud billing export ingestion cron"
     },
@@ -1148,7 +1148,7 @@
       "id": "NFR-EXP-001",
       "category": "Explainability",
       "status": "IMPLEMENTED",
-      "module": "experience-ui,control-core/assessment,control-core/objectives,advisory-service",
+      "module": "edge-gateway,control-core/assessment,control-core/objectives,advisory-service",
       "implemented": "UI & APIs surface decisive evidence, triggered rules, witness paths, policy & action effects",
       "whatIsLeft": "None (verified across UI & APIs)"
     },
@@ -1188,7 +1188,7 @@
       "id": "NFR-IMP-001",
       "category": "Implementation efficiency",
       "status": "IMPLEMENTED",
-      "module": "control-core/reporting,experience-ui",
+      "module": "control-core/reporting,edge-gateway",
       "implemented": "S14 reporting.commercial_pilot tracking onboarding lead time, touch hours & time-to-first-outcome",
       "whatIsLeft": "CRM automated funnel dashboard rollup"
     },
@@ -1244,7 +1244,7 @@
       "id": "NFR-PRF-002",
       "category": "Performance",
       "status": "PARTIAL / CONFIG_GATED",
-      "module": "control-core/graph,experience-ui,edge-gateway",
+      "module": "control-core/graph,edge-gateway",
       "implemented": "Bounded Neo4j traversals (depth cap) & indexed UI API queries",
       "whatIsLeft": "Formal concurrent-user p95 <=2s / graph <=5s load benchmark report"
     },

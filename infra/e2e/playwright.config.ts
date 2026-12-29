@@ -7,7 +7,7 @@ export default defineConfig({
   fullyParallel: true,
   reporter: [['list'], ['junit', { outputFile: 'test-results/playwright-junit.xml' }]],
   use: {
-    baseURL: process.env.UACRF_UX_URL || 'http://localhost:8081',
+    baseURL: process.env.UACRF_UX_URL || 'http://localhost:8080',
     trace: 'on-first-retry'
   }
 });

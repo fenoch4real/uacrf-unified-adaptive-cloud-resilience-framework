@@ -131,7 +131,7 @@ Suppose someone logs directly into the Neo4j browser (`:7474`) and deletes an in
 2. `S04`'s `QualificationEngine` spots the synthetic marker -> stamps it **`REJECTED`** (does *not* mark `VERIFIED`).
 3. `S06` refuses to promote unverified edges; `S05` sees zero fresh `VERIFIED` telemetry -> returns **`RiskState = UNKNOWN`** (`GOV-TEL-001`) instead of letting the synthetic metric trick the dashboard green!
 
-### Part B — Real-World Onboarding & Live UI Walkthrough (`http://127.0.0.1:8081`)
+### Part B — Real-World Onboarding & Live UI Walkthrough (`http://127.0.0.1:8080`)
 1. **Apply Read-Only Credentials & Normalized IaC Tags (`/setup` & `/settings/connections`):**
    - In `/setup`, create an isolated tenant/environment and bind your sector template (`max_autonomy_level` + dual approval), then open **`/settings/connections`**.
    - Deploy the **1-Click Read-Only Cloud Onboarding IaC Pack** (`AWS`, `GCP`, `AZURE`, `OCI`, or `OTEL`), standardize `uacrf_service`, `uacrf_workload_kind` (`CONVENTIONAL` | `AGENT`), and `uacrf_ai_fallback` tags across Terraform/Kubernetes repos (`0.90 CONFIRMED` grouping vs `0.50 UNCERTAIN` untagged), and click **Verify** (`VERIFIED_READ_ONLY`) followed by **Poll Live Cloud**.

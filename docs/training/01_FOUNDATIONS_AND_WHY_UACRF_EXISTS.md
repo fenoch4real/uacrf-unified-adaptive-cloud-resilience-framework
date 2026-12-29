@@ -74,7 +74,7 @@ flowchart LR
 
 Externally, the platform maps onto **commercial product SKUs** tracked by `S14` (`control-core` `reporting` module, covering 4 primary pillars plus enterprise add-ons in [Platform Reference](../Platform-reference.md)):
 
-| SKU | What Customers Get | Main Services Involved | Where to See It in `UX01` (`:8081`) |
+| SKU | What Customers Get | Main Services Involved | Where to See It in `UX01` (`:8080`) |
 |---|---|---|---|
 | **`Assess`** | Multi-cloud inventory, path-independence certification (`P5`), cryptographically sealed resilience reports (`P1`) | `S02`, `S03`, `S04`, `S06`, `S07` | `/journeys`, `/services`, `/dependencies`, `/assess` |
 | **`Control`** | Continuous SLO/RTO/RPO objectives, deterministic multi-layer risk state evaluation (`INF-*`..`AI-*`), import conflict staging | `S05`, `S10` | `/control`, `/control/approvals` |
@@ -99,9 +99,9 @@ Every time any stateful UACRF schema (`12` PostgreSQL RLS schemas across `contro
 ## 5. Hands-On Exploration Exercise (10 Minutes)
 
 If your local stack (`docker compose --profile uacrf up -d --build`) is running:
-1. Open **`http://127.0.0.1:8081/`** and inspect the top navigation cards (`Journeys`, `Services`, `Control`, `Assess`, `Evidence`, `Assurance`).
+1. Open **`http://127.0.0.1:8080/`** and inspect the top navigation cards (`Journeys`, `Services`, `Control`, `Assess`, `Evidence`, `Assurance`).
 2. Open **`http://127.0.0.1:8490/`** (Chaos Workbench), pick **`AWS Retail Store` (`aws-retail`)**, and click **`7. Telemetry Blackout (UNKNOWN)`**.
-3. Switch back to **`http://127.0.0.1:8081/control`** and notice how missing metrics never render green—they flip directly to **`UNKNOWN`** (`GOV-TEL-001`).
+3. Switch back to **`http://127.0.0.1:8080/control`** and notice how missing metrics never render green—they flip directly to **`UNKNOWN`** (`GOV-TEL-001`).
 
 ---
 

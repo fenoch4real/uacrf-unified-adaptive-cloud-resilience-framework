@@ -1,4 +1,4 @@
-package io.uacrf.ux;
+package io.uacrf.edge.portal;
 
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -26,7 +26,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
                 org.springframework.boot.security.oauth2.client.autoconfigure.OAuth2ClientAutoConfiguration.class
         }
 )
-class ExperienceUiControllerTest {
+class PortalControllerTest {
 
     @Autowired
     private MockMvc mockMvc;

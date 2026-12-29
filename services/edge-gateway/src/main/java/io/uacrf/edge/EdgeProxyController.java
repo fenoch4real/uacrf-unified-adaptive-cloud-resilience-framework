@@ -11,6 +11,8 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.http.client.SimpleClientHttpRequestFactory;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.core.context.SecurityContextHolder;
+import org.springframework.security.oauth2.client.authentication.OAuth2AuthenticationToken;
+import org.springframework.security.oauth2.core.user.OAuth2User;
 import org.springframework.security.oauth2.server.resource.authentication.JwtAuthenticationToken;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -165,19 +167,82 @@ public class EdgeProxyController {
         return forward(reportingClient, request, body, "REPORTING_UNAVAILABLE");
     }
 
-    @PostMapping("/v1/environments/{environmentId}:flush")
-    public ResponseEntity<Map<String, Object>> flushSandboxEnvironment(
-            @PathVariable UUID environmentId,
-            @RequestParam UUID tenantId,
-            HttpServletRequest request) {
+    /**
+     * In-process dispatch used by UX01 BFF (UacrfEdgeClient) inside the unified EDGE01 process,
+     * eliminating redundant HTTP loopback serialization while preserving all EDGE01 routing,
+     * internal-endpoint concealment, tenant claim checks, and flush guardrails.
+     */
+    public ResponseEntity<byte[]> forwardInProcess(
+            HttpMethod method,
+            String pathAndQuery,
+            UUID tenantId,
+            UUID actorId,
+            String idempotencyKey,
+            String bearerToken,
+            byte[] body) {
+        String pathOnly = pathAndQuery;
+        String queryString = null;
+        int qIdx = pathAndQuery.indexOf('?');
+        if (qIdx >= 0) {
+            pathOnly = pathAndQuery.substring(0, qIdx);
+            queryString = pathAndQuery.substring(qIdx + 1);
+        }
+
+        if (method == HttpMethod.POST && pathOnly.startsWith("/v1/environments/") && pathOnly.endsWith(":flush")) {
+            String rawEnv = pathOnly.substring("/v1/environments/".length(), pathOnly.length() - ":flush".length());
+            UUID envId = UUID.fromString(rawEnv);
+            UUID resolvedTenant = tenantId != null ? tenantId : parseTenantFromQuery(queryString);
+            ResponseEntity<Map<String, Object>> flushResp = flushSandboxInternal(envId, resolvedTenant);
+            byte[] jsonBytes = io.uacrf.crypto.CanonicalJson.toJson(flushResp.getBody() != null ? flushResp.getBody() : Map.of())
+                    .getBytes(StandardCharsets.UTF_8);
+            return ResponseEntity.status(flushResp.getStatusCode())
+                    .cacheControl(CacheControl.noStore())
+                    .contentType(MediaType.APPLICATION_JSON)
+                    .body(jsonBytes);
+        }
+
+        TargetRoute route = resolveTarget(pathOnly);
+        if (route == null) {
+            String err = "{\"code\":\"NOT_FOUND\",\"message\":\"Endpoint is not exposed via EDGE01\",\"timestamp\":\""
+                    + Instant.now() + "\"}";
+            return ResponseEntity.status(HttpStatus.NOT_FOUND)
+                    .cacheControl(CacheControl.noStore())
+                    .contentType(MediaType.APPLICATION_JSON)
+                    .body(err.getBytes(StandardCharsets.UTF_8));
+        }
+
+        Map<String, String> headers = new java.util.LinkedHashMap<>();
+        if (actorId != null) headers.put("X-UACRF-Actor-Id", actorId.toString());
+        if (tenantId != null) headers.put("X-UACRF-Tenant-Id", tenantId.toString());
+        if (idempotencyKey != null && !idempotencyKey.isBlank()) headers.put("Idempotency-Key", idempotencyKey);
+        if (bearerToken != null && !bearerToken.isBlank()) headers.put("Authorization", "Bearer " + bearerToken);
+        String queryTenant = queryTenantString(queryString);
+        return forwardDirect(
+                route.client(),
+                method,
+                pathAndQuery,
+                queryTenant != null ? queryTenant : (tenantId != null ? tenantId.toString() : null),
+                headers.get("X-UACRF-Tenant-Id"),
+                headers::get,
+                body,
+                route.unavailableCode()
+        );
+    }
+
+    private ResponseEntity<Map<String, Object>> flushSandboxInternal(UUID environmentId, UUID tenantId) {
         if (!sandboxFlushEnabled) {
             return ResponseEntity.status(HttpStatus.FORBIDDEN)
                     .cacheControl(CacheControl.noStore())
                     .body(Map.of("code", "SANDBOX_FLUSH_DISABLED",
                             "message", "Sandbox environment flushing is disabled in this environment."));
         }
+        if (tenantId == null) {
+            return ResponseEntity.status(HttpStatus.BAD_REQUEST)
+                    .cacheControl(CacheControl.noStore())
+                    .body(Map.of("code", "TENANT_REQUIRED", "message", "tenantId is required for environment flush."));
+        }
 
-        ResponseEntity<byte[]> tenantError = enforceJwtTenantIfPresent(request, tenantId);
+        ResponseEntity<byte[]> tenantError = enforceJwtTenantIfPresent(tenantId);
         if (tenantError != null) {
             return ResponseEntity.status(HttpStatus.FORBIDDEN)
                     .cacheControl(CacheControl.noStore())
@@ -185,7 +250,6 @@ public class EdgeProxyController {
                             "message", "Authenticated JWT tenant claim does not match requested tenantId."));
         }
 
-        // Verify with S01 identity-service that target environment is strictly non-production
         try {
             @SuppressWarnings("unchecked")
             Map<String, Object> env = identityClient.get()
@@ -241,55 +305,66 @@ public class EdgeProxyController {
                 ));
     }
 
-    private ResponseEntity<byte[]> enforceJwtTenantIfPresent(HttpServletRequest request, UUID requestedTenant) {
-        Authentication auth = SecurityContextHolder.getContext().getAuthentication();
-        if (auth instanceof JwtAuthenticationToken jwtAuth) {
-            var jwt = jwtAuth.getToken();
-            String claimTenant = jwt.getClaimAsString("tenant_id");
-            if (claimTenant == null || claimTenant.isBlank()) {
-                claimTenant = jwt.getClaimAsString("tenant");
-            }
-            if (claimTenant != null && !claimTenant.isBlank()
-                    && !claimTenant.trim().equalsIgnoreCase(requestedTenant.toString())) {
-                return ResponseEntity.status(HttpStatus.FORBIDDEN).build();
-            }
+    @PostMapping("/v1/environments/{environmentId}:flush")
+    public ResponseEntity<Map<String, Object>> flushSandboxEnvironment(
+            @PathVariable UUID environmentId,
+            @RequestParam UUID tenantId,
+            HttpServletRequest request) {
+        return flushSandboxInternal(environmentId, tenantId);
+    }
+
+    private ResponseEntity<byte[]> enforceJwtTenantIfPresent(UUID requestedTenant) {
+        AuthClaims claims = extractAuthClaims();
+        if (claims != null && claims.tenantId() != null
+                && !claims.tenantId().equalsIgnoreCase(requestedTenant.toString())) {
+            return ResponseEntity.status(HttpStatus.FORBIDDEN).build();
         }
         return null;
     }
 
     private ResponseEntity<byte[]> forward(RestClient client, HttpServletRequest request,
                                            byte[] body, String unavailableCode) {
-        String jwtTenant = null;
-        String jwtActorId = null;
-        Authentication auth = SecurityContextHolder.getContext().getAuthentication();
-        if (auth instanceof JwtAuthenticationToken jwtAuth) {
-            var jwt = jwtAuth.getToken();
-            String claimTenant = jwt.getClaimAsString("tenant_id");
-            if (claimTenant == null || claimTenant.isBlank()) {
-                claimTenant = jwt.getClaimAsString("tenant");
-            }
-            jwtTenant = claimTenant != null && !claimTenant.isBlank() ? claimTenant.trim() : null;
-            jwtActorId = resolveJwtActorId(jwt);
+        String uri = request.getRequestURI()
+                + (request.getQueryString() != null ? "?" + request.getQueryString() : "");
+        return forwardDirect(
+                client,
+                HttpMethod.valueOf(request.getMethod()),
+                uri,
+                request.getParameter("tenantId"),
+                request.getHeader("X-UACRF-Tenant-Id"),
+                request::getHeader,
+                body,
+                unavailableCode
+        );
+    }
 
-            if (jwtTenant != null) {
-                String paramTenant = request.getParameter("tenantId");
-                String headerTenant = request.getHeader("X-UACRF-Tenant-Id");
-                if ((paramTenant != null && !paramTenant.isBlank() && !jwtTenant.equalsIgnoreCase(paramTenant.trim()))
-                        || (headerTenant != null && !headerTenant.isBlank() && !jwtTenant.equalsIgnoreCase(headerTenant.trim()))) {
-                    String err = "{\"code\":\"TENANT_CLAIM_MISMATCH\",\"message\":\"Authenticated JWT tenant claim does not match requested tenantId.\",\"timestamp\":\""
-                            + Instant.now() + "\"}";
-                    return ResponseEntity.status(HttpStatus.FORBIDDEN)
-                            .cacheControl(CacheControl.noStore())
-                            .contentType(MediaType.APPLICATION_JSON)
-                            .body(err.getBytes());
-                }
+    private ResponseEntity<byte[]> forwardDirect(
+            RestClient client,
+            HttpMethod method,
+            String uri,
+            String paramTenant,
+            String headerTenant,
+            java.util.function.Function<String, String> headerLookup,
+            byte[] body,
+            String unavailableCode) {
+        AuthClaims claims = extractAuthClaims();
+        String jwtTenant = claims != null ? claims.tenantId() : null;
+        String jwtActorId = claims != null ? claims.actorId() : null;
+
+        if (jwtTenant != null) {
+            if ((paramTenant != null && !paramTenant.isBlank() && !jwtTenant.equalsIgnoreCase(paramTenant.trim()))
+                    || (headerTenant != null && !headerTenant.isBlank() && !jwtTenant.equalsIgnoreCase(headerTenant.trim()))) {
+                String err = "{\"code\":\"TENANT_CLAIM_MISMATCH\",\"message\":\"Authenticated JWT tenant claim does not match requested tenantId.\",\"timestamp\":\""
+                        + Instant.now() + "\"}";
+                return ResponseEntity.status(HttpStatus.FORBIDDEN)
+                        .cacheControl(CacheControl.noStore())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .body(err.getBytes(StandardCharsets.UTF_8));
             }
         }
 
-        String uri = request.getRequestURI()
-                + (request.getQueryString() != null ? "?" + request.getQueryString() : "");
         try {
-            RestClient.RequestBodySpec spec = client.method(HttpMethod.valueOf(request.getMethod())).uri(uri);
+            RestClient.RequestBodySpec spec = client.method(method).uri(uri);
             for (String header : FORWARDED_HEADERS) {
                 if (jwtTenant != null && "X-UACRF-Tenant-Id".equalsIgnoreCase(header)) {
                     continue;
@@ -297,7 +372,7 @@ public class EdgeProxyController {
                 if (jwtActorId != null && "X-UACRF-Actor-Id".equalsIgnoreCase(header)) {
                     continue;
                 }
-                String value = request.getHeader(header);
+                String value = headerLookup.apply(header);
                 if (value != null && !value.isBlank()) {
                     spec.header(header, value);
                 }
@@ -337,16 +412,113 @@ public class EdgeProxyController {
             return ResponseEntity.status(HttpStatus.BAD_GATEWAY)
                     .cacheControl(CacheControl.noStore())
                     .contentType(MediaType.APPLICATION_JSON)
-                    .body(err.getBytes());
+                    .body(err.getBytes(StandardCharsets.UTF_8));
         }
     }
 
-    private static String resolveJwtActorId(org.springframework.security.oauth2.jwt.Jwt jwt) {
-        String claimActor = jwt.getClaimAsString("uacrf_actor_id");
+    private TargetRoute resolveTarget(String path) {
+        if (matchesAny(path, "/v1/tenants", "/v1/principals", "/v1/owner-candidates",
+                "/v1/grants", "/v1/memberships", "/v1/invites")) {
+            return new TargetRoute(identityClient, "IDENTITY_UNAVAILABLE");
+        }
+        if (matchesAny(path, "/v1/services", "/v1/agent-workloads", "/v1/customer-journeys",
+                "/v1/shared-resources", "/v1/compute-placements", "/v1/provider-aliases", "/v1/sectors")) {
+            return new TargetRoute(catalogClient, "CATALOG_UNAVAILABLE");
+        }
+        if (matchesAny(path, "/v1/connections", "/v1/telemetry", "/v1/discovery", "/v1/inventory")) {
+            return new TargetRoute(discoveryClient, "DISCOVERY_UNAVAILABLE");
+        }
+        if (matchesAny(path, "/v1/evidence")) {
+            return new TargetRoute(evidenceClient, "EVIDENCE_UNAVAILABLE");
+        }
+        if (matchesAny(path, "/v1/graph")) {
+            return new TargetRoute(graphClient, "GRAPH_UNAVAILABLE");
+        }
+        if (matchesAny(path, "/v1/assessments", "/v1/path-certifications", "/v1/decision-replays")) {
+            return new TargetRoute(assessmentClient, "ASSESSMENT_UNAVAILABLE");
+        }
+        if (matchesAny(path, "/v1/objectives", "/v1/control")) {
+            return new TargetRoute(objectivesClient, "OBJECTIVES_UNAVAILABLE");
+        }
+        if (matchesAny(path, "/v1/policy")) {
+            return new TargetRoute(policyClient, "POLICY_UNAVAILABLE");
+        }
+        if (matchesAny(path, "/v1/recovery")) {
+            return new TargetRoute(recoveryClient, "RECOVERY_UNAVAILABLE");
+        }
+        if (matchesAny(path, "/v1/knowledge", "/v1/learning", "/v1/experiments",
+                "/v1/quantitative", "/v1/models", "/v1/adaptations")) {
+            return new TargetRoute(knowledgeClient, "KNOWLEDGE_UNAVAILABLE");
+        }
+        if (matchesAny(path, "/v1/advisory", "/v1/orchestration-runs")) {
+            return new TargetRoute(advisoryClient, "ADVISORY_UNAVAILABLE");
+        }
+        if (matchesAny(path, "/v1/reporting", "/v1/assurance-rooms")) {
+            return new TargetRoute(reportingClient, "REPORTING_UNAVAILABLE");
+        }
+        return null;
+    }
+
+    private static boolean matchesAny(String path, String... prefixes) {
+        for (String prefix : prefixes) {
+            if (path.equals(prefix) || path.startsWith(prefix + "/")) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private static String queryTenantString(String queryString) {
+        if (queryString == null || queryString.isBlank()) return null;
+        for (String pair : queryString.split("&")) {
+            int eq = pair.indexOf('=');
+            if (eq > 0 && "tenantId".equals(pair.substring(0, eq))) {
+                return java.net.URLDecoder.decode(pair.substring(eq + 1), StandardCharsets.UTF_8);
+            }
+        }
+        return null;
+    }
+
+    private static UUID parseTenantFromQuery(String queryString) {
+        String raw = queryTenantString(queryString);
+        if (raw == null || raw.isBlank()) return null;
+        return UUID.fromString(raw.trim());
+    }
+
+    private record TargetRoute(RestClient client, String unavailableCode) {}
+
+    private record AuthClaims(String tenantId, String actorId) {}
+
+    private static AuthClaims extractAuthClaims() {
+        Authentication auth = SecurityContextHolder.getContext().getAuthentication();
+        if (auth instanceof JwtAuthenticationToken jwtAuth) {
+            var jwt = jwtAuth.getToken();
+            String claimTenant = jwt.getClaimAsString("tenant_id");
+            if (claimTenant == null || claimTenant.isBlank()) {
+                claimTenant = jwt.getClaimAsString("tenant");
+            }
+            String tenant = claimTenant != null && !claimTenant.isBlank() ? claimTenant.trim() : null;
+            return new AuthClaims(tenant, resolveActorUuid(jwt.getClaimAsString("uacrf_actor_id"), jwt.getSubject()));
+        }
+        if (auth instanceof OAuth2AuthenticationToken oauthAuth && oauthAuth.getPrincipal() instanceof OAuth2User user) {
+            Map<String, Object> attrs = user.getAttributes();
+            Object rawTenant = attrs.getOrDefault("tenant_id", attrs.get("tenant"));
+            String tenant = rawTenant != null && !String.valueOf(rawTenant).isBlank() ? String.valueOf(rawTenant).trim() : null;
+            Object rawActor = attrs.get("uacrf_actor_id");
+            Object sub = attrs.getOrDefault("sub", attrs.get("preferred_username"));
+            return new AuthClaims(
+                    tenant,
+                    resolveActorUuid(rawActor != null ? String.valueOf(rawActor) : null,
+                            sub != null ? String.valueOf(sub) : oauthAuth.getName())
+            );
+        }
+        return null;
+    }
+
+    private static String resolveActorUuid(String claimActor, String subject) {
         if (claimActor != null && !claimActor.isBlank()) {
             return claimActor.trim();
         }
-        String subject = jwt.getSubject();
         if (subject == null || subject.isBlank()) {
             return null;
         }

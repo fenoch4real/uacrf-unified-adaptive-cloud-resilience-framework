@@ -1,8 +1,10 @@
-package io.uacrf.ux;
+package io.uacrf.edge.portal;
 
+import com.fasterxml.jackson.core.type.TypeReference;
+import com.fasterxml.jackson.databind.ObjectMapper;
+import io.uacrf.edge.EdgeProxyController;
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.beans.factory.annotation.Value;
 import org.springframework.core.ParameterizedTypeReference;
 import org.springframework.http.HttpMethod;
 import org.springframework.http.HttpStatus;
@@ -16,6 +18,8 @@ import org.springframework.security.oauth2.client.OAuth2AuthorizedClientService;
 import org.springframework.security.oauth2.client.authentication.OAuth2AuthenticationToken;
 import org.springframework.security.oauth2.core.oidc.user.OidcUser;
 import org.springframework.stereotype.Component;
+import org.springframework.web.client.HttpClientErrorException;
+import org.springframework.web.client.HttpServerErrorException;
 import org.springframework.web.client.ResourceAccessException;
 import org.springframework.web.client.RestClient;
 import org.springframework.web.client.RestClientResponseException;
@@ -27,23 +31,36 @@ import java.util.Map;
 import java.util.UUID;
 
 /**
- * Typed HTTP client calling EDGE01 on behalf of UX01 BFF & views.
- * Forwards the OAuth2/OIDC Bearer JWT access token whenever authenticated via Keycloak/IdP.
+ * Portal BFF client dispatching in-process through EdgeProxyController when running inside EDGE01,
+ * or over HTTP RestClient when constructed explicitly for external stub testing.
  */
 @Component
 public class UacrfEdgeClient {
 
+    private final EdgeProxyController edgeProxy;
     private final RestClient client;
     private final OAuth2AuthorizedClientService authorizedClientService;
+    private final ObjectMapper objectMapper = new ObjectMapper();
+
+    @Autowired
+    public UacrfEdgeClient(
+            EdgeProxyController edgeProxy,
+            ObjectProvider<OAuth2AuthorizedClientService> authorizedClientServiceProvider) {
+        this.edgeProxy = edgeProxy;
+        this.client = null;
+        this.authorizedClientService = authorizedClientServiceProvider != null
+                ? authorizedClientServiceProvider.getIfAvailable()
+                : null;
+    }
 
     public UacrfEdgeClient(String edgeBaseUrl) {
         this(edgeBaseUrl, null);
     }
 
-    @Autowired
     public UacrfEdgeClient(
-            @Value("${uacrf.ux.edge-base-url}") String edgeBaseUrl,
+            String edgeBaseUrl,
             ObjectProvider<OAuth2AuthorizedClientService> authorizedClientServiceProvider) {
+        this.edgeProxy = null;
         this.authorizedClientService = authorizedClientServiceProvider != null
                 ? authorizedClientServiceProvider.getIfAvailable()
                 : null;
@@ -55,12 +72,22 @@ public class UacrfEdgeClient {
 
     public <T> List<T> getList(String path, Class<T> elementType) {
         try {
+            if (edgeProxy != null) {
+                ResponseEntity<byte[]> resp = edgeProxy.forwardInProcess(
+                        HttpMethod.GET, path, null, null, null, resolveBearerToken(), null);
+                if (!resp.getStatusCode().is2xxSuccessful() || resp.getBody() == null) {
+                    return List.of();
+                }
+                List<Map<String, Object>> raw = objectMapper.readValue(resp.getBody(), new TypeReference<>() {});
+                if (raw == null) return List.of();
+                @SuppressWarnings("unchecked")
+                List<T> cast = (List<T>) raw;
+                return cast;
+            }
             var spec = client.get().uri(path);
             applyAuthHeaders(spec, null, null);
             List<Map<String, Object>> raw = spec.retrieve().body(new ParameterizedTypeReference<>() {});
-            if (raw == null) {
-                return List.of();
-            }
+            if (raw == null) return List.of();
             @SuppressWarnings("unchecked")
             List<T> cast = (List<T>) raw;
             return cast;
@@ -70,6 +97,11 @@ public class UacrfEdgeClient {
     }
 
     public Map<String, Object> getObject(String path) {
+        if (edgeProxy != null) {
+            ResponseEntity<byte[]> resp = edgeProxy.forwardInProcess(
+                    HttpMethod.GET, path, null, null, null, resolveBearerToken(), null);
+            return decodeMapOrThrow(resp);
+        }
         var spec = client.get().uri(path);
         applyAuthHeaders(spec, null, null);
         return spec.retrieve().body(new ParameterizedTypeReference<>() {});
@@ -85,6 +117,12 @@ public class UacrfEdgeClient {
     }
 
     public Map<String, Object> postJson(String path, UUID actorId, String idempotencyKey, Object payload) {
+        if (edgeProxy != null) {
+            byte[] jsonBytes = encodeJson(payload);
+            ResponseEntity<byte[]> resp = edgeProxy.forwardInProcess(
+                    HttpMethod.POST, path, null, actorId, idempotencyKey, resolveBearerToken(), jsonBytes);
+            return decodeMapOrThrow(resp);
+        }
         var spec = client.post().uri(path).contentType(MediaType.APPLICATION_JSON);
         applyAuthHeaders(spec, actorId, null);
         if (idempotencyKey != null && !idempotencyKey.isBlank()) {
@@ -94,6 +132,12 @@ public class UacrfEdgeClient {
     }
 
     public Map<String, Object> putJson(String path, UUID actorId, Object payload) {
+        if (edgeProxy != null) {
+            byte[] jsonBytes = encodeJson(payload);
+            ResponseEntity<byte[]> resp = edgeProxy.forwardInProcess(
+                    HttpMethod.PUT, path, null, actorId, null, resolveBearerToken(), jsonBytes);
+            return decodeMapOrThrow(resp);
+        }
         var spec = client.put().uri(path).contentType(MediaType.APPLICATION_JSON);
         applyAuthHeaders(spec, actorId, null);
         return spec.body(payload).retrieve().body(new ParameterizedTypeReference<>() {});
@@ -106,6 +150,15 @@ public class UacrfEdgeClient {
             UUID actorId,
             String idempotencyKey,
             byte[] body) {
+        if (edgeProxy != null) {
+            byte[] payload = body;
+            if ((payload == null || payload.length == 0)
+                    && (method == HttpMethod.POST || method == HttpMethod.PUT || method == HttpMethod.PATCH)) {
+                payload = "{}".getBytes(StandardCharsets.UTF_8);
+            }
+            return edgeProxy.forwardInProcess(
+                    method, pathAndQuery, tenantId, actorId, idempotencyKey, resolveBearerToken(), payload);
+        }
         try {
             var spec = client.method(method).uri(pathAndQuery);
             applyAuthHeaders(spec, actorId, tenantId);
@@ -130,6 +183,34 @@ public class UacrfEdgeClient {
         } catch (ResourceAccessException ex) {
             byte[] err = "{\"code\":\"EDGE_UNAVAILABLE\",\"message\":\"EDGE01 API Gateway unreachable\"}".getBytes(StandardCharsets.UTF_8);
             return ResponseEntity.status(HttpStatus.BAD_GATEWAY).contentType(MediaType.APPLICATION_JSON).body(err);
+        }
+    }
+
+    private byte[] encodeJson(Object payload) {
+        try {
+            return objectMapper.writeValueAsBytes(payload != null ? payload : Map.of());
+        } catch (Exception ex) {
+            return "{}".getBytes(StandardCharsets.UTF_8);
+        }
+    }
+
+    private Map<String, Object> decodeMapOrThrow(ResponseEntity<byte[]> resp) {
+        byte[] bytes = resp.getBody() != null ? resp.getBody() : new byte[0];
+        if (!resp.getStatusCode().is2xxSuccessful()) {
+            if (resp.getStatusCode().is4xxClientError()) {
+                throw HttpClientErrorException.create(
+                        resp.getStatusCode(), resp.getStatusCode().toString(), resp.getHeaders(), bytes, StandardCharsets.UTF_8);
+            }
+            throw HttpServerErrorException.create(
+                    resp.getStatusCode(), resp.getStatusCode().toString(), resp.getHeaders(), bytes, StandardCharsets.UTF_8);
+        }
+        if (bytes.length == 0) {
+            return Collections.emptyMap();
+        }
+        try {
+            return objectMapper.readValue(bytes, new TypeReference<>() {});
+        } catch (Exception ex) {
+            return Collections.emptyMap();
         }
     }
 

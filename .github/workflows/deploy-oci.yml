@@ -42,8 +42,8 @@ jobs:
           node-version: '22'
       - name: Verify frontend build & static bundle sync
         run: |
-          npm --prefix services/experience-ui/frontend ci
-          npm --prefix services/experience-ui/frontend run build
+          npm --prefix services/edge-gateway/frontend ci
+          npm --prefix services/edge-gateway/frontend run build
       - name: Verify Java modules compile
         run: mvn -B test-compile -DskipTests
 
@@ -111,8 +111,7 @@ jobs:
           echo "Waiting for UACRF actuators..."
           for i in $(seq 1 30); do
             if curl -sf http://127.0.0.1:8096/actuator/health >/dev/null \
-               && curl -sf http://127.0.0.1:8080/actuator/health >/dev/null \
-               && curl -sf http://127.0.0.1:8081/actuator/health >/dev/null; then
+               && curl -sf http://127.0.0.1:8080/actuator/health >/dev/null; then
               echo "All local actuators healthy."
               break
             fi
@@ -126,8 +125,6 @@ jobs:
           curl -sf http://127.0.0.1:8096/actuator/health
           echo ""
           curl -sf http://127.0.0.1:8080/actuator/health
-          echo ""
-          curl -sf http://127.0.0.1:8081/actuator/health
           echo ""
           sudo docker ps --format "table {{.Names}}\t{{.Status}}"
           REMOTE

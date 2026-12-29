@@ -188,13 +188,13 @@ class ReportingServiceIntegrationTest {
         // UI-editable Test & Live Stripe credentials: encrypted at rest, masked in DTOs, validated by prefix
         assertThrows(ReportingDomainException.class, () ->
                 billingService.updateGatewayConfig(new io.uacrf.core.reporting.service.CommercialBillingService.UpdateGatewayConfigRequest(
-                        TENANT_ID, ENV_ID, "STRIPE_TEST", "sk_live_wrong_prefix", "", "", "", "http://localhost:8081", false, false
+                        TENANT_ID, ENV_ID, "STRIPE_TEST", "sk_live_wrong_prefix", "", "", "", "http://localhost:8080", false, false
                 )));
         var gw = billingService.updateGatewayConfig(new io.uacrf.core.reporting.service.CommercialBillingService.UpdateGatewayConfigRequest(
                 TENANT_ID, ENV_ID, "STRIPE_TEST",
                 "sk_test_51UnitMockSecretKey9876", "whsec_unit_test_secret_4321",
                 "sk_live_51UnitMockLiveKey5555", "whsec_unit_live_secret_8888",
-                "http://localhost:8081/", false, false
+                "http://localhost:8080/", false, false
         ));
         assertEquals("STRIPE_TEST", gw.stripeMode());
         assertTrue(gw.testKeyConfigured());
@@ -202,7 +202,7 @@ class ReportingServiceIntegrationTest {
         assertTrue(gw.testApiKeyHint().contains("9876"));
         assertFalse(gw.testApiKeyHint().contains("UnitMock"));
         assertTrue(gw.liveApiKeyHint().contains("5555"));
-        assertEquals("http://localhost:8081", gw.publicBaseUrl());
+        assertEquals("http://localhost:8080", gw.publicBaseUrl());
 
         // DB-stored test webhook secret also authenticates Stripe webhook HMAC-SHA256 cleanly
         var secondInv = billingService.generateInvoice(TENANT_ID, ENV_ID);
@@ -215,7 +215,7 @@ class ReportingServiceIntegrationTest {
         assertEquals("PAID", uiSettled.get("invoiceStatus"));
 
         var cleared = billingService.updateGatewayConfig(new io.uacrf.core.reporting.service.CommercialBillingService.UpdateGatewayConfigRequest(
-                TENANT_ID, ENV_ID, "SANDBOX_SIMULATION", "", "", "", "", "http://localhost:8081", true, true
+                TENANT_ID, ENV_ID, "SANDBOX_SIMULATION", "", "", "", "", "http://localhost:8080", true, true
         ));
         assertEquals("SANDBOX_SIMULATION", cleared.stripeMode());
         assertFalse(cleared.testKeyConfigured());

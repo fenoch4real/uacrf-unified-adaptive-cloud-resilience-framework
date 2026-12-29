@@ -6,14 +6,14 @@
 
 ## 1. Big-Picture Reading Guide
 
-UACRF (**Unified Adaptive Cloud Resilience Framework**) is built as a **10-module Apache Maven** workspace (`1` parent POM + `3` shared libraries + `control-core` **Spring Modulith** JVM hosting 9 schema-isolated domains + `3` isolated trust services `S03`/`S11`/`S09` + `edge-gateway` + `experience-ui`, running on **Java 25**).
+UACRF (**Unified Adaptive Cloud Resilience Framework**) is built as a **9-module Apache Maven** workspace (`1` parent POM + `3` shared libraries + `control-core` **Spring Modulith** JVM hosting 9 schema-isolated domains + `3` isolated trust services `S03`/`S11`/`S09` + unified `edge-gateway` combining `EDGE01` APIs & `UX01` SPA/BFF on `:8080`, running on **Java 25**).
 
 Instead of operating 9 tightly-coupled governance CRUD services as separate JVMs, UACRF consolidates the transactional governance core into `control-core` while preserving strict process isolation for security-sensitive boundaries:
 
 1. **Shared Foundations (`libs/*`)** — Shared data shapes, tamper-proof digital signatures, multi-cloud API signers, PostgreSQL Row-Level Security (RLS), and safe event delivery.
 2. **Spring Modulith Governance Core (`services/control-core` · `:8082` · 9 `@ApplicationModule`s)** — Houses `identity` (`S01`), `catalog` (`S02`), `evidence` (`S04`), `graph` (`S06`), `objectives` (`S05`), `assessment` (`S07`), `policy` (`S10`), `knowledge` (`S08`/`S12`/`S13`), and `reporting` (`S14`) in one modular JVM with separate per-module Flyway schemas (`FORCE RLS`) and transactional outboxes.
 3. **Security-Isolated Trust Pods (`S03`, `S11`, `S09`)** — `discovery-service` (`8084`, read-only external ingestion & Day-1 observability adapters), `recovery-service` (`8090`, destructive cloud mutation & Temporal execution), and `advisory-service` (`8092`, untrusted external LLM egress & Critic arbitration) stay in separate JVMs with independent IAM/network policies.
-4. **Zero-Trust Front Door & Portal (`EDGE01`, `UX01`)** — One hardened edge gateway (`8080`) paired with an air-gapped **React 19 + TypeScript + Tailwind CSS v4 + React Flow** web portal (`8081`) backed by a Spring Boot JSON BFF + SPA CSRF protection.
+4. **Unified Zero-Trust Front Door & Portal (`EDGE01` + `UX01`)** — One consolidated gateway (`edge-gateway :8080`) pairing `@Order(1)` stateless Bearer JWT `/v1/**` security with `@Order(2)` OAuth2 PKCE + XOR SPA CSRF serving the air-gapped **React 19 + TypeScript + Tailwind CSS v4 + React Flow** portal (`31` registered routes across `26` views) and in-process BFF routing.
 
 > [!TIP]
 > **New to the project?** Read these files in order, then dive into the [Detailed Training Curriculum](../training/README.md) if you want guided walkthroughs, labs, and quizzes.
@@ -31,9 +31,7 @@ Instead of operating 9 tightly-coupled governance CRUD services as separate JVMs
 ```mermaid
 %%{init: {'theme': 'base', 'themeVariables': {'background': '#ffffff', 'fontFamily': '"SF Pro Text", -apple-system, BlinkMacSystemFont, "Inter", "Segoe UI", Roboto, sans-serif', 'fontSize': '13px', 'primaryColor': '#ffffff', 'primaryTextColor': '#0f172a', 'primaryBorderColor': '#cbd5e1', 'lineColor': '#64748b', 'secondaryColor': '#eff6ff', 'secondaryBorderColor': '#2563eb', 'tertiaryColor': '#f8fafc', 'tertiaryBorderColor': '#cbd5e1', 'clusterBkg': '#f8fafc', 'clusterBorder': '#cbd5e1', 'edgeLabelBackground': '#ffffff', 'actorBkg': '#ffffff', 'actorBorder': '#059669', 'actorTextColor': '#0f172a', 'activationBkgColor': '#ecfdf5', 'activationBorderColor': '#059669', 'signalColor': '#334155', 'signalTextColor': '#0f172a', 'noteBkgColor': '#fffbeb', 'noteBorderColor': '#d97706', 'noteTextColor': '#78350f', 'labelBoxBkgColor': '#eff6ff', 'labelBoxBorderColor': '#bfdbfe', 'labelTextColor': '#1e3a8a', 'loopTextColor': '#065f46', 'classText': '#0f172a'}, 'flowchart': {'curve': 'basis', 'nodeSpacing': 40, 'rankSpacing': 48, 'padding': 16, 'htmlLabels': true}, 'sequence': {'mirrorActors': false, 'actorMargin': 44, 'messageMargin': 32, 'boxMargin': 10, 'noteMargin': 12}}}%%
 flowchart LR
-    User["Operator / Auditor / CI"] --> UX01["UX01: experience-ui (:8081 · React 19 SPA + BFF)"]
-    UX01 --> EDGE["EDGE01: edge-gateway (:8080)"]
-    User --> EDGE
+    User["Operator / Auditor / CI"] --> EDGE["EDGE01 + UX01: Unified edge-gateway (:8080 · React 19 SPA + BFF + API Proxy)"]
 
     subgraph Core["control-core Spring Modulith (:8082 · 9 Isolated Schemas)"]
         S01["S01 identity"]
@@ -89,8 +87,7 @@ Every port and Maven coordinate below comes directly from [pom.xml](../../pom.xm
 | `S11` | [`services/recovery-service`](../../services/recovery-service) | `io.uacrf.recovery` | `8090` *(host `8095`)* | Temporal durable recovery workflows, kill switch, dual-gated live cloud adapters, and 8-layer validation with automatic rollback |
 | `MLT01` | [`services/ml-trainer`](../../services/ml-trainer) | `uacrf_ml_trainer` (Python) | `8094` | Optional separate Python `3.12` container running **Keras `3.15+` + Ray `2.60+` (`Data`, `Tune`, `Train`, `Serve`)**, disabled by default (`UACRF_ML_TRAINING_ENABLED=false`) |
 | `S09` | [`services/advisory-service`](../../services/advisory-service) | `io.uacrf.advisory` | `8092` | Sandboxed multi-provider LLM advisory agents, PII/SSRF guards, orchestration ledger, and permutation-invariant Dissent Arbiter |
-| `EDGE01` | [`services/edge-gateway`](../../services/edge-gateway) | `io.uacrf.edge` | `8080` | Public API gateway validating OAuth2 Bearer JWTs, enforcing security headers, and hiding internal-only endpoints |
-| `UX01` | [`services/experience-ui`](../../services/experience-ui) | `io.uacrf.ux` | `8081` | Air-gapped **React 19 + TypeScript + Tailwind v4 + React Flow** SPA + JSON BFF (`29` routes, SPA CSRF, live SSE stream) consuming only the hardened Edge gateway |
+| `EDGE01` (`UX01`) | [`services/edge-gateway`](../../services/edge-gateway) | `io.uacrf.edge` / `io.uacrf.edge.portal` | `8080` | Unified zero-trust edge gateway & air-gapped **React 19 + TypeScript + Tailwind v4 + React Flow** SPA/BFF (`@Order(1)` Bearer JWT `/v1/**` + `@Order(2)` PKCE OIDC / XOR CSRF `/`, `31` routes across `26` views, SSE live pulse) dispatching cleanly in-process |
 
 ---
 
