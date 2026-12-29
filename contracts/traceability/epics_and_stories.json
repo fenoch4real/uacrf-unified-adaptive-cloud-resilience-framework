@@ -596,7 +596,7 @@
         "Strict CSP/security headers enabled without breaking Next.js interactions."
       ],
       "traceability": ["FR-PRD-001", "FR-PRD-007"],
-      "evidence": "uacrf-website/src/app/, docs/assets/uacrf-control-plane-blueprint.svg"
+      "evidence": "uacrf-website/src/app/, docs/assets/uacrf-control-plane-blueprint.svg, https://uacrf.146.235.236.199.sslip.io/"
     },
     {
       "id": "US-07-03",
@@ -786,6 +786,23 @@
       "evidence": "Temporarily disabled on 146.235.236.199 for direct preview convenience; restore via .oci-runtime/docker-compose.oci.yml.oidc.bak"
     },
     {
+      "id": "US-08-08",
+      "epic": "EP-08",
+      "title": "Deploy uacrf-website Publicly on OCI VM Behind Caddy HTTPS & Combined Deploy Action",
+      "status": "DONE",
+      "priority": "P1",
+      "area": "area:infra",
+      "persona": "Platform Release Engineer",
+      "story": "As a Platform Release Engineer, I want the Next.js 15 `uacrf-website` hosted on the OCI VM (`146.235.236.199`) with Caddy TLS at `https://uacrf.146.235.236.199.sslip.io/`, persistent SQLite storage (`/opt/uacrf/.oci-runtime/website-data`), rotated `/ops` secrets, live `edge-gateway:8080` telemetry bridging, and automatic rollout inside `.github/workflows/deploy-oci.yml`.",
+      "acceptanceCriteria": [
+        "`uacrf-website` container runs on `uacrf_default` wired to `http://edge-gateway:8080` with persistent `/app/data/uacrf-website.db` volume.",
+        "Public HTTPS routes `/`, `/platform`, `/guide`, `/trust`, `/request`, `/track`, `/ops`, and `/api/live-status` return HTTP `200`.",
+        "`.github/workflows/deploy-oci.yml` pulls `/opt/uacrf/uacrf-website` and rebuilds it cleanly alongside Control Plane deploys."
+      ],
+      "traceability": ["FR-DEP-001", "FR-PRD-001"],
+      "evidence": "https://uacrf.146.235.236.199.sslip.io/, .github/workflows/deploy-oci.yml, docs/deployment/LOCAL_AND_TARGET_INFRA.md §4.4.3-4.4.4"
+    },
+    {
       "id": "US-09-01",
       "epic": "EP-09",
       "title": "Generate OSCAL 1.1.2 SSPs, 13-Framework Crosswalks & External Assurance Rooms",
@@ -834,7 +851,7 @@
         "Training curriculum and `REQUIREMENTS_TRACEABILITY_MATRIX.md` cross-reference every implementation status accurately."
       ],
       "traceability": ["FR-PRD-007", "NFR-MNT-001"],
-      "evidence": "README.md, docs/Platform-reference.md, docs/diagrams/, docs/training/"
+      "evidence": "README.md, docs/Platform-reference.md, docs/diagrams/, docs/training/, docs/architecture/, docs/assets/ (synced commit 21541ba + website c2d2969)"
     },
     {
       "id": "US-10-02",
@@ -851,7 +868,7 @@
         "Authenticated run populates live GitHub Milestones, Issues, and Projects v2 board (`UACRF Product & Engineering Roadmap`) cleanly and idempotently."
       ],
       "traceability": ["FR-PRD-006", "NFR-MNT-001"],
-      "evidence": "Live GitHub Project #1 (https://github.com/users/fenoch4real/projects/1), 10 Milestones & 45 Issues synced via infra/scripts/sync-github-project.py"
+      "evidence": "Live GitHub Project #1 (https://github.com/users/fenoch4real/projects/1), 10 Milestones & 47 Issues synced via infra/scripts/sync-github-project.py"
     }
   ]
 }
