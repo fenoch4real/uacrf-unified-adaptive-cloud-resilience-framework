@@ -57,9 +57,9 @@ Rather than building fragmented compliance silos, UACRF implements a unified **C
 | **Wave 3: Healthcare, Energy & Public Sector** | **HIPAA / HITECH + HITRUST CSF**, **FedRAMP (NIST SP 800-53 Rev 5) / StateRAMP**, **EU NIS2**, **NERC CIP** | Pre-storage PHI/SSN redaction (`S03`/`S09`), sovereign multi-cloud Terraform regions, `FipsCryptoProfile` (`RSA >= 3072` + KMS abstraction), zero standing execution privilege (`P3`), and hardened non-root Helm/Istio mTLS deployments |
 
 ### Practical Stack Placement: Inputs, Runtime Enforcement & GRC/Auditor Outputs
-UACRF complements rather than replaces existing GRC platforms (ServiceNow GRC, Vanta, Drata), observability pipelines (OpenTelemetry, Prometheus, Datadog), and third-party auditors:
+Aligned with the NJBEI 2026 research paper (*Signals & AI Advise; Verified Policy Decides*, [`ADR-002`](../adr/ADR-002-advice-not-authority.md)) and its **7 Core Patents (`P1`–`P7`)**, UACRF complements rather than replaces existing GRC platforms (ServiceNow GRC, Vanta, Drata), observability pipelines (OpenTelemetry, Prometheus, Datadog), and third-party auditors:
 1. **Inputs (Read-Only):** Polls multi-cloud APIs, OpenTelemetry (`:4317`/`:4318`), and CI PR plans (`uacrf-ci-gate.sh`) with PII/PHI scrubbing (`S03`) and zero production write keys.
-2. **Runtime Backbone:** Translates live telemetry into business `CustomerJourney` exposure (`S02`), `P5` path-independence certification (`S07`), fail-closed OPA & two-person approval (`S10`), and WORM-locked receipts (`S04`).
+2. **Runtime Backbone (`P1`–`P7`):** Translates telemetry under `P4` No-Synthetic-Fallback rules (`S04`) into business `CustomerJourney` exposure (`S02`), `P5` path-independence certification (`S07`), fail-closed OPA + two-person approval guarded by `P2` graph-delta checks (`S10`), `P3` single-use tokens + `P6` 8-layer reversible recovery (`S11`), `P7` Critic-preserving advisory (`S09`), and WORM/`P1`-sealed receipts.
 3. **GRC & Auditor Outputs (`S14`):** Emits HMAC-signed CloudEvents webhooks, **OSCAL `1.1.2` SSP JSON** exports, 13-framework crosswalks, and watermarked expiring **Assurance Rooms** (`/assurance`), while legal DPAs/BAAs, corporate policies, and CPA/3PAO sign-offs remain organizational `Phase E4` workflows (see [ENTERPRISE_COMPLIANCE_AND_ROADMAP.md](../compliance/ENTERPRISE_COMPLIANCE_AND_ROADMAP.md)).
 
 ---

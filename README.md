@@ -10,11 +10,11 @@
 
 ## Core Guarantees
 
-- **Zero-Assumption Operational Truth (`GOV-TEL-001`):** Missing, stale (`> 300s`), or synthetic telemetry immediately flips workload state to **`UNKNOWN`** and blocks automated mutations (`422 SYNTHETIC_FALLBACK_FORBIDDEN`).
+- **Zero-Assumption Operational Truth (`P4`, `GOV-TEL-001`):** Deterministic qualification (`QualificationEngine`) immediately flips missing, stale (`> 300s`), or synthetic telemetry to **`UNKNOWN`** and rejects synthetic fallbacks (`422 SYNTHETIC_FALLBACK_FORBIDDEN`).
 - **9-Domain Shared-Fate Detection (`P5`):** Single-writer Neo4j `5.26` graph (`58` labels / `55` relationships) with scheduled drift auto-heal verifies primary vs. fallback separation across `REGION`, `ZONE`, `CLUSTER`, `IDP`, `KMS_KEY`, `DNS`, `DATA_STORE`, `RELEASE`, and `VENDOR`.
-- **Zero-Assumption Policy Gate & Dual Custody (`P2`, `P3`):** OPA Rego (`policies/baseline.rego`) enforces two-person separation of duties (`403 SELF_APPROVAL_FORBIDDEN`), invalidates stale approvals if topology widens (`409 WIDENING`), and mints single-use RS256 execution tokens.
-- **HITL & 8-Layer Reversible Recovery (`S11`, `P6`):** Defaults to **Human-in-the-Loop (`DRY_RUN_SIMULATED` -> `confirm-manual`)** verified against read-only telemetry, with opt-in **Temporal `1.25`** durable workflows, 8-layer post-action checks, and automatic `previousVersion` rollback.
-- **Critic-Protected AI & Cryptographic Audit Proof (`P7`, `P1`, `S14`):** Multi-cloud AI workloads (`AWS`, `GCP`, `Azure`, `OCI`) register under normalized non-human identities (`AIModel` + `USES_MODEL` edges inside `/dependencies`), require empirical endpoint and deterministic-fallback proof (`/v1/evidence/ai-dependencies`), keep ML forecasts advisory in `SHADOW` Model Cards (`/v1/models`, auto-demoted if drift `> 0.15`), and isolate read-only advisory agents behind prompt-injection checks and non-majority Critic dissent (`P7`)—while `S04`/`S14` seal RFC 8785 RS256 `DecisionEnvelope`s, S3 Object Lock WORM bundles, **OSCAL `1.1.2`** crosswalks (`13` frameworks), metered invoices, and watermarked **External Assurance Rooms**.
+- **Zero-Assumption Policy Gate & Dual Custody (`P2`, `P3`):** OPA Rego (`policies/baseline.rego`) enforces two-person separation of duties (`403 SELF_APPROVAL_FORBIDDEN`), invalidates stale approvals if topology widens (`409 WIDENING`), and mints single-use RS256 execution tokens burned against replay.
+- **HITL & 8-Layer Reversible Recovery (`S11`, `P6`):** Defaults to **Human-in-the-Loop (`DRY_RUN_SIMULATED` -> `confirm-manual`)** verified against read-only telemetry, with opt-in **Temporal `1.25`** durable workflows, 8-layer post-action checks (`CrossLayerValidator`), and automatic `previousVersion` rollback.
+- **Critic-Protected AI & Common-Control Proof (`P7`, `P1`, `S14`):** Multi-cloud AI workloads (`AWS`, `GCP`, `Azure`, `OCI`) register under normalized non-human identities (`AIModel` + `USES_MODEL` edges), keep ML forecasts in `SHADOW` Model Cards (`> 0.15` drift auto-demotion), and preserve non-majority Critic dissent (`P7`). Underneath existing GRC platforms (`ServiceNow GRC`/`Vanta`/`Drata`), observability (`OTel`/APM), and external auditors, `S04`/`S14` seal `RFC 8785` `RS256` `DecisionEnvelope`s (`P1`) and **OSCAL `1.1.2`** WORM proof across **`13` standards** ([Operating Model](docs/compliance/ENTERPRISE_COMPLIANCE_AND_ROADMAP.md)).
 
 ---
 
@@ -25,7 +25,7 @@
 | Component / Module | Port | Scope |
 |---|---|---|
 | [`services/edge-gateway`](services/edge-gateway) (`EDGE01`) | `8080` | Public API gateway, OAuth2 Bearer JWT + authoritative `tenant_id`/`X-UACRF-Actor-Id` claims, security headers |
-| [`services/experience-ui`](services/experience-ui) (`UX01`) | `8081` | React 19 + TypeScript + Tailwind v4 + React Flow SPA & BFF (`29` routes, Keycloak PKCE/CSRF, SSE live pulse) |
+| [`services/experience-ui`](services/experience-ui) (`UX01`) | `8081` | React 19 + TypeScript + Tailwind v4 + React Flow SPA & BFF (`31` registered routes across `26` views, Keycloak PKCE/CSRF, SSE live pulse) |
 | [`services/control-core`](services/control-core) (`S01`–`S14`) | `8082` | Spring Modulith consolidating `identity`, `catalog` (Journeys, `6` Sector Profiles), `evidence`, `graph` (Neo4j), `objectives`, `assessment` (`P1`/`P5`), `policy` (OPA/`P2`/`P3`), `knowledge` (`Learn->Adapt`), & `reporting` (`OSCAL 1.1.2`, RACI, Stripe/ERP, `MeteringRecorder`) across isolated PostgreSQL schemas with `FORCE ROW LEVEL SECURITY` |
 | [`services/discovery-service`](services/discovery-service) (`S03`) | `8084` | Read-only AWS / GCP / Azure / OCI asset & metric pollers, OTel ingest, Prometheus/Datadog SLI + PagerDuty/Traversal webhooks, pre-persist PII/PHI scrubbing |
 | [`services/recovery-service`](services/recovery-service) (`S11`) | `8090` | Temporal `1.25` recovery runner (`uacrf-recovery-tq`), HITL `PROPOSED_AWAITING_HUMAN` -> `confirm-manual`, 8-layer `P6` validation & rollback adapters |
@@ -78,7 +78,7 @@ npm --prefix services/experience-ui/frontend run build
 git add -A && git commit -m "Your update" && git push origin main
 ```
 
-Then open **GitHub → Actions → Deploy UACRF to OCI → Run workflow** ([`.github/workflows/deploy-oci.yml`](.github/workflows/deploy-oci.yml)), which skips redundant compile preflight by default (since [`ci.yml`](.github/workflows/ci.yml) already validates `main` on push; check `run_preflight` when deploying an unverified branch), pulls the target branch on the VM without overwriting `/opt/uacrf/.oci-runtime/`, rebuilds & restarts containers cleanly, and checks internal actuators plus public HTTPS/OIDC endpoints (`https://146.235.236.199.sslip.io`, documented in [Local & Multi-Cloud Setup §4.4.1–4.4.3](docs/deployment/LOCAL_AND_TARGET_INFRA.md#441-hosting-the-uacrf-control-plane-on-an-oci-always-free-ampere-a1-vm)).
+Then open **GitHub → Actions → Deploy UACRF to OCI → Run workflow** ([`.github/workflows/deploy-oci.yml`](.github/workflows/deploy-oci.yml)), which skips redundant compile preflight by default (since [`ci.yml`](.github/workflows/ci.yml) already validates `main` on push; check `run_preflight` when deploying an unverified branch), pulls both `main` and `/opt/uacrf/uacrf-website` on the VM without overwriting `/opt/uacrf/.oci-runtime/`, rebuilds & restarts containers cleanly, and checks internal actuators plus public HTTPS endpoints (Portal `https://146.235.236.199.sslip.io` & Website `https://uacrf.146.235.236.199.sslip.io`, documented in [Local & Multi-Cloud Setup §4.4.1–4.4.3](docs/deployment/LOCAL_AND_TARGET_INFRA.md#441-hosting-the-uacrf-control-plane-on-an-oci-always-free-ampere-a1-vm)).
 
 ---
 
@@ -87,11 +87,10 @@ Then open **GitHub → Actions → Deploy UACRF to OCI → Run workflow** ([`.gi
 | Path | Purpose |
 |---|---|
 | [`.github/workflows/`](.github/workflows) | SSDF CI & security gate ([`ci.yml`](.github/workflows/ci.yml)) and manual OCI VM rollout ([`deploy-oci.yml`](.github/workflows/deploy-oci.yml)) |
-|---|---|
 | [`services/`](services) & [`libs/`](libs) | Java `25` Spring Modulith core, isolated trust services, React 19 UI, `uacrf-contracts`/`crypto`/`outbox`, Python `ml-trainer` |
 | [`policies/`](policies/baseline.rego) & [`contracts/`](contracts) | OPA Rego authority rules, OpenAPI/AsyncAPI contracts, traceability manifests |
 | [`infra/`](infra) | Production [Helm chart](infra/helm/uacrf), multi-cloud [Terraform Lab](infra/terraform/complex-multicloud-lab/README.md), PITR/CI/GitHub-Project sync scripts, [Chaos Sandbox](infra/chaos/README.md), Playwright E2E |
-| [`docs/`](docs/README.md) | [Platform Reference](docs/Platform-reference.md) · [Training Curriculum](docs/training/README.md) · [Problems Solved & Benchmarks](docs/PROBLEMS_SOLVED_AND_BENCHMARKS.md) · [System Overview](docs/architecture/SYSTEM_OVERVIEW.md) · [ADRs](docs/adr/ADR-001-polyglot-authority.md) · [Class](docs/diagrams/CLASS_DIAGRAMS.md)/[Sequence](docs/diagrams/SEQUENCE_DIAGRAMS.md)/[Activity](docs/diagrams/ACTIVITY_DIAGRAMS.md) Diagrams · [Requirements Traceability (`131` Reqs)](docs/traceability/REQUIREMENTS_TRACEABILITY_MATRIX.md) · [Epics & User Stories](docs/traceability/EPICS_AND_USER_STORIES.md) · [External Rollout Approach](docs/deployment/EXTERNAL_ROLLOUT_AND_CERTIFICATION_APPROACH.md) |
+| [`docs/`](docs/README.md) | [Platform Reference](docs/Platform-reference.md) · [Training Curriculum](docs/training/README.md) · [Enterprise Compliance & Operating Model](docs/compliance/ENTERPRISE_COMPLIANCE_AND_ROADMAP.md) · [Problems Solved & Benchmarks](docs/PROBLEMS_SOLVED_AND_BENCHMARKS.md) · [System Overview](docs/architecture/SYSTEM_OVERVIEW.md) · [ADRs](docs/adr/ADR-001-polyglot-authority.md) · [Class](docs/diagrams/CLASS_DIAGRAMS.md)/[Sequence](docs/diagrams/SEQUENCE_DIAGRAMS.md)/[Activity](docs/diagrams/ACTIVITY_DIAGRAMS.md) Diagrams · [Requirements Traceability (`131` Reqs)](docs/traceability/REQUIREMENTS_TRACEABILITY_MATRIX.md) · [Epics & User Stories](docs/traceability/EPICS_AND_USER_STORIES.md) · [External Rollout Approach](docs/deployment/EXTERNAL_ROLLOUT_AND_CERTIFICATION_APPROACH.md) |
 
 ---
 
