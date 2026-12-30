@@ -26,6 +26,8 @@ jobs:
           }
           console.log('Verified 58 Neo4j node labels and 55 relationship types');
           "
+      - name: Deep documentation, diagram, migration & UI alignment audit
+        run: python3 infra/scripts/verify_docs_alignment.py
 
   secret-and-iac-scan:
     runs-on: ubuntu-latest

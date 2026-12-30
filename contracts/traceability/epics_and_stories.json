@@ -171,7 +171,7 @@
         "`GraphDriftReconciler` detects divergence and repairs projected topology cleanly."
       ],
       "traceability": ["FR-GPH-001", "FR-GPH-002", "FR-GPH-003", "FR-GPH-004", "FR-GPH-005", "FR-GPH-006", "NFR-GPH-001..004"],
-      "evidence": "control-core/graph/Neo4jOntology.java, GraphDriftReconciler"
+      "evidence": "libs/uacrf-contracts/src/main/java/io/uacrf/contracts/graph/Neo4jOntology.java, control-core/graph/GraphDriftReconciler"
     },
     {
       "id": "US-02-03",
