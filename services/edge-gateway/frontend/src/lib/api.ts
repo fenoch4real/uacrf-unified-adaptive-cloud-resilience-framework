@@ -108,6 +108,12 @@ export async function postContextActor(actorId: string, actorName: string) {
   });
 }
 
+export async function postLogout() {
+  return requestJson<{ logoutUrl?: string }>('/logout', {
+    method: 'POST',
+  });
+}
+
 export async function createEnvironment(payload: { name: string; slug?: string; envClass: string }) {
   return requestJson('/api/environments', {
     method: 'POST',

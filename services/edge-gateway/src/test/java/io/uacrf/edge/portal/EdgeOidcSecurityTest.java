@@ -170,6 +170,31 @@ class EdgeOidcSecurityTest {
                             .content("{\"actorId\":\"33333333-3333-7333-8333-333333333301\",\"actorName\":\"Luis Romero\"}"))
                     .andExpect(status().isForbidden());
 
+            // POST /logout without CSRF must be blocked (403)
+            mockMvc.perform(post("/logout").with(authentication(auth)))
+                    .andExpect(status().isForbidden());
+
+            // POST /logout with CSRF performs RP-initiated OIDC logout (302 to Keycloak end_session)
+            mockMvc.perform(post("/logout")
+                            .with(authentication(auth))
+                            .with(csrf()))
+                    .andExpect(status().is3xxRedirection())
+                    .andExpect(header().string("Location", containsString("http://127.0.0.1:8180/realms/uacrf/protocol/openid-connect/logout")))
+                    .andExpect(header().string("Location", containsString("id_token_hint=id-token-val")))
+                    .andExpect(header().string("Location", containsString("client_id=uacrf-ux")));
+
+            // SPA JSON POST /logout returns 200 JSON { logoutUrl } respecting reverse-proxy HTTPS headers
+            mockMvc.perform(post("/logout")
+                            .with(authentication(auth))
+                            .with(csrf())
+                            .header("Accept", MediaType.APPLICATION_JSON_VALUE)
+                            .header("X-Forwarded-Proto", "https")
+                            .header("Host", "146.235.236.199.sslip.io"))
+                    .andExpect(status().isOk())
+                    .andExpect(jsonPath("$.logoutUrl", containsString("http://127.0.0.1:8180/realms/uacrf/protocol/openid-connect/logout")))
+                    .andExpect(jsonPath("$.logoutUrl", containsString("id_token_hint=id-token-val")))
+                    .andExpect(jsonPath("$.logoutUrl", containsString("post_logout_redirect_uri=https%3A%2F%2F146.235.236.199.sslip.io%2F")));
+
             // Verify UacrfEdgeClient forwards Authorization: Bearer <accessToken> inside active OAuth2 context
             var provider = new org.springframework.beans.factory.ObjectProvider<OAuth2AuthorizedClientService>() {
                 @Override public OAuth2AuthorizedClientService getObject(Object... args) { return authorizedClientService; }

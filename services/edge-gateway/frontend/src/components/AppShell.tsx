@@ -36,7 +36,7 @@ import {
   Workflow,
   X,
 } from 'lucide-react';
-import { BootstrapData, postContextActor, postContextEnvironment, purgeSandboxWorkspace } from '../lib/api';
+import { BootstrapData, postContextActor, postContextEnvironment, postLogout, purgeSandboxWorkspace } from '../lib/api';
 import { CORE_FIVE_STEPS, getPageGuide, PLAIN_TERMS_GLOSSARY } from '../lib/helpGuides';
 import { ConfirmDialog, SlideOverDrawer } from './UiPrimitives';
 
@@ -132,6 +132,7 @@ export function AppShell({
   const [cmdIdx, setCmdIdx] = useState(0);
   const [purgeConfirmOpen, setPurgeConfirmOpen] = useState(false);
   const [purging, setPurging] = useState(false);
+  const [signingOut, setSigningOut] = useState(false);
   const [ssePulse, setSsePulse] = useState<{ riskState: string; observedSliValue: string; timestamp?: string } | null>(null);
   const location = useLocation();
   const navigate = useNavigate();
@@ -221,6 +222,23 @@ export function AppShell({
       navigate('/setup');
     } else {
       onNotify('error', res.error || 'Purge blocked on production boundary');
+    }
+  }
+
+  async function handleSignOut() {
+    setSigningOut(true);
+    try {
+      const res = await postLogout();
+      if (res.ok) {
+        const target = String(res.data?.logoutUrl || '/').trim() || '/';
+        window.location.assign(target);
+      } else {
+        onNotify('error', res.error || `Sign out failed (${res.status})`);
+        setSigningOut(false);
+      }
+    } catch (err) {
+      onNotify('error', err instanceof Error ? err.message : 'Sign out request failed');
+      setSigningOut(false);
     }
   }
 
@@ -460,12 +478,14 @@ export function AppShell({
                 <span className="rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-1.5 text-xs font-semibold text-slate-900">
                   {bootstrap.actorName}
                 </span>
-                <a
-                  href="/logout"
-                  className="rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-semibold text-slate-800 hover:bg-slate-100"
+                <button
+                  type="button"
+                  onClick={handleSignOut}
+                  disabled={signingOut}
+                  className="rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-semibold text-slate-800 hover:bg-slate-100 disabled:opacity-60"
                 >
-                  Sign Out
-                </a>
+                  {signingOut ? 'Signing Out…' : 'Sign Out'}
+                </button>
               </div>
             ) : (
               <>
