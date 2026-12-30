@@ -1197,8 +1197,8 @@
       "category": "Interoperability",
       "status": "IMPLEMENTED",
       "module": "contracts,discovery-service,recovery-service",
-      "implemented": "Versioned OpenAPI 3.1 (S01-S09), AsyncAPI 3.0, OTel, JSON Schema & stable adapter SPIs",
-      "whatIsLeft": "Generating OpenAPI YAML specs for S10-S14 if exposed externally"
+      "implemented": "Versioned OpenAPI 3.1 (11 specs covering S01-S13), AsyncAPI 3.0, OTel, JSON Schema & stable adapter SPIs",
+      "whatIsLeft": "Generating OpenAPI YAML spec for S14 (Reporting & Assurance) if exposed externally"
     },
     {
       "id": "NFR-MNT-001",

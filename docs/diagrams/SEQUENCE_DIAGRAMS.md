@@ -13,7 +13,7 @@
 | [`SD-06`](#sd-06-continuous-rules-s05-opa-evaluation-p2-graph-delta--p3-bounded-authorization-s10) | Rules, OPA Policy, `P2` Delta & `P3` Token | `S05`, `S10` |
 | [`SD-07`](#sd-07-recovery-execution-allowlisted-adapters-p3-p6-cross-layer-validation--compensation-s11) | Recovery Execution, 8-Layer Validation & Undo (`P6`) | `S11` |
 | [`SD-08`](#sd-08-solution-specific-agent-advisors-s09-prompt-injection-firewall--p7-arbitration) | AI Agent Firewall & Blocking Critic Dissent (`P7`) | `S09`, `S08` |
-| [`SD-09`](#sd-09-enterprise-zero-trust-oidc-login-delegation-exchange--postgresql-rls-reg-soc2-reg-iso27001-reg-pra) | OIDC Login, 30s Delegation & PostgreSQL RLS | `EDGE01`, `S01` |
+| [`SD-09`](#sd-09-unified-edge-edge-gateway-8080-zero-trust-oidc-login-delegation-exchange--postgresql-rls-reg-soc2-reg-iso27001-reg-pra) | Unified Edge (`:8080`) OIDC Login, 30s Delegation & PostgreSQL RLS | `EDGE01`, `S01` |
 | [`SD-10`](#sd-10-async-kafka-outbox-relay-piiphi-scrubbing--s3-object-lock-worm-reg-gdpr-reg-hipaa-reg-dora) | Kafka Outbox Relay, PII Scrub & WORM Lock | `S03`, `S04`, `S06` |
 | [`SD-11`](#sd-11-temporal-durable-recovery-worker-live-opa-bundle-kmsfips-signing--live-cluster-reg-fedramp-reg-pci-reg-nerc) | Temporal Durable Recovery, Live OPA & FIPS KMS | `S10`, `S11` |
 | [`SD-12`](#sd-12-external-auditor-assurance-room-regulatory-crosswalk-export-s14--ssdf-provenance) | Watermarked Assurance Rooms & SSDF Provenance | `S14`, `S07`, `S04` |

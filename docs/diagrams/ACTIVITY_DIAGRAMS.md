@@ -15,12 +15,12 @@
 | [`AD-08`](#ad-08-solution-specific-agent-advisors-s09--quantitative-shadow-isolation) | AI Advisors (`P7` Dissent) & Quantitative Shadow | `S09`, `S13` |
 | [`AD-09`](#ad-09-piiphipan-scrubbing-data-residency-routing--worm-retention-reg-gdpr-reg-hipaa) | Privacy Scrubbing, Residency & WORM Lock | `S03`, `S04` |
 | [`AD-10`](#ad-10-scheduled-neo4j-anti-tamper-drift-reconciliation-activity-fr-gph-007) | Scheduled Neo4j Anti-Tamper Drift Scanner | `S06` |
-| [`AD-11`](#ad-11-cicd-supply-chain-security--ssdf--slsa-gate-activity-reg-ssdf-reg-fedramp) | CI/CD SSDF Supply-Chain & Security Gate | `CI`, `Services` |
+| [`AD-11`](#ad-11-cicd-quality-golden-llm-regression--supply-chain-security-gate-activity-us-04-05-us-08-06-reg-ssdf-reg-fedramp) | CI/CD Quality, Golden LLM, 42-Spec E2E & SSDF Gate | `CI`, `S09`, `Services` |
 | [`AD-12`](#ad-12-multi-framework-common-control-crosswalk--external-assurance-room-activity-s14) | Compliance Crosswalk & Watermarked Rooms | `S14` |
 | [`AD-13`](#ad-13-four-cloud-provider-onboarding-workload-identity--cross-cloud-recovery-selection-gcp-aws-azure-oci) | 4-Cloud Onboarding & Cross-Cloud Failover | `S03`, `S07` |
 | [`AD-14`](#ad-14-dual-gated-keras-3--ray-ml-training-promotion-gate--auto-drift-demotion-fr-adp-001-fr-adp-002) | Dual-Gated Keras 3 + Ray ML & Drift Demotion | `S08`, `ml-trainer` |
 | [`AD-15`](#ad-15-critical-sector-profile-binding--dual-approved-learn--adapt-workflow-s02-s08) | Sector Profile Ceilings & `Learn -> Adapt` Gate | `S02`, `S08`, `UX01` |
-| [`AD-16`](#ad-16-customer-journey-capability-binding-impact-approval--exposure-rollup-s02-s05-s07-s14) | Journey Capability Binding, Impact Review & Exposure Rollup | `S02`, `S05`, `S07`, `S14`, `UX01` |
+| [`AD-16`](#ad-16-customer-journey-capability-binding-impact-approval--live-overview-rollup-s02-s05-s07-s08-s14) | Journey Capability Binding, Impact Review & Live Overview Rollup | `S02`, `S05`, `S07`, `S08`, `S14`, `UX01` |
 
 ---
 
