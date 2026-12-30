@@ -109,7 +109,7 @@ const NODE_SPECS: Record<LandscapeNodeId, NodeSpec> = {
       'Scores operational readiness across critical business journeys using deterministic rules',
       'Optional Keras + Ray ML forecasting surfaces early risk advisories strictly in SHADOW mode',
     ],
-    platformMapping: 'Graph (S06) + Assessment (P1/P5) + Objectives + ML Trainer',
+    platformMapping: 'control-core (Graph S06 + Assessment + Objectives) + ML Trainer',
     scopeNote:
       'ML forecasting runs in SHADOW advisory mode behind dual toggles and auto-demotes if drift exceeds 0.15.',
     routeTo: '/dependencies',
@@ -128,7 +128,7 @@ const NODE_SPECS: Record<LandscapeNodeId, NodeSpec> = {
       'Sandboxed AI advisors surface troubleshooting rationale with P7 Critic dissent preserved',
       'Preserves causal context and empirical fallback evidence for AIModel workloads',
     ],
-    platformMapping: 'Advisory Service (S09) + Objectives (S05) + Catalog (S02)',
+    platformMapping: 'Advisory Service (S09) + control-core (Objectives S05 + Catalog S02)',
     scopeNote:
       'Advisory outputs propose ranked options only; execution requires deterministic policy and approval gates.',
     routeTo: '/advisory',
@@ -147,7 +147,7 @@ const NODE_SPECS: Record<LandscapeNodeId, NodeSpec> = {
       'Requires independent dual-party approval (HTTP 403 self-approval block) for high-impact actions',
       'Invalidates stale approvals automatically if blast radius widens (HTTP 409 WIDENING, P2/P3)',
     ],
-    platformMapping: 'Policy Gate (S10 · OPA Rego) + Identity Service (S01 · Keycloak OIDC)',
+    platformMapping: 'control-core (Policy S10 · OPA Rego) + Keycloak (S01 · OIDC)',
     scopeNote:
       'Zero-assumption OPA guardrails and dual-approval queues execute natively in this control plane.',
     routeTo: '/control/approvals',
@@ -204,7 +204,7 @@ const NODE_SPECS: Record<LandscapeNodeId, NodeSpec> = {
       'Generates live OSCAL 1.1.2 SSP exports and watermarked External Assurance Rooms (S14)',
       'Dispatches HMAC-SHA256 signed CloudEvents webhooks to Slack, PagerDuty, Jira, and SIEMs',
     ],
-    platformMapping: 'Evidence Service (S04) + Reporting (S14) + Outbox Stream',
+    platformMapping: 'control-core (Evidence S04 + Reporting S14) + Outbox Stream',
     scopeNote:
       'Technical evidence assembly runs continuously; formal third-party audit sign-off occurs inside Assurance Rooms.',
     routeTo: '/evidence',
@@ -223,7 +223,7 @@ const NODE_SPECS: Record<LandscapeNodeId, NodeSpec> = {
       'AdaptationLifecycleService enforces dual-approval (proposer != reviewer) on every proposal',
       'Retrains optional Keras 3 + Ray ML risk estimators offline behind dual feature toggles',
     ],
-    platformMapping: 'Knowledge Service (S08) + Model Cards + ML Trainer (MLT01)',
+    platformMapping: 'control-core (Knowledge S08) + Model Cards + ML Trainer (MLT01)',
     scopeNote:
       'Adaptive changes require explicit human separation-of-duties approval rather than silent self-modification.',
     routeTo: '/knowledge',
@@ -494,7 +494,9 @@ function buildLiveSignals(
   const journeysApproved = Number(valueSummary.journeysWithApprovedImpact ?? 0);
   const meteredEvents = Number(valueSummary.meteredEvents ?? 0);
   const latestExec = executions[0] || null;
-  const latestExecStatus = latestExec ? String(latestExec.executionStatus || 'UNKNOWN').toUpperCase() : '';
+  const latestExecStatus = latestExec ? String(latestExec.executionStatus || '').toUpperCase() : '';
+  const latestExecHitl = latestExec ? String(latestExec.hitlStatus || '').toUpperCase() : '';
+  const orchDisplayStatus = latestExecHitl || latestExecStatus || 'UNKNOWN';
   const hasOpaStatus = Object.keys(policyStatus).length > 0;
   const opaEnabled = Boolean(policyStatus.opaEnabled);
   const opaReachable = Boolean(policyStatus.opaReachable);
@@ -517,7 +519,13 @@ function buildLiveSignals(
 
   let orchTone: LiveNodeSignal['tone'] = 'slate';
   if (latestExec) {
-    orchTone = latestExecStatus === 'EXECUTED_AND_VERIFIED' ? 'emerald' : 'amber';
+    const isVerifiedOutcome =
+      latestExecHitl === 'HUMAN_CONFIRMED_VERIFIED' ||
+      latestExecHitl === 'LIVE_EXECUTED' ||
+      latestExecStatus === 'EXECUTED_AND_VERIFIED' ||
+      latestExecStatus === 'COMPLETED' ||
+      latestExecStatus === 'VALIDATED';
+    orchTone = isVerifiedOutcome ? 'emerald' : 'amber';
   }
 
   const signals: Record<LandscapeNodeId, LiveNodeSignal> = {
@@ -564,10 +572,10 @@ function buildLiveSignals(
       detail: `${opaReachable ? 'Live OPA Rego policy sidecar verified' : hasOpaStatus && opaEnabled ? 'OPA sidecar unreachable — fail-closed active' : 'Deterministic Core policy guard active'} on ${isProd ? 'LIVE PRODUCTION' : 'SANDBOX'} boundary.`,
     },
     orchestration: {
-      pill: latestExec ? latestExecStatus : `${executions.length} Runs`,
+      pill: latestExec ? orchDisplayStatus : `${executions.length} Runs`,
       tone: orchTone,
       headline: latestExec
-        ? `Latest S11 run: ${latestExecStatus}`
+        ? `Latest S11 run: ${orchDisplayStatus}${latestExecHitl && latestExecStatus && latestExecHitl !== latestExecStatus ? ` (${latestExecStatus})` : ''}`
         : '0 recovery executions recorded (HITL standby)',
       detail: `Total tracked S11 workflows: ${executions.length}. Default safety mode stays HITL / DRY_RUN_SIMULATED.`,
     },
@@ -724,7 +732,7 @@ export function OperatingLandscapeMap({
                 UACRF Framework Boundary
               </span>
               <span className="text-[11px] font-medium text-slate-500">
-                Out-of-Band Multi-Cloud Control Plane
+                Independent Multi-Cloud Control Plane
               </span>
             </div>
 
