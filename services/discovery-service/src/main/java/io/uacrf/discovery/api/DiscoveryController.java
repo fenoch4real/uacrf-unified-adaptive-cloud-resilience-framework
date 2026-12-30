@@ -1,6 +1,6 @@
 package io.uacrf.discovery.api;
 
-import com.fasterxml.jackson.databind.JsonNode;
+import tools.jackson.databind.JsonNode;
 import io.uacrf.discovery.api.DiscoveryDtos.*;
 import io.uacrf.discovery.service.ContinuousTelemetryStreamService;
 import io.uacrf.discovery.service.CorrelationWindowService;

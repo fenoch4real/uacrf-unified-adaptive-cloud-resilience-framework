@@ -1,6 +1,6 @@
 package io.uacrf.discovery;
 
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.databind.json.JsonMapper;
 import io.uacrf.discovery.api.DiscoveryDtos.CreateConnectionRequest;
 import io.uacrf.discovery.api.DiscoveryDtos.SampleScenarioRequest;
 import io.uacrf.discovery.api.DiscoveryDtos.TelemetryIngestRequest;
@@ -137,7 +137,7 @@ class DiscoveryServiceIntegrationTest {
         var skippedTick = streamService.triggerCycle(streamTenant, streamEnv, false);
         assertFalse(skippedTick.executed());
 
-        var otlpJson = new ObjectMapper().readTree("""
+        var otlpJson = JsonMapper.builder().build().readTree("""
                 {
                   "resourceSpans": [{
                     "resource": {

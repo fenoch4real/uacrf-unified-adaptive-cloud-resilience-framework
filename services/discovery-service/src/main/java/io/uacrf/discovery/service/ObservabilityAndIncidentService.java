@@ -1,6 +1,6 @@
 package io.uacrf.discovery.service;
 
-import com.fasterxml.jackson.databind.JsonNode;
+import tools.jackson.databind.JsonNode;
 import io.uacrf.discovery.api.DiscoveryDtos.*;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
@@ -246,12 +246,17 @@ public class ObservabilityAndIncidentService {
             return out;
         }
         for (JsonNode item : results) {
-            String metricName = item.path("metric").path("__name__").asText("prom_sli_metric");
-            String svcLabel = item.path("metric").path("service").asText("");
+            String metricName = item.path("metric").path("__name__").asString("prom_sli_metric");
+            String svcLabel = item.path("metric").path("service").asString("");
             String svc = !svcLabel.isBlank() ? canonicalServiceId(svcLabel) : fallbackServiceCid;
             JsonNode valNode = item.path("value");
             if (valNode.isArray() && valNode.size() >= 2) {
-                double parsedVal = valNode.get(1).asDouble(Double.NaN);
+                double parsedVal;
+                try {
+                    parsedVal = Double.parseDouble(valNode.get(1).asString("NaN"));
+                } catch (NumberFormatException ignored) {
+                    parsedVal = Double.NaN;
+                }
                 if (!Double.isNaN(parsedVal)) {
                     String severity = metricName.contains("error") && parsedVal > ERROR_RATE_THRESHOLD_PCT
                             ? "HIGH" : "INFO";

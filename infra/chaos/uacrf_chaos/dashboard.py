@@ -5,6 +5,7 @@ DASHBOARD_HTML = """<!DOCTYPE html>
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%230f172a'/%3E%3Ctext x='16' y='21' text-anchor='middle' font-family='sans-serif' font-size='16' font-weight='800' fill='%2334d399'%3EU%3C/text%3E%3C/svg%3E">
   <title>UACRF Interactive Chaos Sandbox Workbench</title>
   <style>
     :root {
@@ -115,6 +116,17 @@ DASHBOARD_HTML = """<!DOCTYPE html>
     .gate-name { font-size: 13px; font-weight: 700; color: var(--text); }
     .gate-detail { font-size: 12.5px; color: var(--muted); line-height: 1.5; margin: 8px 0 6px; }
     .gate-src { font-size: 11px; color: var(--subtle); font-family: ui-monospace, SFMono-Regular, Menlo, monospace; }
+    .sim-controls { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin-top: 10px; }
+    .sim-select { border: 1px solid var(--border); border-radius: 10px; padding: 5px 10px; font-size: 12px; color: var(--text); background: #fff; }
+    .sim-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; margin-top: 10px; }
+    @media (max-width: 1050px) { .sim-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+    @media (max-width: 720px) { .sim-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+    @media (max-width: 480px) { .sim-grid { grid-template-columns: 1fr; } }
+    .sim-card { border: 1px solid var(--border); border-radius: 12px; padding: 9px 11px; background: var(--bg); }
+    .sim-card.ok { border-color: var(--emerald-bd); background: rgba(236,253,245,0.45); }
+    .sim-card.err { border-color: var(--rose-bd); background: rgba(254,242,242,0.5); }
+    .sim-card-hd { display: flex; align-items: center; justify-content: space-between; gap: 6px; font-size: 11.5px; font-weight: 700; color: var(--text); }
+    .sim-card-sub { margin-top: 4px; font-size: 11px; color: var(--muted); font-family: ui-monospace, SFMono-Regular, Menlo, monospace; word-break: break-word; }
     .sec-log { margin-top: 10px; border-radius: 12px; border: 1px solid var(--rose-bd); background: rgba(254,242,242,0.6); padding: 12px; font-size: 12.5px; color: #881337; }
     table { width: 100%; border-collapse: collapse; font-size: 12.5px; margin-top: 10px; }
     th { text-align: left; font-size: 11px; text-transform: uppercase; letter-spacing: 0.06em; color: var(--subtle); border-bottom: 1px solid var(--border); padding: 10px; background: var(--bg); }
@@ -192,6 +204,53 @@ DASHBOARD_HTML = """<!DOCTYPE html>
           </div>
         </div>
         <div id="connBadgesRow" style="display:flex;flex-wrap:wrap;gap:6px;margin-top:8px;font-size:11px;color:var(--muted)"></div>
+      </div>
+
+      <div id="telemetrySimPanel" class="combo-panel">
+        <div class="combo-head">
+          <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">
+            <span class="card-title">Live Production Telemetry Stream Simulator (All UACRF Surfaces)</span>
+            <span id="simStatusPill" class="pill blue">IDLE</span>
+            <span id="simTickPill" class="pill emerald">Tick #0</span>
+          </div>
+          <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">
+            <button id="simToggleBtn" class="btn btn-primary" onclick="toggleTelemetrySim()">Enable Live Telemetry Stream</button>
+            <button id="simTickBtn" class="btn" onclick="emitTelemetryTick()">Emit 1 Tick Now</button>
+            <a class="btn portal-deep" data-path="/settings/connections" href="http://127.0.0.1:8080/settings/connections" target="_blank" rel="noreferrer">Inspect Telemetry Feed →</a>
+          </div>
+        </div>
+        <div class="sim-controls">
+          <label style="font-size:11.5px;font-weight:700;color:var(--muted)">
+            Waveform:
+            <select id="simScenarioSelect" class="sim-select" onchange="updateTelemetrySimConfig()">
+              <option value="diurnal_healthy">Diurnal Production Baseline</option>
+              <option value="brownout_saturation">Compute &amp; DB Pool Brownout</option>
+              <option value="traffic_surge">Flash Surge &amp; Queue Backpressure</option>
+              <option value="ai_drift_anomaly">AI Model Drift &amp; Adversarial Triage</option>
+            </select>
+          </label>
+          <label style="font-size:11.5px;font-weight:700;color:var(--muted)">
+            Provenance:
+            <select id="simProvenanceSelect" class="sim-select" onchange="updateTelemetrySimConfig()">
+              <option value="STAGING_SURFACE_MIRROR">Staging Full-Pipeline Mirror (Qualifies Evidence)</option>
+              <option value="CHAOS_SIMULATED_TAGGED">Explicit CHAOS_SIMULATED Tag</option>
+            </select>
+          </label>
+          <label style="font-size:11.5px;font-weight:700;color:var(--muted)">
+            Interval:
+            <select id="simIntervalSelect" class="sim-select" onchange="updateTelemetrySimConfig()">
+              <option value="5">5s</option>
+              <option value="10" selected>10s</option>
+              <option value="15">15s</option>
+              <option value="30">30s</option>
+            </select>
+          </label>
+          <span id="simMetricsLine" class="mono" style="color:var(--muted)">Awaiting first telemetry tick…</span>
+        </div>
+        <div id="simScopeLine" style="margin-top:8px;font-size:11.5px;color:var(--muted)">
+          Targets the active workspace's configured services &amp; cloud connectors (non-production boundaries only).
+        </div>
+        <div id="simSurfaceGrid" class="sim-grid"></div>
       </div>
 
       <details class="combo-panel">
@@ -388,19 +447,20 @@ DASHBOARD_HTML = """<!DOCTYPE html>
     const BASE_HEALTHY = { telemetry_blackout:false, collector_auth_failed:false, partial_cloud_blindspot:false, dns_degradation:false, network_partition_loss:false, container_node_drain:false, opa_down:false, rds_throttle:false, cosmos_429_throttle:false, mq_backpressure:false, shared_dependency_injected:false, graph_widened:false, probe_failure_after_recovery:false, redis_latency_ms:32, ai_drift_score:0.04 };
     const PRESETS = [
       { id: "healthy", label: "Healthy Baseline", study: null, patch: { ...BASE_HEALTHY } },
-      { id: "blackout", label: "Telemetry Blackout", study: "northstar", patch: { ...BASE_HEALTHY, telemetry_blackout:true } },
-      { id: "conn-auth", label: "Connector Auth Expired", study: "northstar", patch: { ...BASE_HEALTHY, collector_auth_failed:true } },
-      { id: "dns-net", label: "DNS + Cross-AZ Packet Loss", study: "northstar", patch: { ...BASE_HEALTHY, dns_degradation:true, network_partition_loss:true } },
-      { id: "infra-drain", label: "Pod Eviction & CPU Saturation", study: "aws-retail", patch: { ...BASE_HEALTHY, container_node_drain:true } },
-      { id: "opa-down", label: "OPA Gate Outage", study: "northstar", patch: { ...BASE_HEALTHY, opa_down:true } },
+      { id: "blackout", label: "Telemetry Blackout", study: null, patch: { ...BASE_HEALTHY, telemetry_blackout:true } },
+      { id: "conn-auth", label: "Connector Auth Expired", study: null, patch: { ...BASE_HEALTHY, collector_auth_failed:true } },
+      { id: "dns-net", label: "DNS + Cross-AZ Packet Loss", study: null, patch: { ...BASE_HEALTHY, dns_degradation:true, network_partition_loss:true } },
+      { id: "infra-drain", label: "Pod Eviction & CPU Saturation", study: null, patch: { ...BASE_HEALTHY, container_node_drain:true } },
+      { id: "opa-down", label: "OPA Gate Outage", study: null, patch: { ...BASE_HEALTHY, opa_down:true } },
       { id: "aws-trap", label: "AWS RDS Throttle + Shared Fate", study: "aws-retail", patch: { ...BASE_HEALTHY, rds_throttle:true, shared_dependency_injected:true } },
       { id: "gcp-drift", label: "GCP Redis Slowdown + AI Drift", study: "gcp-boutique", patch: { ...BASE_HEALTHY, redis_latency_ms:640, ai_drift_score:0.28 } },
       { id: "azure-delta", label: "Azure Cosmos 429 + Scope Delta", study: "azure-store", patch: { ...BASE_HEALTHY, cosmos_429_throttle:true, graph_widened:true } },
       { id: "oci-blindspot", label: "OCI Vault + Multi-Cloud Blindspot", study: "oci-cloud", patch: { ...BASE_HEALTHY, partial_cloud_blindspot:true, shared_dependency_injected:true } },
-      { id: "auto-undo", label: "Post-Recovery Probe Failure", study: "northstar", patch: { ...BASE_HEALTHY, probe_failure_after_recovery:true } }
+      { id: "auto-undo", label: "Post-Recovery Probe Failure", study: null, patch: { ...BASE_HEALTHY, probe_failure_after_recovery:true } }
     ];
 
     let activePresetId = "healthy";
+    let currentStudyKey = "aws-retail";
     let sliderTimer = null;
     let stateEpoch = 0;
 
@@ -425,6 +485,7 @@ DASHBOARD_HTML = """<!DOCTYPE html>
       const allProfiles = [...(state.caseStudies || []), ...(state.terraformProfiles || [])];
       if (state.activeProfile) allProfiles.push(state.activeProfile);
       const activeStudy = allProfiles.find(c => c.key === state.activeCaseStudy) || state.caseStudies[0];
+      currentStudyKey = state.activeCaseStudy || (activeStudy && activeStudy.key) || "aws-retail";
 
       // Mode controls (Nonproduction / Staging only)
       const isLive = state.mode === "live";
@@ -465,6 +526,7 @@ DASHBOARD_HTML = """<!DOCTYPE html>
         }
       }
       document.getElementById("liveUrlInput").value = state.liveEdgeUrl || "http://127.0.0.1:8080";
+      renderTelemetrySim(state.telemetrySim || null);
       const liveOk = !!(state.liveGateway && state.liveGateway.reachable);
       document.getElementById("liveConnBadge").className = "pill " + (liveOk ? "emerald" : "rose");
       document.getElementById("liveConnBadge").textContent = liveOk ? `Connected (${state.liveEdgeUrl})` : "Gateway Unreachable";
@@ -669,6 +731,139 @@ DASHBOARD_HTML = """<!DOCTYPE html>
       }
     }
 
+    let simEnabledState = false;
+    let simPollTimer = null;
+
+    const SIM_SURFACE_DEFS = [
+      { key: "aws", label: "AWS CloudWatch" },
+      { key: "gcp", label: "GCP Cloud Monitoring" },
+      { key: "azure", label: "Azure Monitor" },
+      { key: "oci", label: "OCI Monitoring" },
+      { key: "inventory", label: "Cloud Inventory" },
+      { key: "correlation", label: "Correlation Dedup" },
+      { key: "otel", label: "OpenTelemetry OTLP" },
+      { key: "prometheus", label: "Prometheus SLI" },
+      { key: "datadog", label: "Datadog Series" },
+      { key: "pagerduty", label: "PagerDuty v3" },
+      { key: "traversal", label: "Traversal AI-SRE" },
+      { key: "s05Control", label: "S05 Control Eval" }
+    ];
+
+    function renderTelemetrySim(sim) {
+      if (!sim) return;
+      simEnabledState = !!sim.enabled;
+      const status = String(sim.lastStatus || "IDLE");
+      const statusPill = document.getElementById("simStatusPill");
+      if (statusPill) {
+        statusPill.textContent = status;
+        statusPill.className = "pill " + (status === "STREAMING_OK" ? "emerald" : (status === "BLACKOUT_PAUSED" || status === "ERROR" || status === "PARTIAL_ERROR" ? "rose" : "blue"));
+      }
+      const tickPill = document.getElementById("simTickPill");
+      if (tickPill) tickPill.textContent = `Tick #${sim.tickCount || 0}`;
+      const toggleBtn = document.getElementById("simToggleBtn");
+      if (toggleBtn) {
+        toggleBtn.textContent = simEnabledState ? "Pause Live Telemetry Stream" : "Enable Live Telemetry Stream";
+        toggleBtn.className = simEnabledState ? "btn btn-danger" : "btn btn-primary";
+      }
+      const scEl = document.getElementById("simScenarioSelect");
+      if (scEl && document.activeElement !== scEl && sim.scenario) scEl.value = sim.scenario;
+      const prEl = document.getElementById("simProvenanceSelect");
+      if (prEl && document.activeElement !== prEl && sim.provenanceMode) prEl.value = sim.provenanceMode;
+      const ivEl = document.getElementById("simIntervalSelect");
+      if (ivEl && document.activeElement !== ivEl && sim.intervalSeconds) ivEl.value = String(sim.intervalSeconds);
+
+      const m = sim.lastMetrics || {};
+      const mLine = document.getElementById("simMetricsLine");
+      if (mLine) {
+        mLine.textContent = m.availabilityPct != null
+          ? `SLI=${m.availabilityPct}% · err=${m.errorRatePct}% · p99=${m.p99LatencyMs}ms · CPU=${m.cpuSaturationPct}% · DBPool=${m.dbPoolUtilizationPct}% · Drift=${m.aiDriftScore}`
+          : (sim.lastSummary || "Awaiting first telemetry tick…");
+      }
+      const scopeEl = document.getElementById("simScopeLine");
+      if (scopeEl) {
+        const tgts = (sim.discoveredTargets || []).map(t => t.name).join(", ");
+        const provs = (sim.discoveredProviders || []).join(", ");
+        scopeEl.textContent = tgts
+          ? `Configured targets: ${tgts} · Active clouds: ${provs || "MULTI_CLOUD"} · ${sim.lastSummary || ""}`
+          : (sim.lastSummary || "Targets the active workspace's configured services & cloud connectors.");
+      }
+
+      const surf = sim.surfaceResults || {};
+      const grid = document.getElementById("simSurfaceGrid");
+      if (grid) {
+        grid.innerHTML = SIM_SURFACE_DEFS.map(d => {
+          const r = surf[d.key];
+          const cls = !r ? "" : (r.ok ? "ok" : "err");
+          const pillCls = !r ? "blue" : (r.ok ? "emerald" : "rose");
+          const pillTxt = !r ? "READY" : (r.ok ? (r.httpStatus ? `HTTP ${r.httpStatus}` : "OK") : (r.httpStatus ? `HTTP ${r.httpStatus}` : "OFF"));
+          const detail = r ? r.detail : "Emits when stream enabled or ticked";
+          return `<div class="sim-card ${cls}">
+            <div class="sim-card-hd"><span>${d.label}</span><span class="pill ${pillCls}">${pillTxt}</span></div>
+            <div class="sim-card-sub">${detail}</div>
+          </div>`;
+        }).join("");
+      }
+
+      if (simEnabledState && !simPollTimer) {
+        simPollTimer = setInterval(async () => {
+          try {
+            const st = await fetch(API_BASE + "/admin/telemetry-sim").then(r => r.json());
+            renderTelemetrySim(st);
+          } catch (_) {}
+        }, 4000);
+      } else if (!simEnabledState && simPollTimer) {
+        clearInterval(simPollTimer);
+        simPollTimer = null;
+      }
+    }
+
+    async function toggleTelemetrySim() {
+      const next = !simEnabledState;
+      const scenario = document.getElementById("simScenarioSelect").value;
+      const provenanceMode = document.getElementById("simProvenanceSelect").value;
+      const intervalSeconds = Number(document.getElementById("simIntervalSelect").value || 10);
+      await runBusy(next ? "Starting multi-surface telemetry stream…" : "Pausing telemetry stream…", async () => {
+        const res = await fetch(API_BASE + "/admin/telemetry-sim", {
+          method: "POST",
+          headers: {"Content-Type":"application/json"},
+          body: JSON.stringify({ enabled: next, scenario, provenanceMode, intervalSeconds, syncStreamPolicy: true })
+        });
+        if (!res.ok) {
+          const err = await res.json().catch(() => ({}));
+          alert(err.detail || `Telemetry simulator error (${res.status})`);
+          return;
+        }
+        renderTelemetrySim(await res.json());
+      });
+    }
+
+    async function updateTelemetrySimConfig() {
+      const scenario = document.getElementById("simScenarioSelect").value;
+      const provenanceMode = document.getElementById("simProvenanceSelect").value;
+      const intervalSeconds = Number(document.getElementById("simIntervalSelect").value || 10);
+      await runBusy("Updating telemetry waveform & cadence…", async () => {
+        const res = await fetch(API_BASE + "/admin/telemetry-sim", {
+          method: "POST",
+          headers: {"Content-Type":"application/json"},
+          body: JSON.stringify({ scenario, provenanceMode, intervalSeconds })
+        });
+        if (res.ok) renderTelemetrySim(await res.json());
+      }, { lockButtons: false });
+    }
+
+    async function emitTelemetryTick() {
+      await runBusy("Emitting multi-surface production telemetry tick…", async () => {
+        const res = await fetch(API_BASE + "/admin/telemetry-sim/tick", { method: "POST" });
+        if (!res.ok) {
+          const err = await res.json().catch(() => ({}));
+          alert(err.detail || `Tick failed (${res.status})`);
+          return;
+        }
+        renderTelemetrySim(await res.json());
+        await refreshAll(true, false);
+      });
+    }
+
     async function setMode(mode) {
       await runBusy(mode === "live" ? "Connecting live UACRF…" : "Switching to standalone…", async () => {
         await fetch(API_BASE + "/admin/target-mode", { method: "POST", headers: {"Content-Type":"application/json"}, body: JSON.stringify({ mode }) });
@@ -748,8 +943,9 @@ DASHBOARD_HTML = """<!DOCTYPE html>
       activePresetId = id;
       const p = PRESETS.find(x => x.id === id);
       if (!p) return;
+      const preserveTopology = String(currentStudyKey || "").startsWith("tf-") || currentStudyKey === "custom-terraform";
       await runBusy("Applying fault drill & evaluating gates…", async () => {
-        if (p.study) {
+        if (p.study && !preserveTopology) {
           await fetch(API_BASE + "/case-study/select", { method: "POST", headers: {"Content-Type":"application/json"}, body: JSON.stringify({ case_study: p.study }) });
         }
         await fetch(API_BASE + "/admin/faults", { method: "POST", headers: {"Content-Type":"application/json"}, body: JSON.stringify({ updates: p.patch }) });

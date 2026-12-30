@@ -196,3 +196,50 @@ def test_terraform_profiles_and_custom_spof_configurator() -> None:
     assert client.get("/admin/workbench-state").json()["sliPct"] == 99.8
 
     client.post("/admin/reset")
+
+
+def test_live_telemetry_simulator_surfaces_and_nonprod_guard() -> None:
+    client = TestClient(app)
+    client.post("/admin/target-mode", json={"mode": "standalone"})
+    client.post("/admin/reset")
+
+    status = client.get("/admin/telemetry-sim")
+    assert status.status_code == 200
+    assert status.json()["enabled"] is False
+    assert status.json()["lastStatus"] == "IDLE"
+
+    # Emit standalone preview tick across all 12 UACRF surface keys
+    tick = client.post("/admin/telemetry-sim/tick")
+    assert tick.status_code == 200
+    tj = tick.json()
+    assert tj["tickCount"] >= 1
+    assert tj["lastStatus"] == "SIMULATED_STANDALONE"
+    for expected_key in ("otel", "prometheus", "datadog", "pagerduty", "traversal", "correlation", "inventory", "s05Control"):
+        assert expected_key in tj["surfaceResults"]
+        assert tj["surfaceResults"][expected_key]["ok"] is True
+
+    # Toggle brownout scenario & telemetry blackout pause check
+    cfg = client.post(
+        "/admin/telemetry-sim",
+        json={"scenario": "brownout_saturation", "provenanceMode": "CHAOS_SIMULATED_TAGGED", "intervalSeconds": 5},
+    )
+    assert cfg.status_code == 200
+    assert cfg.json()["scenario"] == "brownout_saturation"
+    assert cfg.json()["provenanceMode"] == "CHAOS_SIMULATED_TAGGED"
+    assert cfg.json()["intervalSeconds"] == 5
+
+    client.post("/admin/faults", json={"updates": {"telemetry_blackout": True}})
+    blackout_tick = client.post("/admin/telemetry-sim/tick")
+    assert blackout_tick.status_code == 200
+    assert blackout_tick.json()["lastStatus"] == "BLACKOUT_PAUSED"
+
+    # Dashboard HTML exposes favicon, telemetry simulator toggle & all surface labels, and blackout preserves topology
+    home = client.get("/")
+    assert 'rel="icon"' in home.text
+    assert 'id="telemetrySimPanel"' in home.text
+    assert 'id="simToggleBtn"' in home.text
+    assert "OpenTelemetry OTLP" in home.text
+    assert "Traversal AI-SRE" in home.text
+    assert '{ id: "blackout", label: "Telemetry Blackout", study: null' in home.text
+
+    client.post("/admin/reset")

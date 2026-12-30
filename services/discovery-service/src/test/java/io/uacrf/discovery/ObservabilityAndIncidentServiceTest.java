@@ -1,6 +1,6 @@
 package io.uacrf.discovery;
 
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.databind.json.JsonMapper;
 import io.uacrf.discovery.api.DiscoveryDtos.*;
 import io.uacrf.discovery.service.DiscoveryIngestionService;
 import io.uacrf.discovery.service.ObservabilityAndIncidentService;
@@ -51,7 +51,7 @@ class ObservabilityAndIncidentServiceTest {
         assertThat(staleResult.warnings()).anyMatch(w -> w.startsWith("STALE_TELEMETRY:"));
         assertThat(staleResult.observations()).allMatch(o -> "UNKNOWN".equals(o.severity()));
 
-        var vectorJson = new ObjectMapper().readTree("""
+        var vectorJson = JsonMapper.builder().build().readTree("""
                 {"status":"success","data":{"result":[{"metric":{"__name__":"http_5xx_error_rate","service":"payments"},"value":[1700000000,"2.4"]}]}}
                 """);
         var vectorResult = service.importPrometheusSli(new PrometheusSliImportRequest(

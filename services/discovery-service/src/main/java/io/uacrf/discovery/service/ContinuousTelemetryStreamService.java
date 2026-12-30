@@ -1,6 +1,6 @@
 package io.uacrf.discovery.service;
 
-import com.fasterxml.jackson.databind.JsonNode;
+import tools.jackson.databind.JsonNode;
 import io.uacrf.contracts.graph.Neo4jOntology;
 import io.uacrf.crypto.CanonicalJson;
 import io.uacrf.discovery.adapter.CloudInventoryPollerGateway;
@@ -316,8 +316,8 @@ public class ContinuousTelemetryStreamService {
 
             for (JsonNode sm : rm.path("scopeMetrics")) {
                 for (JsonNode m : sm.path("metrics")) {
-                    String metricName = scrubber.scrubText(m.path("name").asText("otel.metric")).sanitizedText();
-                    String unit = m.path("unit").asText("1");
+                    String metricName = scrubber.scrubText(textOrDefault(m.path("name"), "otel.metric")).sanitizedText();
+                    String unit = textOrDefault(m.path("unit"), "1");
                     JsonNode points = m.has("gauge")
                             ? m.path("gauge").path("dataPoints")
                             : m.path("sum").path("dataPoints");
@@ -350,10 +350,10 @@ public class ContinuousTelemetryStreamService {
 
             for (JsonNode sl : rl.path("scopeLogs")) {
                 for (JsonNode lr : sl.path("logRecords")) {
-                    String sevText = lr.path("severityText").asText("INFO").toUpperCase(Locale.ROOT);
+                    String sevText = textOrDefault(lr.path("severityText"), "INFO").toUpperCase(Locale.ROOT);
                     String severity = (sevText.contains("ERR") || sevText.contains("FATAL")) ? "HIGH"
                             : (sevText.contains("WARN") ? "WARN" : "INFO");
-                    String body = scrubber.scrubText(lr.path("body").path("stringValue").asText("")).sanitizedText();
+                    String body = scrubber.scrubText(textOrDefault(lr.path("body").path("stringValue"), "")).sanitizedText();
                     observations.add(buildObservation(
                             tenantId, environmentId, serviceCanonicalId, provider,
                             "OTEL_LOG", "otel.log." + sevText.toLowerCase(Locale.ROOT), 1.0, "event", severity,
@@ -380,7 +380,7 @@ public class ContinuousTelemetryStreamService {
 
             for (JsonNode ss : rs.path("scopeSpans")) {
                 for (JsonNode span : ss.path("spans")) {
-                    String spanName = scrubber.scrubText(span.path("name").asText("span")).sanitizedText();
+                    String spanName = scrubber.scrubText(textOrDefault(span.path("name"), "span")).sanitizedText();
                     Map<String, String> spanAttrs = extractAttributes(span.path("attributes"));
                     boolean isErr = span.path("status").path("code").asInt(0) == 2;
                     observations.add(buildObservation(
@@ -447,25 +447,25 @@ public class ContinuousTelemetryStreamService {
         Map<String, String> result = new LinkedHashMap<>();
         if (attrsNode.isArray()) {
             for (JsonNode entry : attrsNode) {
-                String k = entry.path("key").asText("");
+                String k = textOrDefault(entry.path("key"), "");
                 JsonNode v = entry.path("value");
                 String rawVal = "";
                 if (v.has("stringValue")) {
-                    rawVal = v.path("stringValue").asText("");
+                    rawVal = textOrDefault(v.path("stringValue"), "");
                 } else if (v.has("intValue")) {
-                    rawVal = v.path("intValue").asText("");
+                    rawVal = textOrDefault(v.path("intValue"), "");
                 } else if (v.has("doubleValue")) {
-                    rawVal = v.path("doubleValue").asText("");
+                    rawVal = textOrDefault(v.path("doubleValue"), "");
                 } else if (v.has("boolValue")) {
-                    rawVal = v.path("boolValue").asText("");
+                    rawVal = textOrDefault(v.path("boolValue"), "");
                 }
                 if (!k.isBlank() && !rawVal.isBlank()) {
                     result.put(k.trim(), scrubber.scrubText(rawVal).sanitizedText());
                 }
             }
         } else if (attrsNode.isObject()) {
-            attrsNode.fields().forEachRemaining(e -> {
-                String v = e.getValue().asText("");
+            attrsNode.properties().forEach(e -> {
+                String v = e.getValue().asString("");
                 if (!v.isBlank()) {
                     result.put(e.getKey().trim(), scrubber.scrubText(v).sanitizedText());
                 }
@@ -499,6 +499,13 @@ public class ContinuousTelemetryStreamService {
     private String resolveOtelServiceName(Map<String, String> resAttrs) {
         String raw = firstNonBlank(resAttrs.get("service.name"), resAttrs.get("k8s.deployment.name"));
         return raw.isBlank() || raw.contains("[REDACTED_") ? "otel-workload" : raw;
+    }
+
+    private static String textOrDefault(JsonNode node, String fallback) {
+        if (node == null || node.isMissingNode() || node.isNull()) {
+            return fallback;
+        }
+        return node.isString() ? node.asString(fallback) : node.toString();
     }
 
     private static String firstNonBlank(String... candidates) {

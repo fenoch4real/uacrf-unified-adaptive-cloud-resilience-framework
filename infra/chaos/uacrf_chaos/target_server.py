@@ -28,6 +28,7 @@ from .profiles import (
     profile_connectors,
     profile_nodes,
 )
+from .telemetry_sim import LiveTelemetrySimulator
 
 
 @dataclass
@@ -141,6 +142,32 @@ class CustomTerraformRequest(BaseModel):
     sharedDns: bool = False
     initialSliPct: float = 99.6
     pushToLive: bool = True
+
+
+class TelemetrySimConfigRequest(BaseModel):
+    enabled: bool | None = None
+    intervalSeconds: int | None = None
+    scenario: str | None = None
+    provenanceMode: str | None = None
+    syncStreamPolicy: bool | None = None
+
+
+def _telemetry_context() -> dict[str, Any]:
+    return {
+        "mode": STATE.mode,
+        "liveEdgeUrl": STATE.live_edge_url,
+        "environmentKind": STATE.environment_kind,
+        "tenantId": STATE.tenant_id,
+        "environmentId": STATE.environment_id,
+        "targetServiceCanonicalId": STATE.target_service_canonical_id,
+        "targetServiceName": STATE.target_service_name,
+        "headers": _live_headers(),
+        "faults": dict(STATE.faults),
+        "profile": _current_profile(),
+    }
+
+
+TELEMETRY_SIM = LiveTelemetrySimulator(_telemetry_context)
 
 
 def _current_profile() -> CaseStudyProfile:
@@ -285,6 +312,7 @@ def update_target_mode(req: TargetModeRequest) -> dict[str, Any]:
     if req.environmentId is not None and req.environmentId.strip():
         STATE.environment_id = req.environmentId.strip()
     if STATE.tenant_id != previous_tenant or STATE.environment_id != previous_env:
+        TELEMETRY_SIM.stop()
         STATE.provision_epoch += 1
         STATE.active_case_study = "aws-retail"
         STATE.custom_profile = None
@@ -847,9 +875,37 @@ def set_faults(req: FaultUpdateRequest) -> dict[str, Any]:
     return {"faults": dict(STATE.faults)}
 
 
+@app.get("/admin/telemetry-sim")
+def get_telemetry_simulator() -> dict[str, Any]:
+    return TELEMETRY_SIM.status_dict()
+
+
+@app.post("/admin/telemetry-sim")
+def configure_telemetry_simulator(req: TelemetrySimConfigRequest) -> dict[str, Any]:
+    try:
+        return TELEMETRY_SIM.configure(
+            enabled=req.enabled,
+            interval_seconds=req.intervalSeconds,
+            scenario=req.scenario,
+            provenance_mode=req.provenanceMode,
+            sync_stream_policy=req.syncStreamPolicy,
+        )
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+
+
+@app.post("/admin/telemetry-sim/tick")
+def trigger_telemetry_simulator_tick() -> dict[str, Any]:
+    try:
+        return TELEMETRY_SIM.emit_tick()
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+
+
 @app.post("/admin/reset")
 def reset_state() -> dict[str, Any]:
     global STATE
+    TELEMETRY_SIM.stop()
     prev_mode = STATE.mode
     prev_url = STATE.live_edge_url
     prev_env = STATE.environment_kind
@@ -1866,6 +1922,7 @@ def get_workbench_state(force: bool = False, fast: bool = False) -> dict[str, An
         "sliPct": sli,
         "degraded": degraded,
         "gates": gates,
+        "telemetrySim": TELEMETRY_SIM.status_dict(),
     }
 
 
