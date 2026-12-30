@@ -37,13 +37,13 @@
 
 | Component / Module | Port | Scope |
 |---|---|---|
-| [`services/edge-gateway`](services/edge-gateway) (`EDGE01` + `UX01`) | `8080` | Unified front door combining OAuth2 Bearer JWT `/v1/**` routing (`@Order(1)`) and the React 19 + TypeScript + Tailwind v4 + React Flow SPA & BFF (`@Order(2)`, `32` registered routes across `27` views including `/help`, Keycloak PKCE/CSRF, SSE live pulse) |
+| [`services/edge-gateway`](services/edge-gateway) (`EDGE01` + `UX01`) | `8080` | Unified front door combining OAuth2 Bearer JWT `/v1/**` routing (`@Order(1)`) and the React 19 + TypeScript + Tailwind v4 + React Flow SPA & BFF (`@Order(2)`, `32` registered routes across `27` views including `/help` with Chaos playbook, filtered environment switcher, Keycloak PKCE/CSRF, SSE live pulse) |
 | [`services/control-core`](services/control-core) (`S01`–`S14`) | `8082` | Spring Modulith consolidating `identity`, `catalog` (Journeys, `6` Sector Profiles), `evidence`, `graph` (Neo4j), `objectives`, `assessment` (`P1`/`P5`), `policy` (OPA/`P2`/`P3`), `knowledge` (`Learn->Adapt`), & `reporting` (`OSCAL 1.1.2`, RACI, Stripe/ERP, `MeteringRecorder`) across isolated PostgreSQL schemas with `FORCE ROW LEVEL SECURITY` |
-| [`services/discovery-service`](services/discovery-service) (`S03`) | `8084` | Read-only AWS / GCP / Azure / OCI asset & metric pollers, OTel ingest, Prometheus/Datadog SLI + PagerDuty/Traversal webhooks, pre-persist PII/PHI scrubbing |
-| [`services/recovery-service`](services/recovery-service) (`S11`) | `8090` | Temporal `1.25` recovery runner (`uacrf-recovery-tq`), HITL `PROPOSED_AWAITING_HUMAN` -> `confirm-manual`, 8-layer `P6` validation & rollback adapters |
+| [`services/discovery-service`](services/discovery-service) (`S03`) | `8084` | Read-only AWS / GCP / Azure / OCI asset & metric pollers, OTel OTLP + Prometheus/Datadog SLI + PagerDuty/Traversal webhooks (Jackson 3 `JsonNode`), correlation-window deduplication, pre-persist PII/PHI scrubbing |
+| [`services/recovery-service`](services/recovery-service) (`S11`) | `8090` | Temporal `1.25` recovery runner (`uacrf-recovery-tq`), HITL `PROPOSED_AWAITING_HUMAN` -> `confirm-manual`, 8-layer `P6` validation, single-use JWS `CONSUMED`/`EXPIRED` enforcement & rollback adapters |
 | [`services/advisory-service`](services/advisory-service) (`S09`) | `8092` | Grounded read-only multi-agent pipeline (`P7` non-majority Critic arbiter), 30s delegation tokens, prompt firewall |
 | [`services/ml-trainer`](services/ml-trainer) (`MLT01`, optional) | `8094` | Toggle-gated Python `3.12` Keras `3.15` + Ray `2.60` `SHADOW_NON_AUTHORITATIVE` worker (`mlTrainer.enabled=false` default) |
-| [`infra/chaos`](infra/chaos/README.md) (`Nonprod Only`) | `8490` | Standalone FastAPI **Chaos Sandbox Workbench** (`5` sample apps, `tf-lab-*` `19`-node AI+K8s presets, Custom Terraform SPOF builder, `12` Chaos Toolkit drills) |
+| [`infra/chaos`](infra/chaos/README.md) (`Nonprod Only`) | `8490` | Standalone FastAPI **Chaos Sandbox Workbench** (`Quick Guide` drawer, `5` sample apps, `tf-lab-*` `19`-node AI+K8s presets, Custom Terraform SPOF builder, toggleable **12-surface Live Telemetry Simulator**, `12` Chaos Toolkit drills) |
 
 ---
 
