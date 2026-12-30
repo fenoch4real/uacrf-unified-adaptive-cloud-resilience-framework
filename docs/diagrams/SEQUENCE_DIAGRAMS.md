@@ -12,7 +12,7 @@
 | [`SD-05`](#sd-05-journey-resilience-assessment-path-independence-p5--rs256-envelope-replay-p1-s07) | Path Independence (`P5`) & RS256 Replay (`P1`) | `S07` |
 | [`SD-06`](#sd-06-continuous-rules-s05-opa-evaluation-p2-graph-delta--p3-bounded-authorization-s10) | Rules, OPA Policy, `P2` Delta & `P3` Token | `S05`, `S10` |
 | [`SD-07`](#sd-07-recovery-execution-allowlisted-adapters-p3-p6-cross-layer-validation--compensation-s11) | Recovery Execution, 8-Layer Validation & Undo (`P6`) | `S11` |
-| [`SD-08`](#sd-08-solution-specific-agent-advisors-s09-prompt-injection-firewall--p7-arbitration) | AI Agent Firewall & Blocking Critic Dissent (`P7`) | `S09`, `S08` |
+| [`SD-08`](#sd-08-solution-specific-agent-advisors-s09-live-context-grounding-3-role-pipeline--p7-arbitration) | AI Agent Grounding, 3-Role Pipeline & Critic Dissent (`P7`) | `S09`, `S08`, `UX01` |
 | [`SD-09`](#sd-09-unified-edge-edge-gateway-8080-zero-trust-oidc-login-delegation-exchange--postgresql-rls-reg-soc2-reg-iso27001-reg-pra) | Unified Edge (`:8080`) OIDC Login, 30s Delegation & PostgreSQL RLS | `EDGE01`, `S01` |
 | [`SD-10`](#sd-10-async-kafka-outbox-relay-piiphi-scrubbing--s3-object-lock-worm-reg-gdpr-reg-hipaa-reg-dora) | Kafka Outbox Relay, PII Scrub & WORM Lock | `S03`, `S04`, `S06` |
 | [`SD-11`](#sd-11-temporal-durable-recovery-worker-live-opa-bundle-kmsfips-signing--live-cluster-reg-fedramp-reg-pci-reg-nerc) | Temporal Durable Recovery, Live OPA & FIPS KMS | `S10`, `S11` |
@@ -21,7 +21,7 @@
 | [`SD-14`](#sd-14-dual-gated-keras-3--ray-data--tune--train--serve--drift-demotion-s08--ml-trainer) | Toggle-Gated Keras 3 + Ray Pipeline & Drift Demotion | `S08`, `ml-trainer`, `UX01` |
 | [`SD-15`](#sd-15-commercial-lifecycle-signed-cloudevents-webhooks--oscal-112-ssp-s14) | GTM Intake Bridge, 6-Role RACI, Metering & OSCAL `1.1.2` | `WEB01`, `EDGE01`, `S02`, `S14`, `UX01` |
 | [`SD-16`](#sd-16-sector-profile-governance--dual-approved-learn---adapt-lifecycle-ux01-edge01-s02-s08) | Sector Profiles & Dual-Approved `Learn -> Adapt` Flow | `UX01`, `EDGE01`, `S02`, `S08` |
-| [`SD-17`](#sd-17-customer-journey-capability-binding-impact-approval--business-exposure-rollup-ux01-s02-s05-s07) | Customer Journey -> Capability -> Business Impact Rollup | `UX01`, `EDGE01`, `S02`, `S05`, `S07`, `S14` |
+| [`SD-17`](#sd-17-customer-journey-capability-binding-impact-approval--business-exposure-rollup-ux01-s02-s05-s07-s14) | Customer Journey -> Capability -> Business Impact Rollup | `UX01`, `EDGE01`, `S02`, `S05`, `S07`, `S14` |
 
 ---
 

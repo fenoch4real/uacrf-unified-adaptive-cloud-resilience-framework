@@ -22,7 +22,7 @@
   <path d="M 0 20 Q 0 0 20 0 H 1100 Q 1120 0 1120 20 V 74 H 0 Z" fill="#f8fafc"/>
   <line x1="0" y1="74" x2="1120" y2="74" stroke="#e2e8f0" stroke-width="1.2"/>
 
-  <text x="28" y="29" font-family="-apple-system, BlinkMacSystemFont, 'SF Pro Text', Inter, 'Segoe UI', Roboto, sans-serif" font-size="9.8" font-weight="700" letter-spacing="0.8" fill="#047857">UACRF · SPRING MODULITH (:8082) + 3 TRUST PODS + 3 LIBS (9 MAVEN MODULES)</text>
+  <text x="28" y="29" font-family="-apple-system, BlinkMacSystemFont, 'SF Pro Text', Inter, 'Segoe UI', Roboto, sans-serif" font-size="9.8" font-weight="700" letter-spacing="0.8" fill="#047857">UACRF · SPRING MODULITH (:8082) + EDGE (:8080) + 3 TRUST PODS + 3 LIBS</text>
   <text x="28" y="54" font-family="'SF Pro Display', -apple-system, BlinkMacSystemFont, Inter, sans-serif" font-size="19" font-weight="700" fill="#0f172a">Spring Modulith &amp; Trust-Boundary Control Plane Blueprint</text>
 
   <g transform="translate(650, 26)">
