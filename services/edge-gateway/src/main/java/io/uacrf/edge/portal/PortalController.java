@@ -97,37 +97,38 @@ public class PortalController {
                       font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Inter", "Segoe UI", Roboto, sans-serif;
                       -webkit-font-smoothing: antialiased;
                     }
-                    .shell { width: 100%; max-width: 28rem; }
-                    .brand { display: flex; flex-direction: column; align-items: center; gap: 0.45rem; margin-bottom: 1.25rem; text-align: center; }
+                    .shell { width: 100%; max-width: 460px; }
+                    .brand { display: flex; flex-direction: column; align-items: center; gap: 7px; margin-bottom: 22px; text-align: center; }
                     .badge {
-                      width: 2.5rem; height: 2.5rem; border-radius: 0.75rem;
+                      width: 40px; height: 40px; border-radius: 12px;
                       display: inline-flex; align-items: center; justify-content: center;
                       background: linear-gradient(135deg, #10b981 0%, #059669 100%);
-                      color: #ffffff; font-weight: 900; font-size: 1.15rem;
+                      color: #ffffff; font-weight: 900; font-size: 18px;
                       box-shadow: 0 8px 20px -6px rgba(5, 150, 105, 0.45);
                     }
-                    .brand-title { font-size: 1.15rem; font-weight: 800; letter-spacing: -0.02em; }
-                    .brand-sub { font-size: 0.65rem; font-weight: 700; letter-spacing: 0.12em; color: #059669; text-transform: uppercase; }
+                    .brand-title { font-size: 18px; font-weight: 800; letter-spacing: -0.02em; }
+                    .brand-sub { font-size: 10.5px; font-weight: 700; letter-spacing: 0.11em; color: #059669; text-transform: uppercase; }
                     .card {
                       background: #ffffff;
                       border: 1px solid #e2e8f0;
-                      border-radius: 1rem;
-                      box-shadow: 0 18px 40px -22px rgba(15, 23, 42, 0.18), 0 4px 12px -4px rgba(15, 23, 42, 0.06);
-                      padding: 2rem;
+                      border-radius: 16px;
+                      box-shadow: 0 20px 44px -22px rgba(15, 23, 42, 0.16), 0 4px 14px -4px rgba(15, 23, 42, 0.06);
+                      padding: 36px;
                     }
-                    h1 { margin: 0 0 0.5rem 0; font-size: 1.25rem; font-weight: 700; letter-spacing: -0.02em; }
-                    p { margin: 0 0 1.25rem 0; font-size: 0.875rem; line-height: 1.55; color: #475569; }
+                    h1 { margin: 0 0 8px 0; font-size: 20px; font-weight: 700; letter-spacing: -0.02em; }
+                    p { margin: 0 0 20px 0; font-size: 14px; line-height: 1.55; color: #475569; }
                     .btn {
                       display: inline-flex; align-items: center; justify-content: center;
                       width: 100%; box-sizing: border-box;
-                      min-height: 2.75rem; border-radius: 0.625rem;
+                      min-height: 46px; border-radius: 10px;
                       background: #059669; color: #ffffff; text-decoration: none;
-                      font-size: 0.875rem; font-weight: 600;
+                      font-size: 14px; font-weight: 600;
+                      box-shadow: 0 6px 16px -6px rgba(5, 150, 105, 0.45);
                     }
                     .btn:hover { background: #047857; }
                     .foot {
-                      margin-top: 1.25rem; padding-top: 0.9rem; border-top: 1px solid #f1f5f9;
-                      text-align: center; font-size: 0.7rem; color: #64748b;
+                      margin-top: 20px; padding-top: 16px; border-top: 1px solid #f1f5f9;
+                      text-align: center; font-size: 11px; color: #64748b;
                     }
                   </style>
                 </head>

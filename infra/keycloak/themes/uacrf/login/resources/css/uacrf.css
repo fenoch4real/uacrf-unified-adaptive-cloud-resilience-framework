@@ -45,12 +45,21 @@ html.pf-v5-theme-dark body#keycloak-bg {
 }
 
 .pf-v5-c-login .pf-v5-c-login__container {
-  width: 100% !important;
-  max-width: 448px !important;
+  width: 460px !important;
+  max-width: calc(100vw - 32px) !important;
+  flex: 0 0 auto !important;
   display: grid !important;
   grid-template-columns: minmax(0, 1fr) !important;
-  row-gap: 20px !important;
+  row-gap: 22px !important;
   margin: 0 auto !important;
+}
+
+@media (min-width: 768px) {
+  .pf-v5-c-login .pf-v5-c-login__container {
+    width: 460px !important;
+    max-width: 460px !important;
+    grid-template-columns: 460px !important;
+  }
 }
 
 .pf-v5-c-login__header {
@@ -101,14 +110,14 @@ html.pf-v5-theme-dark body#keycloak-bg {
 
 .pf-v5-c-login__main {
   width: 100% !important;
-  max-width: 448px !important;
+  max-width: 460px !important;
   box-sizing: border-box !important;
   background-color: #ffffff !important;
   color: #0f172a !important;
   border: 1px solid #e2e8f0 !important;
   border-radius: 16px !important;
-  box-shadow: 0 18px 40px -22px rgba(15, 23, 42, 0.18), 0 4px 12px -4px rgba(15, 23, 42, 0.06) !important;
-  padding: 32px !important;
+  box-shadow: 0 20px 44px -22px rgba(15, 23, 42, 0.16), 0 4px 14px -4px rgba(15, 23, 42, 0.06) !important;
+  padding: 36px !important;
 }
 
 .pf-v5-c-login__main-header {
@@ -134,7 +143,7 @@ html.pf-v5-theme-dark body#keycloak-bg {
 }
 
 .pf-v5-c-form {
-  --pf-v5-c-form--GridGap: 16px;
+  --pf-v5-c-form--GridGap: 18px;
 }
 
 .pf-v5-c-form__label,
@@ -226,6 +235,10 @@ label {
   content: none !important;
 }
 
+.pf-v5-c-form__actions {
+  margin-top: 6px !important;
+}
+
 .pf-v5-c-button.pf-m-primary,
 #kc-login,
 #kc-logout {
@@ -235,9 +248,10 @@ label {
   color: #ffffff !important;
   font-size: 14px !important;
   font-weight: 600 !important;
-  min-height: 44px;
+  min-height: 46px;
   width: 100%;
   cursor: pointer;
+  box-shadow: 0 6px 16px -6px rgba(5, 150, 105, 0.45);
   transition: background-color 0.15s ease, box-shadow 0.15s ease;
 }
 
