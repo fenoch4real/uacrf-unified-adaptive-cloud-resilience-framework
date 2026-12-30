@@ -127,6 +127,13 @@ DASHBOARD_HTML = """<!DOCTYPE html>
     .sim-card.err { border-color: var(--rose-bd); background: rgba(254,242,242,0.5); }
     .sim-card-hd { display: flex; align-items: center; justify-content: space-between; gap: 6px; font-size: 11.5px; font-weight: 700; color: var(--text); }
     .sim-card-sub { margin-top: 4px; font-size: 11px; color: var(--muted); font-family: ui-monospace, SFMono-Regular, Menlo, monospace; word-break: break-word; }
+    .drawer-backdrop { position: fixed; inset: 0; background: rgba(15,23,42,0.45); display: none; justify-content: flex-end; z-index: 60; }
+    .drawer-backdrop.open { display: flex; }
+    .drawer-panel { width: min(560px, 100vw); height: 100%; background: #fff; border-left: 1px solid var(--border); box-shadow: -8px 0 32px rgba(15,23,42,0.14); display: flex; flex-direction: column; overflow: hidden; }
+    .drawer-head { padding: 16px 20px; border-bottom: 1px solid var(--border); display: flex; align-items: center; justify-content: space-between; gap: 10px; background: var(--bg); }
+    .drawer-body { padding: 18px 20px; overflow-y: auto; display: grid; gap: 14px; font-size: 13px; color: var(--muted); line-height: 1.5; }
+    .help-step { border: 1px solid var(--border); border-radius: 12px; padding: 11px 13px; background: var(--bg); }
+    .help-step strong { color: var(--text); display: block; margin-bottom: 3px; font-size: 12.5px; }
     .sec-log { margin-top: 10px; border-radius: 12px; border: 1px solid var(--rose-bd); background: rgba(254,242,242,0.6); padding: 12px; font-size: 12.5px; color: #881337; }
     table { width: 100%; border-collapse: collapse; font-size: 12.5px; margin-top: 10px; }
     th { text-align: left; font-size: 11px; text-transform: uppercase; letter-spacing: 0.06em; color: var(--subtle); border-bottom: 1px solid var(--border); padding: 10px; background: var(--bg); }
@@ -145,6 +152,7 @@ DASHBOARD_HTML = """<!DOCTYPE html>
       <span id="topModeBadge" class="pill emerald">Standalone Simulator :8490</span>
     </div>
     <div style="display:flex;gap:8px;flex-wrap:wrap">
+      <button id="chaosHelpBtn" type="button" class="btn btn-primary" onclick="openChaosHelp()">Quick Guide</button>
       <a id="docsLink" href="/docs" class="btn">OpenAPI /docs</a>
       <a id="portalTopLink" href="http://127.0.0.1:8080/control" target="_blank" rel="noreferrer" class="btn">Open UACRF Portal (:8080)</a>
       <a id="guideTopLink" href="http://127.0.0.1:8080/help" target="_blank" rel="noreferrer" class="btn">Open Operator Help (/help)</a>
@@ -1032,7 +1040,79 @@ DASHBOARD_HTML = """<!DOCTYPE html>
     }
     runBusy("Loading sandbox state…", bootstrapFromQuery, { lockButtons: false });
     loadScorecard();
+
+    function openChaosHelp() {
+      const el = document.getElementById("chaosHelpDrawer");
+      if (el) el.classList.add("open");
+    }
+    function closeChaosHelp() {
+      const el = document.getElementById("chaosHelpDrawer");
+      if (el) el.classList.remove("open");
+    }
+    document.addEventListener("keydown", (ev) => {
+      if (ev.key === "Escape") closeChaosHelp();
+    });
   </script>
+
+  <div id="chaosHelpDrawer" class="drawer-backdrop" role="dialog" aria-modal="true" aria-labelledby="chaosHelpTitle" onclick="if (event.target === this) closeChaosHelp()">
+    <aside class="drawer-panel">
+      <div class="drawer-head">
+        <div>
+          <div class="card-title">Chaos Sandbox Operator Playbook</div>
+          <h2 id="chaosHelpTitle" style="margin:2px 0 0;font-size:16px;font-weight:800;color:var(--text)">How to Use Chaos Workbench (:8490)</h2>
+        </div>
+        <button id="chaosHelpCloseBtn" type="button" class="btn" onclick="closeChaosHelp()">Close</button>
+      </div>
+      <div class="drawer-body">
+        <div class="help-step" style="border-color:var(--emerald-bd);background:var(--emerald-bg);color:var(--emerald)">
+          <strong>Safety Boundary: Nonproduction / Staging Only (NONPROD_ONLY_GUARD)</strong>
+          Chaos drills and simulated telemetry run only against Nonproduction workspaces. Selecting a PRODUCTION Workspace ID returns HTTP 400 so live customer accounts cannot be mutated.
+        </div>
+
+        <div class="combo-grid" style="margin-top:0">
+          <div class="help-step">
+            <strong>Standalone State Mode</strong>
+            Instant in-memory simulation with zero writes to UACRF databases. Best for testing OPA fail-closed logic, P2/P5/P6 rules, and AI drift demotion without side effects.
+          </div>
+          <div class="help-step">
+            <strong>Live UACRF Instance Mode</strong>
+            Connects to Edge Gateway (:8080) for a chosen nonprod workspace, provisioning connectors, Neo4j topology edges, Customer Journeys, S05 evaluations, and S08 Model Cards.
+          </div>
+        </div>
+
+        <div>
+          <div class="card-title" style="margin-bottom:8px">5-Step Verification Walkthrough</div>
+          <div class="stack" style="gap:8px">
+            <div class="help-step">
+              <strong>1 · Choose or Build a Cloud Topology</strong>
+              Pick a Terraform preset (e.g., Terraform 4-Cloud Complex Lab with 19 nodes), customize clouds and Shared KMS/IdP/DNS traps in Custom Terraform Builder, or configure services directly in UACRF (/setup).
+            </div>
+            <div class="help-step">
+              <strong>2 · Toggle Live Production Telemetry Stream (All 12 UACRF Surfaces)</strong>
+              Click Enable Live Telemetry Stream (or Emit 1 Tick Now). Chaos Workbench discovers configured services and emits realistic waveform metrics across AWS, GCP, Azure, OCI, Cloud Inventory, Correlation Dedup, OpenTelemetry OTLP, Prometheus SLI, Datadog, PagerDuty v3, Traversal AI-SRE, and rotating S05 Control sweeps. Choose Staging Full-Pipeline Mirror to qualify Evidence packages, or Explicit CHAOS_SIMULATED Tag to mark drill records.
+            </div>
+            <div class="help-step">
+              <strong>3 · Inject Fault Drills &amp; Sliders</strong>
+              Use One-Click Fault Drills (Telemetry Blackout preserves your active 4-cloud topology and pauses ticks cleanly so freshness expires to UNKNOWN; OPA Gate Outage tests fail-closed; Post-Recovery Probe Failure tests P6 Auto-Undo), Manual Fault toggles, or Redis / AI Drift sliders (Drift above 0.15 triggers DEMOTED TO SHADOW).
+            </div>
+            <div class="help-step">
+              <strong>4 · Run Adversarial &amp; 3-Role Agent Probes</strong>
+              Verify spoofing, prompt injection (HTTP 422 GUARDED), and 3-Role Coordinated Agent runs. In local dev without Keycloak OIDC enabled, Spoofed Header reports DEV_MODE_OIDC_DISABLED cleanly.
+            </div>
+            <div class="help-step">
+              <strong>5 · Inspect Downstream UACRF Screens &amp; Reset</strong>
+              Click Inspect Telemetry Feed (/settings/connections), Dependency Graph (/dependencies), Control Evaluations (/control), or Path Assessments (/assess) to confirm live portal ingestion, then click Reset Healthy.
+            </div>
+          </div>
+        </div>
+
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;padding-top:6px;border-top:1px solid var(--border)">
+          <span style="font-size:12px">Need portal-wide recipes (OSCAL, 2-person approvals, webhooks)?</span>
+          <a href="http://127.0.0.1:8080/help" target="_blank" rel="noreferrer" class="btn portal-deep" data-path="/help">Open Full Portal Playbook (/help) →</a>
+        </div>
+      </div>
+    </aside>
+  </div>
 </body>
 </html>
 """

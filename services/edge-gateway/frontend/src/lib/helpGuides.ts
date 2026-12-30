@@ -402,14 +402,15 @@ export const PAGE_GUIDES: Record<string, PageGuide> = {
   '/experiments': {
     path: '/experiments',
     category: 'Control & Recovery',
-    title: 'Chaos Drills History & Blast-Radius Abort Guardrails',
+    title: 'Chaos Drills & Live 12-Surface Telemetry Sandbox (:8490)',
     meaning:
-      'Tracks nonproduction chaos experiments (S13), active blast-radius limits, and ABORTED_BY_GUARDRAIL safety halts.',
+      'Tracks nonproduction chaos experiments (S13), active blast-radius abort guardrails, and launches Chaos Workbench (:8490) for Terraform topology labs and live multi-surface telemetry simulation.',
     steps: [
-      'Verify stop thresholds (max blast radius & SLO abort targets) on every fault drill.',
-      'Confirm nonproduction experiments remain isolated from production boundaries.',
+      'Click Open Chaos Sandbox (:8490) in Nonproduction Lab (Production workspaces enforce NONPROD_ONLY_GUARD).',
+      'Pick a Terraform preset or Custom SPOF Builder, then toggle Live Telemetry Stream to emit realistic waveforms across AWS, GCP, Azure, OCI, Inventory, Correlation, OTel OTLP, Prometheus, Datadog, PagerDuty v3, Traversal AI-SRE, and S05 Control.',
+      'Inject operational fault drills (Telemetry Blackout preserves active topology and tests UNKNOWN staleness, OPA Gate Outage tests fail-closed, Drift > 0.15 tests SHADOW demotion) and verify ABORTED_BY_GUARDRAIL halts.',
     ],
-    nextAction: 'Close any discovered gaps via Post-Incident Lessons.',
+    nextAction: 'Inspect ingested observations in Cloud Feeds or close lessons in Post-Incident Lessons.',
     nextTo: '/knowledge',
     nextLabel: 'Open Post-Incident Lessons →',
   },
@@ -577,6 +578,18 @@ export const GUIDED_RECIPES: GuidedRecipe[] = [
     ],
   },
   {
+    id: 'chaos-telemetry',
+    badge: 'Chaos Workbench :8490',
+    tone: 'cobalt',
+    title: 'Simulate Live Telemetry & Stress-Test Any Configured Sandbox',
+    outcome: '12 UACRF telemetry, OTel, Prometheus, Datadog, PagerDuty, Traversal, and S05 streams verified safely.',
+    steps: [
+      { instruction: 'Open Chaos Sandbox (:8490) from Chaos Experiments or Setup Wizard (nonprod only) and load Terraform 4-Cloud Complex Lab or keep your custom topology.', to: '/experiments', cta: 'Open Chaos Experiments' },
+      { instruction: 'Toggle Live Telemetry Stream ON in :8490 (use Brownout, Flash Surge, or AI Drift waveforms) and verify live observations arrive cleanly.', to: '/settings/connections', cta: 'Inspect Telemetry Feed' },
+      { instruction: 'Trigger Telemetry Blackout, OPA Gate Outage, or Probe Failure in :8490 and verify UNKNOWN, fail-closed, and 8-layer verdicts in Live Health.', to: '/control', cta: 'Inspect Live Control' },
+    ],
+  },
+  {
     id: 'audit-worm',
     badge: 'OSCAL 1.1.2 & SOC 2',
     tone: 'emerald',
@@ -662,5 +675,13 @@ export const PLAIN_TERMS_GLOSSARY: Array<{ term: string; desc: string }> = [
   {
     term: 'WORM Object Lock & OSCAL 1.1.2',
     desc: 'Write-Once-Read-Many SHA-256 evidence storage and machine-readable federal/enterprise audit exports.',
+  },
+  {
+    term: 'Live Telemetry Simulator (12 Surfaces)',
+    desc: 'Chaos Workbench (:8490) nonprod streamer that emits realistic waveform data into your configured sandbox across AWS, GCP, Azure, OCI, Inventory, Correlation, OTel, Prometheus, Datadog, PagerDuty, Traversal, and S05 Control.',
+  },
+  {
+    term: 'NONPROD_ONLY_GUARD (Chaos Isolation)',
+    desc: 'Safety invariant blocking simulated chaos faults and telemetry streaming against any PRODUCTION or LIVE boundary workspace (HTTP 400).',
   },
 ];

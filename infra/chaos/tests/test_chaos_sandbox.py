@@ -236,6 +236,10 @@ def test_live_telemetry_simulator_surfaces_and_nonprod_guard() -> None:
     # Dashboard HTML exposes favicon, /help link, telemetry simulator toggle & all surface labels, and blackout preserves topology
     home = client.get("/")
     assert 'rel="icon"' in home.text
+    assert 'id="chaosHelpBtn"' in home.text
+    assert 'id="chaosHelpDrawer"' in home.text
+    assert "All 12 UACRF Surfaces" in home.text
+    assert "NONPROD_ONLY_GUARD" in home.text
     assert 'href="http://127.0.0.1:8080/help"' in home.text
     assert ':3000/guide' not in home.text
     assert 'id="telemetrySimPanel"' in home.text
