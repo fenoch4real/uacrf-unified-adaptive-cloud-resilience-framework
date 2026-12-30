@@ -253,6 +253,7 @@ public class PortalApiController {
                     "executions", edge.getList("/v1/recovery/executions" + qs, Map.class),
                     "authorizations", edge.getList("/v1/policy/authorizations" + qs, Map.class),
                     "proposals", edge.getList("/v1/policy/proposals" + qs, Map.class),
+                    "evaluations", edge.getList("/v1/control/evaluations" + qs, Map.class),
                     "killSwitch", edge.getObjectOrEmpty("/v1/recovery/kill-switch" + qs),
                     "liveMode", edge.getObjectOrEmpty("/v1/recovery/live-mode" + qs),
                     "services", edge.getList("/v1/services" + qs, Map.class)
@@ -552,6 +553,12 @@ public class PortalApiController {
             row.put("journeyName", resolvedJourney);
             row.put("linkedJourneys", linkedJourneys);
             row.put("ownerName", ev != null && ev.get("ownerName") != null ? String.valueOf(ev.get("ownerName")) : "Unassigned");
+            String firstRuleId = "";
+            if (ev != null && ev.get("triggeredRules") instanceof List<?> tr && !tr.isEmpty() && tr.getFirst() instanceof Map<?, ?> rm) {
+                firstRuleId = rm.get("ruleId") != null ? String.valueOf(rm.get("ruleId")) : "";
+            }
+            row.put("triggeredRule", firstRuleId);
+            row.put("explanationSummary", ev != null && ev.get("explanationSummary") != null ? String.valueOf(ev.get("explanationSummary")) : "");
             fleetRows.add(row);
         }
 

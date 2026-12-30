@@ -310,7 +310,7 @@ public class ContinuousTelemetryStreamService {
         for (JsonNode rm : resourceMetrics) {
             Map<String, String> resAttrs = extractAttributes(rm.path("resource").path("attributes"));
             String serviceName = resolveOtelServiceName(resAttrs);
-            String serviceCanonicalId = "urn:uacrf:svc:" + slug(serviceName);
+            String serviceCanonicalId = resolveOtelCanonicalId(resAttrs, serviceName);
             String provider = resAttrs.getOrDefault("cloud.provider", "OTEL").toUpperCase(Locale.ROOT);
             emitPlacementEdges(tenantId, environmentId, serviceCanonicalId, provider, resAttrs, now, edges);
 
@@ -344,7 +344,7 @@ public class ContinuousTelemetryStreamService {
         for (JsonNode rl : resourceLogs) {
             Map<String, String> resAttrs = extractAttributes(rl.path("resource").path("attributes"));
             String serviceName = resolveOtelServiceName(resAttrs);
-            String serviceCanonicalId = "urn:uacrf:svc:" + slug(serviceName);
+            String serviceCanonicalId = resolveOtelCanonicalId(resAttrs, serviceName);
             String provider = resAttrs.getOrDefault("cloud.provider", "OTEL").toUpperCase(Locale.ROOT);
             emitPlacementEdges(tenantId, environmentId, serviceCanonicalId, provider, resAttrs, now, edges);
 
@@ -374,7 +374,7 @@ public class ContinuousTelemetryStreamService {
         for (JsonNode rs : resourceSpans) {
             Map<String, String> resAttrs = extractAttributes(rs.path("resource").path("attributes"));
             String serviceName = resolveOtelServiceName(resAttrs);
-            String serviceCanonicalId = "urn:uacrf:svc:" + slug(serviceName);
+            String serviceCanonicalId = resolveOtelCanonicalId(resAttrs, serviceName);
             String provider = resAttrs.getOrDefault("cloud.provider", "OTEL").toUpperCase(Locale.ROOT);
             emitPlacementEdges(tenantId, environmentId, serviceCanonicalId, provider, resAttrs, now, edges);
 
@@ -393,9 +393,12 @@ public class ContinuousTelemetryStreamService {
 
                     String peerService = spanAttrs.getOrDefault("peer.service", spanAttrs.getOrDefault("rpc.service", ""));
                     if (!peerService.isBlank() && !peerService.contains("[REDACTED_")) {
+                        String peerCanonicalId = peerService.startsWith("urn:")
+                                ? peerService.toLowerCase(Locale.ROOT)
+                                : "urn:uacrf:svc:" + slug(peerService);
                         edges.add(buildEdge(tenantId, environmentId, serviceCanonicalId, "Service", serviceCanonicalId,
                                 Neo4jOntology.RelationshipType.CALLS.name(),
-                                "urn:uacrf:svc:" + slug(peerService), Neo4jOntology.NodeLabel.Service.name(),
+                                peerCanonicalId, Neo4jOntology.NodeLabel.Service.name(),
                                 peerService, "MANDATORY", now));
                     }
                     String dbSystem = spanAttrs.getOrDefault("db.system", "");
@@ -499,6 +502,14 @@ public class ContinuousTelemetryStreamService {
     private String resolveOtelServiceName(Map<String, String> resAttrs) {
         String raw = firstNonBlank(resAttrs.get("service.name"), resAttrs.get("k8s.deployment.name"));
         return raw.isBlank() || raw.contains("[REDACTED_") ? "otel-workload" : raw;
+    }
+
+    private String resolveOtelCanonicalId(Map<String, String> resAttrs, String serviceName) {
+        String explicit = firstNonBlank(resAttrs.get("uacrf.service.canonical_id"), resAttrs.get("service.canonical_id"));
+        if (explicit.startsWith("urn:") && !explicit.contains("[REDACTED_")) {
+            return explicit.toLowerCase(Locale.ROOT);
+        }
+        return "urn:uacrf:svc:" + slug(serviceName);
     }
 
     private static String textOrDefault(JsonNode node, String fallback) {

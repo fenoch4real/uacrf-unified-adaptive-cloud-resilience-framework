@@ -282,6 +282,7 @@ class LiveTelemetrySimulator:
         self._stop_worker()
         with self._lock:
             self.state.enabled = False
+            self.state.scenario = "diurnal_healthy"
             self.state.last_status = "IDLE"
             self.state.last_metrics = {}
             self.state.last_surface_results = {}
@@ -558,13 +559,18 @@ class LiveTelemetrySimulator:
                     ok_label=f"{metric_name}={val}{unit} -> {tgt['name']}",
                 )
 
-            # 5. Multi-cloud inventory normalization (/v1/inventory/normalize) for rich asset & placement telemetry
+            # 5. Multi-cloud inventory normalization (/v1/inventory/normalize) aligned to same-cloud target
             inv_prov = providers[next_tick % len(providers)]
+            inv_target = next(
+                (t for t in targets if t.get("domain", "").upper() == inv_prov or inv_prov.lower() in t["canonicalId"]),
+                primary,
+            )
+            inv_short = inv_target["canonicalId"].split(":")[-1]
             inv_specs = {
-                "AWS": ("aws::eks::cluster", f"eks-{short_svc}", "us-east-1", "us-east-1a", "KUBERNETES_EKS"),
-                "GCP": ("container.googleapis.com/cluster", f"gke-{short_svc}", "us-central1", "us-central1-a", "KUBERNETES_GKE"),
-                "AZURE": ("microsoft.containerservice/managedclusters", f"aks-{short_svc}", "eastus", "eastus-1", "KUBERNETES_AKS"),
-                "OCI": ("oci:containerengine:cluster", f"oke-{short_svc}", "us-ashburn-1", "AD-1", "KUBERNETES_OKE"),
+                "AWS": ("aws::eks::cluster", f"eks-{inv_short}", "us-east-1", "us-east-1a", "KUBERNETES_EKS"),
+                "GCP": ("container.googleapis.com/cluster", f"gke-{inv_short}", "us-central1", "us-central1-a", "KUBERNETES_GKE"),
+                "AZURE": ("microsoft.containerservice/managedclusters", f"aks-{inv_short}", "eastus", "eastus-1", "KUBERNETES_AKS"),
+                "OCI": ("oci:containerengine:cluster", f"oke-{inv_short}", "us-ashburn-1", "AD-1", "KUBERNETES_OKE"),
             }
             native_type, disp_name, reg, az, rkind = inv_specs.get(inv_prov, inv_specs["AWS"])
             record_call(
@@ -579,10 +585,10 @@ class LiveTelemetrySimulator:
                     "persist": True,
                     "assets": [
                         {
-                            "resourceId": f"{inv_prov.lower()}:{short_svc}:cluster-prod-sim",
+                            "resourceId": f"{inv_prov.lower()}:{inv_short}:cluster-prod-sim",
                             "nativeType": native_type,
                             "displayName": disp_name,
-                            "serviceCanonicalId": primary_cid,
+                            "serviceCanonicalId": inv_target["canonicalId"],
                             "region": reg,
                             "availabilityZone": az,
                             "failureDomain": reg,
@@ -594,7 +600,7 @@ class LiveTelemetrySimulator:
                         }
                     ],
                 },
-                ok_label=f"Normalized {inv_prov} cluster telemetry ({az})",
+                ok_label=f"Normalized {inv_prov} cluster ({inv_target['name']} · {az})",
             )
 
             # 6. Correlation window & deduplication batch (/v1/telemetry/correlate-batch)
@@ -642,6 +648,7 @@ class LiveTelemetrySimulator:
                         "resource": {
                             "attributes": [
                                 {"key": "service.name", "value": {"stringValue": short_svc}},
+                                {"key": "uacrf.service.canonical_id", "value": {"stringValue": primary_cid}},
                                 {"key": "cloud.provider", "value": {"stringValue": providers[0]}},
                                 {"key": "k8s.cluster.name", "value": {"stringValue": f"{providers[0].lower()}-prod-cluster"}},
                                 {"key": "host.id", "value": {"stringValue": f"node-{short_svc}-01"}},
@@ -670,6 +677,7 @@ class LiveTelemetrySimulator:
                         "resource": {
                             "attributes": [
                                 {"key": "service.name", "value": {"stringValue": short_svc}},
+                                {"key": "uacrf.service.canonical_id", "value": {"stringValue": primary_cid}},
                                 {"key": "cloud.provider", "value": {"stringValue": providers[0]}},
                             ]
                         },
@@ -696,6 +704,7 @@ class LiveTelemetrySimulator:
                         "resource": {
                             "attributes": [
                                 {"key": "service.name", "value": {"stringValue": short_svc}},
+                                {"key": "uacrf.service.canonical_id", "value": {"stringValue": primary_cid}},
                                 {"key": "cloud.provider", "value": {"stringValue": providers[0]}},
                             ]
                         },
@@ -706,7 +715,7 @@ class LiveTelemetrySimulator:
                                         "name": "POST /v1/checkout/commit",
                                         "status": {"code": otel_status_code},
                                         "attributes": [
-                                            {"key": "peer.service", "value": {"stringValue": peer["canonicalId"].split(":")[-1]}},
+                                            {"key": "peer.service", "value": {"stringValue": peer["canonicalId"]}},
                                             {"key": "db.system", "value": {"stringValue": "postgresql"}},
                                             {"key": "db.name", "value": {"stringValue": "primary-ledger-db"}},
                                         ],
@@ -745,7 +754,7 @@ class LiveTelemetrySimulator:
                         "data": {
                             "result": [
                                 {
-                                    "metric": {"__name__": "http_requests_error_rate_pct", "service": short_svc},
+                                    "metric": {"__name__": "http_requests_error_rate_pct", "service": primary_cid},
                                     "value": [now_dt.timestamp(), str(metrics["errorRatePct"])],
                                 }
                             ]
@@ -832,10 +841,8 @@ class LiveTelemetrySimulator:
                 ok_label="AI_HYPOTHESIS_UNVERIFIED logged",
             )
 
-            # 12. S05 Control Loop Evaluation (/v1/control/evaluate) across rotating fleet slice
-            eval_batch_size = min(len(targets), 8)
-            start_idx = ((next_tick - 1) * eval_batch_size) % len(targets)
-            eval_targets = [targets[(start_idx + offset) % len(targets)] for offset in range(eval_batch_size)]
+            # 12. S05 Control Loop Evaluation (/v1/control/evaluate) across ALL discovered targets cleanly
+            eval_targets = targets
             eval_ok = 0
             eval_last_status = 0
             eval_err_detail = ""

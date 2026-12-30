@@ -160,6 +160,21 @@ public class AdvisoryContextGroundingService {
                 }
             }
         }
+        List<Map<String, Object>> pathCerts = safeGetList(assessmentClient,
+                "/v1/path-certifications?tenantId=" + tenantId + "&environmentId=" + environmentId, tenantId, environmentId);
+        if (pathCerts != null) {
+            if (assessments == null) {
+                reachable++;
+            }
+            for (Map<String, Object> cert : pathCerts) {
+                String certStatus = String.valueOf(cert.get("certificationStatus"));
+                if (!"CERTIFIED".equalsIgnoreCase(certStatus) && !"INDEPENDENT".equalsIgnoreCase(certStatus)) {
+                    String domains = String.valueOf(cert.get("sharedDomains"));
+                    String targetSvc = String.valueOf(cert.get("serviceCanonicalId"));
+                    spofs.add(targetSvc + " path certification=" + certStatus + " sharedDomains=" + domains);
+                }
+            }
+        }
 
         // 4. S08 Knowledge Articles & Runbooks
         List<Map<String, Object>> articles = safeGetList(knowledgeClient,

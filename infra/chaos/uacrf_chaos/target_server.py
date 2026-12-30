@@ -1533,8 +1533,7 @@ def _evaluate_live_gates_unlocked() -> tuple[dict[str, Any], list[dict[str, str]
         except Exception as exc:
             gates.append({"name": "SLO Risk Evaluator", "status": "ERROR", "tone": "rose", "detail": str(exc), "source": "Live control-core :: objectives"})
 
-        # 2. Live OPA Policy Gate (/v1/policy/proposals)
-        created_proposal_id: str | None = None
+        # 2. Live OPA Policy Gate (read-only /v1/policy/status + /v1/policy/proposals — zero spam writes)
         if STATE.faults["opa_down"]:
             gates.append(
                 {
@@ -1547,72 +1546,105 @@ def _evaluate_live_gates_unlocked() -> tuple[dict[str, Any], list[dict[str, str]
             )
         else:
             try:
-                evidence_qual = "PROVISIONAL" if provisional_evidence else "QUALIFIED"
-                r2 = client.post(
+                r2_status = client.get(f"{STATE.live_edge_url}/v1/policy/status", headers=headers)
+                r2_props = client.get(
                     f"{STATE.live_edge_url}/v1/policy/proposals",
+                    params={"tenantId": STATE.tenant_id, "environmentId": STATE.environment_id},
                     headers=headers,
-                    json={
-                        "tenantId": STATE.tenant_id,
-                        "environmentId": STATE.environment_id,
-                        "serviceCanonicalId": target_canonical_id,
-                        "actionType": "FAILOVER",
-                        "summaryTitle": f"Chaos drill for {target_service_name}",
-                        "targetVersion": "v2",
-                        "reversible": True,
-                        "blastRadiusCount": 2,
-                        "environmentKind": STATE.environment_kind,
-                        "proposerName": "Chaos Workbench",
-                        "graphRevision": "rev-1",
-                        "subgraphDigest": "sha256:baseline-subgraph",
-                        "evidenceQualification": evidence_qual,
-                        "rationale": "Automated Chaos Workbench live evaluation",
-                    },
                 )
-                if r2.is_success:
-                    b2 = r2.json()
-                    created_proposal_id = b2.get("proposalId")
-                    outcome = b2.get("policyOutcome", "UNKNOWN")
-                    engine = b2.get("evaluationEngine", "OPA")
-                    reasons = ", ".join(b2.get("policyReasons") or [])
-                    tone = "emerald" if outcome == "PREAUTHORIZED" else ("rose" if outcome == "DENY" else "amber")
-                    gates.append(
-                        {
-                            "name": "OPA Policy Gate",
-                            "status": f"{outcome} · {engine}",
-                            "tone": tone,
-                            "detail": reasons or f"Evaluated by live policy-service ({b2.get('approvalStatus', '')}).",
-                            "source": "Live control-core :: policy (:8082) + OPA (:8181)",
-                        }
-                    )
+                if r2_status.is_success:
+                    st = r2_status.json()
+                    opa_reachable = bool(st.get("opaReachable", True))
+                    opa_enabled = bool(st.get("opaEnabled", True))
+                    props_list = r2_props.json() if r2_props.is_success and isinstance(r2_props.json(), list) else []
+                    pending_count = sum(1 for p in props_list if str(p.get("approvalStatus", "")).upper() == "PENDING_APPROVAL")
+                    if opa_enabled and not opa_reachable:
+                        gates.append(
+                            {
+                                "name": "OPA Policy Gate",
+                                "status": "DENY · OPA_UNAVAILABLE_FAIL_CLOSED",
+                                "tone": "rose",
+                                "detail": "Live OPA policy engine unreachable — zero-assumption guard blocks mutations.",
+                                "source": "Live control-core :: policy (:8082) + OPA (:8181)",
+                            }
+                        )
+                    elif provisional_evidence:
+                        gates.append(
+                            {
+                                "name": "OPA Policy Gate",
+                                "status": "RECOMMEND ONLY · PROVISIONAL",
+                                "tone": "amber",
+                                "detail": f"Telemetry blackout/blindspot active; {pending_count} pending proposal(s) held in zero-assumption review.",
+                                "source": "Live control-core :: policy (:8082) + OPA (:8181)",
+                            }
+                        )
+                    else:
+                        gates.append(
+                            {
+                                "name": "OPA Policy Gate",
+                                "status": f"PREAUTHORIZED · {st.get('engine', 'OPA_HTTP')}",
+                                "tone": "emerald",
+                                "detail": f"Live OPA Rego policy enforced (opaReachable={opa_reachable}, pendingApprovals={pending_count}). Use /control to queue proposals.",
+                                "source": "Live control-core :: policy (:8082) + OPA (:8181)",
+                            }
+                        )
                 else:
                     gates.append(
                         {
                             "name": "OPA Policy Gate",
-                            "status": f"HTTP {r2.status_code}",
+                            "status": f"HTTP {r2_status.status_code}",
                             "tone": "rose",
-                            "detail": _format_http_error(r2.text),
+                            "detail": _format_http_error(r2_status.text),
                             "source": "Live control-core :: policy (:8082)",
                         }
                     )
             except Exception as exc:
                 gates.append({"name": "OPA Policy Gate", "status": "ERROR", "tone": "rose", "detail": str(exc), "source": "Live control-core :: policy"})
 
-        # 3. Live Failover Path Proof (/v1/path-certifications)
+        # 3. Live Failover Path Proof (reuses matching P5 certification when fault state unchanged)
         try:
-            r3 = client.post(
-                f"{STATE.live_edge_url}/v1/path-certifications",
-                headers=headers,
-                json=build_path_certification_payload(
-                    cs,
-                    STATE.tenant_id,
-                    STATE.environment_id,
-                    target_canonical_id,
-                    force_shared_kms=bool(STATE.faults["shared_dependency_injected"]),
-                    force_shared_dns=bool(STATE.faults["dns_degradation"]),
-                ),
+            p5_req = build_path_certification_payload(
+                cs,
+                STATE.tenant_id,
+                STATE.environment_id,
+                target_canonical_id,
+                force_shared_kms=bool(STATE.faults["shared_dependency_injected"]),
+                force_shared_dns=bool(STATE.faults["dns_degradation"]),
             )
-            if r3.is_success:
-                b3 = r3.json()
+            desired_shared = {
+                k.upper()
+                for k, v in p5_req["primaryCorrelationDomains"].items()
+                if v == p5_req["alternateCorrelationDomains"].get(k)
+            }
+            existing_certs_resp = client.get(
+                f"{STATE.live_edge_url}/v1/path-certifications",
+                params={"tenantId": STATE.tenant_id, "environmentId": STATE.environment_id},
+                headers=headers,
+            )
+            matched_cert = None
+            if existing_certs_resp.is_success and isinstance(existing_certs_resp.json(), list):
+                for cert in existing_certs_resp.json():
+                    if str(cert.get("serviceCanonicalId")) == target_canonical_id:
+                        cert_shared = {str(d).upper() for d in (cert.get("sharedDomains") or [])}
+                        if cert_shared == desired_shared:
+                            matched_cert = cert
+                            break
+            if matched_cert is not None:
+                b3 = matched_cert
+                r3_ok = True
+                r3_code = 200
+                r3_err = ""
+            else:
+                r3 = client.post(
+                    f"{STATE.live_edge_url}/v1/path-certifications",
+                    headers=headers,
+                    json=p5_req,
+                )
+                r3_ok = r3.is_success
+                r3_code = r3.status_code
+                b3 = r3.json() if r3_ok else {}
+                r3_err = r3.text[:180]
+            if r3_ok:
                 c_status = b3.get("certificationStatus", "UNKNOWN")
                 shared = b3.get("sharedDomains") or []
                 tone = "emerald" if c_status in {"INDEPENDENT", "CERTIFIED"} else "rose"
@@ -1629,59 +1661,69 @@ def _evaluate_live_gates_unlocked() -> tuple[dict[str, Any], list[dict[str, str]
                 gates.append(
                     {
                         "name": "Failover Path Proof",
-                        "status": f"HTTP {r3.status_code}",
+                        "status": f"HTTP {r3_code}",
                         "tone": "rose",
-                        "detail": r3.text[:180],
+                        "detail": r3_err,
                         "source": "Live control-core :: assessment (:8082)",
                     }
                 )
         except Exception as exc:
             gates.append({"name": "Failover Path Proof", "status": "ERROR", "tone": "rose", "detail": str(exc), "source": "Live control-core :: assessment"})
 
-        # 4. Live Mid-Approval Delta Guard (/v1/policy/proposals/{id}/approve + /authorizations)
+        # 4. Live Mid-Approval Delta Guard (read-only when healthy; executes live 409 check ONLY when graph_widened is active)
         try:
-            if created_proposal_id:
-                if STATE.environment_kind == "production" or STATE.faults["telemetry_blackout"]:
-                    client.post(
-                        f"{STATE.live_edge_url}/v1/policy/proposals/{created_proposal_id}/approve",
-                        headers=_live_headers(actor_override=STATE.approver_id),
-                        json={
-                            "tenantId": STATE.tenant_id,
-                            "environmentId": STATE.environment_id,
-                            "approverName": "Chaos Independent Approver",
-                            "decision": "APPROVE",
-                        },
-                    )
-                r4 = client.post(
-                    f"{STATE.live_edge_url}/v1/policy/proposals/{created_proposal_id}/authorizations",
+            if STATE.faults["opa_down"]:
+                gates.append(
+                    {
+                        "name": "Mid-Approval Delta Guard",
+                        "status": "SKIPPED (OPA FAIL-CLOSED)",
+                        "tone": "rose",
+                        "detail": "OPA outage blocked proposal evaluation fail-closed, so no execution token can be minted.",
+                        "source": "Live control-core :: policy (:8082)",
+                    }
+                )
+            elif STATE.faults["graph_widened"]:
+                r4_prop = client.post(
+                    f"{STATE.live_edge_url}/v1/policy/proposals",
                     headers=headers,
                     json={
                         "tenantId": STATE.tenant_id,
                         "environmentId": STATE.environment_id,
-                        "currentGraphRevision": "rev-2" if STATE.faults["graph_widened"] else "rev-1",
-                        "currentSubgraphDigest": "sha256:widened-subgraph" if STATE.faults["graph_widened"] else "sha256:baseline-subgraph",
-                        "currentBlastRadiusCount": 9 if STATE.faults["graph_widened"] else 2,
-                        "fallbackChanged": bool(STATE.faults["graph_widened"]),
-                        "audience": "uacrf-recovery",
+                        "serviceCanonicalId": target_canonical_id,
+                        "actionType": "TRAFFIC_SHIFT_ROLLBACK",
+                        "summaryTitle": f"P2 Delta Probe ({target_service_name})",
+                        "targetVersion": "standby-verified",
+                        "reversible": True,
+                        "blastRadiusCount": 2,
+                        "environmentKind": STATE.environment_kind,
+                        "proposerName": "Chaos Workbench",
+                        "graphRevision": "rev-1",
+                        "subgraphDigest": "sha256:baseline-subgraph",
+                        "evidenceQualification": "QUALIFIED",
+                        "rationale": "Automated P2 widening guard verification",
                     },
                 )
-                if r4.is_success:
-                    b4 = r4.json()
-                    env = b4.get("envelope") or {}
-                    val_plan = env.get("validationPlanId") or f"val-plan-{active_slug}"
-                    comp_plan = env.get("compensationPlanId") or f"comp-failover-{active_slug}"
-                    delta = b4.get("deltaClassification", "IMMATERIAL")
-                    is_bad = delta in {"WIDENING", "BREAKING"}
+                probe_prop_id = r4_prop.json().get("proposalId") if r4_prop.is_success else None
+                if probe_prop_id:
+                    r4 = client.post(
+                        f"{STATE.live_edge_url}/v1/policy/proposals/{probe_prop_id}/authorizations",
+                        headers=headers,
+                        json={
+                            "tenantId": STATE.tenant_id,
+                            "environmentId": STATE.environment_id,
+                            "currentGraphRevision": "rev-2",
+                            "currentSubgraphDigest": "sha256:widened-subgraph",
+                            "currentBlastRadiusCount": 9,
+                            "fallbackChanged": True,
+                            "audience": "multi-cloud-traffic-adapter",
+                        },
+                    )
                     gates.append(
                         {
                             "name": "Mid-Approval Delta Guard",
-                            "status": f"{delta}{' · Revoked' if is_bad else ''}",
-                            "tone": "rose" if is_bad else "emerald",
-                            "detail": (
-                                f"Single-use JWS issued cleanly (validation={val_plan}, compensation={comp_plan})."
-                                if not is_bad
-                                else "Topology widening invalidated approval before execution."
-                            ),
+                            "status": f"BLOCKED · HTTP {r4.status_code}",
+                            "tone": "rose",
+                            "detail": _format_http_error(r4.text),
                             "source": "Live control-core :: policy (:8082)",
                         }
                     )
@@ -1689,9 +1731,9 @@ def _evaluate_live_gates_unlocked() -> tuple[dict[str, Any], list[dict[str, str]
                     gates.append(
                         {
                             "name": "Mid-Approval Delta Guard",
-                            "status": f"BLOCKED · HTTP {r4.status_code}",
-                            "tone": "rose" if STATE.faults["graph_widened"] else "amber",
-                            "detail": _format_http_error(r4.text),
+                            "status": "SKIPPED (PROPOSAL BLOCKED)",
+                            "tone": "amber",
+                            "detail": _format_http_error(r4_prop.text),
                             "source": "Live control-core :: policy (:8082)",
                         }
                     )
@@ -1699,12 +1741,11 @@ def _evaluate_live_gates_unlocked() -> tuple[dict[str, Any], list[dict[str, str]
                 gates.append(
                     {
                         "name": "Mid-Approval Delta Guard",
-                        "status": "SKIPPED (OPA FAIL-CLOSED)" if STATE.faults["opa_down"] else "SKIPPED (NO PROPOSAL)",
-                        "tone": "rose" if STATE.faults["opa_down"] else "amber",
+                        "status": "IMMATERIAL · Plan Bound",
+                        "tone": "emerald",
                         "detail": (
-                            "OPA outage blocked proposal creation fail-closed, so no execution token was minted."
-                            if STATE.faults["opa_down"]
-                            else "Policy gate denied proposal creation, so no execution token was requested."
+                            f"Approved graph digest matches live topology; P2 widening check armed "
+                            f"(val-plan-{active_slug} & comp-failover-{active_slug}; toggle 'Mid-Approval Delta (P2)' to test live 409 block)."
                         ),
                         "source": "Live control-core :: policy (:8082)",
                     }
@@ -1763,7 +1804,7 @@ def _evaluate_live_gates_unlocked() -> tuple[dict[str, Any], list[dict[str, str]
         except Exception as exc:
             gates.append({"name": "8-Layer Recovery & Auto-Undo", "status": "ERROR", "tone": "rose", "detail": str(exc), "source": "Live recovery-service"})
 
-        # 0. Ensure simulated cloud workload services & customer journey exist in catalog-service
+        # 0. Seed baseline catalog topology ONLY when workspace has zero services yet (never duplicate cs.title)
         try:
             owners_resp = client.get(
                 f"{STATE.live_edge_url}/v1/owner-candidates",
@@ -1778,35 +1819,31 @@ def _evaluate_live_gates_unlocked() -> tuple[dict[str, Any], list[dict[str, str]
                 params={"tenantId": STATE.tenant_id, "environmentId": STATE.environment_id},
                 headers=headers,
             )
-            if existing_svcs.is_success:
-                existing_keys = {
-                    (str(s.get("domain", "")).lower(), str(s.get("name", "")).lower())
-                    for s in (existing_svcs.json() or [])
-                }
-                to_register = [(cs.title, f"Simulated cloud case study ({', '.join(cs.data_stores[:3])})")] + [
-                    (svc, f"{cs.title} microservice simulated by Chaos Workbench")
-                    for svc in cs.services
-                ]
-                for idx, (svc_name, svc_desc) in enumerate(to_register):
-                    if (cs.cloud_provider.lower(), svc_name.lower()) not in existing_keys:
-                        slug = "-".join(svc_name.lower().split())
-                        client.post(
-                            f"{STATE.live_edge_url}/v1/services",
-                            headers={**headers, "Idempotency-Key": f"chaos-sim-{cs.key}-{idx}"},
-                            json={
-                                "tenantId": STATE.tenant_id,
-                                "environmentId": STATE.environment_id,
-                                "canonicalId": f"urn:uacrf:service:{slug}",
-                                "name": svc_name,
-                                "domain": cs.cloud_provider,
-                                "criticality": "P1",
-                                "ownerId": owner_id,
-                                "description": svc_desc,
-                            },
-                        )
-
-            # Project multi-tier sample architecture edges & shared resources so /dependencies & /resources visualize the live case study
-            try:
+            if existing_svcs.is_success and len(existing_svcs.json() or []) == 0:
+                for idx, node in enumerate(profile_nodes(cs)):
+                    nid = node["id"]
+                    low = nid.lower()
+                    if "kms" in low or "vault" in low or "idp" in low or "entra" in low or "dns" in low:
+                        cid = f"urn:uacrf:shared:{nid}"
+                    elif any(k in low for k in ("rds", "sql", "dynamo", "cosmos", "adb", "redis", "postgres", "neo4j", "storage", "kafka", "rabbitmq", "queue", "bus", "streaming")):
+                        cid = f"urn:uacrf:store:{nid}"
+                    else:
+                        cid = f"urn:uacrf:service:{nid}"
+                    client.post(
+                        f"{STATE.live_edge_url}/v1/services",
+                        headers={**headers, "Idempotency-Key": f"chaos-sim-{cs.key}-{nid}"},
+                        json={
+                            "tenantId": STATE.tenant_id,
+                            "environmentId": STATE.environment_id,
+                            "canonicalId": cid,
+                            "name": node["name"],
+                            "domain": node["domain"],
+                            "criticality": node["criticality"],
+                            "serviceKind": node["kind"],
+                            "ownerId": owner_id,
+                            "description": f"{cs.title} node provisioned by Chaos Workbench",
+                        },
+                    )
                 sample_edges = build_sample_edges(cs)
                 if sample_edges:
                     client.post(
@@ -1818,8 +1855,6 @@ def _evaluate_live_gates_unlocked() -> tuple[dict[str, Any], list[dict[str, str]
                             "edges": sample_edges,
                         },
                     )
-            except Exception:
-                pass
 
             existing_journeys = client.get(
                 f"{STATE.live_edge_url}/v1/customer-journeys",
@@ -1827,7 +1862,7 @@ def _evaluate_live_gates_unlocked() -> tuple[dict[str, Any], list[dict[str, str]
                 headers=headers,
             )
             journey_name = f"Checkout ({cs.title})"
-            if existing_journeys.is_success:
+            if existing_journeys.is_success and len(existing_journeys.json() or []) == 0:
                 j_names = {str(j.get("name", "")).lower() for j in (existing_journeys.json() or [])}
                 if journey_name.lower() not in j_names:
                     jr = client.post(

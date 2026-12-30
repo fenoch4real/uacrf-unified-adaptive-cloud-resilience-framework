@@ -674,7 +674,7 @@ public class CloudInventoryPollerGateway {
         if (isBlank(cleaned) || cleaned.contains("[REDACTED_")) {
             return null;
         }
-        if (cleaned.toLowerCase(Locale.ROOT).startsWith("urn:uacrf:svc:")) {
+        if (cleaned.toLowerCase(Locale.ROOT).startsWith("urn:uacrf:")) {
             return cleaned;
         }
         return "urn:uacrf:svc:" + slug(cleaned);

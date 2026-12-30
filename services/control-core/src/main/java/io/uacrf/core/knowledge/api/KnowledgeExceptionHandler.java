@@ -23,9 +23,16 @@ public class KnowledgeExceptionHandler {
 
     @ExceptionHandler(MethodArgumentNotValidException.class)
     public ResponseEntity<Map<String, Object>> handleValidation(MethodArgumentNotValidException ex) {
+        String details = ex.getBindingResult().getFieldErrors().stream()
+                .map(fe -> "Field '" + fe.getField() + "' " + (fe.getDefaultMessage() != null ? fe.getDefaultMessage() : "is invalid"))
+                .distinct()
+                .collect(java.util.stream.Collectors.joining("; "));
+        if (details.isBlank()) {
+            details = "Request payload failed field validation.";
+        }
         return ResponseEntity.status(HttpStatus.BAD_REQUEST).body(Map.of(
                 "code", "VALIDATION_ERROR",
-                "message", ex.getMessage(),
+                "message", details,
                 "timestamp", Instant.now().toString()
         ));
     }

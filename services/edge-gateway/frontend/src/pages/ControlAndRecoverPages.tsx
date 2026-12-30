@@ -52,7 +52,9 @@ export function ControlPage({ bootstrap, data, onRefresh, onNotify }: PageProps 
   const journeyHealthRows: any[] = data.journeyHealthRows || [];
   const fleetSummary = data.fleetSummary || { total: 0, normal: 0, degraded: 0, unknown: 0, journeys: 0 };
   const proposals: any[] = data.proposals || [];
+  const authorizations: any[] = data.authorizations || [];
   const evaluations: any[] = data.evaluations || [];
+  const authProposalIds = new Set(authorizations.map((a) => String(a.proposalId || '')).filter(Boolean));
   const services: any[] = data.services || [];
   const journeys: any[] = data.journeys || [];
   const evaluation: Record<string, any> = data.evaluation || {};
@@ -63,6 +65,10 @@ export function ControlPage({ bootstrap, data, onRefresh, onNotify }: PageProps 
     String(evaluation.serviceCanonicalId || services[0]?.canonicalId || ''),
   );
   const serviceEditedRef = useRef(false);
+  const focusedEval =
+    evaluations.find((ev) => String(ev.serviceCanonicalId) === evalService) ||
+    fleetRows.find((r) => String(r.canonicalId) === evalService) ||
+    evaluation;
   const [sliValue, setSliValue] = useState('');
   const [telemetryAge, setTelemetryAge] = useState('');
   const [propActionType, setPropActionType] = useState('TRAFFIC_SHIFT_ROLLBACK');
@@ -246,7 +252,12 @@ export function ControlPage({ bootstrap, data, onRefresh, onNotify }: PageProps 
         />
       ) : (
         <div className="space-y-3">
-          {proposals.map((p) => (
+          {proposals.map((p) => {
+            const approvalState = String(p.approvalStatus || '').toUpperCase();
+            const isDecided = approvalState === 'APPROVED' || approvalState === 'REJECTED';
+            const isRejected = approvalState === 'REJECTED';
+            const alreadyMinted = authProposalIds.has(String(p.proposalId || ''));
+            return (
             <div
               key={String(p.proposalId)}
               className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-slate-200 p-3.5"
@@ -258,36 +269,44 @@ export function ControlPage({ bootstrap, data, onRefresh, onNotify }: PageProps 
                   </span>
                   <Pill tone={riskTone(p.policyOutcome)}>{formatEnumLabel(p.policyOutcome)}</Pill>
                   <Pill tone={riskTone(p.approvalStatus)}>{formatEnumLabel(p.approvalStatus)}</Pill>
+                  {alreadyMinted && <Pill tone="cobalt">JWS Minted</Pill>}
                 </div>
                 <div className="font-mono-code mt-1 truncate text-[11px] text-slate-500" title={String(p.serviceCanonicalId)}>
-                  {shortUrn(p.serviceCanonicalId)} · Proposer: {String(p.proposerName || 'Operator')} · Blast: {String(p.blastRadiusCount)}
+                  {shortUrn(p.serviceCanonicalId)} · Route: {String(p.targetVersion || 'standby-verified')} · Proposer: {String(p.proposerName || 'Operator')} · Blast: {String(p.blastRadiusCount)}
                 </div>
               </div>
               <div className="flex flex-wrap items-center gap-2">
-                <button
-                  type="button"
-                  onClick={() => decideProposal(String(p.proposalId), 'APPROVE')}
-                  className={BTN_EMERALD}
-                >
-                  Approve
-                </button>
-                <button
-                  type="button"
-                  onClick={() => {
-                    setRejectTarget(p);
-                    setRejectReason('');
-                  }}
-                  className={BTN_DANGER}
-                >
-                  Reject
-                </button>
-                <button
-                  type="button"
-                  onClick={() => mintAuthorization(p)}
-                  className={BTN_SECONDARY}
-                >
-                  Mint JWS Auth
-                </button>
+                {!isDecided && (
+                  <>
+                    <button
+                      type="button"
+                      onClick={() => decideProposal(String(p.proposalId), 'APPROVE')}
+                      className={BTN_EMERALD}
+                    >
+                      Approve
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setRejectTarget(p);
+                        setRejectReason('');
+                      }}
+                      className={BTN_DANGER}
+                    >
+                      Reject
+                    </button>
+                  </>
+                )}
+                {!isRejected && (
+                  <button
+                    type="button"
+                    disabled={alreadyMinted}
+                    onClick={() => mintAuthorization(p)}
+                    className={BTN_SECONDARY}
+                  >
+                    {alreadyMinted ? 'JWS Minted' : 'Mint JWS Auth'}
+                  </button>
+                )}
                 <button
                   type="button"
                   onClick={() => setInspectProposal(p)}
@@ -297,7 +316,8 @@ export function ControlPage({ bootstrap, data, onRefresh, onNotify }: PageProps 
                 </button>
               </div>
             </div>
-          ))}
+            );
+          })}
         </div>
       )}
     </Card>
@@ -308,6 +328,26 @@ export function ControlPage({ bootstrap, data, onRefresh, onNotify }: PageProps 
       <h2 className="font-display mb-2 text-base font-bold text-slate-950">
         Zero-Assumption SLI Evaluator
       </h2>
+      {focusedEval && focusedEval.serviceCanonicalId && (
+        <div className="mb-3 rounded-xl border border-slate-200 bg-slate-50/80 p-3 text-xs">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <span className="font-bold text-slate-900">{shortUrn(focusedEval.serviceCanonicalId || evalService)}</span>
+            <Pill tone={riskTone(focusedEval.riskState)}>{String(focusedEval.riskState || 'UNKNOWN')}</Pill>
+          </div>
+          {focusedEval.explanationSummary && (
+            <p className="mt-1 text-[11px] leading-relaxed text-slate-600">{String(focusedEval.explanationSummary)}</p>
+          )}
+          {Array.isArray(focusedEval.triggeredRules) && focusedEval.triggeredRules.length > 0 && (
+            <div className="mt-1.5 flex flex-wrap gap-1">
+              {focusedEval.triggeredRules.map((r: any, idx: number) => (
+                <Pill key={`${r.ruleId || idx}`} tone={riskTone(r.severity || focusedEval.riskState)}>
+                  {String(r.ruleId)}
+                </Pill>
+              ))}
+            </div>
+          )}
+        </div>
+      )}
       <p className="mb-4 text-xs text-slate-600">
         Submits live telemetry sample to S05 rule evaluator (stale age &gt; 300s automatically holds as UNKNOWN).
       </p>
@@ -449,7 +489,14 @@ export function ControlPage({ bootstrap, data, onRefresh, onNotify }: PageProps 
             <button
               key={String(row.canonicalId)}
               type="button"
-              onClick={() => { serviceEditedRef.current = true; setEvalService(String(row.canonicalId)); }}
+              onClick={() => {
+                serviceEditedRef.current = true;
+                setEvalService(String(row.canonicalId));
+                if (row.observedSliValue != null && row.observedSliValue !== '--') {
+                  setSliValue(String(row.observedSliValue));
+                }
+                setTelemetryAge('5');
+              }}
               className={`flex min-w-0 flex-col justify-between rounded-xl border p-3.5 text-left transition hover:border-emerald-400 hover:bg-white ${
                 evalService === String(row.canonicalId) ? 'border-emerald-500 bg-emerald-50/40 ring-1 ring-emerald-500/40' : 'border-slate-200 bg-slate-50/70'
               }`}
@@ -462,7 +509,10 @@ export function ControlPage({ bootstrap, data, onRefresh, onNotify }: PageProps 
                     <span className="font-mono-code min-w-0 truncate" title={String(row.canonicalId)}>{shortUrn(row.canonicalId)}</span>
                   </div>
                 </div>
-                <Pill tone={riskTone(row.riskState)}>{String(row.riskState)}</Pill>
+                <div className="flex flex-col items-end gap-1">
+                  <Pill tone={riskTone(row.riskState)}>{String(row.riskState)}</Pill>
+                  {row.triggeredRule && <span className="font-mono-code text-[10px] font-semibold text-slate-500">{String(row.triggeredRule)}</span>}
+                </div>
               </div>
               <div className="mt-3 flex min-w-0 items-center justify-between gap-2 border-t border-slate-200/80 pt-2 text-[11px] text-slate-600">
                 <span className="shrink-0">SLI: <strong className="text-slate-950">{String(row.observedSliValue)}</strong></span>
@@ -615,6 +665,15 @@ export function RecoverPage({ bootstrap, data, onRefresh, onNotify }: PageProps)
   const executions: any[] = data.executions || [];
   const authorizations: any[] = data.authorizations || [];
   const proposals: any[] = data.proposals || [];
+  const evaluations: any[] = data.evaluations || [];
+  const proposalById = new Map(proposals.map((p) => [String(p.proposalId || ''), p]));
+  const evalByService = new Map<string, any>();
+  for (const ev of evaluations) {
+    const cid = String(ev.serviceCanonicalId || '');
+    if (cid && !evalByService.has(cid)) {
+      evalByService.set(cid, ev);
+    }
+  }
   const consumedAuthIds = new Set(
     executions.map((ex) => String(ex.authorizationId || '')).filter(Boolean),
   );
@@ -708,14 +767,21 @@ export function RecoverPage({ bootstrap, data, onRefresh, onNotify }: PageProps)
     }
   }
 
-  async function confirmHitl(executionId: string, decision: 'CONFIRM' | 'ABORT') {
+  async function confirmHitl(executionId: string, decision: 'CONFIRM' | 'ABORT', serviceCanonicalId?: string) {
     const outcome = decision === 'CONFIRM' ? 'EXECUTED_AND_VERIFIED' : 'ROLLED_BACK_MANUALLY';
+    const liveEval = serviceCanonicalId ? evalByService.get(String(serviceCanonicalId)) : undefined;
+    const liveSli = liveEval?.observedSliValue != null ? `${liveEval.observedSliValue}%` : 'n/a';
+    const liveRisk = liveEval?.riskState ? String(liveEval.riskState) : 'UNKNOWN';
+    const healthSummary =
+      decision === 'CONFIRM'
+        ? `Observed S05 state=${liveRisk} (SLI=${liveSli}) at HITL verification`
+        : `Aborted by operator review (S05 state=${liveRisk}, SLI=${liveSli})`;
     const res = await edgePost(`/v1/recovery/executions/${executionId}/confirm-manual`, {
       tenantId: bootstrap.tenantId,
       environmentId: bootstrap.environmentId,
       confirmedBy: bootstrap.actorName || 'Operator',
       outcome,
-      observedHealthSummary: decision === 'CONFIRM' ? 'Verified read-only S05 telemetry stable' : 'Aborted by operator review',
+      observedHealthSummary: healthSummary,
       verificationNotes: `HITL ${outcome} recorded in UX01 Recover Console`,
     });
     if (res.ok) {
@@ -840,10 +906,14 @@ export function RecoverPage({ bootstrap, data, onRefresh, onNotify }: PageProps)
             <div className="space-y-2.5">
               {authorizations.map((a) => {
                 const env = a.envelope || {};
+                const matchedProp = proposalById.get(String(a.proposalId || ''));
                 const targetCid = String(
-                  env.targetCanonicalIds?.[0] || a.serviceCanonicalId || 'Unbound Target',
+                  env.targetCanonicalIds?.[0] || a.serviceCanonicalId || matchedProp?.serviceCanonicalId || 'Unbound Target',
                 );
                 const actionLabel = formatEnumLabel(String(env.actionType || a.actionType || 'RECOVERY_ACTION'));
+                const summaryTitle = String(matchedProp?.summaryTitle || actionLabel);
+                const targetRoute = String(env.targetVersion || a.targetVersion || matchedProp?.targetVersion || 'standby-verified');
+                const blastCount = matchedProp?.blastRadiusCount ?? (Array.isArray(env.targetCanonicalIds) ? env.targetCanonicalIds.length : 1);
                 const isConsumed =
                   Boolean(a.consumed) ||
                   consumedAuthIds.has(String(a.authorizationId || '')) ||
@@ -860,14 +930,21 @@ export function RecoverPage({ bootstrap, data, onRefresh, onNotify }: PageProps)
                 const decisionBadge = a.deltaClassification || env.policyDecisionId;
                 return (
                   <div key={String(a.authorizationId)} className="rounded-xl border border-slate-200 p-3.5 text-xs">
-                    <div className="flex items-center justify-between gap-2">
-                      <span className="font-mono-code font-semibold text-slate-950" title={targetCid}>
-                        {shortUrn(targetCid)}
-                      </span>
+                    <div className="flex items-start justify-between gap-2">
+                      <div className="min-w-0">
+                        <div className="truncate font-bold text-slate-950">{summaryTitle}</div>
+                        <div className="font-mono-code mt-0.5 text-[11px] text-slate-600" title={targetCid}>
+                          {shortUrn(targetCid)}
+                        </div>
+                      </div>
                       <Pill tone={riskTone(statusLabel)}>{statusLabel}</Pill>
                     </div>
-                    <div className="mt-1 flex flex-wrap items-center gap-x-2 text-slate-600">
+                    <div className="mt-1.5 flex flex-wrap items-center gap-x-2 text-slate-600">
                       <span>Action: <strong className="text-slate-900">{actionLabel}</strong></span>
+                      <span>·</span>
+                      <span>Route: <strong className="text-slate-900">{targetRoute}</strong></span>
+                      <span>·</span>
+                      <span>Blast: {String(blastCount)}</span>
                       <span>·</span>
                       <span>Expires: {formatIso(a.expiresAt)}</span>
                       {decisionBadge && (
@@ -967,24 +1044,39 @@ export function RecoverPage({ bootstrap, data, onRefresh, onNotify }: PageProps)
                       </div>
                     </div>
                   )}
-                  {awaitingHitl && (
-                    <div className="mt-3 flex flex-wrap gap-2">
-                      <button
-                        type="button"
-                        onClick={() => confirmHitl(String(ex.executionId), 'CONFIRM')}
-                        className={BTN_EMERALD}
-                      >
-                        Confirm &amp; Verify Against S05 Health
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => confirmHitl(String(ex.executionId), 'ABORT')}
-                        className={BTN_DANGER}
-                      >
-                        Abort &amp; Compensate
-                      </button>
-                    </div>
-                  )}
+                  {awaitingHitl && (() => {
+                    const liveEv = evalByService.get(String(ex.serviceCanonicalId || ''));
+                    const liveRisk = String(liveEv?.riskState || '');
+                    const liveSli = liveEv?.observedSliValue;
+                    const stillDegraded = liveRisk === 'CRITICAL' || liveRisk === 'AT_RISK' || liveRisk === 'ELEVATED';
+                    return (
+                      <div className="mt-3 space-y-2">
+                        {liveEv && (
+                          <div className={`rounded-lg border px-2.5 py-1.5 text-[11px] ${stillDegraded ? 'border-amber-200 bg-amber-50 text-amber-900' : 'border-emerald-200 bg-emerald-50 text-emerald-900'}`}>
+                            Live S05 Health for {shortUrn(ex.serviceCanonicalId)}: <strong>{liveRisk || 'UNKNOWN'}</strong>
+                            {liveSli != null ? ` (SLI ${liveSli}%)` : ''}{' '}
+                            {stillDegraded ? '— fault condition still active; restore service health or confirm only if mitigated out-of-band.' : '— healthy post-recovery telemetry observed.'}
+                          </div>
+                        )}
+                        <div className="flex flex-wrap gap-2">
+                          <button
+                            type="button"
+                            onClick={() => confirmHitl(String(ex.executionId), 'CONFIRM', String(ex.serviceCanonicalId || ''))}
+                            className={BTN_EMERALD}
+                          >
+                            Confirm &amp; Verify Against S05 Health
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => confirmHitl(String(ex.executionId), 'ABORT', String(ex.serviceCanonicalId || ''))}
+                            className={BTN_DANGER}
+                          >
+                            Abort &amp; Compensate
+                          </button>
+                        </div>
+                      </div>
+                    );
+                  })()}
                 </div>
               );
               })}

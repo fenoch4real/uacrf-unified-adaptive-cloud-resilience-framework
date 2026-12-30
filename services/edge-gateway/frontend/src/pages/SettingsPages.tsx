@@ -9,7 +9,7 @@ import {
   ShieldAlert,
   Trash2,
 } from 'lucide-react';
-import { edgeGet, edgePost, edgePut, formatEnumLabel, formatIso, formatUsd, riskTone } from '../lib/api';
+import { edgeGet, edgePost, edgePut, formatEnumLabel, formatIso, formatUsd, riskTone, shortUrn } from '../lib/api';
 import { PageProps } from './OverviewAndSetupPages';
 import {
   BTN_DANGER,
@@ -55,6 +55,7 @@ export function ConnectionsPage({ bootstrap, data, onRefresh, onNotify }: PagePr
   const [promAge, setPromAge] = useState('');
   const [pdTitle, setPdTitle] = useState('');
   const [sectionTab, setSectionTab] = useState<'all' | 'cloud' | 'obs' | 'feeds'>('all');
+  const [obsSourceFilter, setObsSourceFilter] = useState('ALL');
   const [confirmFlushOpen, setConfirmFlushOpen] = useState(false);
   const [verifyingConnId, setVerifyingConnId] = useState<string | null>(null);
   const [verifyResults, setVerifyResults] = useState<Record<string, any>>({});
@@ -350,25 +351,54 @@ export function ConnectionsPage({ bootstrap, data, onRefresh, onNotify }: PagePr
               </Pill>
             ))}
           </div>
-          {observations.length > 0 && (
-            <div
-              tabIndex={0}
-              role="region"
-              aria-label="Recent live telemetry observations"
-              className="mt-4 max-h-48 overflow-y-auto rounded-lg border-t border-slate-200 pt-3 text-xs focus:outline-2 focus:outline-emerald-600"
-            >
-              {observations.slice(0, 6).map((o) => (
-                <div key={String(o.observationId)} className="flex items-center justify-between py-1.5">
-                  <span className="font-mono-code text-slate-700">
-                    {String(o.metricName)} ({String(o.telemetrySource)})
-                  </span>
-                  <Pill tone={riskTone(o.severity === 'INFO' ? 'NORMAL' : o.severity)}>
-                    {String(o.metricValue ?? '--')} {String(o.unit || '')}
-                  </Pill>
+          {observations.length > 0 && (() => {
+            const obsCategories = ['ALL', ...Array.from(new Set(observations.map((o) => String(o.provider || o.telemetrySource || 'OTHER').toUpperCase())))];
+            const filteredObs = obsSourceFilter === 'ALL'
+              ? observations
+              : observations.filter((o) => String(o.provider || o.telemetrySource || 'OTHER').toUpperCase() === obsSourceFilter);
+            return (
+              <div className="mt-4 border-t border-slate-200 pt-3">
+                <div className="mb-2 flex flex-wrap items-center gap-1.5">
+                  {obsCategories.map((cat) => (
+                    <button
+                      key={cat}
+                      type="button"
+                      onClick={() => setObsSourceFilter(cat)}
+                      className={`rounded-full border px-2 py-0.5 text-[10px] font-semibold transition ${
+                        obsSourceFilter === cat
+                          ? 'border-slate-900 bg-slate-900 text-white'
+                          : 'border-slate-200 bg-slate-50 text-slate-700 hover:bg-slate-100'
+                      }`}
+                    >
+                      {cat}
+                    </button>
+                  ))}
                 </div>
-              ))}
-            </div>
-          )}
+                <div
+                  tabIndex={0}
+                  role="region"
+                  aria-label="Recent live telemetry observations"
+                  className="max-h-64 overflow-y-auto rounded-lg border border-slate-100 bg-slate-50/50 px-2.5 text-xs focus:outline-2 focus:outline-emerald-600"
+                >
+                  {filteredObs.slice(0, 25).map((o) => (
+                    <div key={String(o.observationId)} className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 py-1.5 last:border-b-0">
+                      <div className="min-w-0 flex-1">
+                        <div className="font-mono-code truncate font-semibold text-slate-800">
+                          {String(o.metricName)} <span className="font-normal text-slate-500">({String(o.telemetrySource)})</span>
+                        </div>
+                        <div className="truncate text-[10px] text-slate-500">
+                          {shortUrn(o.subjectCanonicalId)} · {String(o.provider || 'OBS')} · {formatIso(o.occurredAt || o.ingestedAt)}
+                        </div>
+                      </div>
+                      <Pill tone={riskTone(o.severity === 'INFO' ? 'NORMAL' : o.severity)}>
+                        {String(o.metricValue ?? '--')} {String(o.unit || '')}
+                      </Pill>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            );
+          })()}
         </Card>
         </div>
       )}

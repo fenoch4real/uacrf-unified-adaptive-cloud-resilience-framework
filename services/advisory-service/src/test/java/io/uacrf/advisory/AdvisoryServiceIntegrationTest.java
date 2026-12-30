@@ -171,6 +171,10 @@ class AdvisoryServiceIntegrationTest {
                 .andRespond(org.springframework.test.web.client.response.MockRestResponseCreators.withSuccess(depJson, MediaType.APPLICATION_JSON));
         asSrv.expect(r -> r.getURI().getPath().equals("/v1/assessments"))
                 .andRespond(org.springframework.test.web.client.response.MockRestResponseCreators.withSuccess(assessJson, MediaType.APPLICATION_JSON));
+        asSrv.expect(r -> r.getURI().getPath().equals("/v1/path-certifications"))
+                .andRespond(org.springframework.test.web.client.response.MockRestResponseCreators.withSuccess(
+                        "[{\"serviceCanonicalId\":\"urn:uacrf:svc:checkout-api\",\"certificationStatus\":\"NOT_INDEPENDENT\",\"sharedDomains\":[\"KMS_KEY\"]}]",
+                        MediaType.APPLICATION_JSON));
         kbSrv.expect(r -> r.getURI().getPath().equals("/v1/knowledge/articles"))
                 .andRespond(org.springframework.test.web.client.response.MockRestResponseCreators.withSuccess(kbJson, MediaType.APPLICATION_JSON));
 
