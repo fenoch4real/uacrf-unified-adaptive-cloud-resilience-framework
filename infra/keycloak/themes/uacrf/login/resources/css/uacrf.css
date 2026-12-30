@@ -7,6 +7,14 @@
 html,
 html.pf-v5-theme-dark {
   color-scheme: light;
+  background-color: #f8fafc !important;
+  background-image:
+    radial-gradient(circle at top center, rgba(16, 185, 129, 0.08), transparent 45%),
+    linear-gradient(to right, rgba(15, 23, 42, 0.035) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(15, 23, 42, 0.035) 1px, transparent 1px) !important;
+  background-size: 100% 100%, 36px 36px, 36px 36px !important;
+  background-repeat: no-repeat, repeat, repeat !important;
+  background-attachment: fixed !important;
   --pf-v5-global--BackgroundColor--100: #ffffff;
   --pf-v5-global--BackgroundColor--200: #f8fafc;
   --pf-v5-global--Color--100: #0f172a;
@@ -24,12 +32,7 @@ body#keycloak-bg,
 html.pf-v5-theme-dark body#keycloak-bg {
   min-height: 100vh;
   margin: 0;
-  background-color: #f8fafc !important;
-  background-image:
-    radial-gradient(circle at top center, rgba(16, 185, 129, 0.08), transparent 45%),
-    linear-gradient(to right, rgba(15, 23, 42, 0.035) 1px, transparent 1px),
-    linear-gradient(to bottom, rgba(15, 23, 42, 0.035) 1px, transparent 1px) !important;
-  background-size: 100% 100%, 36px 36px, 36px 36px !important;
+  background: transparent !important;
   color: #0f172a !important;
   font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Inter", "Segoe UI", Roboto, sans-serif !important;
   -webkit-font-smoothing: antialiased;
@@ -42,6 +45,13 @@ html.pf-v5-theme-dark body#keycloak-bg {
   min-height: 100vh;
   padding: 24px 16px !important;
   background: transparent !important;
+  background-image: none !important;
+}
+
+.pf-v5-c-login::before,
+.pf-v5-c-login::after {
+  display: none !important;
+  content: none !important;
 }
 
 .pf-v5-c-login .pf-v5-c-login__container {
