@@ -8,6 +8,19 @@
 
 ---
 
+## The Business Imperative
+
+| Business Risk | Industry Reality | UACRF Outcome |
+|---|---|---|
+| **Million-Dollar Journey Outages** | `57%` of major outages cost `> $100K` (`20%` exceed `$1M`, median `$2M/hr` — *New Relic 2025 / Uptime Institute*) while `44%` take `> 30m` just to detect. | Maps cloud infrastructure and AI services to revenue-impacting **Customer Journeys** and enforces zero-assumption **`UNKNOWN`** alerting instead of stale green dashboards. |
+| **Hidden Multi-Cloud & Vendor SPOFs** | `89%` of enterprises run multi-cloud (*Flexera*), yet `~66%` of public outages involve third-party dependencies (*Uptime Institute*). | Deterministically proves failover isolation across `9` shared-fate domains (`IdP`, `KMS`, `DNS`, storage, region, zone, cluster, release, vendor) before an outage triggers cascading failure. |
+| **Unchecked Production AI Risk** | Shadow-AI breaches add `+$670K` on average while `63%` of orgs lack AI policies and `97%` lack AI access controls (*IBM 2025*). | Registers multi-cloud AI models with verified deterministic fallbacks and enforces `Signals & AI Advise; Verified Policy Decides` so AI never bypasses OPA or human dual custody. |
+| **Manual Audit Fire Drills & Fines** | Teams burn `60–800+ hrs` (`$25K–$300K+`) preparing SOC 2 evidence while facing regulations like **EU DORA** (up to `1%` daily turnover exposure). | Seals every decision and recovery proof into cryptographic `RFC 8785` **OSCAL `1.1.2` WORM** receipts mapped across `13` regulatory standards. |
+
+> See [10 Enterprise Problems Solved & Industry Benchmarks](docs/PROBLEMS_SOLVED_AND_BENCHMARKS.md) for cited sources and live implementation status.
+
+---
+
 ## Enforced Control-Plane Safeguards
 
 - **Zero-Assumption Operational Truth (`P4`, `GOV-TEL-001`):** Deterministic qualification (`QualificationEngine`) immediately flips missing, stale (`> 300s`), or synthetic telemetry to **`UNKNOWN`** and rejects synthetic fallbacks (`422 SYNTHETIC_FALLBACK_FORBIDDEN`).
