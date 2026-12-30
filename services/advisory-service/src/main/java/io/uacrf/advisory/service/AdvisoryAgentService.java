@@ -167,7 +167,7 @@ public class AdvisoryAgentService {
         CriticSummary critic = buildCriticSummary(grounding);
         String body = String.format(
                 "Coordinated 3-Role Analysis (Evidence Reader -> Recovery Planner -> Adversarial Critic): "
-                        + "P7 Arbiter selected [%s] with %d preserved dissenters (manifest=%s). %s %s",
+                        + "P7 Arbiter selected [%s] with %d preserved dissenter(s) (manifest=%s). %s %s",
                 arbitration.selectedRecommendation(),
                 arbitration.preservedDissentAgentIds().size(),
                 arbitration.deterministicManifestSha256().substring(0, Math.min(12, arbitration.deterministicManifestSha256().length())),

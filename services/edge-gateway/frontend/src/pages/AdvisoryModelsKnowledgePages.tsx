@@ -146,47 +146,223 @@ export function AdvisoryPage({ bootstrap, data, onRefresh, onNotify }: PageProps
   );
 }
 
-export function KnowledgePage({ data }: PageProps) {
+export function KnowledgePage({ bootstrap, data, onRefresh, onNotify }: PageProps) {
   const articles: any[] = data.articles || [];
   const learning: any[] = data.learningItems || [];
+  const adaptations: any[] = data.adaptations || [];
+
+  const [docTitle, setDocTitle] = useState('');
+  const [docCode, setDocCode] = useState('');
+  const [docKind, setDocKind] = useState('RUNBOOK');
+  const [docSummary, setDocSummary] = useState('');
+
+  const [adaptArtifactType, setAdaptArtifactType] = useState('POLICY_THRESHOLD');
+  const [adaptTargetRef, setAdaptTargetRef] = useState('');
+  const [adaptRationale, setAdaptRationale] = useState('');
+  const [digestInputs, setDigestInputs] = useState<Record<string, string>>({});
+
+  async function submitArticle(e: React.FormEvent) {
+    e.preventDefault();
+    const res = await edgePost('/v1/knowledge/articles', {
+      tenantId: bootstrap.tenantId,
+      environmentId: bootstrap.environmentId,
+      docCode: docCode || `KB-${Date.now().toString().slice(-4)}`,
+      docKind,
+      title: docTitle,
+      contentSummary: docSummary,
+      authorName: bootstrap.actorName || 'Platform Operator',
+    });
+    if (res.ok) {
+      setDocTitle('');
+      setDocSummary('');
+      onNotify('success', `Runbook article "${res.data?.title || docTitle}" submitted cleanly.`);
+      onRefresh();
+    } else {
+      onNotify('error', res.error || 'Failed to submit article');
+    }
+  }
+
+  async function closeLearning(learningId: string) {
+    const digest = (digestInputs[learningId] || '').trim();
+    const res = await edgePost(`/v1/learning/items/${learningId}/close`, {
+      tenantId: bootstrap.tenantId,
+      environmentId: bootstrap.environmentId,
+      verificationDigest: digest || undefined,
+    });
+    if (res.ok) {
+      onNotify('success', 'Learning item closed with verified SHA-256 evidence digest.');
+      onRefresh();
+    } else {
+      onNotify('error', res.error || 'Verification digest required to close learning item (409)');
+    }
+  }
+
+  async function proposeAdaptation(e: React.FormEvent) {
+    e.preventDefault();
+    const res = await edgePost('/v1/adaptations/propose', {
+      tenantId: bootstrap.tenantId,
+      environmentId: bootstrap.environmentId,
+      learningId: learning[0]?.learningId || null,
+      artifactType: adaptArtifactType,
+      targetRef: adaptTargetRef,
+      rationale: adaptRationale,
+      proposedPayloadJson: JSON.stringify({ proposedBy: bootstrap.actorName || 'Operator' }),
+      proposerName: bootstrap.actorName || 'Platform Operator',
+      accountableOwnerId: bootstrap.actorId,
+    });
+    if (res.ok) {
+      setAdaptTargetRef('');
+      setAdaptRationale('');
+      onNotify('success', `Adaptation proposal queued for second-person review (${res.data?.status || 'PROPOSED'}).`);
+      onRefresh();
+    } else {
+      onNotify('error', res.error || 'Failed to create adaptation proposal');
+    }
+  }
+
+  async function decideAdaptation(proposalId: string, decision: 'APPROVE' | 'REJECT') {
+    const res = await edgePost(`/v1/adaptations/${proposalId}/decision`, {
+      tenantId: bootstrap.tenantId,
+      environmentId: bootstrap.environmentId,
+      reviewerName: bootstrap.actorName || 'Peer Reviewer',
+      decision,
+      decisionNotes: `${decision} via Knowledge governance UI`,
+    });
+    if (res.ok) {
+      onNotify('success', `Adaptation proposal ${decision === 'APPROVE' ? 'approved' : 'rejected'}.`);
+      onRefresh();
+    } else {
+      onNotify('error', res.error || 'Blocked by two-person rule (reviewer != proposer)');
+    }
+  }
+
   return (
-    <div>
+    <div className="space-y-6">
       <PageHeader
         eyebrow="S08 Quantitative Knowledge & Adaptation"
-        title="Knowledge Base & Post-Incident Learning"
-        subtitle="Post-incident reviews, certified runbooks, and bounded self-adaptation proposals."
+        title="Knowledge Base & Dual-Approved Learn -> Adapt"
+        subtitle="Submit quarantined runbooks, close post-incident learning items with SHA-256 verification digests, and peer-review policy/runbook adaptations."
       />
-      <div className="grid gap-6 lg:grid-cols-2">
-        <Card className="p-5">
-          <h2 className="font-display mb-3 text-base font-bold text-slate-950">Runbooks & Articles ({articles.length})</h2>
-          {articles.length === 0 ? (
-            <EmptyState title="No Knowledge Articles Yet" description="Certified runbooks and architecture notes appear here." />
-          ) : (
-            <div className="space-y-2 text-xs">
-              {articles.map((a) => (
-                <div key={String(a.articleId)} className="rounded-xl border border-slate-200 p-3">
-                  <div className="font-bold text-slate-950">{String(a.title)}</div>
-                  <div className="text-slate-600">{String(a.docCode || '')} · {String(a.docKind || 'RUNBOOK')}</div>
-                </div>
-              ))}
+      <div className="grid gap-6 lg:grid-cols-12">
+        <Card className="p-5 lg:col-span-5">
+          <h2 className="font-display mb-3 text-base font-bold text-slate-950">Propose Adaptation (Learn -&gt; Adapt)</h2>
+          <form onSubmit={proposeAdaptation} className="space-y-2.5 text-xs">
+            <Field label="Artifact Type" htmlFor="adaptType">
+              <select id="adaptType" value={adaptArtifactType} onChange={(e) => setAdaptArtifactType(e.target.value)} className={INPUT_CLS}>
+                <option value="POLICY_THRESHOLD">POLICY_THRESHOLD</option>
+                <option value="RUNBOOK">RUNBOOK</option>
+                <option value="FAULT_DRILL">FAULT_DRILL</option>
+              </select>
+            </Field>
+            <Field label="Target Rule / Runbook Reference" htmlFor="adaptRef">
+              <input id="adaptRef" value={adaptTargetRef} onChange={(e) => setAdaptTargetRef(e.target.value)} placeholder="e.g. APP-SLO-003 or runbook-checkout-failover" className={INPUT_CLS} required />
+            </Field>
+            <Field label="Rationale & Verification Basis" htmlFor="adaptRationale">
+              <textarea id="adaptRationale" rows={2} value={adaptRationale} onChange={(e) => setAdaptRationale(e.target.value)} placeholder="e.g. Tighten latency threshold after Q4 canary degradation drill" className={INPUT_CLS} required />
+            </Field>
+            <button type="submit" className={`${BTN_PRIMARY} w-full`}>Submit Adaptation Proposal</button>
+          </form>
+
+          <h3 className="font-display mt-6 mb-2.5 border-t border-slate-200 pt-4 text-sm font-bold text-slate-950">
+            Submit Runbook / Knowledge Article
+          </h3>
+          <form onSubmit={submitArticle} className="space-y-2.5 text-xs">
+            <div className="grid grid-cols-2 gap-2">
+              <Field label="Doc Kind" htmlFor="kbKind">
+                <select id="kbKind" value={docKind} onChange={(e) => setDocKind(e.target.value)} className={INPUT_CLS}>
+                  <option value="RUNBOOK">RUNBOOK</option>
+                  <option value="POSTMORTEM">POSTMORTEM</option>
+                  <option value="SOP">SOP</option>
+                </select>
+              </Field>
+              <Field label="Doc Code" htmlFor="kbCode">
+                <input id="kbCode" value={docCode} onChange={(e) => setDocCode(e.target.value)} placeholder="e.g. KB-CHK-01" className={INPUT_CLS} />
+              </Field>
             </div>
-          )}
+            <Field label="Title" htmlFor="kbTitle">
+              <input id="kbTitle" value={docTitle} onChange={(e) => setDocTitle(e.target.value)} placeholder="e.g. Multi-Region KMS Key Rotation Runbook" className={INPUT_CLS} required />
+            </Field>
+            <Field label="Content Summary" htmlFor="kbSummary">
+              <textarea id="kbSummary" rows={2} value={docSummary} onChange={(e) => setDocSummary(e.target.value)} placeholder="Verified failover procedure and pre-checks..." className={INPUT_CLS} required />
+            </Field>
+            <button type="submit" className={`${BTN_SECONDARY} w-full`}>Submit Quarantined Article</button>
+          </form>
         </Card>
-        <Card className="p-5">
-          <h2 className="font-display mb-3 text-base font-bold text-slate-950">Action Items ({learning.length})</h2>
-          {learning.length === 0 ? (
-            <EmptyState title="No Open Learning Items" description="All post-incident follow-ups are closed." />
-          ) : (
-            <div className="space-y-2 text-xs">
-              {learning.map((l) => (
-                <div key={String(l.learningId)} className="rounded-xl border border-slate-200 p-3">
-                  <div className="font-bold text-slate-950">{String(l.summary)}</div>
-                  <Pill tone={riskTone(l.status)}>{String(l.status)}</Pill>
-                </div>
-              ))}
-            </div>
-          )}
-        </Card>
+
+        <div className="space-y-6 lg:col-span-7">
+          <Card className="p-5">
+            <h2 className="font-display mb-3 text-base font-bold text-slate-950">Adaptation Proposals ({adaptations.length})</h2>
+            {adaptations.length === 0 ? (
+              <EmptyState title="No Adaptation Proposals Yet" description="Draft a threshold, runbook, or drill adaptation using the form beside this queue." />
+            ) : (
+              <div className="space-y-2.5 text-xs">
+                {adaptations.map((a) => (
+                  <div key={String(a.proposalId)} className="rounded-xl border border-slate-200 p-3">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <div className="font-bold text-slate-950">{String(a.artifactType)} · {String(a.targetRef)}</div>
+                      <Pill tone={riskTone(a.status)}>{String(a.status)}</Pill>
+                    </div>
+                    <p className="mt-1 text-slate-600">{String(a.rationale || '')} · Proposer: {String(a.proposerName || '--')}</p>
+                    {String(a.status) === 'PROPOSED' && (
+                      <div className="mt-2 flex flex-wrap gap-2">
+                        <button type="button" onClick={() => decideAdaptation(String(a.proposalId), 'APPROVE')} className={BTN_SECONDARY}>
+                          Peer Approve
+                        </button>
+                        <button type="button" onClick={() => decideAdaptation(String(a.proposalId), 'REJECT')} className={BTN_SECONDARY}>
+                          Reject
+                        </button>
+                      </div>
+                    )}
+                  </div>
+                ))}
+              </div>
+            )}
+          </Card>
+
+          <Card className="p-5">
+            <h2 className="font-display mb-3 text-base font-bold text-slate-950">Action Items ({learning.length}) &amp; Articles ({articles.length})</h2>
+            {learning.length === 0 && articles.length === 0 ? (
+              <EmptyState title="No Open Learning Items or Articles" description="Submit a runbook article or resolve incident follow-ups cleanly." />
+            ) : (
+              <div className="space-y-2.5 text-xs">
+                {learning.map((l) => {
+                  const id = String(l.learningId);
+                  return (
+                    <div key={id} className="rounded-xl border border-slate-200 p-3">
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <div className="font-bold text-slate-950">{String(l.title || l.summary || l.incidentRef)}</div>
+                        <Pill tone={riskTone(l.status)}>{String(l.status)}</Pill>
+                      </div>
+                      {String(l.status) !== 'CLOSED' && (
+                        <div className="mt-2 flex flex-wrap items-center gap-2">
+                          <input
+                            aria-label={`Verification SHA256 digest for ${id}`}
+                            value={digestInputs[id] || ''}
+                            onChange={(e) => setDigestInputs({ ...digestInputs, [id]: e.target.value })}
+                            placeholder="sha256:verification-digest"
+                            className="min-w-0 flex-1 rounded-lg border border-slate-200 px-2.5 py-1 text-xs"
+                          />
+                          <button type="button" onClick={() => closeLearning(id)} className={BTN_SECONDARY}>
+                            Close with Digest
+                          </button>
+                        </div>
+                      )}
+                    </div>
+                  );
+                })}
+                {articles.map((a) => (
+                  <div key={String(a.articleId)} className="flex items-center justify-between rounded-xl border border-slate-200 p-3">
+                    <div>
+                      <div className="font-bold text-slate-950">{String(a.title)}</div>
+                      <div className="text-slate-600">{String(a.docCode || '')} · {String(a.docKind || 'RUNBOOK')}</div>
+                    </div>
+                    <Pill tone={riskTone(a.status)}>{String(a.status || 'QUARANTINED')}</Pill>
+                  </div>
+                ))}
+              </div>
+            )}
+          </Card>
+        </div>
       </div>
     </div>
   );

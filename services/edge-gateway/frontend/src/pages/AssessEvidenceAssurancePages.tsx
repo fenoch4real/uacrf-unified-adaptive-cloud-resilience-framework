@@ -311,7 +311,7 @@ export function AssessReportPage({ bootstrap, data, onRefresh, onNotify }: PageP
   );
 }
 
-export function EvidencePage({ data }: PageProps) {
+export function EvidencePage({ bootstrap, data }: PageProps) {
   const packages: any[] = data.packages || [];
   return (
     <div>
@@ -332,23 +332,52 @@ export function EvidencePage({ data }: PageProps) {
           <EmptyState title="No Evidence Packages Yet" description="Telemetry qualification and recovery validations seal immutable evidence bundles here." />
         ) : (
           <div className="space-y-2.5 text-xs">
-            {packages.map((pkg) => (
-              <div key={String(pkg.packageId)} className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-slate-200 p-3.5">
-                <div>
-                  <div className="flex items-center gap-2 font-bold text-slate-950">
-                    <Lock className="h-3.5 w-3.5 text-emerald-700" />
-                    {String(pkg.serviceName || pkg.serviceCanonicalId)}
+            {packages.map((pkg) => {
+              const items: any[] = Array.isArray(pkg.items) ? pkg.items : [];
+              const firstItem = items.length > 0 ? items[0] : null;
+              const digest = pkg.packageDigest || firstItem?.payloadDigest || pkg.graphRevision || 'PENDING';
+              const ts = pkg.updatedAt || pkg.createdAt || firstItem?.capturedAt;
+              const readiness = pkg.qualificationState || pkg.completenessStatus || pkg.observedState || 'QUALIFIED';
+              return (
+                <div key={String(pkg.packageId)} className="rounded-xl border border-slate-200 p-3.5">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div>
+                      <div className="flex items-center gap-2 font-bold text-slate-950">
+                        <Lock className="h-3.5 w-3.5 text-emerald-700" />
+                        {String(pkg.serviceName || pkg.serviceCanonicalId)}
+                      </div>
+                      <div className="font-mono-code mt-1 text-slate-500">
+                        {String(pkg.packageId)} · Items: {String(pkg.availableCount ?? 0)}/{String(pkg.totalRequiredCount ?? 0)} · Digest: {String(digest).slice(0, 20)}
+                      </div>
+                    </div>
+                    <div className="flex flex-wrap items-center gap-2">
+                      <Pill tone={riskTone(readiness)}>{String(readiness)}</Pill>
+                      <span className="text-slate-500">{formatIso(ts)}</span>
+                      <a
+                        href={`/api/v1/evidence/packages/${String(pkg.packageId)}/export?tenantId=${bootstrap.tenantId}&environmentId=${bootstrap.environmentId}`}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className={BTN_SECONDARY}
+                      >
+                        Verify / Export Bundle ↗
+                      </a>
+                    </div>
                   </div>
-                  <div className="font-mono-code mt-1 text-slate-500">
-                    {String(pkg.packageId)} · SHA256: {String(pkg.packageDigest || '--').slice(0, 18)}
-                  </div>
+                  {items.length > 0 && (
+                    <div className="mt-2.5 grid gap-1.5 border-t border-slate-100 pt-2 sm:grid-cols-3">
+                      {items.map((it) => (
+                        <div key={String(it.itemId || it.itemKey)} className="flex items-center justify-between gap-2 rounded-lg bg-slate-50 px-2.5 py-1.5 text-[11px]">
+                          <span className="truncate font-medium text-slate-800">{String(it.itemLabel || it.itemKey)}</span>
+                          <Pill tone={riskTone(it.availabilityStatus === 'AVAILABLE' ? it.qualificationState : it.availabilityStatus)}>
+                            {String(it.availabilityStatus === 'AVAILABLE' ? it.qualificationState : it.availabilityStatus)}
+                          </Pill>
+                        </div>
+                      ))}
+                    </div>
+                  )}
                 </div>
-                <div className="flex items-center gap-2">
-                  <Pill tone={riskTone(pkg.qualificationState)}>{String(pkg.qualificationState || 'QUALIFIED')}</Pill>
-                  <span className="text-slate-500">{formatIso(pkg.createdAt)}</span>
-                </div>
-              </div>
-            ))}
+              );
+            })}
           </div>
         )}
       </Card>
@@ -358,9 +387,14 @@ export function EvidencePage({ data }: PageProps) {
 
 export function AssurancePage({ bootstrap, data, onRefresh, onNotify }: PageProps) {
   const rooms: any[] = data.rooms || [];
+  const crosswalk: any[] = data.crosswalk || [];
   const [auditorOrg, setAuditorOrg] = useState('');
   const [auditorEmail, setAuditorEmail] = useState('');
-  const [framework, setFramework] = useState('DORA');
+  const [framework, setFramework] = useState('EU DORA');
+  const [cwFilter, setCwFilter] = useState('ALL');
+
+  const uniqueCrosswalkFws = ['ALL', ...Array.from(new Set(crosswalk.map((c) => String(c.framework || ''))))];
+  const visibleCrosswalk = cwFilter === 'ALL' ? crosswalk : crosswalk.filter((c) => String(c.framework) === cwFilter);
 
   async function createRoom(e: React.FormEvent) {
     e.preventDefault();
@@ -384,9 +418,14 @@ export function AssurancePage({ bootstrap, data, onRefresh, onNotify }: PageProp
   return (
     <div>
       <PageHeader
-        eyebrow="Regulator & Board Portal"
-        title="External Assurance Rooms (DORA · SOC 2 · ISO 27001 · FedRAMP)"
-        subtitle="Provide read-only cryptographic verification bundles and OSCAL 1.1.2 SSP crosswalks to external auditors."
+        eyebrow="Regulator & Board Portal · 13 Regulatory Standards"
+        title="External Assurance Rooms & 13-Framework OSCAL Crosswalk"
+        subtitle="Provide read-only cryptographic verification bundles, 13-framework technical control mappings, and OSCAL 1.1.2 SSP exports to external auditors."
+        actions={
+          <a href="/settings/admin-suite/oscal-ssp" className={BTN_PRIMARY}>
+            Download OSCAL 1.1.2 SSP
+          </a>
+        }
       />
       <div className="grid gap-6 lg:grid-cols-12">
         <Card className="min-w-0 p-5 lg:col-span-4">
@@ -398,12 +437,21 @@ export function AssurancePage({ bootstrap, data, onRefresh, onNotify }: PageProp
             <Field label="External Auditor Email" htmlFor="assureEmailInput">
               <input id="assureEmailInput" aria-label="auditorEmail" type="email" value={auditorEmail} onChange={(e) => setAuditorEmail(e.target.value)} className={INPUT_CLS} placeholder="e.g. auditor@firm.com" required />
             </Field>
-            <Field label="Compliance Framework" htmlFor="assureFwSelect">
+            <Field label="Compliance Framework (13 Standards)" htmlFor="assureFwSelect">
               <select id="assureFwSelect" aria-label="framework" value={framework} onChange={(e) => setFramework(e.target.value)} className={INPUT_CLS}>
-                <option value="DORA">EU DORA</option>
-                <option value="SOC2">SOC 2 Type II</option>
-                <option value="ISO27001">ISO/IEC 27001</option>
-                <option value="FEDRAMP">FedRAMP High</option>
+                <option value="EU DORA">EU DORA</option>
+                <option value="SOC 2">SOC 2 Type II</option>
+                <option value="ISO 27001">ISO/IEC 27001</option>
+                <option value="ISO 22301">ISO 22301</option>
+                <option value="ISO 42001">ISO/IEC 42001 (AI)</option>
+                <option value="GDPR / CCPA">GDPR / CCPA</option>
+                <option value="NIST AI RMF / EU AI Act">NIST AI RMF / EU AI Act</option>
+                <option value="UK PRA / FCA / NYDFS">UK PRA / FCA / NYDFS</option>
+                <option value="PCI DSS v4.0">PCI DSS v4.0</option>
+                <option value="HIPAA">HIPAA / HITECH</option>
+                <option value="FedRAMP">FedRAMP High (OSCAL)</option>
+                <option value="EU NIS2 / NERC CIP">EU NIS2 / NERC CIP</option>
+                <option value="NIST SSDF / SLSA">NIST SSDF / SLSA</option>
               </select>
             </Field>
             <button type="submit" className={`${BTN_PRIMARY} w-full`}>
@@ -414,7 +462,7 @@ export function AssurancePage({ bootstrap, data, onRefresh, onNotify }: PageProp
         <Card className="p-5 lg:col-span-8">
           <h2 className="font-display mb-3 text-base font-bold text-slate-950">Provisioned Assurance Rooms ({rooms.length})</h2>
           {rooms.length === 0 ? (
-            <EmptyState title="No Assurance Rooms Provisioned" description="Create an auditor room above to bundle evidence digests cleanly." />
+            <EmptyState title="No Assurance Rooms Provisioned" description="Create an auditor room beside this panel to bundle evidence digests cleanly." />
           ) : (
             <div className="space-y-2.5 text-xs">
               {rooms.map((r) => (
@@ -426,13 +474,64 @@ export function AssurancePage({ bootstrap, data, onRefresh, onNotify }: PageProp
                     </div>
                     <div className="mt-1 text-slate-600">{String(r.recipientEmail || r.auditorEmail || 'External Auditor')} · {formatIso(r.createdAt)}</div>
                   </div>
-                  <Pill tone="emerald">{String((r.frameworks && r.frameworks[0]) || r.framework || 'DORA')}</Pill>
+                  <Pill tone="emerald">{String((r.frameworks && r.frameworks[0]) || r.framework || 'EU DORA')}</Pill>
                 </div>
               ))}
             </div>
           )}
         </Card>
       </div>
+
+      <Card className="mt-6 p-5">
+        <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <h2 className="font-display text-base font-bold text-slate-950">
+              Live 13-Framework / {crosswalk.length || 15}-Control Compliance Crosswalk
+            </h2>
+            <p className="text-xs text-slate-600">
+              Technical control mappings automatically exported inside UACRF OSCAL 1.1.2 System Security Plans.
+            </p>
+          </div>
+          <select
+            aria-label="Filter compliance crosswalk by framework"
+            value={cwFilter}
+            onChange={(e) => setCwFilter(e.target.value)}
+            className="rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-medium text-slate-900"
+          >
+            {uniqueCrosswalkFws.map((fw) => (
+              <option key={fw} value={fw}>{fw === 'ALL' ? `All Frameworks (${crosswalk.length})` : fw}</option>
+            ))}
+          </select>
+        </div>
+        {visibleCrosswalk.length === 0 ? (
+          <EmptyState title="Crosswalk Loading" description="Control mappings load from S14 reporting crosswalk service." />
+        ) : (
+          <div className="overflow-x-auto">
+            <table className="w-full border-collapse text-left text-xs">
+              <thead>
+                <tr className="border-b border-slate-200 bg-slate-50 text-[10px] font-semibold uppercase tracking-wider text-slate-500">
+                  <th className="px-3 py-2">Framework</th>
+                  <th className="px-3 py-2">Control ID</th>
+                  <th className="px-3 py-2">Objective</th>
+                  <th className="px-3 py-2">UACRF Mechanism</th>
+                  <th className="px-3 py-2">Status</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-slate-100">
+                {visibleCrosswalk.map((row, idx) => (
+                  <tr key={`${row.framework}-${row.controlId}-${idx}`} className="hover:bg-slate-50/70">
+                    <td className="px-3 py-2 font-bold text-slate-950">{String(row.framework || '--')}</td>
+                    <td className="font-mono-code px-3 py-2 text-slate-700">{String(row.controlId || '--')}</td>
+                    <td className="px-3 py-2 font-medium text-slate-900">{String(row.domain || row.controlTitle || '--')}</td>
+                    <td className="px-3 py-2 text-slate-600">{String(row.uacrfEnforcementMechanism || row.implementedMechanism || '--')}</td>
+                    <td className="px-3 py-2"><Pill tone="emerald">{String(row.technicalStatus || row.status || 'IMPLEMENTED')}</Pill></td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
+      </Card>
     </div>
   );
 }

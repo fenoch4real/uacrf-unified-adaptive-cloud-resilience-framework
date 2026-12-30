@@ -271,7 +271,8 @@ public class PortalApiController {
             case "assurance" -> Map.of(
                     "rooms", edge.getList("/v1/assurance-rooms" + qs, Map.class),
                     "assessments", edge.getList("/v1/assessments" + qs, Map.class),
-                    "packages", edge.getList("/v1/evidence/packages" + qs, Map.class)
+                    "packages", edge.getList("/v1/evidence/packages" + qs, Map.class),
+                    "crosswalk", edge.getList("/v1/reporting/crosswalk", Map.class)
             );
             case "compute" -> Map.of(
                     "placements", edge.getList("/v1/compute-placements" + qs, Map.class),
@@ -318,13 +319,16 @@ public class PortalApiController {
                     "invoices", edge.getList("/v1/reporting/billing/invoices" + qs, Map.class),
                     "metering", edge.getList("/v1/reporting/metering" + qs, Map.class)
             );
-            case "settings-admin-suite" -> Map.of(
-                    "engagements", edge.getList("/v1/reporting/engagements" + qs, Map.class),
-                    "sectorTemplates", edge.getList("/v1/sectors/templates", Map.class),
-                    "finops", edge.getList("/v1/reporting/finops" + qs, Map.class),
-                    "pilots", edge.getList("/v1/reporting/pilots" + qs, Map.class),
-                    "metering", edge.getList("/v1/reporting/metering" + qs, Map.class)
-            );
+            case "settings-admin-suite" -> {
+                Map<String, Object> adminData = new LinkedHashMap<>();
+                adminData.put("engagements", edge.getList("/v1/reporting/engagements" + qs, Map.class));
+                adminData.put("sectorTemplates", edge.getList("/v1/sectors/templates", Map.class));
+                adminData.put("sectorProfile", edge.getObjectOrEmpty("/v1/sectors/profile" + qs));
+                adminData.put("finops", edge.getList("/v1/reporting/finops" + qs, Map.class));
+                adminData.put("pilots", edge.getList("/v1/reporting/pilots" + qs, Map.class));
+                adminData.put("metering", edge.getList("/v1/reporting/metering" + qs, Map.class));
+                yield adminData;
+            }
             default -> Map.of();
         };
     }
@@ -571,6 +575,8 @@ public class PortalApiController {
         result.put("fleetSummary", Map.of("total", fleetRows.size(), "normal", normal, "degraded", degraded, "unknown", unknown, "journeys", journeys.size()));
         result.put("proposals", proposals);
         result.put("authorizations", authorizations);
+        result.put("graphRevision", edge.getObjectOrEmpty("/v1/graph/revisions/current" + qs));
+        result.put("sectorProfile", edge.getObjectOrEmpty("/v1/sectors/profile" + qs));
         return result;
     }
 

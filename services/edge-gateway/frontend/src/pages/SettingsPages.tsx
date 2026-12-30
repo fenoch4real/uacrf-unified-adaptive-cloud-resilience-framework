@@ -9,7 +9,7 @@ import {
   ShieldAlert,
   Trash2,
 } from 'lucide-react';
-import { edgeGet, edgePost, formatEnumLabel, formatIso, formatUsd, riskTone } from '../lib/api';
+import { edgeGet, edgePost, edgePut, formatEnumLabel, formatIso, formatUsd, riskTone } from '../lib/api';
 import { PageProps } from './OverviewAndSetupPages';
 import {
   BTN_DANGER,
@@ -1113,6 +1113,14 @@ export function AdminSuitePage({ bootstrap, data, onRefresh, onNotify }: PagePro
   const engagements: any[] = data.engagements || [];
   const metering: any[] = data.metering || [];
   const pilots: any[] = data.pilots || [];
+  const sectorTemplates: any[] = data.sectorTemplates || [];
+  const currentSector = data.sectorProfile || {};
+  const [selectedSector, setSelectedSector] = useState(String(currentSector.sectorCode || 'GENERAL_ENTERPRISE'));
+  useEffect(() => {
+    if (currentSector.sectorCode) {
+      setSelectedSector(String(currentSector.sectorCode));
+    }
+  }, [currentSector.sectorCode]);
   const [engAccount, setEngAccount] = useState('');
   const [targetSegment, setTargetSegment] = useState('');
   const [buyerName, setBuyerName] = useState('');
@@ -1133,6 +1141,21 @@ export function AdminSuitePage({ bootstrap, data, onRefresh, onNotify }: PagePro
     ACTIVE: 'QVR_SCHEDULED',
     QVR_SCHEDULED: 'RENEWAL_REVIEW',
   };
+
+  async function saveSectorProfile(e: React.FormEvent) {
+    e.preventDefault();
+    const res = await edgePut('/v1/sectors/profile', {
+      tenantId: bootstrap.tenantId,
+      environmentId: bootstrap.environmentId,
+      sectorCode: selectedSector,
+    });
+    if (res.ok) {
+      onNotify('success', `Active Sector Profile updated to ${selectedSector} (Max Autonomy L${res.data?.maxAutonomyLevel ?? 3}).`);
+      onRefresh();
+    } else {
+      onNotify('error', res.error || 'Failed to update sector profile');
+    }
+  }
 
   async function addEngagement(e: React.FormEvent) {
     e.preventDefault();
@@ -1217,6 +1240,47 @@ export function AdminSuitePage({ bootstrap, data, onRefresh, onNotify }: PagePro
           <div className="mt-1 text-lg font-bold text-slate-950">{pilots.length}</div>
         </Card>
       </div>
+
+      <Card className="mb-6 p-5">
+        <div className="flex flex-wrap items-start justify-between gap-3">
+          <div>
+            <h2 className="font-display text-base font-bold text-slate-950">
+              Active Critical Sector Profile &amp; Autonomy Ceiling (NJBEI 6-Sector Governance)
+            </h2>
+            <p className="mt-1 text-xs text-slate-600">
+              Bound Sector: <strong className="text-slate-950">{String(currentSector.displayName || currentSector.sectorCode || 'General Enterprise')}</strong> · Max Autonomy Level <strong className="text-slate-950">L{String(currentSector.maxAutonomyLevel ?? 3)}</strong> · Dual Approval <strong className="text-slate-950">{currentSector.requiresDualApproval === false ? 'OPTIONAL' : 'MANDATORY'}</strong>
+              {currentSector.updatedBy === 'default' && ' (Default Fallback Template — save below to bind tenant profile)'}
+            </p>
+          </div>
+          <form onSubmit={saveSectorProfile} className="flex flex-wrap items-center gap-2">
+            <select
+              aria-label="Critical Sector Profile"
+              value={selectedSector}
+              onChange={(e) => setSelectedSector(e.target.value)}
+              className="rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs font-medium text-slate-900"
+            >
+              {(sectorTemplates.length > 0
+                ? sectorTemplates
+                : [
+                    { sectorCode: 'FINANCIAL_SERVICES', displayName: 'Financial Services', maxAutonomyLevel: 3 },
+                    { sectorCode: 'HEALTHCARE', displayName: 'Healthcare', maxAutonomyLevel: 2 },
+                    { sectorCode: 'GOVERNMENT', displayName: 'Government Infrastructure', maxAutonomyLevel: 2 },
+                    { sectorCode: 'TELECOMMUNICATIONS', displayName: 'Telecommunications', maxAutonomyLevel: 3 },
+                    { sectorCode: 'ENERGY_INDUSTRIAL', displayName: 'Energy & Industrial', maxAutonomyLevel: 2 },
+                    { sectorCode: 'GENERAL_ENTERPRISE', displayName: 'General Enterprise Cloud', maxAutonomyLevel: 3 },
+                  ]
+              ).map((t: any) => (
+                <option key={String(t.sectorCode)} value={String(t.sectorCode)}>
+                  {String(t.displayName || t.sectorCode)} (Max L{String(t.maxAutonomyLevel ?? 3)})
+                </option>
+              ))}
+            </select>
+            <button type="submit" className={BTN_PRIMARY}>
+              Bind Sector Profile
+            </button>
+          </form>
+        </div>
+      </Card>
       <div className="grid gap-6 lg:grid-cols-12">
         <Card className="p-5 lg:col-span-5">
           <h2 className="font-display mb-3 text-base font-bold text-slate-950">Add Commercial Engagement &amp; RACI</h2>

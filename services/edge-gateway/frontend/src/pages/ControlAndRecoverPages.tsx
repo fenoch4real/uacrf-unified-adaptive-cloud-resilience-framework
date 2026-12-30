@@ -29,6 +29,24 @@ import {
   SlideOverDrawer,
 } from '../components/UiPrimitives';
 
+const ACTION_TO_ADAPTER: Record<string, string> = {
+  K8S_ROLLBACK_DEPLOYMENT: 'k8s-rollback-adapter',
+  AWS_ASG_SCALE: 'multi-cloud-compute-adapter',
+  AWS_ECS_ROLLBACK: 'multi-cloud-compute-adapter',
+  GCP_MIG_ROLLBACK: 'multi-cloud-compute-adapter',
+  CLOUD_RUN_TRAFFIC_SPLIT: 'multi-cloud-compute-adapter',
+  AZURE_VMSS_REIMAGE: 'multi-cloud-compute-adapter',
+  TRAFFIC_SHIFT_ROLLBACK: 'multi-cloud-traffic-adapter',
+  CLOUD_CAPACITY_SCALE: 'multi-cloud-traffic-adapter',
+  OCI_BACKEND_DRAIN: 'multi-cloud-traffic-adapter',
+  AZURE_TRAFFIC_DRAIN: 'multi-cloud-traffic-adapter',
+};
+
+function resolveAdapterKey(actionType: unknown): string {
+  const key = String(actionType || '').trim().toUpperCase();
+  return ACTION_TO_ADAPTER[key] || 'multi-cloud-traffic-adapter';
+}
+
 export function ControlPage({ bootstrap, data, onRefresh, onNotify }: PageProps & { approvalsMode?: boolean }) {
   const fleetRows: any[] = data.fleetRows || [];
   const journeyHealthRows: any[] = data.journeyHealthRows || [];
@@ -38,6 +56,8 @@ export function ControlPage({ bootstrap, data, onRefresh, onNotify }: PageProps 
   const services: any[] = data.services || [];
   const journeys: any[] = data.journeys || [];
   const evaluation: Record<string, any> = data.evaluation || {};
+  const graphRevisionObj: Record<string, any> = data.graphRevision || {};
+  const sectorProfile: Record<string, any> = data.sectorProfile || {};
 
   const [evalService, setEvalService] = useState(
     String(evaluation.serviceCanonicalId || services[0]?.canonicalId || ''),
@@ -45,6 +65,12 @@ export function ControlPage({ bootstrap, data, onRefresh, onNotify }: PageProps 
   const serviceEditedRef = useRef(false);
   const [sliValue, setSliValue] = useState('');
   const [telemetryAge, setTelemetryAge] = useState('');
+  const [propActionType, setPropActionType] = useState('TRAFFIC_SHIFT_ROLLBACK');
+  const [simulateWidening, setSimulateWidening] = useState(false);
+  const [propSummary, setPropSummary] = useState('');
+  const [propTargetVersion, setPropTargetVersion] = useState('');
+  const [propBlastRadius, setPropBlastRadius] = useState('1');
+  const [propReversible, setPropReversible] = useState(true);
   const [sseLive, setSseLive] = useState(true);
   const [domainFilter, setDomainFilter] = useState('ALL');
   const [inspectProposal, setInspectProposal] = useState<any | null>(null);
@@ -112,6 +138,41 @@ export function ControlPage({ bootstrap, data, onRefresh, onNotify }: PageProps 
     }
   }
 
+  async function submitProposal(e: React.FormEvent) {
+    e.preventDefault();
+    const matchedEval = evaluations.find((ev) => String(ev.serviceCanonicalId) === evalService) || evaluation;
+    const qual = matchedEval?.riskState && String(matchedEval.riskState) !== 'UNKNOWN' ? 'VERIFIED' : 'UNKNOWN';
+    const currentRev = String(graphRevisionObj.revisionId || 'rev-1');
+    const currentDigest = String(graphRevisionObj.subgraphDigest || 'sha256:baseline-subgraph');
+    const res = await edgePost('/v1/policy/proposals', {
+      tenantId: bootstrap.tenantId,
+      environmentId: bootstrap.environmentId,
+      serviceCanonicalId: evalService,
+      actionType: propActionType,
+      summaryTitle: propSummary || `Bounded ${formatEnumLabel(propActionType)} for ${shortUrn(evalService)}`,
+      targetVersion: propTargetVersion || 'standby-verified',
+      reversible: propReversible,
+      blastRadiusCount: Math.max(1, Number(propBlastRadius) || 1),
+      environmentKind: bootstrap.activeEnvironment?.production ? 'production' : 'nonproduction',
+      proposerName: bootstrap.actorName || 'Platform Operator',
+      graphRevision: currentRev,
+      subgraphDigest: currentDigest,
+      evidenceQualification: qual,
+      rationale: `Submitted from Control console (${matchedEval?.riskState || 'OPERATOR_INITIATED'})`,
+      graphReconciliationStatus: 'COMPLETE',
+      runbookCertified: true,
+      sectorMaxBlastRadius: Number(sectorProfile.maxAutonomyLevel != null ? Math.max(1, sectorProfile.maxAutonomyLevel) : 3),
+      requireDistinctApproval: sectorProfile.requiresDualApproval !== false,
+    });
+    if (res.ok) {
+      setPropSummary('');
+      onNotify('success', `Recovery proposal queued (${res.data?.policyOutcome || 'PENDING_APPROVAL'}) for two-person custody.`);
+      onRefresh();
+    } else {
+      onNotify('error', res.error || 'Policy gate blocked proposal (check OPA / zero-assumption checks)');
+    }
+  }
+
   async function decideProposal(proposalId: string, decision: 'APPROVE' | 'REJECT', rationale?: string) {
     const res = await edgePost(`/v1/policy/proposals/${proposalId}/approve`, {
       tenantId: bootstrap.tenantId,
@@ -131,17 +192,19 @@ export function ControlPage({ bootstrap, data, onRefresh, onNotify }: PageProps 
 
   async function mintAuthorization(proposal: Record<string, any>) {
     const proposalId = String(proposal.proposalId || '');
+    const adapterKey = resolveAdapterKey(proposal.actionType);
+    const baseBlast = Number(proposal.blastRadiusCount || 1);
     const res = await edgePost(`/v1/policy/proposals/${proposalId}/authorizations`, {
       tenantId: bootstrap.tenantId,
       environmentId: bootstrap.environmentId,
-      currentGraphRevision: String(proposal.graphRevision || 'rev-1'),
-      currentSubgraphDigest: String(proposal.subgraphDigest || 'sha256:baseline-subgraph'),
-      currentBlastRadiusCount: Number(proposal.blastRadiusCount || 1),
-      fallbackChanged: false,
-      audience: 'uacrf-recovery',
+      currentGraphRevision: simulateWidening ? `${String(proposal.graphRevision || 'rev-1')}-widened` : String(proposal.graphRevision || 'rev-1'),
+      currentSubgraphDigest: simulateWidening ? 'sha256:widened-blast-radius' : String(proposal.subgraphDigest || 'sha256:baseline-subgraph'),
+      currentBlastRadiusCount: simulateWidening ? baseBlast + 3 : baseBlast,
+      fallbackChanged: simulateWidening,
+      audience: adapterKey,
     });
     if (res.ok) {
-      onNotify('success', `Bounded recovery authorization issued (${res.data?.deltaClassification || 'VERIFIED'}).`);
+      onNotify('success', `Bounded recovery authorization issued for ${adapterKey} (${res.data?.deltaClassification || 'VERIFIED'}).`);
       onRefresh();
     } else {
       onNotify('error', res.error || 'Authorization blocked by OPA / topology widening guard (409)');
@@ -154,14 +217,32 @@ export function ControlPage({ bootstrap, data, onRefresh, onNotify }: PageProps 
         <h2 className="font-display text-base font-bold text-slate-950">
           Policy Proposals &amp; Single-Use JWS Authorizations ({proposals.length})
         </h2>
-        <Link to="/recover" className="text-xs font-semibold text-emerald-700 hover:underline">
-          View Recovery Queue →
-        </Link>
+        <div className="flex flex-wrap items-center gap-3">
+          <label className="inline-flex cursor-pointer items-center gap-1.5 rounded-full border border-slate-200 bg-slate-50 px-2.5 py-1 text-[11px] font-medium text-slate-700">
+            <input
+              type="checkbox"
+              checked={simulateWidening}
+              onChange={(e) => setSimulateWidening(e.target.checked)}
+              className="h-3.5 w-3.5 rounded accent-amber-600"
+            />
+            Simulate P2 Widening (409)
+          </label>
+          <Link to="/recover" className="text-xs font-semibold text-emerald-700 hover:underline">
+            View Recovery Queue →
+          </Link>
+        </div>
       </div>
       {proposals.length === 0 ? (
         <EmptyState
           title="No Pending Recovery Proposals"
-          description="Evaluate a breaching SLI or load a verified incident to generate an OPA-checked proposal."
+          description="Submit a bounded recovery proposal using the form beside this queue (or evaluate a breaching SLI first so evidence qualifies as VERIFIED)."
+          action={
+            data.approvalsMode ? (
+              <Link to="/control" className={BTN_PRIMARY}>
+                Open Control &amp; Proposal Form →
+              </Link>
+            ) : undefined
+          }
         />
       ) : (
         <div className="space-y-3">
@@ -246,6 +327,45 @@ export function ControlPage({ bootstrap, data, onRefresh, onNotify }: PageProps 
           Evaluate Control State
         </button>
       </form>
+
+      <div className="mt-5 border-t border-slate-200 pt-4">
+        <h3 className="font-display text-sm font-bold text-slate-950">
+          Propose Bounded Recovery (S10 OPA)
+        </h3>
+        <p className="mt-1 mb-3 text-[11px] text-slate-600">
+          Queues an OPA-checked action into Approval Inbox for two-person custody before execution.
+        </p>
+        <form onSubmit={submitProposal} className="space-y-2.5">
+          <div className="grid grid-cols-2 gap-2">
+            <Field label="Action Type" htmlFor="propActionType">
+              <select id="propActionType" value={propActionType} onChange={(e) => setPropActionType(e.target.value)} className={INPUT_CLS}>
+                <option value="TRAFFIC_SHIFT_ROLLBACK">Traffic Shift / Failover</option>
+                <option value="K8S_ROLLBACK_DEPLOYMENT">Kubernetes Rollback</option>
+                <option value="CLOUD_CAPACITY_SCALE">Cloud Capacity Scale-Out</option>
+                <option value="AWS_ECS_ROLLBACK">AWS ECS Rollback</option>
+                <option value="CLOUD_RUN_TRAFFIC_SPLIT">GCP Cloud Run Traffic Split</option>
+                <option value="OCI_BACKEND_DRAIN">OCI Backend Drain</option>
+              </select>
+            </Field>
+            <Field label="Blast Radius" htmlFor="propBlastRadius">
+              <input id="propBlastRadius" type="number" min="1" max="50" value={propBlastRadius} onChange={(e) => setPropBlastRadius(e.target.value)} className={INPUT_CLS} required />
+            </Field>
+          </div>
+          <Field label="Target Version / Standby Route" htmlFor="propTargetVersion">
+            <input id="propTargetVersion" value={propTargetVersion} onChange={(e) => setPropTargetVersion(e.target.value)} placeholder="e.g. standby-us-west-2" className={INPUT_CLS} />
+          </Field>
+          <Field label="Proposal Summary" htmlFor="propSummary">
+            <input id="propSummary" value={propSummary} onChange={(e) => setPropSummary(e.target.value)} placeholder="e.g. Shift checkout traffic away from throttled zone" className={INPUT_CLS} required />
+          </Field>
+          <label className="flex items-center gap-2 text-xs text-slate-700">
+            <input type="checkbox" checked={propReversible} onChange={(e) => setPropReversible(e.target.checked)} className="h-3.5 w-3.5 rounded border-slate-300" />
+            <span>Action is reversible (baseline.rego requires reversible actions)</span>
+          </label>
+          <button type="submit" className={`${BTN_EMERALD} w-full`}>
+            Propose Bounded Recovery →
+          </button>
+        </form>
+      </div>
     </Card>
   );
 
@@ -494,6 +614,13 @@ export function ControlPage({ bootstrap, data, onRefresh, onNotify }: PageProps 
 export function RecoverPage({ bootstrap, data, onRefresh, onNotify }: PageProps) {
   const executions: any[] = data.executions || [];
   const authorizations: any[] = data.authorizations || [];
+  const proposals: any[] = data.proposals || [];
+  const consumedAuthIds = new Set(
+    executions.map((ex) => String(ex.authorizationId || '')).filter(Boolean),
+  );
+  const consumedNonces = new Set(
+    executions.map((ex) => String(ex.nonce || '')).filter(Boolean),
+  );
   const killSwitch = data.killSwitch || {};
   const liveMode = data.liveMode || {};
   const killActive = Boolean(killSwitch.active);
@@ -544,19 +671,30 @@ export function RecoverPage({ bootstrap, data, onRefresh, onNotify }: PageProps)
         authRecord.serviceCanonicalId ||
         'urn:uacrf:svc:checkout',
     );
+    const matchingProposal = proposals.find(
+      (p) =>
+        String(p.serviceCanonicalId || '') === targetCid &&
+        String(p.actionType || '') === String(env.actionType || authRecord.actionType || ''),
+    );
+    const adapterKey = String(
+      env.audience || authRecord.audience || resolveAdapterKey(env.actionType || authRecord.actionType),
+    );
+    const resolvedTargetVersion = String(
+      env.targetVersion || authRecord.targetVersion || matchingProposal?.targetVersion || 'standby-verified',
+    );
     const res = await edgePost('/v1/recovery/executions', {
       tenantId: bootstrap.tenantId,
       environmentId: bootstrap.environmentId,
       authorization: env,
       requestedTargetCanonicalId: targetCid,
-      requestedTargetVersion: String(env.targetVersion || 'v2'),
-      adapterKey: 'k8s-local-rollback',
+      requestedTargetVersion: resolvedTargetVersion,
+      adapterKey,
       executedBy: bootstrap.actorName || 'Operator',
       simulateProbeFailure,
-      previousVersion: 'v1',
+      previousVersion: 'primary-baseline',
     });
     if (res.ok) {
-      onNotify('success', `Triggered S11 recovery workflow: ${res.data?.workflowState || 'STARTED'} (${res.data?.hitlStatus || 'DRY_RUN_SIMULATED'})`);
+      onNotify('success', `Triggered S11 recovery workflow via ${adapterKey}: ${res.data?.workflowState || 'STARTED'} (${res.data?.hitlStatus || 'DRY_RUN_SIMULATED'})`);
       onRefresh();
     } else {
       onNotify('error', res.error || 'Recovery execution blocked');
@@ -642,6 +780,29 @@ export function RecoverPage({ bootstrap, data, onRefresh, onNotify }: PageProps)
         </div>
       )}
 
+      <Card className="mb-6 p-4">
+        <div className="mb-2 flex flex-wrap items-center justify-between gap-2 text-xs">
+          <span className="font-bold text-slate-950">Patent 6 · 8-Layer Post-Action Verification Gate (Standby &amp; Execution)</span>
+          <span className="text-[11px] text-slate-500">Mandatory layers trigger automatic Temporal compensation if degraded</span>
+        </div>
+        <div className="grid grid-cols-2 gap-2 text-[11px] sm:grid-cols-4 lg:grid-cols-8">
+          {[
+            '1. Infra (S03)',
+            '2. Graph (S06)',
+            '3. App SLO (S05)',
+            '4. Evidence (S04)',
+            '5. OPA Gate (S10)',
+            '6. AI Guard (S09)',
+            '7. SLO Budget',
+            '8. Journey Probe',
+          ].map((layer) => (
+            <div key={layer} className="rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-1.5 font-semibold text-slate-700">
+              {layer}
+            </div>
+          ))}
+        </div>
+      </Card>
+
       <div className="grid gap-6 lg:grid-cols-12">
         <Card className="p-5 lg:col-span-5">
           <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
@@ -676,7 +837,11 @@ export function RecoverPage({ bootstrap, data, onRefresh, onNotify }: PageProps)
                   env.targetCanonicalIds?.[0] || a.serviceCanonicalId || 'Unbound Target',
                 );
                 const actionLabel = formatEnumLabel(String(env.actionType || a.actionType || 'RECOVERY_ACTION'));
-                const statusLabel = a.consumed ? 'CONSUMED' : String(a.status || 'ISSUED');
+                const isConsumed =
+                  Boolean(a.consumed) ||
+                  consumedAuthIds.has(String(a.authorizationId || '')) ||
+                  consumedNonces.has(String(a.nonce || env.nonce || ''));
+                const statusLabel = isConsumed ? 'CONSUMED' : String(a.status || 'ISSUED');
                 const decisionBadge = a.deltaClassification || env.policyDecisionId;
                 return (
                   <div key={String(a.authorizationId)} className="rounded-xl border border-slate-200 p-3.5 text-xs">
@@ -699,11 +864,11 @@ export function RecoverPage({ bootstrap, data, onRefresh, onNotify }: PageProps)
                     </div>
                     <button
                       type="button"
-                      disabled={Boolean(a.consumed)}
+                      disabled={isConsumed}
                       onClick={() => executeAuth(a)}
                       className={`${BTN_PRIMARY} mt-2.5 w-full`}
                     >
-                      <Play className="h-3.5 w-3.5" /> Dispatch Durable Recovery Workflow
+                      <Play className="h-3.5 w-3.5" /> {isConsumed ? 'Single-Use Nonce Consumed' : 'Dispatch Durable Recovery Workflow'}
                     </button>
                   </div>
                 );

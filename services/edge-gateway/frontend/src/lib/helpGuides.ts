@@ -215,12 +215,12 @@ export const PAGE_GUIDES: Record<string, PageGuide> = {
   '/ai-dependencies': {
     path: '/ai-dependencies',
     category: 'Topology & AI',
-    title: 'AI Model Dependencies — Empirical 6-Aspect Safety Proof',
+    title: 'AI Model Dependencies — Empirical Endpoint & Fallback Proof',
     meaning:
-      'Audits whether each AIModel dependency is empirically QUALIFIED across safety checks and deterministic fallback paths rather than relying on static docs.',
+      'Audits whether each AIModel dependency has an empirically QUALIFIED model endpoint and deterministic fallback rule rather than relying on static docs.',
     steps: [
-      'Inspect all 6 qualification aspects (endpoint health, deterministic fallback, quota, latency, prompt hygiene, drift guard).',
-      'Resolve UNQUALIFIED dependencies before granting elevated autonomy to an AI-backed journey.',
+      'Inspect endpoint and fallback qualification aspects (QUALIFIED vs. UNQUALIFIED) per AI agent.',
+      'Resolve any unverified fallback rule before granting elevated autonomy to an AI-backed journey.',
     ],
     nextAction: 'Review ML Safety Forecasts to verify drift monitoring and SHADOW mode protections.',
     nextTo: '/models',
@@ -231,7 +231,7 @@ export const PAGE_GUIDES: Record<string, PageGuide> = {
     category: 'Audit & Governance',
     title: 'ML Safety Forecasts — Model Cards & Drift Auto-Demotion',
     meaning:
-      'Governs Model Cards and optional Keras 3 + Ray risk estimators (`ml-trainer`). Models stay advisory (`SHADOW`) and auto-demote if drift exceeds `0.15`.',
+      'Governs Model Cards and optional Keras 3 + Ray risk estimators (ml-trainer). Models stay advisory (SHADOW) and auto-demote if drift exceeds 0.15.',
     steps: [
       'Check calibration and drift windows for every registered Model Card.',
       'Keep dual toggles locked in SHADOW unless datasets are live and drift remains below threshold.',
@@ -288,10 +288,10 @@ export const PAGE_GUIDES: Record<string, PageGuide> = {
     category: 'Audit & Governance',
     title: 'Tamper-Proof Evidence Vault (WORM & P4)',
     meaning:
-      'Lists WORM-locked evidence packages (`VERIFIED`, `PROVISIONAL`, `REJECTED`), cryptographic SHA-256 object digests, and No-Synthetic-Fallback checks.',
+      'Lists WORM-locked evidence packages (VERIFIED, PROVISIONAL, REJECTED), completeness counts, canonical SHA-256 digests, and bundle verification exports.',
     steps: [
-      'Verify incoming telemetry packages stamp VERIFIED cleanly without synthetic placeholders.',
-      'Run blob integrity checks against S3/MinIO Object Lock storage.',
+      'Inspect incoming package completeness (available/total items), digest, and qualification stamp.',
+      'Click Verify / Export Bundle on any package to inspect signed S3 Object Lock evidence details.',
     ],
     nextAction: 'Use qualified evidence packages inside Failure Risk Checks & External Audit Rooms.',
     nextTo: '/assess',
@@ -302,7 +302,7 @@ export const PAGE_GUIDES: Record<string, PageGuide> = {
     category: 'Audit & Governance',
     title: 'Evidence Quality Gates & Freshness Auditing',
     meaning:
-      'Focuses on telemetry freshness, canonical asset binding, and reasons why stale or unverified signals were quarantined (`PROVISIONAL` / `REJECTED`).',
+      'Focuses on telemetry freshness, canonical asset binding, and reasons why stale or unverified signals were quarantined (PROVISIONAL / REJECTED).',
     steps: [
       'Inspect rejected/provisional payloads to pinpoint disconnected asset IDs or expired collector heartbeats.',
       'Fix collector sync in Cloud Feeds rather than overriding quality gates.',
@@ -316,7 +316,7 @@ export const PAGE_GUIDES: Record<string, PageGuide> = {
     category: 'Audit & Governance',
     title: 'Failure Risk Checks (P1 & P5) — Path Independence Audit',
     meaning:
-      'Creates and inspects P1/P5 readiness assessments certifying failover independence across 9 domains (turning Stage 02 from `1 Assessment` into `Certified` or `SPOF Blocked`).',
+      'Creates and inspects P1/P5 readiness assessments certifying failover independence across 9 domains (turning Stage 02 from 1 Assessment into Certified or SPOF Blocked).',
     steps: [
       'Select a Customer Journey and run a resilience assessment against the current Neo4j graph revision.',
       'Open Review & Seal on a report to record independent two-person reviews and mint an RS256 DecisionEnvelope.',
@@ -345,11 +345,11 @@ export const PAGE_GUIDES: Record<string, PageGuide> = {
     category: 'Control & Recovery',
     title: 'Live Health & Alerts — Zero-Assumption Rule Evaluation',
     meaning:
-      'Displays Fleet Heatmap risk posture (`NORMAL`, `GUARDED`, `ELEVATED`, `CRITICAL`, or `UNKNOWN` under `GOV-TEL-001`) and proposes OPA-gated recovery options.',
+      'Displays Fleet Heatmap risk posture (NORMAL, GUARDED, ELEVATED, CRITICAL, or UNKNOWN under GOV-TEL-001) and proposes OPA-gated recovery options.',
     steps: [
       'Click Focus on any service row to inspect live SLI metrics, freshness age, and triggered Section 8 rules.',
-      'If metrics are stale/missing, UACRF locks to amber UNKNOWN instead of acting blind.',
-      'Submit a recovery proposal when needed—never auto-executing in production without peer approval.',
+      'Submit an SLI evaluation cleanly; stale or missing metrics lock to amber UNKNOWN instead of acting blind.',
+      'Use Propose Bounded Recovery below the evaluator to queue an OPA-checked fix into Approval Inbox.',
     ],
     nextAction: 'Open the Approval Inbox to review pending recovery proposals with a second operator.',
     nextTo: '/control/approvals',
@@ -360,7 +360,7 @@ export const PAGE_GUIDES: Record<string, PageGuide> = {
     category: 'Control & Recovery',
     title: 'Approval Inbox (2-Person Custody & P2/P3 Gates)',
     meaning:
-      'Queues recovery proposals for independent peer sign-off (`403 SELF_APPROVAL_FORBIDDEN`), verifies blast radius has not widened (`409 WIDENING`), and mints single-use RS256 tokens.',
+      'Queues recovery proposals for independent peer sign-off (403 SELF_APPROVAL_FORBIDDEN), verifies blast radius has not widened (409 WIDENING), and mints single-use RS256 tokens.',
     steps: [
       'Verify an independent peer (not the proposer) reviews impact scope and OPA policy verdict.',
       'In local sandbox testing, use the top-right actor switcher before clicking Approve -> Mint Auth Token.',
@@ -375,10 +375,10 @@ export const PAGE_GUIDES: Record<string, PageGuide> = {
     category: 'Control & Recovery',
     title: 'Safe Recovery Console — HITL Simulation & 8-Layer Undo',
     meaning:
-      'Runs approved fixes safely in Human-in-the-Loop `DRY_RUN_SIMULATED` mode by default, verifies all 8 stack layers (`P6`), supports `confirm-manual`, and provides the Global Kill Switch.',
+      'Runs approved fixes safely in Human-in-the-Loop DRY_RUN_SIMULATED mode by default, verifies all 8 stack layers (P6), supports confirm-manual, and provides the Global Kill Switch.',
     steps: [
-      'Inspect pending HITL proposals (`PROPOSED_AWAITING_HUMAN`) and single-use nonce custody.',
-      'Apply changes in your cloud or run simulation, then click Confirm & Verify (`EXECUTED_AND_VERIFIED`).',
+      'Inspect pending HITL proposals (PROPOSED_AWAITING_HUMAN) and single-use nonce custody.',
+      'Apply changes in your cloud or run simulation, then click Confirm & Verify (EXECUTED_AND_VERIFIED).',
       'Test the Tenant Kill Switch anytime to block recovery dispatch in milliseconds.',
     ],
     nextAction: 'Record lessons learned in Post-Incident Lessons to close the adaptive governance loop.',
@@ -390,10 +390,10 @@ export const PAGE_GUIDES: Record<string, PageGuide> = {
     category: 'Audit & Governance',
     title: 'Post-Incident Lessons & Dual-Approved Learn -> Adapt',
     meaning:
-      'Closes post-incident learning items (blocked with `409 VERIFICATION_REQUIRED` until SHA-256 verification digests exist) and governs dual-approved threshold/runbook updates.',
+      'Closes post-incident learning items (blocked with 409 VERIFICATION_REQUIRED until SHA-256 verification digests exist) and governs dual-approved threshold/runbook updates.',
     steps: [
-      'Attach verification digests to open incident learning items before closing.',
-      'Draft POLICY_THRESHOLD, RUNBOOK, or FAULT_DRILL adaptation proposals and route to a peer reviewer.',
+      'Propose POLICY_THRESHOLD, RUNBOOK, or FAULT_DRILL adaptations and route to a peer reviewer for approval.',
+      'Submit runbooks or attach SHA-256 verification digests to close open learning items cleanly.',
     ],
     nextAction: 'Inspect Chaos Drills History or open External Audit Rooms to share compliance proof.',
     nextTo: '/assurance',
@@ -404,7 +404,7 @@ export const PAGE_GUIDES: Record<string, PageGuide> = {
     category: 'Control & Recovery',
     title: 'Chaos Drills History & Blast-Radius Abort Guardrails',
     meaning:
-      'Tracks nonproduction chaos experiments (`S13`), active blast-radius limits, and `ABORTED_BY_GUARDRAIL` safety halts.',
+      'Tracks nonproduction chaos experiments (S13), active blast-radius limits, and ABORTED_BY_GUARDRAIL safety halts.',
     steps: [
       'Verify stop thresholds (max blast radius & SLO abort targets) on every fault drill.',
       'Confirm nonproduction experiments remain isolated from production boundaries.',
@@ -433,7 +433,7 @@ export const PAGE_GUIDES: Record<string, PageGuide> = {
     category: 'Setup & Admin',
     title: 'CI Gate, Webhooks & On-Call Chaos Freezes',
     meaning:
-      'Manages HMAC-SHA256 CloudEvents webhooks (Slack, Teams, PagerDuty, Jira, SIEM), Shift-Left CI/CD SPOF Gate rules (`uacrf-ci-gate.sh`), and incident freeze windows.',
+      'Manages HMAC-SHA256 CloudEvents webhooks (Slack, Teams, PagerDuty, Jira, SIEM), Shift-Left CI/CD SPOF Gate rules (uacrf-ci-gate.sh), and incident freeze windows.',
     steps: [
       'Register HTTPS webhook destinations (SSRF-guarded) and test delivery logs.',
       'Verify PagerDuty / on-call incident freeze windows automatically halt chaos drills during live incidents.',
@@ -461,7 +461,7 @@ export const PAGE_GUIDES: Record<string, PageGuide> = {
     category: 'Setup & Admin',
     title: 'Role Matrix & Separation-of-Duties Grants',
     meaning:
-      'Displays active RBAC memberships across roles (`ORG_ADMIN`, `PLATFORM_ADMIN`, `OWNER`, `APPROVER`, `SRE`, `AUDITOR`) and grant decisions.',
+      'Displays active RBAC memberships across roles (ORG_ADMIN, PLATFORM_ADMIN, OWNER, APPROVER, SRE, AUDITOR) and grant decisions.',
     steps: [
       'Audit which principals hold APPROVER vs. SRE permissions to maintain clean separation of duties.',
       'Confirm at least two active admins exist before revoking privileged grants.',
@@ -489,7 +489,7 @@ export const PAGE_GUIDES: Record<string, PageGuide> = {
     category: 'Setup & Admin',
     title: 'Plans, Billing, Metering & Stripe Checkout',
     meaning:
-      'Displays commercial SKUs, live S14 usage metering (`MTR-SVC`, `MTR-AGT`, `MTR-ASS`, `MTR-ARM`, etc.), SHA-256 itemized invoices, and Stripe Checkout.',
+      'Displays commercial SKUs, live S14 usage metering (MTR-SVC, MTR-AGT, MTR-ASS, MTR-ARM, etc.), SHA-256 itemized invoices, and Stripe Checkout.',
     steps: [
       'Inspect active metered usage generated automatically from registered assets, journeys, and assurance rooms.',
       'Run Sandbox Stripe Checkout tests or configure isolated billing gateway secrets cleanly.',
@@ -503,9 +503,9 @@ export const PAGE_GUIDES: Record<string, PageGuide> = {
     category: 'Setup & Admin',
     title: 'Admin Suite — Sector Profiles, Commercial Lifecycle & FinOps',
     meaning:
-      'Binds one of 6 NJBEI 2026 Critical Sector templates (`maxAutonomyLevel` & dual-approval guardrails), tracks 6-role onboarding RACI, and oversees FinOps budgets.',
+      'Binds one of 6 NJBEI 2026 Critical Sector templates (maxAutonomyLevel & dual-approval guardrails), tracks 6-role onboarding RACI, and oversees FinOps budgets & OSCAL SSP exports.',
     steps: [
-      'Bind your tenant sector profile (`FINANCIAL_SERVICES`, `HEALTHCARE`, etc.) to clamp autonomy limits.',
+      'Bind your tenant Sector Profile (FINANCIAL_SERVICES, HEALTHCARE, etc.) at the top of Admin Suite to clamp autonomy limits.',
       'Verify Overview’s Sector Map updates from DEFAULT · L3 to ACTIVE for your bound profile.',
     ],
     nextAction: 'Return to Overview to see your active Sector Profile reflected across the Closed-Loop Map.',
@@ -545,7 +545,7 @@ export const GUIDED_RECIPES: GuidedRecipe[] = [
     badge: 'SKU-ASSESS · Diagnostic',
     tone: 'cobalt',
     title: 'Expose Shared Cloud SPOFs & Seal a P1 Readiness Dossier',
-    outcome: 'Turns Stage 02 from `1 Assessment` into `Certified` (green) or flags hidden KMS/IdP/DNS traps.',
+    outcome: 'Turns Stage 02 from 1 Assessment into Certified (green) or flags hidden KMS/IdP/DNS traps.',
     steps: [
       { instruction: 'Inspect primary vs. fallback topology edges and shared SPOF nodes.', to: '/dependencies', cta: 'Inspect Dependency Map' },
       { instruction: 'Run a P1/P5 Failure Risk Assessment on your flagship journey.', to: '/assess', cta: 'Run Risk Check' },
@@ -560,7 +560,7 @@ export const GUIDED_RECIPES: GuidedRecipe[] = [
     outcome: 'Multi-cloud AI agents mapped with empirical fallbacks and SHADOW drift auto-demotion.',
     steps: [
       { instruction: 'Register multi-cloud AI workloads (Bedrock, Vertex, Azure OpenAI, OCI GenAI).', to: '/agents', cta: 'Open AI Agents' },
-      { instruction: 'Verify 6-aspect empirical fallback qualification (`QUALIFIED`).', to: '/ai-dependencies', cta: 'Check AI Dependencies' },
+      { instruction: 'Verify empirical endpoint & fallback qualification (QUALIFIED).', to: '/ai-dependencies', cta: 'Check AI Dependencies' },
       { instruction: 'Inspect SHADOW model drift guards and test P7 Critic dissent triage.', to: '/advisory', cta: 'Open AI Triage' },
     ],
   },
@@ -618,19 +618,19 @@ export const LANDSCAPE_PILL_LEGEND: Array<{
     badge: 'OPA Enforced / Pending',
     tone: 'emerald',
     stage: '04 · Policy & Approval Gate',
-    meaning: 'Live OPA Rego policy guard is reachable (`emerald`), proposals are queued for 2-person review (`amber`), or OPA failed closed (`OPA Unreachable`).',
+    meaning: 'Live OPA Rego policy guard is reachable (emerald), proposals are queued for 2-person review (amber), or OPA failed closed (OPA Unreachable).',
   },
   {
     badge: 'HUMAN_CONFIRMED_VERIFIED',
     tone: 'emerald',
     stage: '05 · Resilience Orchestration',
-    meaning: 'Operator verified HITL recovery against live S05 telemetry (`emerald`); `DRY_RUN_SIMULATED` or `PROPOSED_AWAITING_HUMAN` shows `amber` awaiting completion.',
+    meaning: 'Operator verified HITL recovery against live S05 telemetry (emerald); DRY_RUN_SIMULATED or PROPOSED_AWAITING_HUMAN shows amber awaiting completion.',
   },
   {
     badge: 'DEFAULT · L3 / ACTIVE · L2',
     tone: 'cobalt',
     stage: 'Governance & 6 Sectors',
-    meaning: 'Blue `DEFAULT` reflects fallback enterprise cap until you bind a specific sector in Setup or Admin Suite (which turns `ACTIVE` green).',
+    meaning: 'Blue DEFAULT reflects fallback enterprise cap until you bind a specific sector in Setup or Admin Suite (which turns ACTIVE green).',
   },
 ];
 

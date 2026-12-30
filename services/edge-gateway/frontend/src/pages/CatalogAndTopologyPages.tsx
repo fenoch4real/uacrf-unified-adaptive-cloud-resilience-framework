@@ -311,7 +311,7 @@ export function DependenciesPage({ bootstrap, data, onRefresh, onNotify }: PageP
           <div className="flex items-center gap-2 text-xs">
             <Pill tone="slate">Nodes ({nodes.length})</Pill>
             <Pill tone="emerald">Solid · Confirmed ({edges.filter((e) => e.ownerConfirmed !== false).length})</Pill>
-            <Pill tone="amber">Dashed · Unconfirmed ({edges.filter((e) => e.ownerConfirmed === false).length + discoveredEdges.length})</Pill>
+            <Pill tone="amber">Dashed · Awaiting Confirm ({edges.filter((e) => e.ownerConfirmed === false).length + discoveredEdges.length})</Pill>
           </div>
         </div>
         <TopologyFlow

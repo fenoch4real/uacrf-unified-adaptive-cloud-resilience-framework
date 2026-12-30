@@ -337,7 +337,7 @@ export function OverviewPage({ bootstrap, data }: PageProps) {
               {
                 to: '/assess',
                 label: 'Review P1 Failover & OSCAL Assurance',
-                sub: `${assessments.length} P1 signed report(s) · Zero-assumption export gates`,
+                sub: `${assessments.filter((a) => String(a?.reportStatus || '').toUpperCase() === 'ISSUED').length} sealed / ${assessments.length} total P1 report(s) · Zero-assumption export gates`,
                 icon: Lock,
               },
               {
@@ -368,7 +368,10 @@ export function OverviewPage({ bootstrap, data }: PageProps) {
           </div>
           {executions.length > 0 && (
             <div className="mt-4 border-t border-slate-200 pt-3 text-xs text-slate-600">
-              Latest recovery run: <span className="font-semibold text-slate-900">{String(executions[0].executionStatus)}</span>{' '}
+              Latest recovery run:{' '}
+              <span className="font-semibold text-slate-900">
+                {String(executions[0].hitlStatus || executions[0].executionStatus || executions[0].workflowState || 'RECORDED')}
+              </span>{' '}
               ({formatIso(executions[0].startedAt)})
             </div>
           )}

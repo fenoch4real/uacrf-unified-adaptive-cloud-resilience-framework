@@ -492,9 +492,15 @@ function buildLiveSignals(
     valueSummary.modelsShadow ?? models.filter((m) => String(m?.promotionStage || '') === 'SHADOW').length,
   );
   const journeysApproved = Number(valueSummary.journeysWithApprovedImpact ?? 0);
+  const sealedAssessments = assessments.filter(
+    (a) => String(a?.reportStatus || '').toUpperCase() === 'ISSUED',
+  ).length;
+  const draftAssessments = assessments.length - sealedAssessments;
   const meteredEvents = Number(valueSummary.meteredEvents ?? 0);
   const latestExec = executions[0] || null;
-  const latestExecStatus = latestExec ? String(latestExec.executionStatus || '').toUpperCase() : '';
+  const latestExecStatus = latestExec
+    ? String(latestExec.executionStatus || latestExec.workflowState || '').toUpperCase()
+    : '';
   const latestExecHitl = latestExec ? String(latestExec.hitlStatus || '').toUpperCase() : '';
   const orchDisplayStatus = latestExecHitl || latestExecStatus || 'UNKNOWN';
   const hasOpaStatus = Object.keys(policyStatus).length > 0;
@@ -591,8 +597,8 @@ function buildLiveSignals(
     },
     outcomes: {
       pill: `${assessments.length} Reports · ${meteredEvents} Metered`,
-      tone: assessments.length > 0 ? 'emerald' : 'slate',
-      headline: `${assessments.length} sealed P1 report(s) · ${certifications.length} P5 certification(s)`,
+      tone: sealedAssessments > 0 ? 'emerald' : assessments.length > 0 ? 'amber' : 'slate',
+      headline: `${sealedAssessments} sealed / ${draftAssessments} draft P1 report(s) · ${certifications.length} P5 certification(s)`,
       detail: `${meteredEvents} commercial metering event(s) & immutable WORM verification records tracked in S14.`,
     },
     learning: {
@@ -787,8 +793,8 @@ export function OperatingLandscapeMap({
                         <Icon className="h-3.5 w-3.5" />
                       </div>
                       <div className="min-w-0 flex-1">
-                        <div className="flex items-center justify-between gap-2">
-                          <span className="truncate text-xs font-bold text-slate-900">
+                        <div className="flex flex-wrap items-center justify-between gap-1.5">
+                          <span className="text-xs font-bold leading-snug text-slate-900">
                             {stage.step}. {stage.label}
                           </span>
                           <span className="inline-flex shrink-0 items-center gap-1.5">
