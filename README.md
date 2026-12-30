@@ -8,7 +8,7 @@
 
 ---
 
-## Core Guarantees
+## Enforced Control-Plane Safeguards
 
 - **Zero-Assumption Operational Truth (`P4`, `GOV-TEL-001`):** Deterministic qualification (`QualificationEngine`) immediately flips missing, stale (`> 300s`), or synthetic telemetry to **`UNKNOWN`** and rejects synthetic fallbacks (`422 SYNTHETIC_FALLBACK_FORBIDDEN`).
 - **9-Domain Shared-Fate Detection (`P5`):** Single-writer Neo4j `5.26` graph (`58` labels / `55` relationships) with scheduled drift auto-heal verifies primary vs. fallback separation across `REGION`, `ZONE`, `CLUSTER`, `IDP`, `KMS_KEY`, `DNS`, `DATA_STORE`, `RELEASE`, and `VENDOR`.
