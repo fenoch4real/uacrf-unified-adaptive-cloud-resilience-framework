@@ -105,7 +105,7 @@ export const PAGE_GUIDES: Record<string, PageGuide> = {
     steps: [
       'Copy a read-only Terraform/CloudFormation/Bicep pack or bind existing OIDC/WIF/IAM roles.',
       'Run Verify IAM Boundary to prove observation credentials cannot mutate production workloads.',
-      'Toggle streaming or poll inventory so new assets appear in Services & Promotion Inbox.',
+      'Toggle streaming or poll inventory and filter the 25-row live telemetry feed by provider/source (AWS, GCP, OCI, AZURE, PROMETHEUS, DATADOG, PAGERDUTY, TRAVERSAL).',
     ],
     nextAction: 'Promote newly discovered cloud workloads and bind them onto Customer Journeys.',
     nextTo: '/services',
@@ -347,7 +347,7 @@ export const PAGE_GUIDES: Record<string, PageGuide> = {
     meaning:
       'Displays Fleet Heatmap risk posture (NORMAL, GUARDED, ELEVATED, CRITICAL, or UNKNOWN under GOV-TEL-001) and proposes OPA-gated recovery options.',
     steps: [
-      'Click Focus on any service row to inspect live SLI metrics, freshness age, and triggered Section 8 rules.',
+      'Click any Fleet Heatmap tile or Focus on a service row to pre-fill live SLI metrics, freshness age, and Section 8 rule breakdown pills.',
       'Submit an SLI evaluation cleanly; stale or missing metrics lock to amber UNKNOWN instead of acting blind.',
       'Use Propose Bounded Recovery below the evaluator to queue an OPA-checked fix into Approval Inbox.',
     ],
@@ -363,7 +363,7 @@ export const PAGE_GUIDES: Record<string, PageGuide> = {
       'Queues recovery proposals for independent peer sign-off (403 SELF_APPROVAL_FORBIDDEN), verifies blast radius has not widened (409 WIDENING), and mints single-use RS256 tokens.',
     steps: [
       'Verify an independent peer (not the proposer) reviews impact scope and OPA policy verdict.',
-      'In local sandbox testing, use the top-right actor switcher before clicking Approve -> Mint Auth Token.',
+      'In local sandbox testing, use the top-right actor switcher before clicking Approve -> Mint JWS Auth (buttons cleanly lock into JWS Minted state once issued).',
       'Proceed to Safe Recovery Console to execute HITL simulation or gated recovery.',
     ],
     nextAction: 'Open Safe Recovery Console to run or confirm the authorized recovery workflow.',
@@ -377,8 +377,8 @@ export const PAGE_GUIDES: Record<string, PageGuide> = {
     meaning:
       'Runs approved fixes safely in Human-in-the-Loop DRY_RUN_SIMULATED mode by default, verifies all 8 stack layers (P6), supports confirm-manual, and provides the Global Kill Switch.',
     steps: [
-      'Inspect pending HITL proposals (PROPOSED_AWAITING_HUMAN) and single-use nonce custody.',
-      'Apply changes in your cloud or run simulation, then click Confirm & Verify (EXECUTED_AND_VERIFIED).',
+      'Inspect pending HITL proposals (PROPOSED_AWAITING_HUMAN), enriched summary/route/blast details, and single-use nonce custody.',
+      'Apply changes in your cloud or run simulation, verify the live S05 health banner beside the action button, then click Confirm & Verify (EXECUTED_AND_VERIFIED).',
       'Test the Tenant Kill Switch anytime to block recovery dispatch in milliseconds.',
     ],
     nextAction: 'Record lessons learned in Post-Incident Lessons to close the adaptive governance loop.',

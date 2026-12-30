@@ -1089,7 +1089,7 @@ DASHBOARD_HTML = """<!DOCTYPE html>
             </div>
             <div class="help-step">
               <strong>2 · Toggle Live Production Telemetry Stream (All 12 UACRF Surfaces)</strong>
-              Click Enable Live Telemetry Stream (or Emit 1 Tick Now). Chaos Workbench discovers configured services and emits realistic waveform metrics across AWS, GCP, Azure, OCI, Cloud Inventory, Correlation Dedup, OpenTelemetry OTLP, Prometheus SLI, Datadog, PagerDuty v3, Traversal AI-SRE, and rotating S05 Control sweeps. Choose Staging Full-Pipeline Mirror to qualify Evidence packages, or Explicit CHAOS_SIMULATED Tag to mark drill records.
+              Click Enable Live Telemetry Stream (or Emit 1 Tick Now). Chaos Workbench discovers configured services and emits realistic waveform metrics across AWS, GCP, Azure, OCI, Cloud Inventory, Correlation Dedup, OpenTelemetry OTLP, Prometheus SLI, Datadog, PagerDuty v3, Traversal AI-SRE, and full-fleet S05 Control sweeps (up to 24 targets per tick). Choose Staging Full-Pipeline Mirror to qualify Evidence packages, or Explicit CHAOS_SIMULATED Tag to mark drill records; click Reset Healthy anytime to restore the Diurnal Production Baseline waveform cleanly.
             </div>
             <div class="help-step">
               <strong>3 · Inject Fault Drills &amp; Sliders</strong>
