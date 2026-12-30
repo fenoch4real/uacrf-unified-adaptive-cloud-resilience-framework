@@ -92,4 +92,29 @@ class PortalControllerTest {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.environmentId").value("22222222-2222-7222-8222-222222222223"));
     }
+
+    @Test
+    void filtersInactiveEphemeralTestEnvironmentsWhileKeepingCoreAndActiveEnvironments() throws Exception {
+        when(edgeClient.getObjectOrEmpty(anyString())).thenReturn(Map.of());
+        when(edgeClient.getList(anyString(), any())).thenAnswer(inv -> {
+            String path = inv.getArgument(0, String.class);
+            if (path.contains("/environments")) {
+                return List.of(
+                        Map.of("environmentId", "11111111-1111-7111-8111-111111111199", "name", "JourneyE2E 1798564342244", "envClass", "DEV", "production", false),
+                        Map.of("environmentId", "11111111-1111-7111-8111-111111111198", "name", "ReviewE2E 1798564343748", "envClass", "DEV", "production", false),
+                        Map.of("environmentId", "22222222-2222-7222-8222-222222222222", "name", "Nonproduction Lab", "envClass", "STAGING", "production", false),
+                        Map.of("environmentId", "22222222-2222-7222-8222-222222222223", "name", "Production Boundary", "envClass", "PRODUCTION", "production", true),
+                        Map.of("environmentId", "44444444-4444-7444-8444-444444444444", "name", "FinServ Europe", "envClass", "PRODUCTION", "production", true)
+                );
+            }
+            return List.of();
+        });
+
+        mockMvc.perform(get("/api/bootstrap"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.environments.length()").value(3))
+                .andExpect(jsonPath("$.environments[0].name").value("Production Boundary"))
+                .andExpect(jsonPath("$.environments[1].name").value("Nonproduction Lab"))
+                .andExpect(jsonPath("$.environments[2].name").value("FinServ Europe"));
+    }
 }

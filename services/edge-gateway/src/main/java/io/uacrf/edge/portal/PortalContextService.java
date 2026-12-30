@@ -11,11 +11,23 @@ import org.springframework.stereotype.Component;
 
 import java.nio.charset.StandardCharsets;
 import java.util.*;
+import java.util.regex.Pattern;
 
 @Component
 public class PortalContextService {
 
     public static final UUID DEFAULT_ACTOR_ID = UUID.fromString("33333333-3333-7333-8333-333333333303");
+    private static final String PROD_BOUNDARY_ENV_ID = "22222222-2222-7222-8222-222222222223";
+    private static final String SANDBOX_LAB_ENV_ID = "22222222-2222-7222-8222-222222222222";
+    private static final Pattern EPHEMERAL_TEST_ENV_PATTERN =
+            Pattern.compile("^(JourneyE2E|ReviewE2E|Sample Sandbox|Live Cloud)\\s+\\d{10,}$");
+
+    static boolean isEphemeralTestEnvironment(Map<?, ?> env) {
+        if (env == null) return false;
+        Object rawName = env.get("name");
+        String name = rawName != null ? String.valueOf(rawName).trim() : "";
+        return EPHEMERAL_TEST_ENV_PATTERN.matcher(name).matches();
+    }
 
     private final UacrfEdgeClient edge;
     private final UUID defaultTenantId;
@@ -109,10 +121,23 @@ public class PortalContextService {
             }
         }
 
+        final String activeEnvIdStr = envId.toString();
+        var visibleEnvironments = environments.stream()
+                .filter(e -> activeEnvIdStr.equals(String.valueOf(e.get("environmentId"))) || !isEphemeralTestEnvironment(e))
+                .sorted(Comparator
+                        .comparing((Map e) -> {
+                            String id = String.valueOf(e.get("environmentId"));
+                            if (PROD_BOUNDARY_ENV_ID.equals(id)) return 0;
+                            if (SANDBOX_LAB_ENV_ID.equals(id)) return 1;
+                            return 2;
+                        })
+                        .thenComparing(e -> e.get("name") != null ? String.valueOf(e.get("name")) : "", String.CASE_INSENSITIVE_ORDER))
+                .toList();
+
         return new ResolvedContext(
                 tenantId, envId, actorId, actorName != null ? actorName : "Operator",
                 oidcAuthenticated, oidcEnabled, oidcRoles, sandboxFlushEnabled,
-                environments, activeEnv, actors
+                visibleEnvironments, activeEnv, actors
         );
     }
 

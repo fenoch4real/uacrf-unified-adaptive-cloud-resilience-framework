@@ -40,6 +40,8 @@ import { BootstrapData, postContextActor, postContextEnvironment, purgeSandboxWo
 import { CORE_FIVE_STEPS, getPageGuide, PLAIN_TERMS_GLOSSARY } from '../lib/helpGuides';
 import { ConfirmDialog, SlideOverDrawer } from './UiPrimitives';
 
+const EPHEMERAL_TEST_ENV_RE = /^(JourneyE2E|ReviewE2E|Sample Sandbox|Live Cloud)\s+\d{10,}$/;
+
 interface NavItem {
   to: string;
   label: string;
@@ -221,6 +223,26 @@ export function AppShell({
       onNotify('error', res.error || 'Purge blocked on production boundary');
     }
   }
+
+  const visibleEnvironments = useMemo(() => {
+    const activeId = String(bootstrap?.environmentId || '');
+    return (bootstrap?.environments || [])
+      .filter((env) => {
+        if (String(env.environmentId || '') === activeId) return true;
+        return !EPHEMERAL_TEST_ENV_RE.test(String(env.name || '').trim());
+      })
+      .sort((a, b) => {
+        const rank = (id: string) =>
+          id === '22222222-2222-7222-8222-222222222223'
+            ? 0
+            : id === '22222222-2222-7222-8222-222222222222'
+              ? 1
+              : 2;
+        const rDiff = rank(String(a.environmentId || '')) - rank(String(b.environmentId || ''));
+        if (rDiff !== 0) return rDiff;
+        return String(a.name || '').localeCompare(String(b.name || ''));
+      });
+  }, [bootstrap?.environments, bootstrap?.environmentId]);
 
   const showingAllNav = !simpleNav;
 
@@ -418,8 +440,8 @@ export function AppShell({
               onChange={(e) => handleEnvChange(e.target.value)}
               className="max-w-[115px] min-w-0 truncate rounded-lg border border-slate-200 bg-white px-2 py-1.5 text-[11px] font-semibold text-slate-900 focus:border-emerald-600 focus:outline-none sm:max-w-none sm:px-2.5 sm:text-xs"
             >
-              {(bootstrap?.environments || []).length > 0 ? (
-                bootstrap!.environments.map((env) => {
+              {visibleEnvironments.length > 0 ? (
+                visibleEnvironments.map((env) => {
                   const ek = String(env.envClass || env.kind || 'PRODUCTION').toUpperCase();
                   const tag = env.production || ek === 'PRODUCTION' || ek === 'REGULATED' ? 'LIVE' : 'SANDBOX';
                   return (

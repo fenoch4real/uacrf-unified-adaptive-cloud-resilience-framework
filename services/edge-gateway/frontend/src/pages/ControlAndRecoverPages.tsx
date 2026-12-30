@@ -631,6 +631,13 @@ export function RecoverPage({ bootstrap, data, onRefresh, onNotify }: PageProps)
   const [confirmLiveOpen, setConfirmLiveOpen] = useState(false);
   const [killReason, setKillReason] = useState('');
   const [simulateProbeFailure, setSimulateProbeFailure] = useState(false);
+  const [nowMs, setNowMs] = useState(() => Date.now());
+
+  useEffect(() => {
+    setNowMs(Date.now());
+    const id = window.setInterval(() => setNowMs(Date.now()), 15_000);
+    return () => window.clearInterval(id);
+  }, [authorizations.length]);
 
   async function toggleKillSwitch() {
     const res = await edgePost('/v1/recovery/kill-switch', {
@@ -841,7 +848,15 @@ export function RecoverPage({ bootstrap, data, onRefresh, onNotify }: PageProps)
                   Boolean(a.consumed) ||
                   consumedAuthIds.has(String(a.authorizationId || '')) ||
                   consumedNonces.has(String(a.nonce || env.nonce || ''));
-                const statusLabel = isConsumed ? 'CONSUMED' : String(a.status || 'ISSUED');
+                const rawExpires = a.expiresAt || env.expiresAt;
+                const expiresMs = rawExpires ? Date.parse(String(rawExpires)) : NaN;
+                const isExpired = !isConsumed && Number.isFinite(expiresMs) && expiresMs <= nowMs;
+                const isDisabled = isConsumed || isExpired;
+                const statusLabel = isConsumed
+                  ? 'CONSUMED'
+                  : isExpired
+                    ? 'EXPIRED'
+                    : String(a.status || 'ISSUED');
                 const decisionBadge = a.deltaClassification || env.policyDecisionId;
                 return (
                   <div key={String(a.authorizationId)} className="rounded-xl border border-slate-200 p-3.5 text-xs">
@@ -864,11 +879,16 @@ export function RecoverPage({ bootstrap, data, onRefresh, onNotify }: PageProps)
                     </div>
                     <button
                       type="button"
-                      disabled={isConsumed}
+                      disabled={isDisabled}
                       onClick={() => executeAuth(a)}
                       className={`${BTN_PRIMARY} mt-2.5 w-full`}
                     >
-                      <Play className="h-3.5 w-3.5" /> {isConsumed ? 'Single-Use Nonce Consumed' : 'Dispatch Durable Recovery Workflow'}
+                      <Play className="h-3.5 w-3.5" />{' '}
+                      {isConsumed
+                        ? 'Single-Use Nonce Consumed'
+                        : isExpired
+                          ? 'Authorization Window Expired (Re-Mint in Control)'
+                          : 'Dispatch Durable Recovery Workflow'}
                     </button>
                   </div>
                 );
