@@ -40,7 +40,7 @@ Think of UACRF as having four non-negotiable engineering rules. Each pillar belo
 ### Pillar 3 — Right Database for the Right Job ("Polyglot Persistence")
 - **Novice Picture:** You wouldn't track family photos inside a financial ledger or draw a city subway map inside a spreadsheet. UACRF uses four specialized vaults instead of cramming everything into one database:
 - **Engineered Reality:**
-  - **PostgreSQL 17 (`12` RLS schemas)** holds tenant-isolated records under **`FORCE ROW LEVEL SECURITY`** (`V2__enable_rls.sql`) and atomic outbox events (`V3__outbox.sql`).
+  - **PostgreSQL 17 (`12` RLS schemas)** holds tenant-isolated records under **`FORCE ROW LEVEL SECURITY`** (`V2__enable_rls.sql`) and atomic outbox events (`integration.outbox_event` in `V1__init_*.sql`).
   - **Neo4j `5.26`** stores deep multi-hop dependency graphs—and **only `S06` (`control-core` `graph`)** is allowed to write to it (`Neo4jGraphGateway`), checking every label against the `58`-node / `55`-relationship ontology in `uacrf-contracts`.
   - **WORM Object Storage (S3 Object Lock / GCS / Azure / OCI / MinIO)** locks immutable evidence blobs so neither hackers nor administrators can silently rewrite history.
   - **Temporal `1.25`** executes recovery steps as crash-resilient durable sagas with automatic undo (`compensate`).

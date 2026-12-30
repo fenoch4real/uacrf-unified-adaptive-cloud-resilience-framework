@@ -209,7 +209,6 @@ classDiagram
         -AzureRuntimeTelemetryPoller azurePoller
         -GcpRuntimeTelemetryPoller gcpPoller
         -OciRuntimeTelemetryPoller ociPoller
-        -OciRuntimeTelemetryPoller ociPoller
         +ingestObservation(req) ObservationDto
         +pollCloudInventory(req) InventoryNormalizationResult
         +loadSampleLocalScenario(req) SampleScenarioResult

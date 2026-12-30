@@ -189,9 +189,9 @@ By default, ML training is **disabled** in both `services/ml-trainer` and `contr
 1. **WAL & Base Backups (`infra/scripts/backup-and-pitr.sh`):**
    Run on a recurring schedule (`<= 15m` RPO target) shipping SHA-256 checksummed PostgreSQL PITR base/WAL backups + Neo4j graph dumps to the sovereign WORM bucket from Phase 1.
 2. **Automated Isolated Clean-Database Restore Verification (`infra/scripts/verify-pitr-restore.sh`):**
-   Schedule weekly/monthly drills against each service database (`uacrf_catalog`, `uacrf_evidence`, `uacrf_objectives`, `uacrf_policy`, `uacrf_recovery`, `uacrf_reporting`, etc.) verifying `rtoElapsedSeconds <= 14400` (`4h`):
+   Schedule weekly/monthly drills against all 4 PostgreSQL databases (`uacrf_core` [hosting `foundation`, `catalog`, `evidence`, `graph`, `objectives`, `assessment`, `policy`, `knowledge`, `reporting` schemas], `uacrf_discovery`, `uacrf_recovery`, and `uacrf_advisory`) verifying `rtoElapsedSeconds <= 14400` (`4h`):
    ```bash
-   SOURCE_DB=uacrf_reporting ./infra/scripts/verify-pitr-restore.sh ./artifacts/pitr-drills
+   SOURCE_DB=uacrf_core ./infra/scripts/verify-pitr-restore.sh ./artifacts/pitr-drills
    ```
 3. **Graph Post-Restore Reconciliation (`NFR-GPH-004`):** After any Neo4j restore, verify `S06 GraphDriftReconciler` reaches synchronized status before permitting consequential recovery workflows.
 4. **Availability SLI Sign-Off (`NFR-AVL-001`):** Collect `30`–`90` days of live Prometheus uptime metrics (`up`, HTTP 5xx error budget, PDB eviction logs) demonstrating `>= 99.9%` monthly control-plane availability.

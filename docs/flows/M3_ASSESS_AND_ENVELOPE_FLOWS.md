@@ -9,7 +9,7 @@ sequenceDiagram
     actor Indep as Independent Reviewer
     participant UX as UX01 Report UI
     participant EDGE as EDGE01 Gateway
-    participant S07 as S07 Assessment Service
+    participant S07 as S07 Assessment (control-core :8082)
     participant SGN as EnvelopeSigner (RS256)
 
     Owner->>UX: Run Target Customer Journey Assessment & Approve Technical Review

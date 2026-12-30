@@ -132,7 +132,7 @@ Large Language Models help triage root causes quickly, **but** they can hallucin
 | `WebhookSubscriptionService` & `WebhookDeliveryDispatcher` | Delivers tenant-subscribed events formatted as **CloudEvents v1.0**, signed with **HMAC-SHA256**, protected by SSRF destination validation, and logged in delivery history |
 
 ### Flyway Database Schema (`reporting.*`)
-- `reporting.metering_event`, `reporting.assurance_room`, `reporting.finops_allocation`, `reporting.commercial_pilot`, `reporting.billing_subscription`, `reporting.billing_invoice`, `reporting.webhook_subscription`, `reporting.commercial_engagement`, `reporting.webhook_delivery_log`, plus integration & freeze extensions (`V1__init_reporting.sql`–`V8__ecosystem_integrations_and_freeze.sql`, RLS & Outbox)
+- `reporting.metering_event`, `reporting.assurance_room`, `reporting.finops_allocation`, `reporting.commercial_pilot`, `reporting.billing_subscription`, `reporting.billing_invoice`, `reporting.webhook_subscription`, `reporting.commercial_engagement`, `reporting.webhook_delivery_log`, plus integration & freeze extensions (`V1__init_reporting.sql`–`V9__edge_portal_port_8080.sql`, RLS & Outbox)
 
 ---
 

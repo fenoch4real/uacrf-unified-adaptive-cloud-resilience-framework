@@ -545,7 +545,7 @@
         "Operators immediately observe resulting P5 correlation failures or certified independence in `/assess` & `/dependencies`."
       ],
       "traceability": ["FR-GPH-008", "FR-AWL-003", "F01..F14"],
-      "evidence": "infra/terraform/complex-multicloud-lab/, infra/chaos/app.py"
+      "evidence": "infra/terraform/complex-multicloud-lab/, infra/chaos/uacrf_chaos/target_server.py"
     },
     {
       "id": "US-06-03",

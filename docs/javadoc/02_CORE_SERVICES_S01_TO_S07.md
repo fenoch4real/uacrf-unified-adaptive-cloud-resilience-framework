@@ -35,9 +35,9 @@ In regulated operations, nobody should approve their own high-risk permission ch
 | `IdentityRepository` | JDBC repository storing principals, grants, memberships, idempotency keys, and immutable audit logs |
 
 ### Flyway Database Schema (`foundation.*`)
-- `V1__init_identity_schema.sql`: `foundation.tenant`, `foundation.environment`, `foundation.principal`, `foundation.grant_decision`, `foundation.membership`, `foundation.idempotency_record`, `foundation.audit_event`
-- `V2__enable_rls.sql`: `FORCE ROW LEVEL SECURITY` on tenant-scoped identity tables
-- `V3__outbox.sql`: `integration.outbox_event`
+- `V1__init_identity.sql`: `foundation.tenant`, `foundation.environment`, `foundation.principal`, `foundation.grant_decision`, `foundation.membership`, `foundation.idempotency_record`, `foundation.audit_event`, `integration.outbox_event`
+- `V2__enable_rls.sql` + `V5__enable_foundation_rls.sql`: `FORCE ROW LEVEL SECURITY` on tenant-scoped identity tables
+- `V3__seed_bootstrap_owner_grants.sql` + `V4__self_serve_signup_and_invites.sql`: bootstrap owner grants, self-serve signup, and one-time workspace invites
 
 ---
 
@@ -55,8 +55,8 @@ Monitoring a lone virtual machine tells you CPU is 90%, not whether that VM keep
 | `ComputeAndAliasService` | Maps internal canonical assets to provider-specific IDs (ARNs, GCP selfLinks, Azure ARM IDs, OCI OCIDs) so multi-cloud discovery correlates resources cleanly |
 
 ### Flyway Database Schema (`catalog.*`)
-- `V1__init_catalog_schema.sql`: `catalog.service`, `catalog.agent_workload_profile`, `catalog.agent_workload_version`, `catalog.customer_journey`, `catalog.journey_step`, `catalog.journey_capability`, `catalog.journey_impact_profile`, `catalog.journey_impact_dimension`, `catalog.shared_resource`, `catalog.capability_asset`, `catalog.idempotency_record`, `catalog.audit_event`
-- `V2__enable_rls.sql` + `V3__outbox.sql` + `V4__compute_and_aliases.sql`: adds `catalog.compute_placement` and `catalog.provider_resource_alias`
+- `V1__init_catalog.sql`: `catalog.service`, `catalog.agent_workload_profile`, `catalog.agent_workload_version`, `catalog.customer_journey`, `catalog.journey_step`, `catalog.journey_capability`, `catalog.journey_impact_profile`, `catalog.journey_impact_dimension`, `catalog.shared_resource`, `catalog.capability_asset`, `catalog.idempotency_record`, `catalog.audit_event`, `integration.outbox_event`
+- `V2__enable_rls.sql` + `V3__compute_placement_and_aliases.sql` + `V4__sector_resilience_profiles.sql`: enforces RLS and adds `catalog.compute_placement`, `catalog.provider_resource_alias`, and the `6` pre-configured `catalog.sector_template` / `catalog.tenant_sector_profile` bindings
 
 ---
 
@@ -75,7 +75,7 @@ Monitoring a lone virtual machine tells you CPU is 90%, not whether that VM keep
 
 ### REST Routes & Flyway Schema (`discovery.*`)
 - **Routes (`DiscoveryController`):** `/v1/connections`, `/v1/telemetry/events`, `/v1/discovery/edges`, `/v1/telemetry/sample-scenario`, `/v1/inventory/*`, `/v1/telemetry/poll/{gcp,aws,azure,oci}`, `/v1/telemetry/stream-policy*`, `/v1/telemetry/correlate-batch`, `/v1/telemetry/correlation-stats`
-- **Tables (`V1`–`V5`):** `discovery.connector_connection`, `discovery.collection_run`, `discovery.telemetry_observation`, `discovery.discovered_edge`, `discovery.telemetry_stream_policy` (+ RLS & Outbox)
+- **Tables (`V1`–`V4`, RLS & Outbox):** `discovery.connector_connection`, `discovery.collection_run`, `discovery.telemetry_observation`, `discovery.discovered_edge`, `discovery.telemetry_stream_policy`
 
 ---
 
@@ -94,7 +94,7 @@ If telemetry looks fake, stale, unsigned, or disconnected from any real asset in
 | `ObjectLockWormClient` | Multi-cloud immutable storage abstraction targeting AWS S3 Object Lock (`COMPLIANCE`/`GOVERNANCE`), GCP Bucket Lock, Azure Immutable Blob, OCI Object Retention, and local MinIO WORM |
 
 ### Flyway Database Schema (`evidence.*`)
-- `evidence.evidence_package`, `evidence.evidence_item`, `evidence.ai_dependency_evidence`, `evidence.object_blob` (+ `V2__enable_rls.sql`, `V3__outbox.sql`)
+- `V1__init_evidence.sql` + `V2__enable_rls.sql`: `evidence.evidence_package`, `evidence.evidence_item`, `evidence.ai_dependency_evidence`, `evidence.object_blob`, `integration.outbox_event` (+ `FORCE ROW LEVEL SECURITY`)
 
 ---
 
@@ -113,7 +113,7 @@ If multiple modules wrote directly into Neo4j, nobody could trust which dependen
 | `KnowledgeGraphService` | Reconciles `VERIFIED` evidence and discovered edges into monotonically numbered `graphRevision` snapshots, serves downstream blast-radius queries, and projects AI dependency lineage |
 
 ### Flyway Database Schema (`graph.*`)
-- `graph.graph_revision`, `graph.projected_node`, `graph.projected_edge` (+ `V2__enable_rls.sql`, `V3__outbox.sql`)
+- `V1__init_graph.sql` + `V2__enable_rls.sql`: `graph.graph_revision`, `graph.projected_node`, `graph.projected_edge`, `integration.outbox_event` (+ `FORCE ROW LEVEL SECURITY`)
 
 ---
 
@@ -160,4 +160,4 @@ Having "two backup servers" is useless if both share the exact same **region, av
 | `AssessmentEngineService` | Runs resilience assessments, seals outputs using **Patent 1** (`CanonicalJson` RFC 8785 + SHA-256 + `EnvelopeSigner` RS256 JWS), and replays historic `DecisionEnvelope` snapshots deterministically (`VERIFIED` vs `TAMPER_DETECTED`) |
 
 ### Flyway Database Schema (`assessment.*`)
-- `assessment.resilience_assessment`, `assessment.assessment_finding`, `assessment.path_certification`, `assessment.decision_envelope` (+ `V2__enable_rls.sql`, `V3__outbox.sql`)
+- `V1__init_assessment.sql` + `V2__enable_rls.sql`: `assessment.resilience_assessment`, `assessment.assessment_finding`, `assessment.path_certification`, `assessment.decision_envelope`, `integration.outbox_event` (+ `FORCE ROW LEVEL SECURITY`)

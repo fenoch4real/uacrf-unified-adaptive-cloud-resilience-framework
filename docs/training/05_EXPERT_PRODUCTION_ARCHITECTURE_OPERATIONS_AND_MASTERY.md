@@ -164,7 +164,7 @@ Work through all three multi-failure scenarios before revealing the solutions:
 A financial tenant (`FINANCIAL_SERVICES`) sees payment latency spike across AWS (`checkout-ecs`) and GCP (`ledger-cloudrun`).
 1. At 03:00 UTC, an on-call engineer proposes failover of `checkout` traffic (`blastRadius = 2`, `reversible = true`) and obtains a second approver's sign-off at `graphRevision = 44`.
 2. At 03:01 UTC, before `S11` executes, an emergency batch job binds `ledger-cloudrun` to a shared **KMS Key** (`graphRevision = 45`).
-3. Seconds later, an engineer submits a curl call directly to `/v1/recovery/execute` using the previously minted token.
+3. Seconds later, an engineer submits a curl call directly to `/v1/recovery/executions` using the previously minted token.
 **Questions:** Which **three distinct UACRF mechanisms** evaluate or block steps 1–3, and what happens if OPA (`:8181`) restarts at 03:02 UTC?
 
 ### Scenario B — Disguised Compliance Breach During Nightly Ingestion

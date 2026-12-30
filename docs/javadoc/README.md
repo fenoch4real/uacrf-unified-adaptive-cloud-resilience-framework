@@ -96,14 +96,14 @@ Every port and Maven coordinate below comes directly from [pom.xml](../../pom.xm
 When you open any Java file in this workspace, you will notice six repeating patterns:
 
 1. **Java Records for Immutable Contracts & DTOs** — Data transfer objects and signed envelopes use `public record ...` so fields cannot be mutated mid-flight before hashing or signing.
-2. **Spring Boot `4.1.2` + Explicit JDBC/Flyway (`V1`–`V6` per Schema)** — Inside `control-core`, `ModularFlywayInitializer` executes schema-isolated Flyway histories (`flyway_schema_history_<module>`) so each `@ApplicationModule` keeps independent tables (`foundation`, `catalog`, `evidence`, `graph`, `objectives`, `assessment`, `policy`, `knowledge`, `reporting`) alongside `discovery` and `recovery`.
+2. **Spring Boot `4.1.2` + Explicit JDBC/Flyway (`V1`–`V9` per Schema)** — Inside `control-core`, `ModularFlywayInitializer` executes schema-isolated Flyway histories (`flyway_schema_history_<module>`) so each `@ApplicationModule` keeps independent tables (`foundation`, `catalog`, `evidence`, `graph`, `objectives`, `assessment`, `policy`, `knowledge`, `reporting`) alongside `discovery` and `recovery`.
 3. **Every Domain Schema Has `V2__enable_rls.sql` + `<schema>.outbox_event`** — Multi-tenant isolation happens inside PostgreSQL itself (`FORCE ROW LEVEL SECURITY`), and domain events publish atomically in the same SQL transaction as state changes.
 4. **Zero-Assumption Validation** — Missing telemetry yields `UNKNOWN` (never fake green `NORMAL`); unrecognized Neo4j node labels or PII keys throw exceptions; live cloud recovery requires both `liveModeEnabled` and explicit service-scoped credentials.
 5. **Advisory AI Never Holds Write Authority** — `advisory-service` produces ranked recommendations and keeps critic dissent intact, while only deterministic `objectives`/`policy` rules inside `control-core` and `recovery-service` hold execution control.
 6. **Build & Generate HTML Javadocs via Dockerized Maven (`Java 25`)** — The host workspace builds cleanly using the official Temurin 25 image:
 
 ```bash
-# Compile all 18 modules (libraries, services, and tests)
+# Compile all 8 child Maven modules (9 reactor artifacts: parent, 3 libraries, 5 services & tests)
 docker run --rm -v "$(pwd)":/workspace -w /workspace \
   maven:3.9-eclipse-temurin-25 mvn -B -T 1C test-compile
 

@@ -33,7 +33,7 @@ sequenceDiagram
 sequenceDiagram
     actor Operator as ML / SRE Operator
     participant UX as UX01 /models
-    participant S08 as S08 Knowledge Service (control-core :8082)
+    participant S08 as S08 Knowledge (control-core :8082)
     participant MLT as ml-trainer (:8094 Python)
     participant RAY as Ray (Data -> Tune -> Train -> Serve)
 

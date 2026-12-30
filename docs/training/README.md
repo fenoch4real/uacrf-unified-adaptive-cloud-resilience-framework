@@ -91,4 +91,4 @@ docker compose --profile uacrf ps
 | **Neo4j 5.26** | Live Topology Graph | `7474` / `7687` | Browser graph explorer (`7474`) & Bolt driver (`7687`) |
 | **OPA `1.0.0`** | Policy Engine (`Rego v1`) | `8181` | Evaluates `policies/baseline.rego` (`zero-assumption`) |
 | **Keycloak** | Local Identity Provider (`OIDC`) | `8180` | Issues signed JWT badges (`uacrf` realm) |
-| **Redpanda / LocalStack S3 / Temporal / OTel** | Backing Event, WORM, Workflow & Telemetry Mesh | `19092` / `9000` *(->`4566`)* / `7233` / `4317,4318` | Kafka broker, S3 Object Lock WORM, Temporal gRPC (`7233`), OTLP ingest |
+| **Redpanda / LocalStack S3 / Temporal / OTel** | Backing Event, WORM, Workflow & Telemetry Mesh | `19092` / `9010` *(->`4566`)* / `7233` / `4317,4318` | Kafka broker, S3 Object Lock WORM, Temporal gRPC (`7233`), OTLP ingest |

@@ -76,7 +76,7 @@ sequenceDiagram
     participant UX as UX01 Customer Admin
     participant EDGE as EDGE01 Gateway
     participant S01 as S01 Identity (control-core :8082)
-    participant PG as PostgreSQL (uacrf_identity)
+    participant PG as PostgreSQL (uacrf_core · foundation schema)
 
     Note over UX,EDGE: EDGE01 blocks /v1/delegations/exchange from external ingress (404)
 
@@ -159,7 +159,7 @@ sequenceDiagram
     participant Caller as S03 Discovery / Graph Client
     participant S06 as S06 Graph (control-core :8082)
     participant ONT as Neo4jOntology Validator
-    participant PG as PostgreSQL (uacrf_graph)
+    participant PG as PostgreSQL (uacrf_core · graph schema)
     participant NEO as Neo4j 5.26 Driver
 
     Caller->>S06: POST /v1/graph/project-edges
@@ -396,7 +396,7 @@ sequenceDiagram
     participant SCRUB as PII/PHI/PAN Scrubber
     participant S03 as S03 Discovery Service
     participant RELAY as Outbox Relay Worker -> Kafka/Redpanda
-    participant S04 as S04 Evidence Service
+    participant S04 as S04 Evidence (control-core :8082)
     participant S3 as MinIO / S3 Object Lock (WORM)
     participant S06 as S06 Graph Projector & Drift Scanner
 
@@ -581,7 +581,7 @@ sequenceDiagram
 ---
 
 ## `SD-16`: Sector Profile Governance & Dual-Approved `Learn -> Adapt` Lifecycle (`UX01`, `EDGE01`, `S02`, `S08`)
-*Walks through configuring one of the 5 NJBEI 2026 critical-sector profiles in `/settings/admin-suite` and completing an independent dual-approved post-incident adaptation in `/knowledge` end-to-end.*
+*Walks through configuring one of the 6 NJBEI 2026 critical-sector profiles (`FINANCIAL_SERVICES`, `HEALTHCARE`, `GOVERNMENT`, `TELECOMMUNICATIONS`, `ENERGY_INDUSTRIAL`, `GENERAL_ENTERPRISE`) in `/settings/admin-suite` and completing an independent dual-approved post-incident adaptation in `/knowledge` end-to-end.*
 
 ```mermaid
 %%{init: {'theme': 'base', 'themeVariables': {'background': '#ffffff', 'fontFamily': '"SF Pro Text", -apple-system, BlinkMacSystemFont, "Inter", "Segoe UI", Roboto, sans-serif', 'fontSize': '13px', 'primaryColor': '#ffffff', 'primaryTextColor': '#0f172a', 'primaryBorderColor': '#cbd5e1', 'lineColor': '#64748b', 'secondaryColor': '#eff6ff', 'secondaryBorderColor': '#2563eb', 'tertiaryColor': '#f8fafc', 'tertiaryBorderColor': '#cbd5e1', 'clusterBkg': '#f8fafc', 'clusterBorder': '#cbd5e1', 'edgeLabelBackground': '#ffffff', 'actorBkg': '#ffffff', 'actorBorder': '#059669', 'actorTextColor': '#0f172a', 'activationBkgColor': '#ecfdf5', 'activationBorderColor': '#059669', 'signalColor': '#334155', 'signalTextColor': '#0f172a', 'noteBkgColor': '#fffbeb', 'noteBorderColor': '#d97706', 'noteTextColor': '#78350f', 'labelBoxBkgColor': '#eff6ff', 'labelBoxBorderColor': '#bfdbfe', 'labelTextColor': '#1e3a8a', 'loopTextColor': '#065f46', 'classText': '#0f172a'}, 'flowchart': {'curve': 'basis', 'nodeSpacing': 40, 'rankSpacing': 48, 'padding': 16, 'htmlLabels': true}, 'sequence': {'mirrorActors': false, 'actorMargin': 44, 'messageMargin': 32, 'boxMargin': 10, 'noteMargin': 12}}}%%

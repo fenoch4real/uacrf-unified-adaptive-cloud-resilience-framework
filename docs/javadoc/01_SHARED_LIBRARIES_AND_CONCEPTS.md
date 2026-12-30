@@ -122,6 +122,6 @@ sequenceDiagram
 Suppose `control-core` (`policy` module) commits an approval to PostgreSQL, then tries to send a Kafka message—and crashes right in between. The database says "approved," but Kafka never heard about it!  
 The **Transactional Outbox** fixes this in three steps:
 
-1. Write the domain row *and* an `integration.outbox_event` row in the **same SQL transaction** (`V3__outbox.sql`). Either both save, or neither saves.
+1. Write the domain row *and* an `integration.outbox_event` row in the **same SQL transaction** (`integration.outbox_event` is created in each module's `V1__init_*.sql`). Either both save, or neither saves.
 2. `OutboxKafkaRelay.relayPendingBatch(...)` claims pending rows in the background using short time-bounded leases so two pods don't double-publish the same event.
 3. `OutboxRelayPolicy` calculates exponential retry timestamps (`computeNextAttemptAt(...)`) and verifies active leases (`isLeaseActive(...)`), backed by `OutboxEventRecord`.
