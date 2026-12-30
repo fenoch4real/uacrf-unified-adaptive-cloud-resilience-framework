@@ -214,10 +214,10 @@ test.describe('All-Persona End-to-End & WCAG 2.2 AA Audit', () => {
     await page.goto('/assess', { waitUntil: 'domcontentloaded' });
     await expect(page.getByText(/^Certified$/i).first()).toBeVisible({ timeout: 15_000 });
 
-    // Purge Sandbox for Fresh Setup cleanly wipes services, journeys, and graph edges
+    // Purge Sandbox cleanly wipes services, journeys, and graph edges
     await page.goto('/setup', { waitUntil: 'domcontentloaded' });
-    await page.click('button:has-text("Purge Sandbox for Fresh Setup")');
-    await page.locator('[role="dialog"] button:has-text("Purge Workspace")').click();
+    await page.click('button:has-text("Purge Sandbox")');
+    await page.locator('[role="dialog"] button:has-text("Purge Sandbox")').click();
     await expect(page.locator('[role="status"]')).toContainText('Workspace purged for fresh setup');
 
     // Create isolated Live Cloud workspace via Step 1 and verify Steps 2-4 succeed hitch-free with sandbox links hidden
@@ -228,7 +228,7 @@ test.describe('All-Persona End-to-End & WCAG 2.2 AA Audit', () => {
     await expect(page.locator('header.uacrf-topbar')).toContainText('LIVE PRODUCTION');
     await expect(page.locator('#sampleAppSelect')).toHaveCount(0);
     await expect(page.locator('a:has-text("Open Chaos Sandbox (:8490)")')).toHaveCount(0);
-    await expect(page.locator('button:has-text("Purge Sandbox for Fresh Setup")')).toHaveCount(0);
+    await expect(page.locator('button:has-text("Purge Sandbox")')).toHaveCount(0);
 
     await page.fill('#wizConnName', 'AWS Prod Read-Only');
     await page.fill('#wizExtAcct', '123456789012');

@@ -104,9 +104,11 @@ test('environment switcher and /setup wizard isolate sandbox vs live production'
 
   await page.selectOption('#envSelect', { label: 'Production Boundary (LIVE)' });
   await expect(page.locator('header.uacrf-topbar')).toContainText('LIVE PRODUCTION');
+  await expect(page.locator('button:has-text("Purge Sandbox")')).toHaveCount(0);
 
   await page.goto('/settings/connections', { waitUntil: 'domcontentloaded' });
   await expect(page.locator('button:has-text("Load SAMPLE_LOCAL Scenario")')).toHaveCount(0);
+  await expect(page.locator('button:has-text("Purge Sandbox")')).toHaveCount(0);
   await expect(page.locator('button:has-text("Reset Sandbox Data")')).toHaveCount(0);
 
   await page.selectOption('#envSelect', { label: 'Nonproduction Lab (SANDBOX)' });

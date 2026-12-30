@@ -586,7 +586,7 @@ export function SetupWizardPage({ bootstrap, data, onRefresh, onBootstrapChange,
                 onClick={() => setConfirmPurgeOpen(true)}
                 className={BTN_DANGER}
               >
-                Purge Sandbox for Fresh Setup
+                Purge Sandbox
               </button>
             </div>
           ) : undefined
@@ -596,9 +596,9 @@ export function SetupWizardPage({ bootstrap, data, onRefresh, onBootstrapChange,
       <ConfirmDialog
         open={confirmPurgeOpen}
         onOpenChange={setConfirmPurgeOpen}
-        title="Purge Sandbox for Fresh Setup"
+        title="Purge Sandbox"
         description="Removes all services, journeys, telemetry evaluations, policy proposals, and graph edges from this non-production workspace."
-        confirmLabel={purgeBusy ? 'Purging...' : 'Purge Workspace'}
+        confirmLabel={purgeBusy ? 'Purging...' : 'Purge Sandbox'}
         danger
         onConfirm={handlePurgeSandbox}
       />

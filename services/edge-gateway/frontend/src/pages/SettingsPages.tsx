@@ -7,17 +7,14 @@ import {
   Download,
   RefreshCw,
   ShieldAlert,
-  Trash2,
 } from 'lucide-react';
 import { edgeGet, edgePost, edgePut, formatEnumLabel, formatIso, formatUsd, riskTone, shortUrn } from '../lib/api';
 import { PageProps } from './OverviewAndSetupPages';
 import {
-  BTN_DANGER,
   BTN_EMERALD,
   BTN_PRIMARY,
   BTN_SECONDARY,
   Card,
-  ConfirmDialog,
   EmptyState,
   Field,
   INPUT_CLS,
@@ -56,7 +53,6 @@ export function ConnectionsPage({ bootstrap, data, onRefresh, onNotify }: PagePr
   const [pdTitle, setPdTitle] = useState('');
   const [sectionTab, setSectionTab] = useState<'all' | 'cloud' | 'obs' | 'feeds'>('all');
   const [obsSourceFilter, setObsSourceFilter] = useState('ALL');
-  const [confirmFlushOpen, setConfirmFlushOpen] = useState(false);
   const [verifyingConnId, setVerifyingConnId] = useState<string | null>(null);
   const [verifyResults, setVerifyResults] = useState<Record<string, any>>({});
 
@@ -207,16 +203,6 @@ export function ConnectionsPage({ bootstrap, data, onRefresh, onNotify }: PagePr
     }
   }
 
-  async function flushSandbox() {
-    const res = await edgePost(`/v1/environments/${bootstrap.environmentId}:flush?tenantId=${bootstrap.tenantId}`, {});
-    if (res.ok) {
-      onNotify('success', `Sandbox environment reset (${res.data?.totalDeletedRows ?? 0} rows cleared).`);
-      onRefresh();
-    } else {
-      onNotify('error', res.error || 'Flush refused (check non-production boundary)');
-    }
-  }
-
   const sandboxUrl = bootstrap.chaosSandboxUrl || 'http://localhost:8490';
 
   return (
@@ -227,28 +213,11 @@ export function ConnectionsPage({ bootstrap, data, onRefresh, onNotify }: PagePr
         subtitle="Attach read-only cloud connectors, Day-1 Prometheus/Datadog SLI importers, and PagerDuty/Traversal webhooks without exposing write credentials."
         actions={
           !isProd ? (
-            <>
-              <a href={sandboxUrl} target="_blank" rel="noopener noreferrer" className={BTN_SECONDARY}>
-                Open Chaos Sandbox (:8490) →
-              </a>
-              {bootstrap.sandboxFlushEnabled && (
-                <button type="button" onClick={() => setConfirmFlushOpen(true)} className={BTN_DANGER}>
-                  <Trash2 className="h-3.5 w-3.5" /> Reset Sandbox Data
-                </button>
-              )}
-            </>
+            <a href={sandboxUrl} target="_blank" rel="noopener noreferrer" className={BTN_SECONDARY}>
+              Open Chaos Sandbox (:8490) →
+            </a>
           ) : undefined
         }
-      />
-
-      <ConfirmDialog
-        open={confirmFlushOpen}
-        onOpenChange={setConfirmFlushOpen}
-        title="Reset Sandbox Environment Data"
-        description="Deletes all sandbox services, telemetry observations, proposals, and graph edges for the active non-production workspace."
-        confirmLabel="Reset Sandbox"
-        danger
-        onConfirm={flushSandbox}
       />
 
       <div className="mb-5 flex flex-wrap gap-2">

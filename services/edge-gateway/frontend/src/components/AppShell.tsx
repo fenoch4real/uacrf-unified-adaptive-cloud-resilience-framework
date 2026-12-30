@@ -36,9 +36,9 @@ import {
   Workflow,
   X,
 } from 'lucide-react';
-import { BootstrapData, postContextActor, postContextEnvironment, postLogout, purgeSandboxWorkspace } from '../lib/api';
+import { BootstrapData, postContextActor, postContextEnvironment, postLogout } from '../lib/api';
 import { CORE_FIVE_STEPS, getPageGuide, PLAIN_TERMS_GLOSSARY } from '../lib/helpGuides';
-import { ConfirmDialog, SlideOverDrawer } from './UiPrimitives';
+import { SlideOverDrawer } from './UiPrimitives';
 
 const EPHEMERAL_TEST_ENV_RE = /^(JourneyE2E|ReviewE2E|Sample Sandbox|Live Cloud)\s+\d{10,}$/;
 
@@ -130,8 +130,6 @@ export function AppShell({
   });
   const [cmdQuery, setCmdQuery] = useState('');
   const [cmdIdx, setCmdIdx] = useState(0);
-  const [purgeConfirmOpen, setPurgeConfirmOpen] = useState(false);
-  const [purging, setPurging] = useState(false);
   const [signingOut, setSigningOut] = useState(false);
   const [ssePulse, setSsePulse] = useState<{ riskState: string; observedSliValue: string; timestamp?: string } | null>(null);
   const location = useLocation();
@@ -210,18 +208,6 @@ export function AppShell({
       onNotify('info', `Acting as ${actorName}`);
     } else {
       onNotify('error', res.error || 'Actor switch blocked');
-    }
-  }
-
-  async function handleGlobalPurge() {
-    setPurging(true);
-    const res = await purgeSandboxWorkspace();
-    setPurging(false);
-    if (res.ok) {
-      onNotify('success', `Purged sandbox for fresh setup (${res.data?.totalDeletedRows ?? 0} rows cleared).`);
-      navigate('/setup');
-    } else {
-      onNotify('error', res.error || 'Purge blocked on production boundary');
     }
   }
 
@@ -433,18 +419,6 @@ export function AppShell({
               />
               {isProd ? 'LIVE PRODUCTION' : 'SANDBOX'}
             </span>
-
-            {!isProd && bootstrap?.sandboxFlushEnabled && (
-              <button
-                type="button"
-                disabled={purging}
-                onClick={() => setPurgeConfirmOpen(true)}
-                title="Purge active sandbox for a completely clean setup"
-                className="hidden items-center gap-1 rounded-lg border border-rose-200 bg-rose-50 px-2.5 py-1 text-[11px] font-semibold text-rose-800 hover:bg-rose-100 lg:inline-flex"
-              >
-                <RotateCcw className="h-3 w-3" /> Purge Sandbox
-              </button>
-            )}
           </div>
 
           <div className="flex min-w-0 items-center gap-1.5 sm:gap-2.5">
@@ -520,16 +494,6 @@ export function AppShell({
           <div className="mx-auto max-w-7xl">{children}</div>
         </main>
       </div>
-
-      <ConfirmDialog
-        open={purgeConfirmOpen}
-        onOpenChange={setPurgeConfirmOpen}
-        title="Purge Sandbox for Fresh Setup"
-        description="Deletes all services, sample applications, telemetry, graph edges, and proposals in the active non-production workspace so you can start completely clean."
-        confirmLabel={purging ? 'Purging...' : 'Purge Workspace'}
-        danger
-        onConfirm={handleGlobalPurge}
-      />
 
       {/* Cmd+K Command Palette */}
       <Dialog.Root open={cmdOpen} onOpenChange={setCmdOpen}>
