@@ -552,10 +552,14 @@ function buildLiveSignals(
         : 'Connect AWS, GCP, Azure, OCI, or OTel in /settings/connections to ingest live inventory.',
     },
     intelligence: {
-      pill: spofsBlocked > 0 ? `${spofsBlocked} SPOF Blocked` : pathsCertified > 0 ? `${pathsCertified} Certified` : `${assessments.length} Assess`,
+      pill: spofsBlocked > 0
+        ? `${spofsBlocked} SPOF Blocked`
+        : pathsCertified > 0
+          ? `${pathsCertified} Certified`
+          : `${assessments.length} Assessment${assessments.length === 1 ? '' : 's'}`,
       tone: spofsBlocked > 0 ? 'amber' : pathsCertified > 0 || aiQualified > 0 ? 'emerald' : 'slate',
       headline: `${pathsCertified} certified path(s), ${spofsBlocked} SPOF(s), ${aiQualified}/${aiTotal} AI fallbacks`,
-      detail: `${assessments.length} P1/P5 assessment(s) · ${models.length} ML card(s) (${shadowModels} SHADOW).`,
+      detail: `${assessments.length} P1/P5 assessment${assessments.length === 1 ? '' : 's'} · ${models.length} ML card(s) (${shadowModels} SHADOW).`,
     },
     decision: {
       pill: riskState,
