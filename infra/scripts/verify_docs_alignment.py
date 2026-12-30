@@ -300,6 +300,16 @@ def audit_repository(repo_root: Path = ROOT) -> list[str]:
         if m and int(m.group(1)) != len(spa_routes):
             errors.append(f"{route_doc}: claims {m.group(1)} SPA routes, App.tsx defines {len(spa_routes)}")
 
+    # Verify every SPA route in App.tsx has Quick Guide coverage in helpGuides.ts & MVC entry in PortalController.java
+    help_guides_ts = _read_text(repo_root / "services/edge-gateway/frontend/src/lib/helpGuides.ts")
+    portal_ctrl_java = _read_text(repo_root / "services/edge-gateway/src/main/java/io/uacrf/edge/portal/PortalController.java")
+    for route in spa_routes:
+        if f"'{route}':" not in help_guides_ts:
+            errors.append(f"helpGuides.ts: missing Quick Guide entry for route '{route}'")
+        mvc_route = re.sub(r":([A-Za-z0-9_]+)", r"{\1}", route)
+        if f'"{mvc_route}"' not in portal_ctrl_java:
+            errors.append(f"PortalController.java: missing SPA route mapping '{mvc_route}'")
+
     # 4. Control Plane OperatingLandscapeMap & PortalApiController alignment
     sectors = load_sector_templates(repo_root)
     landscape_tsx = _read_text(

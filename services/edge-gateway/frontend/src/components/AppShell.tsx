@@ -3,6 +3,7 @@ import { Link, NavLink, useLocation, useNavigate } from 'react-router-dom';
 import * as Dialog from '@radix-ui/react-dialog';
 import {
   Activity,
+  BookOpen,
   Bot,
   Boxes,
   CheckSquare,
@@ -36,6 +37,7 @@ import {
   X,
 } from 'lucide-react';
 import { BootstrapData, postContextActor, postContextEnvironment, purgeSandboxWorkspace } from '../lib/api';
+import { CORE_FIVE_STEPS, getPageGuide, PLAIN_TERMS_GLOSSARY } from '../lib/helpGuides';
 import { ConfirmDialog, SlideOverDrawer } from './UiPrimitives';
 
 interface NavItem {
@@ -86,6 +88,7 @@ const NAV_SECTIONS: Array<{ title: string; items: NavItem[] }> = [
       { to: '/settings/webhooks', label: 'CI Gate & On-Call Alerts', icon: Webhook, keywords: 'terraform tfplan spof webhooks' },
       { to: '/settings/access', label: 'Team Roles & Audit Trail', icon: Users, keywords: 'invites roles matrix audit' },
       { to: '/settings/billing', label: 'Plans, Billing & OSCAL', icon: CreditCard, keywords: 'stripe oscal finops erp' },
+      { to: '/help', label: 'Help & Guided Playbook', icon: BookOpen, keywords: 'guide walkthrough recipes glossary', essential: true },
     ],
   },
 ];
@@ -93,100 +96,6 @@ const NAV_SECTIONS: Array<{ title: string; items: NavItem[] }> = [
 const ESSENTIAL_ROUTES = new Set(
   NAV_SECTIONS.flatMap((s) => s.items.filter((i) => i.essential).map((i) => i.to)),
 );
-
-const PAGE_GUIDES: Record<string, { title: string; meaning: string; nextAction: string; nextTo: string; nextLabel: string }> = {
-  '/': {
-    title: 'Overview — Multi-Cloud Resilience & Safety Posture',
-    meaning: 'Summarizes normalized cloud feeds (AWS, GCP, Azure, OCI), AI agent & fallback proofs, P5 shared-fate SPOF blockers, business-impact-backed journeys, and UACRF’s enforced safety guarantees (Zero-Assumption UNKNOWN, Two-Person OPA, Shadow AI, and Reversible S11 Recovery).',
-    nextAction: 'Follow Steps 1–5 across the top strip, or click Inspect Multi-Cloud + AI Dependency Map to examine blocked SPOFs.',
-    nextTo: '/dependencies',
-    nextLabel: 'Inspect Dependency Map →',
-  },
-  '/setup': {
-    title: 'Setup & Onboarding — Connect Clouds or Open Sandbox',
-    meaning: 'Choose between connecting a real read-only cloud account OR testing safely inside the separate Chaos Sandbox (:8490).',
-    nextAction: 'If you are learning, launch Chaos Sandbox (:8490), click "Terraform 4-Cloud Complex Lab" (19 nodes across AWS, GCP, Azure, and OCI including normalized AI agents), then inspect Services, Dependency Map, and AI Agents.',
-    nextTo: '/dependencies',
-    nextLabel: 'Inspect Dependency Map →',
-  },
-  '/settings/connections': {
-    title: 'Cloud Feeds & Telemetry — Where Data Enters UACRF',
-    meaning: 'Displays every read-only cloud account (AWS, GCP, Azure, OCI) and metrics feed attached to this workspace.',
-    nextAction: 'Once feeds are listed under Registered Connections, review discovered services in Services & Compute.',
-    nextTo: '/services',
-    nextLabel: 'Open Services & Compute →',
-  },
-  '/services': {
-    title: 'Services & Compute — Your App Inventory',
-    meaning: 'Lists every app, database, and cloud component found across your clouds. You can link each service to a Customer Journey like Checkout.',
-    nextAction: 'Group your critical services under Customer Journeys so you know what business workflow breaks during an outage.',
-    nextTo: '/journeys',
-    nextLabel: 'Open Customer Journeys →',
-  },
-  '/journeys': {
-    title: 'Customer Journeys — Business Flows That Matter Most',
-    meaning: 'Maps technical services to real business journeys (like Card Checkout). Click any card to edit steps and set downtime cost tolerances.',
-    nextAction: 'Check the Dependency Map next to see if multiple regions secretly share one database, DNS zone, or encryption key.',
-    nextTo: '/dependencies',
-    nextLabel: 'Open Dependency Map →',
-  },
-  '/dependencies': {
-    title: 'Dependency Map — Spot Hidden Single Points of Failure',
-    meaning: 'Visualizes conventional apps, databases, normalized AI agents (AIModel badges linked by USES_MODEL edges), and shared cloud infrastructure in one canvas. Amber "SHARED/SPOF" boxes warn when primary and backup paths share one point of failure.',
-    nextAction: 'Check AI Agents & AI Model Dependencies to confirm fallback rules for every AIModel node, or run a Failure Risk Check to audit shared SPOFs.',
-    nextTo: '/assess',
-    nextLabel: 'Run Failure Risk Check →',
-  },
-  '/agents': {
-    title: 'AI Agents & Workloads — Normalized Multi-Cloud AI Fleet',
-    meaning: 'Registers autonomous AI agents normalized across AWS, GCP, Azure, and OCI with non-human runtime identities and links them to customer journeys. Structural call edges live in Dependency Map while safety proof lives in AI Model Dependencies.',
-    nextAction: 'Switch to the AI Model Dependencies tab to confirm every AI workload has an observed runtime endpoint and a verified deterministic fallback rule.',
-    nextTo: '/ai-dependencies',
-    nextLabel: 'Check AI Model Dependencies →',
-  },
-  '/ai-dependencies': {
-    title: 'AI Model Dependencies — Empirical Fallback & Endpoint Proof',
-    meaning: 'Verifies whether each AI agent model endpoint and deterministic rule fallback is empirically observed (QUALIFIED) rather than assumed from static docs. Dependency edges stay unified in Dependency Map.',
-    nextAction: 'Inspect ML Safety Forecasts next to review drift scores and SHADOW governance for every registered model card.',
-    nextTo: '/models',
-    nextLabel: 'Open ML Safety Forecasts →',
-  },
-  '/models': {
-    title: 'ML Safety Forecasts — Model Cards & Shadow Guardrails',
-    meaning: 'Tracks calibration, drift scores, and deterministic fallback policies across cloud AI workloads. Models stay read-only in SHADOW until empirical safety gates and two-person approval pass (drift > 0.15 auto-demotes).',
-    nextAction: 'Return to Dependency Map or Live Health & Alerts to see how AI workloads interact with your core infrastructure.',
-    nextTo: '/dependencies',
-    nextLabel: 'Open Dependency Map →',
-  },
-  '/assess': {
-    title: 'Failure Risk Checks — Audit Failover Independence',
-    meaning: 'Tests whether your backup path truly survives if a primary region fails. "Not Independent" means both paths share a trap like a single KMS key or IdP.',
-    nextAction: 'Click "Review & Seal →" on any report to sign it, or open Live Health & Alerts to monitor real-time service telemetry.',
-    nextTo: '/control',
-    nextLabel: 'Open Live Health & Alerts →',
-  },
-  '/control': {
-    title: 'Live Health & Alerts — Zero-Assumption Monitoring',
-    meaning: 'Shows real-time health. Green (NORMAL) = healthy verified metrics. Amber (UNKNOWN) = missing or old metrics — UACRF refuses to fake green or act blindly.',
-    nextAction: 'Submit a degraded telemetry number (like 91% in the evaluator) or trigger a Chaos Drill to watch UACRF create a safe Approval request.',
-    nextTo: '/control/approvals',
-    nextLabel: 'Open Approval Inbox →',
-  },
-  '/control/approvals': {
-    title: 'Approval Inbox (2-Person) — Guarded Change Review',
-    meaning: 'Fixes wait here for independent human review. To prevent one operator from making a mistake alone, UACRF blocks approving your own request.',
-    nextAction: 'To test two-person approval locally, switch the acting user in the top-right dropdown (e.g., Daniel Reed -> another reviewer), click Approve -> Mint JWS Auth, then go to Safe Recovery Console.',
-    nextTo: '/recover',
-    nextLabel: 'Open Safe Recovery Console →',
-  },
-  '/recover': {
-    title: 'Safe Recovery Console — Test Before Touching Live Apps',
-    meaning: 'Runs approved fixes inside a safe crash-proof workflow. Stays in Safe Simulation (DRY_RUN_SIMULATED) by default so live clouds are never modified unless explicitly confirmed.',
-    nextAction: 'Use Simulation Mode first or test the emergency Global Kill Switch if automation needs to stop immediately.',
-    nextTo: '/',
-    nextLabel: 'Return to Overview →',
-  },
-};
 
 const EXTRA_CMD_ITEMS: NavItem[] = [
   { to: '/compute', label: 'Compute Placements', icon: Cloud, keywords: 'eks gke aks' },
@@ -657,13 +566,7 @@ export function AppShell({
         description="Plain-English walkthrough of the page you are viewing, what to click next, and core safety rules."
       >
         {(() => {
-          const g = PAGE_GUIDES[location.pathname] || {
-            title: 'UACRF Governance Workspace',
-            meaning: 'Inspect cloud readiness, safety approvals, AI advisories, or compliance exports for the active workspace.',
-            nextAction: 'Return to Overview anytime to see the 5-step resilience journey.',
-            nextTo: '/',
-            nextLabel: 'Go to Overview →',
-          };
+          const g = getPageGuide(location.pathname);
           const sandboxUrl = bootstrap?.chaosSandboxUrl || 'http://localhost:8490';
           return (
             <div className="space-y-4 text-xs text-slate-700">
@@ -671,6 +574,15 @@ export function AppShell({
                 <div className="text-[11px] font-bold tracking-wide text-emerald-900 uppercase">Current Screen</div>
                 <div className="mt-1 text-sm font-bold text-slate-950">{g.title}</div>
                 <p className="mt-1.5 leading-relaxed text-slate-800">{g.meaning}</p>
+                {g.steps.length > 0 && (
+                  <ol className="mt-2.5 space-y-1 rounded-lg bg-white/80 p-2.5 text-[11px] text-slate-800">
+                    {g.steps.map((step, i) => (
+                      <li key={step}>
+                        <strong className="text-emerald-900">{i + 1}.</strong> {step}
+                      </li>
+                    ))}
+                  </ol>
+                )}
                 <p className="mt-2 rounded-lg bg-white/80 p-2.5 font-medium text-slate-900">
                   <strong>Next Step:</strong> {g.nextAction}
                 </p>
@@ -684,6 +596,16 @@ export function AppShell({
                     className="inline-flex items-center gap-1 rounded-lg bg-slate-950 px-3 py-1.5 text-xs font-semibold text-white hover:bg-slate-800"
                   >
                     {g.nextLabel}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setGuideOpen(false);
+                      navigate('/help');
+                    }}
+                    className="inline-flex items-center gap-1 rounded-lg border border-emerald-400 bg-white px-3 py-1.5 text-xs font-semibold text-emerald-900 hover:bg-emerald-50"
+                  >
+                    Open Full Playbook (/help)
                   </button>
                   {!isProd && (
                     <a
@@ -701,13 +623,7 @@ export function AppShell({
               <div>
                 <div className="mb-2 text-xs font-bold text-slate-950">Follow the 5 Core Steps in Order</div>
                 <ol className="space-y-2">
-                  {[
-                    { s: '1. Setup & Clouds', to: '/setup', d: 'Connect a read-only cloud account or load a Terraform lab via Chaos Sandbox (:8490).' },
-                    { s: '2. Services & Journeys', to: '/journeys', d: 'See your cloud components and link them to business workflows (like Checkout).' },
-                    { s: '3. Dependency Map & Checks', to: '/dependencies', d: 'See services, AIModel agents (USES_MODEL), and hidden SPOFs (shared KMS, IdP, DNS) in one blast-radius graph.' },
-                    { s: '4. Live Health & Approvals', to: '/control', d: 'Watch real-time health. In strict/prod mode, switch users in top-right to approve a fix as a second person.' },
-                    { s: '5. Safe Recovery', to: '/recover', d: 'Test fixes in Safe Simulation (DRY_RUN_SIMULATED) before touching live cloud resources.' },
-                  ].map((item) => (
+                  {CORE_FIVE_STEPS.map((item) => (
                     <li key={item.to} className="rounded-lg border border-slate-200 bg-slate-50 p-2.5">
                       <button
                         type="button"
@@ -728,30 +644,12 @@ export function AppShell({
               <div className="rounded-xl border border-slate-200 bg-white p-3.5">
                 <div className="mb-2 text-xs font-bold text-slate-950">Plain-English Terms Inside This App</div>
                 <dl className="space-y-2">
-                  <div>
-                    <dt className="font-bold text-slate-900">UNKNOWN (Amber)</dt>
-                    <dd className="text-slate-600">Metrics are missing or older than 5 minutes. UACRF refuses to guess green or trigger blind actions.</dd>
-                  </div>
-                  <div>
-                    <dt className="font-bold text-slate-900">Two-Person Approval</dt>
-                    <dd className="text-slate-600">The person proposing a fix cannot approve it themselves. Use the top-right user dropdown (e.g., switch Daniel Reed to another reviewer) to simulate a teammate approving.</dd>
-                  </div>
-                  <div>
-                    <dt className="font-bold text-slate-900">DRY_RUN_SIMULATED</dt>
-                    <dd className="text-slate-600">Safe test mode. Recovery steps verify without altering real cloud workloads.</dd>
-                  </div>
-                  <div>
-                    <dt className="font-bold text-slate-900">Shared-Fate SPOF (P5)</dt>
-                    <dd className="text-slate-600">A hidden shared dependency (like one KMS key or DNS zone) that would crash both your primary and backup regions together.</dd>
-                  </div>
-                  <div>
-                    <dt className="font-bold text-slate-900">AIModel &amp; USES_MODEL</dt>
-                    <dd className="text-slate-600">Normalized AI agent nodes inside the Dependency Map so you see shared cloud blast radius alongside verified fallback rules in AI Model Dependencies.</dd>
-                  </div>
-                  <div>
-                    <dt className="font-bold text-slate-900">SHADOW Model Card</dt>
-                    <dd className="text-slate-600">Advisory-only AI safety record tracking drift and deterministic fallbacks; never holds autonomous production authority without passing safety gates and two-person review.</dd>
-                  </div>
+                  {PLAIN_TERMS_GLOSSARY.map((item) => (
+                    <div key={item.term}>
+                      <dt className="font-bold text-slate-900">{item.term}</dt>
+                      <dd className="text-slate-600">{item.desc}</dd>
+                    </div>
+                  ))}
                 </dl>
               </div>
             </div>

@@ -5,7 +5,7 @@
   "owner": "fenoch4real",
   "sourceBaselineCommit": "ee0f9e8",
   "summary": {
-    "notes": "Reverse-engineered from UACRF Requirements Traceability Matrix (103 FRs, 28 NFRs, P1-P7, F01-F14, 13 Regulatory Frameworks), Spring Modulith control-core, 31-route / 26-view UX01, Chaos Workbench, uacrf-website, GTM playbook, OCI Ampere A1 rollout, and Section 7 Pending Work Register.",
+    "notes": "Reverse-engineered from UACRF Requirements Traceability Matrix (103 FRs, 28 NFRs, P1-P7, F01-F14, 13 Regulatory Frameworks), Spring Modulith control-core, 32-route / 27-view UX01, Chaos Workbench, uacrf-website, GTM playbook, OCI Ampere A1 rollout, and Section 7 Pending Work Register.",
     "invariant": "Signals & AI Advise; Verified Policy Decides (ADR-002)"
   },
   "epics": [
@@ -37,7 +37,7 @@
       "id": "EP-05",
       "title": "EP-05: React 19 Operator Portal (UX01), Onboarding & Accessibility",
       "workstream": "Experience UI",
-      "description": "31-route / 26-view React 19 + Tailwind v4 + React Flow operator workspace, Essential vs. Advanced persona navigation, 4-tier onboarding flows, full-visibility dependency graph, mobile 390px responsiveness, and WCAG 2.2 AA compliance."
+      "description": "32-route / 27-view React 19 + Tailwind v4 + React Flow operator workspace, Essential vs. Advanced persona navigation, 4-tier onboarding flows, in-app /help playbook, full-visibility dependency graph, mobile 390px responsiveness, and WCAG 2.2 AA compliance."
     },
     {
       "id": "EP-06",
@@ -431,14 +431,14 @@
     {
       "id": "US-05-01",
       "epic": "EP-05",
-      "title": "Deliver 31-Route / 26-View React 19 + Tailwind v4 Operator Control Plane (UX01)",
+      "title": "Deliver 32-Route / 27-View React 19 + Tailwind v4 Operator Control Plane (UX01)",
       "status": "DONE",
       "priority": "P0",
       "area": "area:ui",
       "persona": "Resilience Operator",
-      "story": "As a Resilience Operator, I want a responsive React 19 + TypeScript BFF/SPA (`services/edge-gateway` :8080) spanning all 31 registered routes across 26 page components (`/`, `/setup`, `/control`, `/control/approvals`, `/recover`, `/journeys`, `/dependencies`, `/ai-dependencies`, `/assess`, `/assurance`, `/advisory`, `/models`, `/settings/*`) with SSE live pulse so every operational and executive task works from one cohesive console.",
+      "story": "As a Resilience Operator, I want a responsive React 19 + TypeScript BFF/SPA (`services/edge-gateway` :8080) spanning all 32 registered routes across 27 page components (`/`, `/help`, `/setup`, `/control`, `/control/approvals`, `/recover`, `/journeys`, `/dependencies`, `/ai-dependencies`, `/assess`, `/assurance`, `/advisory`, `/models`, `/settings/*`) with SSE live pulse so every operational and executive task works from one cohesive console.",
       "acceptanceCriteria": [
-        "All 31 registered SPA routes (29 static routes + 2 parameterized detail/report routes across 26 views) resolve cleanly with zero broken navigation links or mixed Control/Approvals nav selection.",
+        "All 32 registered SPA routes (30 static routes + 2 parameterized detail/report routes across 27 views) resolve cleanly with zero broken navigation links or mixed Control/Approvals nav selection.",
         "Live BFF invokes EdgeProxyController cleanly in-process to route authenticated Keycloak/JWT calls to `control-core` and sibling trust pods.",
         "Empty sample/hint inputs render solely as greyed-out HTML placeholders rather than prefilled default form values."
       ],
@@ -504,7 +504,7 @@
       "priority": "P2",
       "area": "area:ui",
       "persona": "Accessibility Specialist",
-      "story": "As an Accessibility Specialist, I want a manual human screen-reader (`NVDA`/`JAWS`) keyboard walkthrough across all 31 registered `UX01` routes (`26` views, `NFR-ACC-001`) so assistive-technology parity beyond automated Playwright WCAG 2.2 AA rules is formally verified.",
+      "story": "As an Accessibility Specialist, I want a manual human screen-reader (`NVDA`/`JAWS`) keyboard walkthrough across all 32 registered `UX01` routes (`27` views, `NFR-ACC-001`) so assistive-technology parity beyond automated Playwright WCAG 2.2 AA rules is formally verified.",
       "acceptanceCriteria": [
         "Complete NVDA and JAWS manual walkthrough executed across all primary flows and React Flow widgets.",
         "Any focus-trap or ARIA announcement findings resolved and re-verified.",

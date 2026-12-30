@@ -1011,7 +1011,7 @@
       "domain": "Portal and API",
       "status": "IMPLEMENTED",
       "module": "edge-gateway",
-      "implemented": "UX01 31 registered routes across 26 page components (including / live-grounded OperatingLandscapeMap, /setup Wizard, /settings/billing self-serve Billing & Invoices portal & Topbar SANDBOX\u2194LIVE Switcher) showing state, reasons, freshness, impact, actions, workflows & SSE /events/stream live refresh",
+      "implemented": "UX01 32 registered routes across 27 page components (including / live-grounded OperatingLandscapeMap, /help Guided Playbook, /setup Wizard, /settings/billing self-serve Billing & Invoices portal & Topbar SANDBOX\u2194LIVE Switcher) showing state, reasons, freshness, impact, actions, workflows & SSE /events/stream live refresh",
       "whatIsLeft": "None (live SSE updates & print PDF enabled)"
     },
     {
@@ -1029,7 +1029,7 @@
       "domain": "Portal and API",
       "status": "IMPLEMENTED",
       "module": "edge-gateway",
-      "implemented": "Direct non-locked navigation across all 31 registered routes (29 static paths + /journeys/:journeyId & /assess/:assessmentId/report across 26 views) + PortalControllerTest & Playwright E2E",
+      "implemented": "Direct non-locked navigation across all 32 registered routes (30 static paths + /journeys/:journeyId & /assess/:assessmentId/report across 27 views) + PortalControllerTest & Playwright E2E",
       "whatIsLeft": "Splitting consolidated sub-forms into all 58 individual wizard steps if requested"
     },
     {

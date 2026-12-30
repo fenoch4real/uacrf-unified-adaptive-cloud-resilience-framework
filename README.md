@@ -37,7 +37,7 @@
 
 | Component / Module | Port | Scope |
 |---|---|---|
-| [`services/edge-gateway`](services/edge-gateway) (`EDGE01` + `UX01`) | `8080` | Unified front door combining OAuth2 Bearer JWT `/v1/**` routing (`@Order(1)`) and the React 19 + TypeScript + Tailwind v4 + React Flow SPA & BFF (`@Order(2)`, `31` registered routes across `26` views, Keycloak PKCE/CSRF, SSE live pulse) |
+| [`services/edge-gateway`](services/edge-gateway) (`EDGE01` + `UX01`) | `8080` | Unified front door combining OAuth2 Bearer JWT `/v1/**` routing (`@Order(1)`) and the React 19 + TypeScript + Tailwind v4 + React Flow SPA & BFF (`@Order(2)`, `32` registered routes across `27` views including `/help`, Keycloak PKCE/CSRF, SSE live pulse) |
 | [`services/control-core`](services/control-core) (`S01`–`S14`) | `8082` | Spring Modulith consolidating `identity`, `catalog` (Journeys, `6` Sector Profiles), `evidence`, `graph` (Neo4j), `objectives`, `assessment` (`P1`/`P5`), `policy` (OPA/`P2`/`P3`), `knowledge` (`Learn->Adapt`), & `reporting` (`OSCAL 1.1.2`, RACI, Stripe/ERP, `MeteringRecorder`) across isolated PostgreSQL schemas with `FORCE ROW LEVEL SECURITY` |
 | [`services/discovery-service`](services/discovery-service) (`S03`) | `8084` | Read-only AWS / GCP / Azure / OCI asset & metric pollers, OTel ingest, Prometheus/Datadog SLI + PagerDuty/Traversal webhooks, pre-persist PII/PHI scrubbing |
 | [`services/recovery-service`](services/recovery-service) (`S11`) | `8090` | Temporal `1.25` recovery runner (`uacrf-recovery-tq`), HITL `PROPOSED_AWAITING_HUMAN` -> `confirm-manual`, 8-layer `P6` validation & rollback adapters |

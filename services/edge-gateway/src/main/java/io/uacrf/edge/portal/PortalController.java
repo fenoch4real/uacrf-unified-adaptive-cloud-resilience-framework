@@ -47,7 +47,7 @@ public class PortalController {
             "/evidence", "/evidence/quality", "/settings/connections", "/assess", "/assess/{assessmentId}/report",
             "/control", "/control/approvals", "/recover", "/knowledge", "/advisory", "/advisory/setup",
             "/assurance", "/compute", "/models", "/orchestration", "/experiments",
-            "/settings/webhooks", "/settings/admin-suite", "/settings/billing"
+            "/settings/webhooks", "/settings/admin-suite", "/settings/billing", "/help"
     }, produces = MediaType.TEXT_HTML_VALUE)
     @ResponseBody
     public ResponseEntity<byte[]> spaEntrypoint() throws IOException {

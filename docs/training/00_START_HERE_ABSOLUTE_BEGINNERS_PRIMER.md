@@ -143,7 +143,7 @@ Try this 5-click guided tour to watch UACRF react in real time:
 | **5. Test Safety Blocks** | Tab B (`:8490`) -> Click **`5. Prompt Injection Block`** and **`7. Telemetry Blackout (UNKNOWN)`** -> Check Tab A **`/advisory`** and **`/control`** | Watch how an injected instruction gets stopped (`422` firewall), missing telemetry shifts status to amber **`UNKNOWN`** rather than faking green, and **`/assurance`** shows how compliance frameworks (`SOC 2`, `DORA`, `HIPAA`, etc.) map onto every verified action. |
 
 > [!TIP]
-> You will explore every single screen of `UX01` (all `31` registered portal routes across `26` views on `:8080`, including the topbar **Environment Switcher**, **`/setup`** clean 4-step Onboarding & external Chaos Sandbox link, **`/settings/connections`**, `/assess`, `/dependencies` auto-fitted full-visibility graph, `/resources`, `/compute`, `/recover`, `/knowledge`, `/models`, `/webhooks`, `/assurance`, and `/settings/admin-suite`) across Modules `02`–`04`.
+> You will explore every single screen of `UX01` (all `32` registered portal routes across `27` views on `:8080`, including the topbar **Environment Switcher**, **`/help`** Guided Playbook & **`Quick Guide`** drawer, **`/setup`** clean 4-step Onboarding & external Chaos Sandbox link, **`/settings/connections`**, `/assess`, `/dependencies` auto-fitted full-visibility graph, `/resources`, `/compute`, `/recover`, `/knowledge`, `/models`, `/webhooks`, `/assurance`, and `/settings/admin-suite`) across Modules `02`–`04`.
 
 ---
 
@@ -173,7 +173,7 @@ Think of UACRF's `5` Java runtime services (Spring Modulith `control-core` hosti
 
 | Code | Service Name & Port | Everyday Tower Job |
 |---|---|---|
-| **`EDGE01` / `UX01`** | `edge-gateway` (`:8080`) | **Unified Front Security Gate & Operator Glass Dashboard** — Combines API Bearer JWT validation (`@Order(1)`) and cross-tenant guards (`403`) with the OIDC PKCE web portal (`@Order(2)`, `31` routes across `26` views including `/` Value Coverage & live telemetry-grounded Closed-Loop Sector Map, `/setup` Onboarding Wizard, `/journeys/:id`, `/settings/billing`, `/settings/admin-suite`, & Environment Switcher) cleanly in one container. |
+| **`EDGE01` / `UX01`** | `edge-gateway` (`:8080`) | **Unified Front Security Gate & Operator Glass Dashboard** — Combines API Bearer JWT validation (`@Order(1)`) and cross-tenant guards (`403`) with the OIDC PKCE web portal (`@Order(2)`, `32` routes across `27` views including `/` Value Coverage & live telemetry-grounded Closed-Loop Sector Map, `/help` Guided Playbook, `/setup` Onboarding Wizard, `/journeys/:id`, `/settings/billing`, `/settings/admin-suite`, & Environment Switcher) cleanly in one container. |
 | **`S01`** | `control-core` `identity` (`:8082`) | **Security Desk & Delegation** — Roles, two-person delegation requests, break-glass user directory. |
 | **`S02`** | `control-core` `catalog` (`:8082`) | **Master Directory** — Services, Customer Journeys (`/journeys/:id` + `GET /v1/customer-journeys/rollups`), AI workloads, compute cluster mappings, and **6 Critical Sector Profiles**. |
 | **`S03`** | `discovery-service` (`:8084`) | **Cloud Scanners** — Read-only connectors pulling assets & live metrics from `AWS`, `GCP`, `Azure`, `OCI`, `OTel`, and Prom/Datadog/PagerDuty/Traversal webhooks, while scrubbing personal info (`PII`/`PHI`). |

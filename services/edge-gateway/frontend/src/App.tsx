@@ -4,6 +4,7 @@ import { BootstrapData, getBootstrap, getPageData } from './lib/api';
 import { AppShell } from './components/AppShell';
 import { BTN_PRIMARY, BTN_SECONDARY, Card, FlashBanner } from './components/UiPrimitives';
 import { OverviewPage, SetupWizardPage } from './pages/OverviewAndSetupPages';
+import { HelpGuidePage } from './pages/HelpGuidePage';
 import { ControlPage, RecoverPage } from './pages/ControlAndRecoverPages';
 import {
   AgentsPage,
@@ -139,6 +140,7 @@ function RoutedWorkspace({
       <Route path="/settings/webhooks" element={<WebhooksAndGatePage {...props} />} />
       <Route path="/settings/billing" element={<BillingPage {...props} />} />
       <Route path="/settings/admin-suite" element={<AdminSuitePage {...props} />} />
+      <Route path="/help" element={<HelpGuidePage {...props} />} />
       <Route
         path="*"
         element={

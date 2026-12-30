@@ -236,7 +236,7 @@ The remaining non-software work (`NFR-OPS-002`, external `Phase E4` audits) requ
    - Onboard active customer engagements and 6-role RACI accountability checklists in `/settings/admin-suite`.
 
 3. **Complete Accessibility Human Assistive Audit (`NFR-ACC-001`):**
-   - Complement automated Playwright + `@axe-core/playwright` (`42/42` passing in `infra/e2e`, covering all `29` static portal routes + `13` E2E/persona flows) with manual **NVDA** (Windows) and **JAWS / VoiceOver** screen-reader walkthroughs across all `31` registered routes (`26` views), documenting sign-off in the compliance dossier.
+   - Complement automated Playwright + `@axe-core/playwright` (`42/42` passing in `infra/e2e`, covering all `29` static portal routes + `13` E2E/persona flows) with manual **NVDA** (Windows) and **JAWS / VoiceOver** screen-reader walkthroughs across all `32` registered routes (`27` views), documenting sign-off in the compliance dossier.
 
 4. **Generate External Auditor Packages (`S14`, `OSCAL`, `SOC 2`):**
    - Export OSCAL 1.1.2 System Security Plan JSON via `GET /v1/reporting/oscal-ssp` (or `/settings/admin-suite/oscal-ssp` in `UX01`).

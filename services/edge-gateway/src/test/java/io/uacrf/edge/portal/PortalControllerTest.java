@@ -47,7 +47,7 @@ class PortalControllerTest {
                 "/assess", "/assess/aaaa1111-1111-7111-8111-111111111101/report",
                 "/control", "/control/approvals", "/recover", "/knowledge",
                 "/advisory", "/advisory/setup", "/assurance", "/compute", "/models",
-                "/orchestration", "/experiments"
+                "/orchestration", "/experiments", "/help"
         );
 
         for (String route : spaRoutes) {
