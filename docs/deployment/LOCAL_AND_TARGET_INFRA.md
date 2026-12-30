@@ -383,10 +383,10 @@ You can continue building and testing locally with Docker Desktop at any time wi
 
 #### 4.4.3 Live OCI Deployment URLs & Edge Routing Map (`146.235.236.199`)
 
-Caddy TLS (`https://146.235.236.199.sslip.io`) is the sole public entry point; Postgres, Neo4j, Redpanda, OPA, Temporal, `control-core`, and Chaos Workbench stay strictly loopback-only or disabled in OCI (`prod` profile).
+Caddy TLS (`https://146.235.236.199.sslip.io`) is the sole public entry point; Postgres, Neo4j, Redpanda, OPA, Temporal, `control-core`, and Chaos Workbench stay strictly loopback-only or disabled in OCI (`SPRING_PROFILES_ACTIVE=staging` with `UACRF_SANDBOX_FLUSH_ENABLED="true"` for the non-production `Nonproduction Lab` workspace while `Production Boundary` stays locked at `403 PRODUCTION_FLUSH_FORBIDDEN`).
 
 > [!NOTE]
-> **Strict Keycloak OIDC & EDGE01 JWT Enforced (`US-08-07` Complete):** `UACRF_UX_OIDC_ENABLED="true"` and `UACRF_EDGE_SECURITY_JWT_ENABLED="true"` are active in `/opt/uacrf/.oci-runtime/docker-compose.oci.yml`. Unauthenticated visits to `/` redirect (`302`) to Keycloak PKCE login and unauthenticated `/v1/*` API calls fail closed (`401`).
+> **Strict Keycloak OIDC & EDGE01 JWT Enforced (`US-08-07` Complete):** `UACRF_UX_OIDC_ENABLED="true"`, `UACRF_EDGE_SECURITY_JWT_ENABLED="true"`, OPA strict fail-closed, and persistent RSA keys are active in `/opt/uacrf/.oci-runtime/docker-compose.oci.yml`. Unauthenticated visits to `/` redirect (`302`) to Keycloak PKCE login and unauthenticated `/v1/*` API calls fail closed (`401`).
 
 | Public URL / Route | Upstream Target (VM Loopback) | Behavior / Access |
 |---|---|---|
@@ -407,6 +407,7 @@ UACRF does **not** deploy separate microservice containers per domain module. On
 
 #### 4.4.5 Logging Into the OCI Operator Portal (`Keycloak OIDC`)
 1. Open [`https://146.235.236.199.sslip.io/`](https://146.235.236.199.sslip.io/) — unauthenticated sessions redirect (`302`) automatically to the UACRF-branded Keycloak Sign-In screen (`infra/keycloak/themes/uacrf`, `loginTheme: "uacrf"`, mount `/opt/uacrf/infra/keycloak/themes:/opt/keycloak/themes:ro`).
+   * **Verify Environment Switching & Sandbox Purge:** Use the topbar **Environment Switcher** (`POST /api/context/environment`, persisted in the HTTP session under OIDC) to switch between **`Nonproduction Lab (SANDBOX)`** and **`Production Boundary (LIVE)`**; the single **`Purge Sandbox`** button appears on `/setup` only when `Nonproduction Lab` is active.
    * **Verify RP-Initiated Sign Out:** Clicking **Sign Out** in the authenticated top bar submits a CSRF-protected `POST /logout` (`X-XSRF-TOKEN`), clears the Spring session/`JSESSIONID`, terminates the Keycloak SSO session via `.../protocol/openid-connect/logout`, and lands cleanly on the matching UACRF-branded `/logged-out` screen (`Sign In with SSO`) rather than silently re-authenticating.
 2. Provisioned realm accounts (roles aligned with dual-custody separation of duties):
    - `maya.chen` (`uacrf_service_owner`, `uacrf_tenant_admin`) — setup, connections, billing & primary approvals
