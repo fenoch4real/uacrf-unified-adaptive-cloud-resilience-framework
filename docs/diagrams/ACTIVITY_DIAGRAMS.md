@@ -19,7 +19,7 @@
 | [`AD-12`](#ad-12-multi-framework-common-control-crosswalk--external-assurance-room-activity-s14) | Compliance Crosswalk & Watermarked Rooms | `S14` |
 | [`AD-13`](#ad-13-four-cloud-provider-onboarding-workload-identity--cross-cloud-recovery-selection-gcp-aws-azure-oci) | 4-Cloud Onboarding & Cross-Cloud Failover | `S03`, `S07` |
 | [`AD-14`](#ad-14-dual-gated-keras-3--ray-ml-training-promotion-gate--auto-drift-demotion-fr-adp-001-fr-adp-002) | Dual-Gated Keras 3 + Ray ML & Drift Demotion | `S08`, `ml-trainer` |
-| [`AD-15`](#ad-15-critical-sector-profile-binding--dual-approved-learn--adapt-workflow-s02-s08) | Sector Profile Ceilings & `Learn -> Adapt` Gate | `S02`, `S08`, `UX01` |
+| [`AD-15`](#ad-15-critical-sector-profile-binding--dual-approved-learn---adapt-workflow-s02-s08) | Sector Profile Ceilings & `Learn -> Adapt` Gate | `S02`, `S08`, `UX01` |
 | [`AD-16`](#ad-16-customer-journey-capability-binding-impact-approval--live-overview-rollup-s02-s05-s07-s08-s14) | Journey Capability Binding, Impact Review & Live Overview Rollup | `S02`, `S05`, `S07`, `S08`, `S14`, `UX01` |
 
 ---
