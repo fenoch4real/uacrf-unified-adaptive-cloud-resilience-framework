@@ -406,6 +406,44 @@ def audit_repository(repo_root: Path = ROOT) -> list[str]:
         if "X-Dev-Tenant-Id" in s14_bridge:
             errors.append("uacrf-website/src/lib/s14-bridge.ts: still sends dropped X-Dev-Tenant-Id header")
 
+    # 7. Optional local gtm-playbook cross-consistency verification (gitignored in main repo)
+    gtm_dir = repo_root / "gtm-playbook"
+    if gtm_dir.exists():
+        gtm_img_dir = gtm_dir / "interactive/assets/images"
+        for svg_file in sorted((repo_root / "docs/assets").glob("*.svg")):
+            mirror = gtm_img_dir / svg_file.name
+            if not mirror.exists():
+                errors.append(f"gtm-playbook/interactive/assets/images/{svg_file.name}: missing mirror of docs/assets/{svg_file.name}")
+            elif hashlib.sha256(svg_file.read_bytes()).hexdigest() != hashlib.sha256(mirror.read_bytes()).hexdigest():
+                errors.append(f"gtm-playbook/interactive/assets/images/{svg_file.name}: out of sync with docs/assets/{svg_file.name}")
+
+        for gtm_file in sorted(gtm_dir.rglob("*")):
+            if not gtm_file.is_file() or gtm_file.suffix in {".svg", ".css"}:
+                continue
+            rel = gtm_file.relative_to(repo_root).as_posix()
+            text = _read_text(gtm_file)
+            for pattern, label in retired_patterns:
+                if re.search(pattern, text):
+                    errors.append(f"{rel}: contains {label}")
+            if gtm_file.suffix == ".md":
+                link_scan = _strip_inline_code(_strip_fenced_code_blocks(text))
+                for tgt in re.findall(r"\[[^\]]+\]\(([^)\s]+)\)", link_scan):
+                    if tgt.startswith(("http://", "https://", "mailto:", "#")) or "<" in tgt or ">" in tgt:
+                        continue
+                    file_part = tgt.split("#", 1)[0]
+                    if file_part and not (gtm_file.parent / file_part).resolve().exists():
+                        errors.append(f"{rel}: broken markdown link `{tgt}`")
+            elif gtm_file.suffix == ".html":
+                for tgt in re.findall(r'(?:href|src)="([^"#?]+)', text):
+                    if tgt.startswith(("http://", "https://", "data:", "mailto:", "javascript:", "{", "${")):
+                        continue
+                    if not (gtm_file.parent / tgt).resolve().exists():
+                        errors.append(f"{rel}: broken HTML asset/href `{tgt}`")
+
+        training_js = _read_text(gtm_dir / "interactive/assets/training-data.js")
+        if ":9000" in training_js:
+            errors.append("gtm-playbook/interactive/assets/training-data.js: MinIO host port should be :9010, not :9000")
+
     # Sanity-check cross-variable consistency so nothing unused silently decays
     if len(dbs) != 4 or len(modulith_schemas) != 9:
         errors.append(
