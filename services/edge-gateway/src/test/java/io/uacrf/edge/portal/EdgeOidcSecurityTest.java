@@ -183,6 +183,12 @@ class EdgeOidcSecurityTest {
                     .andExpect(header().string("Location", containsString("id_token_hint=id-token-val")))
                     .andExpect(header().string("Location", containsString("client_id=uacrf-ux")));
 
+            // /logged-out is publicly accessible without re-triggering SSO login
+            mockMvc.perform(get("/logged-out"))
+                    .andExpect(status().isOk())
+                    .andExpect(content().string(containsString("Signed Out Safely")))
+                    .andExpect(content().string(containsString("/oauth2/authorization/keycloak")));
+
             // SPA JSON POST /logout returns 200 JSON { logoutUrl } respecting reverse-proxy HTTPS headers
             mockMvc.perform(post("/logout")
                             .with(authentication(auth))
@@ -193,7 +199,7 @@ class EdgeOidcSecurityTest {
                     .andExpect(status().isOk())
                     .andExpect(jsonPath("$.logoutUrl", containsString("http://127.0.0.1:8180/realms/uacrf/protocol/openid-connect/logout")))
                     .andExpect(jsonPath("$.logoutUrl", containsString("id_token_hint=id-token-val")))
-                    .andExpect(jsonPath("$.logoutUrl", containsString("post_logout_redirect_uri=https%3A%2F%2F146.235.236.199.sslip.io%2F")));
+                    .andExpect(jsonPath("$.logoutUrl", containsString("post_logout_redirect_uri=https%3A%2F%2F146.235.236.199.sslip.io%2Flogged-out")));
 
             // Verify UacrfEdgeClient forwards Authorization: Bearer <accessToken> inside active OAuth2 context
             var provider = new org.springframework.beans.factory.ObjectProvider<OAuth2AuthorizedClientService>() {

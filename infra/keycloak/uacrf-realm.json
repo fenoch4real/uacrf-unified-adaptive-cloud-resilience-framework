@@ -2,6 +2,7 @@
   "realm": "uacrf",
   "enabled": true,
   "displayName": "UACRF Enterprise Identity Realm",
+  "loginTheme": "uacrf",
   "sslRequired": "external",
   "bruteForceProtected": true,
   "failureFactor": 5,

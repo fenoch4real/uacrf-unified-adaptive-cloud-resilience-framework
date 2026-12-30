@@ -120,6 +120,7 @@ services:
       - "8180:8080"
     volumes:
       - ./infra/keycloak/uacrf-realm.json:/opt/keycloak/data/import/uacrf-realm.json:ro
+      - ./infra/keycloak/themes:/opt/keycloak/themes:ro
 
   opa:
     image: openpolicyagent/opa:1.0.0

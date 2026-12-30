@@ -103,7 +103,7 @@ public class EdgeSecurityConfig {
             ClientRegistrationRepository repo = clientRegistrations.getIfAvailable();
             http.authorizeHttpRequests(auth -> auth
                             .requestMatchers("/actuator/health", "/actuator/info", "/assets/**", "/css/**",
-                                    "/favicon.svg", "/oauth2/**", "/login/**").permitAll()
+                                    "/favicon.svg", "/oauth2/**", "/login/**", "/logged-out").permitAll()
                             .anyRequest().authenticated()
                     )
                     .oauth2Login(oauth2 -> {
@@ -211,9 +211,9 @@ public class EdgeSecurityConfig {
             String host = StringUtils.hasText(forwardedHost) ? forwardedHost : firstHeaderToken(request.getHeader("Host"));
             if (StringUtils.hasText(host)) {
                 String scheme = StringUtils.hasText(forwardedProto) ? forwardedProto : request.getScheme();
-                return scheme + "://" + host + "/";
+                return scheme + "://" + host + "/logged-out";
             }
-            return ServletUriComponentsBuilder.fromCurrentContextPath().path("/").build().toUriString();
+            return ServletUriComponentsBuilder.fromCurrentContextPath().path("/logged-out").build().toUriString();
         }
 
         private static String firstHeaderToken(String raw) {

@@ -1,0 +1,301 @@
+/*
+ * UACRF Enterprise Identity Theme (Keycloak 26 keycloak.v2 child theme)
+ * Derived from Keycloak built-in themes under the Apache License, Version 2.0.
+ */
+
+:root,
+html,
+html.pf-v5-theme-dark {
+  color-scheme: light;
+  --pf-v5-global--BackgroundColor--100: #ffffff;
+  --pf-v5-global--BackgroundColor--200: #f8fafc;
+  --pf-v5-global--Color--100: #0f172a;
+  --pf-v5-global--Color--200: #475569;
+  --pf-v5-global--BorderColor--100: #cbd5e1;
+  --pf-v5-global--primary-color--100: #059669;
+  --pf-v5-global--primary-color--200: #047857;
+  --pf-v5-global--link--Color: #059669;
+  --pf-v5-global--link--Color--hover: #047857;
+}
+
+body,
+.login-pf body,
+body#keycloak-bg,
+html.pf-v5-theme-dark body#keycloak-bg {
+  min-height: 100vh;
+  margin: 0;
+  background-color: #f8fafc !important;
+  background-image:
+    radial-gradient(circle at top center, rgba(16, 185, 129, 0.08), transparent 45%),
+    linear-gradient(to right, rgba(15, 23, 42, 0.035) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(15, 23, 42, 0.035) 1px, transparent 1px) !important;
+  background-size: 100% 100%, 36px 36px, 36px 36px !important;
+  color: #0f172a !important;
+  font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Inter", "Segoe UI", Roboto, sans-serif !important;
+  -webkit-font-smoothing: antialiased;
+}
+
+.pf-v5-c-login {
+  display: flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  min-height: 100vh;
+  padding: 24px 16px !important;
+  background: transparent !important;
+}
+
+.pf-v5-c-login .pf-v5-c-login__container {
+  width: 100% !important;
+  max-width: 448px !important;
+  display: grid !important;
+  grid-template-columns: minmax(0, 1fr) !important;
+  row-gap: 20px !important;
+  margin: 0 auto !important;
+}
+
+.pf-v5-c-login__header {
+  margin: 0 !important;
+  padding: 0 !important;
+  text-align: center;
+}
+
+#kc-header-wrapper {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 7px;
+  color: #0f172a !important;
+  font-family: "SF Pro Display", -apple-system, BlinkMacSystemFont, "Inter", "Segoe UI", sans-serif !important;
+  font-size: 18px !important;
+  font-weight: 800 !important;
+  letter-spacing: -0.02em !important;
+  text-transform: none !important;
+  line-height: 1.2 !important;
+  padding: 0 !important;
+}
+
+#kc-header-wrapper::before {
+  content: "U";
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 40px;
+  height: 40px;
+  border-radius: 12px;
+  background: linear-gradient(135deg, #10b981 0%, #059669 100%);
+  color: #ffffff;
+  font-weight: 900;
+  font-size: 18px;
+  box-shadow: 0 8px 20px -6px rgba(5, 150, 105, 0.45);
+}
+
+#kc-header-wrapper::after {
+  content: "ZERO-ASSUMPTION RESILIENCE · ENTERPRISE IDENTITY";
+  display: block;
+  font-size: 10.5px;
+  font-weight: 700;
+  letter-spacing: 0.11em;
+  color: #059669;
+  text-transform: uppercase;
+}
+
+.pf-v5-c-login__main {
+  width: 100% !important;
+  max-width: 448px !important;
+  box-sizing: border-box !important;
+  background-color: #ffffff !important;
+  color: #0f172a !important;
+  border: 1px solid #e2e8f0 !important;
+  border-radius: 16px !important;
+  box-shadow: 0 18px 40px -22px rgba(15, 23, 42, 0.18), 0 4px 12px -4px rgba(15, 23, 42, 0.06) !important;
+  padding: 32px !important;
+}
+
+.pf-v5-c-login__main-header {
+  display: grid !important;
+  grid-template-columns: minmax(0, 1fr) !important;
+  padding: 0 0 16px 0 !important;
+  border-bottom: 1px solid #f1f5f9;
+  margin-bottom: 20px !important;
+}
+
+#kc-page-title {
+  color: #0f172a !important;
+  font-family: "SF Pro Display", -apple-system, BlinkMacSystemFont, "Inter", "Segoe UI", sans-serif !important;
+  font-size: 20px !important;
+  font-weight: 700 !important;
+  letter-spacing: -0.02em;
+  margin: 0 !important;
+  white-space: normal !important;
+}
+
+.pf-v5-c-login__main-body {
+  padding: 0 !important;
+}
+
+.pf-v5-c-form {
+  --pf-v5-c-form--GridGap: 16px;
+}
+
+.pf-v5-c-form__label,
+.pf-v5-c-form__label-text,
+label {
+  color: #334155 !important;
+  font-size: 13px !important;
+  font-weight: 600 !important;
+}
+
+.pf-v5-c-form-control {
+  --pf-v5-c-form-control--before--BorderColor: transparent;
+  --pf-v5-c-form-control--after--BorderColor: transparent;
+  --pf-v5-c-form-control--focus--after--BorderBottomColor: transparent;
+  --pf-v5-c-form-control--BackgroundColor: #ffffff;
+  border-radius: 10px !important;
+  overflow: hidden;
+  border: 1px solid #cbd5e1 !important;
+  background-color: #ffffff !important;
+  box-shadow: none !important;
+}
+
+.pf-v5-c-form-control::before,
+.pf-v5-c-form-control::after {
+  display: none !important;
+  content: none !important;
+}
+
+.pf-v5-c-form-control > input,
+.pf-v5-c-form-control > input:focus,
+.pf-v5-c-form-control > input:focus-visible,
+#kc-form-login input,
+#kc-form-login input:focus,
+#kc-form-login input:focus-visible {
+  background-color: transparent !important;
+  color: #0f172a !important;
+  border: 0 !important;
+  outline: none !important;
+  box-shadow: none !important;
+  font-size: 14px !important;
+  min-height: 42px;
+  padding: 8px 12px !important;
+  width: 100%;
+}
+
+.pf-v5-c-form-control:focus-within {
+  border-color: #059669 !important;
+  outline: none !important;
+  box-shadow: 0 0 0 3px rgba(5, 150, 105, 0.16) !important;
+}
+
+.pf-v5-c-input-group {
+  display: flex !important;
+  align-items: stretch !important;
+  border: 1px solid #cbd5e1 !important;
+  border-radius: 10px !important;
+  overflow: hidden !important;
+  background-color: #ffffff !important;
+}
+
+.pf-v5-c-input-group:focus-within {
+  border-color: #059669 !important;
+  box-shadow: 0 0 0 3px rgba(5, 150, 105, 0.16) !important;
+}
+
+.pf-v5-c-input-group .pf-v5-c-form-control,
+.pf-v5-c-input-group .pf-v5-c-form-control:focus-within {
+  border: 0 !important;
+  border-radius: 0 !important;
+  box-shadow: none !important;
+}
+
+.pf-v5-c-input-group__item .pf-v5-c-button.pf-m-control {
+  background-color: #f8fafc !important;
+  color: #475569 !important;
+  border: 0 !important;
+  border-left: 1px solid #e2e8f0 !important;
+  border-radius: 0 !important;
+  height: 100% !important;
+  min-height: 42px;
+  padding: 0 14px !important;
+  box-shadow: none !important;
+  outline: none !important;
+}
+
+.pf-v5-c-button.pf-m-control::after,
+.pf-v5-c-button.pf-m-control::before {
+  display: none !important;
+  content: none !important;
+}
+
+.pf-v5-c-button.pf-m-primary,
+#kc-login,
+#kc-logout {
+  background-color: #059669 !important;
+  border: 1px solid #059669 !important;
+  border-radius: 10px !important;
+  color: #ffffff !important;
+  font-size: 14px !important;
+  font-weight: 600 !important;
+  min-height: 44px;
+  width: 100%;
+  cursor: pointer;
+  transition: background-color 0.15s ease, box-shadow 0.15s ease;
+}
+
+.pf-v5-c-button.pf-m-primary::after,
+#kc-login::after,
+#kc-logout::after {
+  display: none !important;
+}
+
+.pf-v5-c-button.pf-m-primary:hover,
+#kc-login:hover,
+#kc-logout:hover {
+  background-color: #047857 !important;
+  border-color: #047857 !important;
+}
+
+.pf-v5-c-button.pf-m-primary:focus-visible,
+#kc-login:focus-visible,
+#kc-logout:focus-visible {
+  outline: 2px solid #059669 !important;
+  outline-offset: 2px !important;
+}
+
+.pf-v5-c-login__main-footer {
+  padding: 16px 0 0 0 !important;
+  margin-top: 20px !important;
+  border-top: 1px solid #f1f5f9;
+}
+
+.pf-v5-c-login__main-footer::after {
+  content: "OAuth2 PKCE (S256) · Audit-Logged Access · No Local Dev Fallback";
+  display: block;
+  width: 100%;
+  text-align: center;
+  font-size: 11px;
+  color: #64748b;
+  padding-top: 4px;
+}
+
+.pf-v5-c-alert.pf-m-danger {
+  background-color: #fff1f2 !important;
+  border: 1px solid #fecdd3 !important;
+  border-radius: 10px !important;
+  color: #9f1239 !important;
+}
+
+.pf-v5-c-alert.pf-m-info,
+.pf-v5-c-alert.pf-m-success {
+  background-color: #ecfdf5 !important;
+  border: 1px solid #a7f3d0 !important;
+  border-radius: 10px !important;
+  color: #065f46 !important;
+}
+
+a {
+  color: #059669 !important;
+}
+
+a:hover {
+  color: #047857 !important;
+}

@@ -406,8 +406,8 @@ UACRF does **not** deploy separate microservice containers per domain module. On
 * **`8` Supporting Engine & Data Dependencies:** `uacrf-postgres`, `uacrf-neo4j`, `uacrf-redpanda`, `uacrf-s3-worm`, `uacrf-keycloak`, `uacrf-opa`, `uacrf-temporal`, and `uacrf-otel-collector` (plus two one-shot init containers `uacrf-neo4j-init` / `uacrf-s3-init` that exit after bootstrap, while optional `uacrf-ml-trainer` and `uacrf-chaos-workbench` remain disabled on OCI).
 
 #### 4.4.5 Logging Into the OCI Operator Portal (`Keycloak OIDC`)
-1. Open [`https://146.235.236.199.sslip.io/`](https://146.235.236.199.sslip.io/) — unauthenticated sessions redirect (`302`) automatically to Keycloak realm `uacrf`.
-   * **Verify RP-Initiated Sign Out:** Clicking **Sign Out** in the authenticated top bar submits a CSRF-protected `POST /logout` (`X-XSRF-TOKEN`), clears the Spring session/`JSESSIONID`, terminates the Keycloak SSO session via `.../protocol/openid-connect/logout`, and returns cleanly to the Keycloak sign-in prompt rather than silently re-authenticating.
+1. Open [`https://146.235.236.199.sslip.io/`](https://146.235.236.199.sslip.io/) — unauthenticated sessions redirect (`302`) automatically to the UACRF-branded Keycloak Sign-In screen (`infra/keycloak/themes/uacrf`, `loginTheme: "uacrf"`, mount `/opt/uacrf/infra/keycloak/themes:/opt/keycloak/themes:ro`).
+   * **Verify RP-Initiated Sign Out:** Clicking **Sign Out** in the authenticated top bar submits a CSRF-protected `POST /logout` (`X-XSRF-TOKEN`), clears the Spring session/`JSESSIONID`, terminates the Keycloak SSO session via `.../protocol/openid-connect/logout`, and lands cleanly on the matching UACRF-branded `/logged-out` screen (`Sign In with SSO`) rather than silently re-authenticating.
 2. Provisioned realm accounts (roles aligned with dual-custody separation of duties):
    - `maya.chen` (`uacrf_service_owner`, `uacrf_tenant_admin`) — setup, connections, billing & primary approvals
    - `luis.romero` (`uacrf_responder`) — operations & independent second-person approval
