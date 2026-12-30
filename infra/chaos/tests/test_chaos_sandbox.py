@@ -233,13 +233,23 @@ def test_live_telemetry_simulator_surfaces_and_nonprod_guard() -> None:
     assert blackout_tick.status_code == 200
     assert blackout_tick.json()["lastStatus"] == "BLACKOUT_PAUSED"
 
-    # Dashboard HTML exposes favicon, telemetry simulator toggle & all surface labels, and blackout preserves topology
+    # Dashboard HTML exposes favicon, /help link, telemetry simulator toggle & all surface labels, and blackout preserves topology
     home = client.get("/")
     assert 'rel="icon"' in home.text
+    assert 'href="http://127.0.0.1:8080/help"' in home.text
+    assert ':3000/guide' not in home.text
     assert 'id="telemetrySimPanel"' in home.text
     assert 'id="simToggleBtn"' in home.text
     assert "OpenTelemetry OTLP" in home.text
     assert "Traversal AI-SRE" in home.text
     assert '{ id: "blackout", label: "Telemetry Blackout", study: null' in home.text
+
+    # tf-lab-all reports exact nodeCount=19 and Standalone Failover Path Proof reflects shared traps
+    tf_list = {p["key"]: p for p in client.get("/terraform-profiles").json()}
+    assert tf_list["tf-lab-all"]["nodeCount"] == 19
+    client.post("/case-study/select", json={"case_study": "tf-lab-all"})
+    tf_wb = client.get("/admin/workbench-state").json()
+    p5_gate = next(g for g in tf_wb["gates"] if g["name"] == "Failover Path Proof")
+    assert p5_gate["status"] == "NOT INDEPENDENT"
 
     client.post("/admin/reset")

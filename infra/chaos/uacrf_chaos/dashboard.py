@@ -147,7 +147,7 @@ DASHBOARD_HTML = """<!DOCTYPE html>
     <div style="display:flex;gap:8px;flex-wrap:wrap">
       <a id="docsLink" href="/docs" class="btn">OpenAPI /docs</a>
       <a id="portalTopLink" href="http://127.0.0.1:8080/control" target="_blank" rel="noreferrer" class="btn">Open UACRF Portal (:8080)</a>
-      <a id="guideTopLink" href="http://127.0.0.1:3000/guide#setup-chaos" target="_blank" rel="noreferrer" class="btn">Open Website /guide</a>
+      <a id="guideTopLink" href="http://127.0.0.1:8080/help" target="_blank" rel="noreferrer" class="btn">Open Operator Help (/help)</a>
     </div>
   </header>
 
@@ -419,7 +419,7 @@ DASHBOARD_HTML = """<!DOCTYPE html>
     const portalTop = document.getElementById("portalTopLink");
     if (portalTop) portalTop.href = HOST_ORIGIN + ":8080/control";
     const guideTop = document.getElementById("guideTopLink");
-    if (guideTop) guideTop.href = HOST_ORIGIN + ":3000/guide#setup-chaos";
+    if (guideTop) guideTop.href = HOST_ORIGIN + ":8080/help";
     if (!IS_EMBEDDED) {
       document.querySelectorAll("a.portal-deep").forEach(a => {
         a.setAttribute("href", HOST_ORIGIN + ":8080" + a.getAttribute("data-path"));
@@ -568,7 +568,7 @@ DASHBOARD_HTML = """<!DOCTYPE html>
         <button class="case-btn ${c.key === state.activeCaseStudy ? 'active' : ''}" onclick="selectCase('${c.key}')">
           <div class="case-top">
             <span class="cloud-pill">${c.cloudProvider}</span>
-            <span style="font-size:11px;color:var(--subtle)">${c.services.length} services</span>
+            <span style="font-size:11px;color:var(--subtle)">${c.services.length} svcs · ${c.dataStores.length} stores</span>
           </div>
           <div class="case-name">${c.title}</div>
           <div class="case-sub">${c.summary || c.dataStores.slice(0,3).join(" · ")}</div>
@@ -580,7 +580,7 @@ DASHBOARD_HTML = """<!DOCTYPE html>
         <button class="case-btn ${c.key === state.activeCaseStudy ? 'active' : ''}" data-profile="${c.key}" onclick="selectCase('${c.key}')">
           <div class="case-top">
             <span class="cloud-pill">${c.cloudProvider}</span>
-            <span style="font-size:11px;color:var(--subtle)">${(c.services.length + c.dataStores.length)} nodes</span>
+            <span style="font-size:11px;color:var(--subtle)">${c.nodeCount || (c.services.length + c.dataStores.length)} nodes</span>
           </div>
           <div class="case-name">${c.title}</div>
           <div class="case-sub">${c.summary || c.referenceRepo}</div>
@@ -600,7 +600,7 @@ DASHBOARD_HTML = """<!DOCTYPE html>
           document.getElementById("cfgSharedKms").checked = !!cfg.sharedKms;
           document.getElementById("cfgSharedIdp").checked = !!cfg.sharedIdp;
           document.getElementById("cfgSharedDns").checked = !!cfg.sharedDns;
-          document.getElementById("cfgInitialSli").value = cfg.initialSliPct ?? 99.6;
+          document.getElementById("cfgInitialSli").value = Number(cfg.initialSliPct ?? 99.6).toFixed(1);
         }
       }
       const provBanner = document.getElementById("provisionBanner");
@@ -982,8 +982,11 @@ DASHBOARD_HTML = """<!DOCTYPE html>
       const box = document.getElementById("secTestLog");
       await runBusy("Running security probe…", async () => {
         const r = await fetch(API_BASE + "/admin/security-probe", { method: "POST", headers: {"Content-Type":"application/json"}, body: JSON.stringify({ kind }) }).then(x => x.json());
+        const pillTone = r.tone || (r.httpCode >= 400 ? "rose" : "emerald");
         box.className = "sec-log";
-        const pillTone = r.httpCode >= 400 ? "rose" : "emerald";
+        box.style.borderColor = `var(--${pillTone}-bd)`;
+        box.style.background = `var(--${pillTone}-bg)`;
+        box.style.color = `var(--${pillTone})`;
         box.innerHTML = `<div style="display:flex;justify-content:space-between;align-items:center;font-weight:700"><span>${r.label}</span><span class="pill ${pillTone}">HTTP ${r.httpCode}</span></div><div class="mono" style="margin-top:4px;color:var(--${pillTone})">${r.outcome} · mode=${r.mode}</div><div style="margin-top:4px;line-height:1.45">${r.detail}</div>`;
       });
     }

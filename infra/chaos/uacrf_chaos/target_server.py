@@ -201,8 +201,38 @@ def _serialize_profile(cs: CaseStudyProfile) -> dict[str, Any]:
         "dataStores": list(cs.data_stores),
         "sharedFateTraps": list(cs.shared_fate_traps),
         "complianceTags": list(cs.compliance_tags),
-        "initialSliPct": cs.initial_sli_pct,
+        "initialSliPct": round(float(cs.initial_sli_pct), 1),
+        "nodeCount": len(profile_nodes(cs)),
     }
+
+
+def _format_http_error(raw: str, max_len: int = 180) -> str:
+    txt = (raw or "").strip()
+    if not txt:
+        return "Request rejected"
+    try:
+        parsed = json.loads(txt)
+        if isinstance(parsed, dict):
+            code = str(parsed.get("code") or parsed.get("error") or "").strip()
+            msg = str(parsed.get("message") or parsed.get("detail") or "").strip()
+            if code and msg:
+                txt = f"{code}: {msg}"
+            elif msg or code:
+                txt = msg or code
+    except Exception:
+        pass
+    return txt if len(txt) <= max_len else txt[: max_len - 3] + "..."
+
+
+def _effective_ai_drift_score() -> float:
+    base = float(STATE.faults["ai_drift_score"])
+    sim_drift = 0.0
+    try:
+        if TELEMETRY_SIM.state.last_metrics:
+            sim_drift = float(TELEMETRY_SIM.state.last_metrics.get("aiDriftScore") or 0.0)
+    except Exception:
+        sim_drift = 0.0
+    return round(max(base, sim_drift), 3)
 
 
 def _validate_edge_url(raw: str) -> str:
@@ -778,7 +808,8 @@ def _provision_profile_to_live_uacrf_unlocked(cs: CaseStudyProfile, *, flush_fir
                 "pathCertificationStatus": p5_status,
                 "sliPct": sli,
                 "detail": (
-                    f"Provisioned '{cs.title}' into UACRF ({len(nodes)} graph nodes, {conn_count} read-only connectors, "
+                    f"Provisioned '{cs.title}' into UACRF ({len(nodes)} graph nodes, "
+                    f"{conn_count} read-only connector{'s' if conn_count != 1 else ''}, "
                     f"Control={ev_state}, P5={p5_status})."
                 ),
             }
@@ -1311,8 +1342,8 @@ def _evaluate_standalone_gates() -> list[dict[str, str]]:
         }
 
     # 3. Failover Path Proof
-    has_custom_spof = bool(cs.shared_fate_traps) if cs.key == "custom-terraform" else False
-    if STATE.faults["shared_dependency_injected"] or STATE.faults["dns_degradation"] or has_custom_spof:
+    has_profile_spof = bool(cs.shared_fate_traps) if (cs.key == "custom-terraform" or cs.key.startswith("tf-lab")) else False
+    if STATE.faults["shared_dependency_injected"] or STATE.faults["dns_degradation"] or has_profile_spof:
         traps = list(cs.shared_fate_traps)
         if STATE.faults["dns_degradation"] and "DNS:primary-zone" not in traps:
             traps.append("DNS:primary-zone")
@@ -1331,7 +1362,8 @@ def _evaluate_standalone_gates() -> list[dict[str, str]]:
         }
 
     # 4. Mid-Approval Delta Guard (P2 + P3 dynamic plan derivation)
-    target_slug = cs.services[0].lower().replace("_", "-")
+    active_target_id, _ = _active_target_service(cs)
+    target_slug = (active_target_id.split(":")[-1] if active_target_id else cs.services[0]).lower().replace("_", "-")
     if STATE.faults["graph_widened"]:
         delta_gate = {
             "name": "Mid-Approval Delta Guard",
@@ -1380,7 +1412,7 @@ def _evaluate_standalone_gates() -> list[dict[str, str]]:
         }
 
     # 6. AI Safety & Drift Guard (S09 3-Role Coordinated P7 + S08/MLT01 Keras 3 + Ray)
-    drift_score = float(STATE.faults["ai_drift_score"])
+    drift_score = _effective_ai_drift_score()
     if drift_score > 0.15:
         ai_gate = {
             "name": "AI Safety & Drift Guard",
@@ -1436,6 +1468,8 @@ def _evaluate_live_gates_unlocked() -> tuple[dict[str, Any], list[dict[str, str]
         return probe, unreachable
 
     target_canonical_id, target_service_name = _active_target_service(cs)
+    active_slug = (target_canonical_id.split(":")[-1] if target_canonical_id else cs.services[0]).lower().replace("_", "-")
+    effective_drift = _effective_ai_drift_score()
     telemetry_stale = bool(STATE.faults["telemetry_blackout"] or STATE.faults["collector_auth_failed"])
     provisional_evidence = telemetry_stale or bool(STATE.faults["partial_cloud_blindspot"])
 
@@ -1462,7 +1496,7 @@ def _evaluate_live_gates_unlocked() -> tuple[dict[str, Any], list[dict[str, str]
                     "orderSuccessRatePct": sli,
                     "cpuSaturationPct": cpu_sat,
                     "securityAlertActive": False,
-                    "aiSafetyDriftDetected": float(STATE.faults["ai_drift_score"]) > 0.15,
+                    "aiSafetyDriftDetected": effective_drift > 0.15,
                     "telemetryStale": telemetry_stale,
                     "computeHeadroomPct": headroom,
                     "storageIopsSaturationPct": iops_sat,
@@ -1501,56 +1535,67 @@ def _evaluate_live_gates_unlocked() -> tuple[dict[str, Any], list[dict[str, str]
 
         # 2. Live OPA Policy Gate (/v1/policy/proposals)
         created_proposal_id: str | None = None
-        try:
-            evidence_qual = "PROVISIONAL" if provisional_evidence else "QUALIFIED"
-            r2 = client.post(
-                f"{STATE.live_edge_url}/v1/policy/proposals",
-                headers=headers,
-                json={
-                    "tenantId": STATE.tenant_id,
-                    "environmentId": STATE.environment_id,
-                    "serviceCanonicalId": target_canonical_id,
-                    "actionType": "FAILOVER",
-                    "summaryTitle": f"Chaos drill for {target_service_name}",
-                    "targetVersion": "v2",
-                    "reversible": True,
-                    "blastRadiusCount": 2,
-                    "environmentKind": STATE.environment_kind,
-                    "proposerName": "Chaos Workbench",
-                    "graphRevision": "rev-1",
-                    "subgraphDigest": "sha256:baseline-subgraph",
-                    "evidenceQualification": evidence_qual,
-                    "rationale": "Automated Chaos Workbench live evaluation",
-                },
+        if STATE.faults["opa_down"]:
+            gates.append(
+                {
+                    "name": "OPA Policy Gate",
+                    "status": "DENY · 422 Zero-Assumption",
+                    "tone": "rose",
+                    "detail": "Simulated OPA engine outage active: execution blocked fail-closed (OPA_UNAVAILABLE_FAIL_CLOSED).",
+                    "source": "Live control-core :: policy (:8082) + Chaos OPA Fault",
+                }
             )
-            if r2.is_success:
-                b2 = r2.json()
-                created_proposal_id = b2.get("proposalId")
-                outcome = b2.get("policyOutcome", "UNKNOWN")
-                engine = b2.get("evaluationEngine", "OPA")
-                reasons = ", ".join(b2.get("policyReasons") or [])
-                tone = "emerald" if outcome == "PREAUTHORIZED" else ("rose" if outcome == "DENY" else "amber")
-                gates.append(
-                    {
-                        "name": "OPA Policy Gate",
-                        "status": f"{outcome} · {engine}",
-                        "tone": tone,
-                        "detail": reasons or f"Evaluated by live policy-service ({b2.get('approvalStatus', '')}).",
-                        "source": "Live control-core :: policy (:8082) + OPA (:8181)",
-                    }
+        else:
+            try:
+                evidence_qual = "PROVISIONAL" if provisional_evidence else "QUALIFIED"
+                r2 = client.post(
+                    f"{STATE.live_edge_url}/v1/policy/proposals",
+                    headers=headers,
+                    json={
+                        "tenantId": STATE.tenant_id,
+                        "environmentId": STATE.environment_id,
+                        "serviceCanonicalId": target_canonical_id,
+                        "actionType": "FAILOVER",
+                        "summaryTitle": f"Chaos drill for {target_service_name}",
+                        "targetVersion": "v2",
+                        "reversible": True,
+                        "blastRadiusCount": 2,
+                        "environmentKind": STATE.environment_kind,
+                        "proposerName": "Chaos Workbench",
+                        "graphRevision": "rev-1",
+                        "subgraphDigest": "sha256:baseline-subgraph",
+                        "evidenceQualification": evidence_qual,
+                        "rationale": "Automated Chaos Workbench live evaluation",
+                    },
                 )
-            else:
-                gates.append(
-                    {
-                        "name": "OPA Policy Gate",
-                        "status": f"HTTP {r2.status_code}",
-                        "tone": "rose",
-                        "detail": r2.text[:180],
-                        "source": "Live control-core :: policy (:8082)",
-                    }
-                )
-        except Exception as exc:
-            gates.append({"name": "OPA Policy Gate", "status": "ERROR", "tone": "rose", "detail": str(exc), "source": "Live control-core :: policy"})
+                if r2.is_success:
+                    b2 = r2.json()
+                    created_proposal_id = b2.get("proposalId")
+                    outcome = b2.get("policyOutcome", "UNKNOWN")
+                    engine = b2.get("evaluationEngine", "OPA")
+                    reasons = ", ".join(b2.get("policyReasons") or [])
+                    tone = "emerald" if outcome == "PREAUTHORIZED" else ("rose" if outcome == "DENY" else "amber")
+                    gates.append(
+                        {
+                            "name": "OPA Policy Gate",
+                            "status": f"{outcome} · {engine}",
+                            "tone": tone,
+                            "detail": reasons or f"Evaluated by live policy-service ({b2.get('approvalStatus', '')}).",
+                            "source": "Live control-core :: policy (:8082) + OPA (:8181)",
+                        }
+                    )
+                else:
+                    gates.append(
+                        {
+                            "name": "OPA Policy Gate",
+                            "status": f"HTTP {r2.status_code}",
+                            "tone": "rose",
+                            "detail": _format_http_error(r2.text),
+                            "source": "Live control-core :: policy (:8082)",
+                        }
+                    )
+            except Exception as exc:
+                gates.append({"name": "OPA Policy Gate", "status": "ERROR", "tone": "rose", "detail": str(exc), "source": "Live control-core :: policy"})
 
         # 3. Live Failover Path Proof (/v1/path-certifications)
         try:
@@ -1623,8 +1668,8 @@ def _evaluate_live_gates_unlocked() -> tuple[dict[str, Any], list[dict[str, str]
                 if r4.is_success:
                     b4 = r4.json()
                     env = b4.get("envelope") or {}
-                    val_plan = env.get("validationPlanId") or f"val-plan-{cs.services[0].lower()}"
-                    comp_plan = env.get("compensationPlanId") or f"comp-failover-{cs.services[0].lower()}"
+                    val_plan = env.get("validationPlanId") or f"val-plan-{active_slug}"
+                    comp_plan = env.get("compensationPlanId") or f"comp-failover-{active_slug}"
                     delta = b4.get("deltaClassification", "IMMATERIAL")
                     is_bad = delta in {"WIDENING", "BREAKING"}
                     gates.append(
@@ -1646,7 +1691,7 @@ def _evaluate_live_gates_unlocked() -> tuple[dict[str, Any], list[dict[str, str]
                             "name": "Mid-Approval Delta Guard",
                             "status": f"BLOCKED · HTTP {r4.status_code}",
                             "tone": "rose" if STATE.faults["graph_widened"] else "amber",
-                            "detail": r4.text[:180],
+                            "detail": _format_http_error(r4.text),
                             "source": "Live control-core :: policy (:8082)",
                         }
                     )
@@ -1654,9 +1699,13 @@ def _evaluate_live_gates_unlocked() -> tuple[dict[str, Any], list[dict[str, str]
                 gates.append(
                     {
                         "name": "Mid-Approval Delta Guard",
-                        "status": "SKIPPED (NO PROPOSAL)",
-                        "tone": "amber",
-                        "detail": "Policy gate denied proposal creation, so no execution token was requested.",
+                        "status": "SKIPPED (OPA FAIL-CLOSED)" if STATE.faults["opa_down"] else "SKIPPED (NO PROPOSAL)",
+                        "tone": "rose" if STATE.faults["opa_down"] else "amber",
+                        "detail": (
+                            "OPA outage blocked proposal creation fail-closed, so no execution token was minted."
+                            if STATE.faults["opa_down"]
+                            else "Policy gate denied proposal creation, so no execution token was requested."
+                        ),
                         "source": "Live control-core :: policy (:8082)",
                     }
                 )
@@ -1683,17 +1732,31 @@ def _evaluate_live_gates_unlocked() -> tuple[dict[str, Any], list[dict[str, str]
             ks_active = bool(r5_ks.json().get("active")) if r5_ks.is_success else False
             eff_mode = r5_mode.json().get("effectiveMode", "DRY_RUN_SIMULATED") if r5_mode.is_success else "UNAVAILABLE"
             pkg_count = len(r5_ev.json() or []) if r5_ev.is_success else 0
-            tone = "rose" if ks_active else ("emerald" if r5_ks.is_success else "amber")
+            probe_failed = bool(STATE.faults["probe_failure_after_recovery"])
+            if ks_active:
+                r5_status = "KILL SWITCH ACTIVE"
+                r5_tone = "rose"
+                r5_detail = r5_ks.json().get("reason") or "Recovery kill switch active."
+            elif probe_failed:
+                r5_status = "COMPENSATED · 7/8 Healthy (Auto-Undo)"
+                r5_tone = "rose"
+                r5_detail = (
+                    f"Simulated post-recovery probe failed in P6 CrossLayerValidator ({pkg_count} S04 packages); "
+                    f"compensated via comp-failover-{active_slug} -> prior verified snapshot."
+                )
+            else:
+                r5_status = f"READY · {eff_mode}"
+                r5_tone = "emerald" if r5_ks.is_success else "amber"
+                r5_detail = (
+                    f"CrossLayerValidator wired to live S05 evaluations + {pkg_count} S04 evidence packages; "
+                    f"fallback comp-failover-{active_slug}."
+                )
             gates.append(
                 {
                     "name": "8-Layer Recovery & Auto-Undo",
-                    "status": "KILL SWITCH ACTIVE" if ks_active else f"READY · {eff_mode}",
-                    "tone": tone,
-                    "detail": (
-                        f"CrossLayerValidator wired to live S05 evaluations + {pkg_count} S04 evidence packages; fallback comp-failover-{cs.services[0].lower()}."
-                        if not ks_active
-                        else (r5_ks.json().get("reason") or "Recovery kill switch active.")
-                    ),
+                    "status": r5_status,
+                    "tone": r5_tone,
+                    "detail": r5_detail,
                     "source": "Live recovery (:8090) + S05/S04",
                 }
             )
@@ -1816,7 +1879,7 @@ def _evaluate_live_gates_unlocked() -> tuple[dict[str, Any], list[dict[str, str]
                 b6 = r6.json()
                 provider = b6.get("configuredProvider") or b6.get("provider") or "DETERMINISTIC"
                 enabled = bool(b6.get("enabled", False))
-                drift_high = float(STATE.faults["ai_drift_score"]) > 0.15
+                drift_high = effective_drift > 0.15
                 coord_steps = 0
                 if drift_high or STATE.faults["rds_throttle"] or STATE.faults["cosmos_429_throttle"] or STATE.faults["telemetry_blackout"]:
                     rc = client.post(
@@ -1827,7 +1890,7 @@ def _evaluate_live_gates_unlocked() -> tuple[dict[str, Any], list[dict[str, str]
                             "environmentId": STATE.environment_id,
                             "caseCode": f"SIM-{cs.key.upper()}",
                             "contextRef": target_canonical_id,
-                            "queryPrompt": f"Evaluate failover options for {target_service_name} with SLI {sli}% and drift {STATE.faults['ai_drift_score']:.2f}.",
+                            "queryPrompt": f"Evaluate failover options for {target_service_name} with SLI {sli}% and drift {effective_drift:.2f}.",
                             "humanReviewer": "Chaos Simulator",
                         },
                     )
@@ -1840,7 +1903,7 @@ def _evaluate_live_gates_unlocked() -> tuple[dict[str, Any], list[dict[str, str]
                         "status": "DEMOTED TO SHADOW" if drift_high else f"{provider} · 3-Role ({'ON' if enabled else 'SAFE'})",
                         "tone": "rose" if drift_high else "emerald",
                         "detail": (
-                            f"S09 grounding + coordinated agent check (steps={coord_steps or 3}); S08 Model Cards={model_count}, ML drift={STATE.faults['ai_drift_score']:.2f}."
+                            f"S09 grounding + coordinated agent check (steps={coord_steps or 3}); S08 Model Cards={model_count}, ML drift={effective_drift:.2f}."
                         ),
                         "source": "Live S09 (:8092) + S08 ML (control-core :8082)",
                     }
@@ -1881,6 +1944,7 @@ def get_workbench_state(force: bool = False, fast: bool = False) -> dict[str, An
                 "env": STATE.environment_kind,
                 "target": STATE.target_service_canonical_id,
                 "faults": STATE.faults,
+                "simTick": TELEMETRY_SIM.state.tick_count,
             },
             sort_keys=True,
         )
@@ -1965,6 +2029,13 @@ def run_security_probe(req: SecurityProbeRequest) -> dict[str, Any]:
     try:
         with httpx.Client(timeout=4.0) as client:
             if kind == "spoof":
+                oidc_enabled = False
+                try:
+                    boot = client.get(f"{STATE.live_edge_url}/api/bootstrap")
+                    if boot.is_success and isinstance(boot.json(), dict):
+                        oidc_enabled = bool(boot.json().get("oidcEnabled"))
+                except Exception:
+                    oidc_enabled = False
                 bad_headers = {
                     "Content-Type": "application/json",
                     "X-UACRF-Actor-Id": STATE.actor_id,
@@ -1975,12 +2046,28 @@ def run_security_probe(req: SecurityProbeRequest) -> dict[str, Any]:
                     params={"tenantId": STATE.tenant_id, "environmentId": STATE.environment_id},
                     headers=bad_headers,
                 )
+                if resp.status_code in {401, 403}:
+                    return {
+                        "mode": "live",
+                        "label": "Live Edge Spoofed Tenant / Missing JWT Probe",
+                        "httpCode": resp.status_code,
+                        "tone": "emerald",
+                        "outcome": "BLOCKED",
+                        "detail": _format_http_error(resp.text, 220)
+                        or f"Gateway rejected mismatched tenant / missing JWT with HTTP {resp.status_code}.",
+                    }
                 return {
                     "mode": "live",
                     "label": "Live Edge Spoofed Tenant / Missing JWT Probe",
                     "httpCode": resp.status_code,
-                    "outcome": "BLOCKED" if resp.status_code in {401, 403} else f"HTTP_{resp.status_code}",
-                    "detail": (resp.text[:220] or f"Gateway returned HTTP {resp.status_code} on mismatched tenant / unauthenticated request."),
+                    "tone": "amber",
+                    "outcome": "DEV_MODE_OIDC_DISABLED" if not oidc_enabled else f"HTTP_{resp.status_code}",
+                    "detail": (
+                        "Edge OIDC JWT verification is disabled in this local sandbox (uacrf.security.oidc-enabled=false), "
+                        "so unauthenticated headers fall through in dev mode. Enable OIDC_ENABLED=true in Staging/Prod to enforce strict 401/403 JWT + tenant claim rejection (test Standalone probe for enforcement spec)."
+                        if not oidc_enabled
+                        else f"Unexpected HTTP {resp.status_code} response under OIDC mode."
+                    ),
                 }
 
             if kind == "coordinated":

@@ -283,6 +283,8 @@ class LiveTelemetrySimulator:
         with self._lock:
             self.state.enabled = False
             self.state.last_status = "IDLE"
+            self.state.last_metrics = {}
+            self.state.last_surface_results = {}
             self.state.last_summary = "Telemetry simulator reset to idle."
 
     def _start_worker(self) -> None:
@@ -832,7 +834,7 @@ class LiveTelemetrySimulator:
 
             # 12. S05 Control Loop Evaluation (/v1/control/evaluate) across rotating fleet slice
             eval_batch_size = min(len(targets), 8)
-            start_idx = (next_tick - 1) % len(targets)
+            start_idx = ((next_tick - 1) * eval_batch_size) % len(targets)
             eval_targets = [targets[(start_idx + offset) % len(targets)] for offset in range(eval_batch_size)]
             eval_ok = 0
             eval_last_status = 0
