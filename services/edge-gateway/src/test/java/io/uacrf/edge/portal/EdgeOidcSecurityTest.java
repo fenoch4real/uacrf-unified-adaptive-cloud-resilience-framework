@@ -155,6 +155,25 @@ class EdgeOidcSecurityTest {
                             .content("{\"environmentId\":\"22222222-2222-7222-8222-222222222222\"}"))
                     .andExpect(status().isForbidden());
 
+            // Environment switcher persists across session requests even when OIDC user carries default environment_id
+            var oidcSession = new org.springframework.mock.web.MockHttpSession();
+            mockMvc.perform(get("/api/bootstrap").session(oidcSession).with(authentication(auth)))
+                    .andExpect(status().isOk())
+                    .andExpect(jsonPath("$.environmentId").value("22222222-2222-7222-8222-222222222222"));
+
+            mockMvc.perform(post("/api/context/environment")
+                            .session(oidcSession)
+                            .with(authentication(auth))
+                            .with(csrf())
+                            .contentType(MediaType.APPLICATION_JSON)
+                            .content("{\"environmentId\":\"22222222-2222-7222-8222-222222222223\"}"))
+                    .andExpect(status().isOk())
+                    .andExpect(jsonPath("$.environmentId").value("22222222-2222-7222-8222-222222222223"));
+
+            mockMvc.perform(get("/api/bootstrap").session(oidcSession).with(authentication(auth)))
+                    .andExpect(status().isOk())
+                    .andExpect(jsonPath("$.environmentId").value("22222222-2222-7222-8222-222222222223"));
+
             // Dev actor switcher is strictly blocked even with valid CSRF when OIDC is enabled
             mockMvc.perform(post("/context/actor")
                             .with(authentication(auth))

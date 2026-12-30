@@ -76,7 +76,11 @@ public class PortalContextService {
             oidcAuthenticated = true;
             Map<String, Object> attrs = oauthUser.getAttributes();
             tenantId = firstUuidClaim(attrs, "tenant_id", "tenant", tenantId != null ? tenantId : defaultTenantId);
-            envId = firstUuidClaim(attrs, "environment_id", "environment", envId != null ? envId : defaultEnvId);
+            // Allow authenticated operators to switch environments within their OIDC-bound tenant;
+            // token environment_id serves only as the initial default when no session selection exists.
+            envId = envId != null
+                    ? envId
+                    : firstUuidClaim(attrs, "environment_id", "environment", defaultEnvId);
             actorId = resolveOidcActorId(attrs, oauthAuth.getName());
             actorName = firstTextClaim(attrs, List.of("name", "preferred_username", "email"), oauthAuth.getName());
             Object rolesClaim = attrs.get("roles");
