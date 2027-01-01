@@ -117,10 +117,10 @@
       "acceptanceCriteria": [
         "OPA `1.0.0` evaluates `baseline.rego` enforcing `sectorMaxBlastRadius` and `graphReconciliationStatus` checks.",
         "Two-person custody rejects requester self-approval across `S01`, `S02`, `S07`, and `S10` (`403 SELF_APPROVAL_FORBIDDEN`).",
-        "Break-glass overrides require MFA assurance, enforce bounded TTL, and lock unresolved post-incident review."
+        "Break-glass overrides in `BreakGlassService` and `/control/approvals` require MFA assurance, enforce bounded TTL (`<= 120m`), and lock unresolved post-incident review."
       ],
       "traceability": ["FR-POL-001", "FR-POL-002", "FR-APR-001", "FR-APR-002", "F12"],
-      "evidence": "policies/baseline.rego, control-core/policy/"
+      "evidence": "policies/baseline.rego, control-core/policy/, edge-gateway (/control/approvals)"
     },
     {
       "id": "US-01-04",
@@ -133,11 +133,11 @@
       "story": "As an External Auditor, I want every consequential resilience decision sealed into an RFC 8785 SHA-256 canonical `DecisionEnvelope` signed with RS256 JWS (`P1`) and backed by immutable S3 Object Lock WORM bundles (`S04`) so tamper detection and deterministic decision replay hold across time.",
       "acceptanceCriteria": [
         "`P1 DecisionEnvelope` binds evidence digests, graph revision, policy outcome, agent inputs, and dissent.",
-        "`GET /v1/evidence/blobs/verify` verifies WORM integrity against S3/MinIO Object Lock storage.",
+        "`GET /v1/evidence/blobs/verify` and the `/evidence` WORM Blob Integrity Verifier validate Object Lock immutability against S3/MinIO storage.",
         "Deterministic replay verifies identical canonical SHA-256 digests without mutating state."
       ],
       "traceability": ["FR-IP-001", "FR-EVD-001", "FR-GPH-010", "NFR-AUD-001"],
-      "evidence": "control-core/evidence/, control-core/assessment/"
+      "evidence": "control-core/evidence/, control-core/assessment/, edge-gateway (/evidence)"
     },
     {
       "id": "US-02-01",

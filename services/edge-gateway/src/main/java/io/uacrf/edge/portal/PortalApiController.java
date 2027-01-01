@@ -582,6 +582,8 @@ public class PortalApiController {
         result.put("fleetSummary", Map.of("total", fleetRows.size(), "normal", normal, "degraded", degraded, "unknown", unknown, "journeys", journeys.size()));
         result.put("proposals", proposals);
         result.put("authorizations", authorizations);
+        result.put("breakGlassGrants", edge.getList("/v1/policy/break-glass" + qs, Map.class));
+        result.put("importConflicts", edge.getList("/v1/objectives/import-conflicts" + qs, Map.class));
         result.put("graphRevision", edge.getObjectOrEmpty("/v1/graph/revisions/current" + qs));
         result.put("sectorProfile", edge.getObjectOrEmpty("/v1/sectors/profile" + qs));
         return result;

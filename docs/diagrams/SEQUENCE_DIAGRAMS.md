@@ -267,6 +267,16 @@ sequenceDiagram
         S10->>SGN: Sign BoundedRecoveryAuthorization (RS256, audience, 5m TTL, unique nonce)
         S10-->>Owner: 201 Created (jwsToken + single-use nonce)
     end
+
+    opt Controlled Break-Glass Escalation (/control/approvals -> /v1/policy/break-glass)
+        Owner->>S10: POST /v1/policy/break-glass (mfaStepUpVerified=true, TTL <= 120m)
+        S10-->>Owner: 201 Grant JWS + postIncidentReviewStatus=PENDING
+    end
+
+    opt SLO Objective Import Conflict (/control -> /v1/objectives/import-preview & /import-resolve/{id})
+        Proposer->>S05: POST /v1/objectives/import-preview (local vs incoming target)
+        S05-->>Proposer: 201 ImportConflict (Keep Stricter / Accept Imported)
+    end
 ```
 
 ---
@@ -573,6 +583,8 @@ sequenceDiagram
     S14-->>UX: OSCAL 1.1.2 SSP JSON
 
     S14->>S14: Auto-meter MTR-SVC / MTR-ASS / MTR-ARM via MeteringRecorder
+    UX->>EDGE: POST /v1/reporting/webhooks (SLACK_BLOCKS / TEAMS_CARD / PAGERDUTY_V2 / CLOUDEVENTS / JIRA_ISSUE / SERVICENOW_INCIDENT)
+    UX->>EDGE: POST /v1/reporting/webhooks/{id}/test & /toggle
     S14->>S14: Validate destination URL (block loopback/SSRF) & sign CloudEvent v1.0 (HMAC-SHA256)
     S14->>WH: POST CloudEvent + X-UACRF-Signature header
     S14->>S14: Persist immutable webhook_delivery_log entry

@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { FileCheck2, Lock, Plus, ShieldAlert } from 'lucide-react';
-import { edgePost, formatEnumLabel, formatIso, riskTone } from '../lib/api';
+import { edgeGet, edgePost, formatEnumLabel, formatIso, riskTone } from '../lib/api';
 import { PageProps } from './OverviewAndSetupPages';
 import {
   BTN_PRIMARY,
@@ -311,8 +311,25 @@ export function AssessReportPage({ bootstrap, data, onRefresh, onNotify }: PageP
   );
 }
 
-export function EvidencePage({ bootstrap, data }: PageProps) {
+export function EvidencePage({ bootstrap, data, onNotify }: PageProps) {
   const packages: any[] = data.packages || [];
+  const [wormObjectKey, setWormObjectKey] = useState('');
+  const [wormResult, setWormResult] = useState<any | null>(null);
+
+  async function verifyWormBlob(e: React.FormEvent) {
+    e.preventDefault();
+    const key = wormObjectKey.trim();
+    if (!key) return;
+    const res = await edgeGet(`/v1/evidence/blobs/verify?tenantId=${bootstrap.tenantId}&objectKey=${encodeURIComponent(key)}`);
+    if (res.ok) {
+      setWormResult(res.data);
+      onNotify('success', `Verified immutable WORM object integrity for ${key}.`);
+    } else {
+      setWormResult({ verified: false, objectKey: key, error: res.error || 'WORM blob not found' });
+      onNotify('error', res.error || 'Immutable WORM blob not found');
+    }
+  }
+
   return (
     <div>
       <PageHeader
@@ -327,9 +344,43 @@ export function EvidencePage({ bootstrap, data }: PageProps) {
           { to: '/evidence/quality', label: 'Qualification Gates' },
         ]}
       />
+      <Card className="mb-5 p-4 text-xs">
+        <form onSubmit={verifyWormBlob} className="flex flex-wrap items-end gap-2.5">
+          <div className="min-w-[240px] flex-1">
+            <label htmlFor="wormObjectKeyInput" className="mb-1 block font-semibold text-slate-700">
+              Verify WORM Object Key (S3 Object Lock / RFC 8785 Digest)
+            </label>
+            <input
+              id="wormObjectKeyInput"
+              value={wormObjectKey}
+              onChange={(e) => setWormObjectKey(e.target.value)}
+              placeholder="e.g. worm://11111111-.../evidence/.../item.json"
+              className={`${INPUT_CLS} font-mono-code text-[11px]`}
+              required
+            />
+          </div>
+          <button type="submit" className={BTN_PRIMARY}>
+            Verify WORM Blob
+          </button>
+        </form>
+        {wormResult && (
+          <pre className="font-mono-code mt-3 overflow-x-auto rounded-lg bg-slate-950 p-2.5 text-[11px] text-emerald-300">
+            {JSON.stringify(wormResult, null, 2)}
+          </pre>
+        )}
+      </Card>
       <Card className="p-5">
         {packages.length === 0 ? (
-          <EmptyState title="No Evidence Packages Yet" description="Telemetry qualification and recovery validations seal immutable evidence bundles here." />
+          <EmptyState
+            title="No Evidence Packages Yet"
+            description="Telemetry qualification and sealed assessments create immutable WORM evidence bundles here."
+            action={
+              <div className="flex flex-wrap justify-center gap-2">
+                <Link to="/assess" className={BTN_PRIMARY}>Assess &amp; Seal P1 Report</Link>
+                <Link to="/evidence/quality" className={BTN_SECONDARY}>Open Qualification Gates</Link>
+              </div>
+            }
+          />
         ) : (
           <div className="space-y-2.5 text-xs">
             {packages.map((pkg) => {

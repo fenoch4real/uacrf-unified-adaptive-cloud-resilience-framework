@@ -54,6 +54,8 @@ export function ControlPage({ bootstrap, data, onRefresh, onNotify }: PageProps 
   const proposals: any[] = data.proposals || [];
   const authorizations: any[] = data.authorizations || [];
   const evaluations: any[] = data.evaluations || [];
+  const breakGlassGrants: any[] = data.breakGlassGrants || [];
+  const importConflicts: any[] = data.importConflicts || [];
   const authProposalIds = new Set(authorizations.map((a) => String(a.proposalId || '')).filter(Boolean));
   const services: any[] = data.services || [];
   const journeys: any[] = data.journeys || [];
@@ -82,6 +84,12 @@ export function ControlPage({ bootstrap, data, onRefresh, onNotify }: PageProps 
   const [inspectProposal, setInspectProposal] = useState<any | null>(null);
   const [rejectTarget, setRejectTarget] = useState<any | null>(null);
   const [rejectReason, setRejectReason] = useState('');
+  const [bgJustif, setBgJustif] = useState('');
+  const [bgTtl, setBgTtl] = useState('15');
+  const [bgMfa, setBgMfa] = useState(false);
+  const [impSliName, setImpSliName] = useState('availability_pct');
+  const [impLocalTarget, setImpLocalTarget] = useState('99.9');
+  const [impIncomingTarget, setImpIncomingTarget] = useState('99.5');
   const lastSnapSigRef = useRef<string>('');
 
   useEffect(() => {
@@ -193,6 +201,60 @@ export function ControlPage({ bootstrap, data, onRefresh, onNotify }: PageProps 
       onRefresh();
     } else {
       onNotify('error', res.error || 'Policy decision blocked (check two-person rule)');
+    }
+  }
+
+  async function submitBreakGlass(e: React.FormEvent) {
+    e.preventDefault();
+    const res = await edgePost('/v1/policy/break-glass', {
+      tenantId: bootstrap.tenantId,
+      environmentId: bootstrap.environmentId,
+      serviceCanonicalId: evalService || 'urn:uacrf:service:payments-gateway',
+      actionType: propActionType,
+      requestedBy: bootstrap.actorName || 'Operator',
+      justification: bgJustif.trim() || 'Emergency incident escalation override',
+      mfaStepUpVerified: bgMfa,
+      ttlMinutes: Math.max(1, Number(bgTtl) || 15),
+    });
+    if (res.ok) {
+      setBgJustif('');
+      onNotify('success', `Break-glass JWS issued (post-incident review: ${res.data?.postIncidentReviewStatus || 'PENDING'}).`);
+      onRefresh();
+    } else {
+      onNotify('error', res.error || 'Break-glass blocked (requires step-up MFA and TTL <= 120m)');
+    }
+  }
+
+  async function previewObjectiveImport(e: React.FormEvent) {
+    e.preventDefault();
+    const res = await edgePost('/v1/objectives/import-preview', {
+      tenantId: bootstrap.tenantId,
+      environmentId: bootstrap.environmentId,
+      serviceCanonicalId: evalService || 'urn:uacrf:service:payments-gateway',
+      sliName: impSliName.trim() || 'availability_pct',
+      localSloTarget: Number(impLocalTarget) || 99.9,
+      incomingSloTarget: Number(impIncomingTarget) || 99.5,
+    });
+    if (res.ok) {
+      onNotify('info', `Objective import previewed (${res.data?.resolutionStrategy || 'PENDING'}).`);
+      onRefresh();
+    } else {
+      onNotify('error', res.error || 'Failed to preview objective import');
+    }
+  }
+
+  async function resolveImportConflict(conflictId: string, strategy: string) {
+    const res = await edgePost(`/v1/objectives/import-resolve/${conflictId}`, {
+      tenantId: bootstrap.tenantId,
+      environmentId: bootstrap.environmentId,
+      strategy,
+      resolvedBy: bootstrap.actorName || 'Operator',
+    });
+    if (res.ok) {
+      onNotify('success', `Resolved objective conflict via ${strategy}.`);
+      onRefresh();
+    } else {
+      onNotify('error', res.error || 'Failed to resolve conflict');
     }
   }
 
@@ -587,6 +649,57 @@ export function ControlPage({ bootstrap, data, onRefresh, onNotify }: PageProps 
             {proposalsBlock}
             {evaluatorBlock}
           </div>
+          <Card className="mb-6 min-w-0 p-5">
+            <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+              <div>
+                <h2 className="font-display text-base font-bold text-slate-950">
+                  Controlled Break-Glass Escalation (FR-APR-002 · Max 120m TTL)
+                </h2>
+                <p className="text-xs text-slate-600">
+                  Requires verified step-up MFA and locks a mandatory post-incident review record.
+                </p>
+              </div>
+              <Pill tone="amber">{breakGlassGrants.length} Grant(s)</Pill>
+            </div>
+            <div className="grid gap-5 lg:grid-cols-12">
+              <form onSubmit={submitBreakGlass} className="space-y-2.5 text-xs lg:col-span-5">
+                <div className="grid grid-cols-3 gap-2">
+                  <div className="col-span-2">
+                    <Field label="Emergency Justification" htmlFor="bgJustifInput">
+                      <input id="bgJustifInput" value={bgJustif} onChange={(e) => setBgJustif(e.target.value)} placeholder="e.g. P0 checkout outage failover" className={INPUT_CLS} required />
+                    </Field>
+                  </div>
+                  <Field label="TTL (min)" htmlFor="bgTtlInput">
+                    <input id="bgTtlInput" type="number" min="1" max="120" value={bgTtl} onChange={(e) => setBgTtl(e.target.value)} className={INPUT_CLS} required />
+                  </Field>
+                </div>
+                <label className="flex items-center gap-2 font-medium text-slate-800">
+                  <input id="bgMfaChk" type="checkbox" checked={bgMfa} onChange={(e) => setBgMfa(e.target.checked)} className="h-4 w-4 rounded border-slate-300" />
+                  Step-Up Hardware MFA Verified
+                </label>
+                <button type="submit" className={BTN_DANGER}>
+                  Issue Break-Glass JWS
+                </button>
+              </form>
+              <div className="space-y-2 text-xs lg:col-span-7">
+                {breakGlassGrants.length === 0 ? (
+                  <p className="rounded-xl border border-slate-200 bg-slate-50 p-3 text-slate-600">
+                    No break-glass grants issued in this workspace.
+                  </p>
+                ) : (
+                  breakGlassGrants.slice(0, 4).map((g) => (
+                    <div key={String(g.breakGlassId)} className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-amber-200 bg-amber-50/50 p-2.5">
+                      <div>
+                        <span className="font-bold text-slate-950">{formatEnumLabel(g.actionType)}</span> · {shortUrn(g.serviceCanonicalId)}
+                        <div className="text-[11px] text-slate-600">{String(g.justification)} · Expires {formatIso(g.expiresAt)}</div>
+                      </div>
+                      <Pill tone="amber">{String(g.postIncidentReviewStatus || 'PENDING')}</Pill>
+                    </div>
+                  ))
+                )}
+              </div>
+            </div>
+          </Card>
           <Card className="min-w-0 p-4">
             <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
               <span className="text-slate-600">
@@ -602,10 +715,64 @@ export function ControlPage({ bootstrap, data, onRefresh, onNotify }: PageProps 
       ) : (
         <>
           {heatmapBlock}
-          <div className="grid gap-6 lg:grid-cols-12">
+          <div className="mb-6 grid gap-6 lg:grid-cols-12">
             {evaluatorBlock}
             {proposalsBlock}
           </div>
+          <Card className="min-w-0 p-5">
+            <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+              <div>
+                <h2 className="font-display text-base font-bold text-slate-950">
+                  SLO Objective Import Conflict Preview ({importConflicts.length})
+                </h2>
+                <p className="text-xs text-slate-600">
+                  Detect conflicting Prometheus/Datadog SLO targets before overwriting Core protection thresholds.
+                </p>
+              </div>
+            </div>
+            <div className="grid gap-5 lg:grid-cols-12">
+              <form onSubmit={previewObjectiveImport} className="grid grid-cols-3 gap-2 text-xs lg:col-span-5">
+                <Field label="SLI Name" htmlFor="impSliInput">
+                  <input id="impSliInput" value={impSliName} onChange={(e) => setImpSliName(e.target.value)} className={INPUT_CLS} required />
+                </Field>
+                <Field label="Local %" htmlFor="impLocalInput">
+                  <input id="impLocalInput" type="number" step="0.01" value={impLocalTarget} onChange={(e) => setImpLocalTarget(e.target.value)} className={INPUT_CLS} required />
+                </Field>
+                <Field label="Imported %" htmlFor="impIncomingInput">
+                  <input id="impIncomingInput" type="number" step="0.01" value={impIncomingTarget} onChange={(e) => setImpIncomingTarget(e.target.value)} className={INPUT_CLS} required />
+                </Field>
+                <div className="col-span-3">
+                  <button type="submit" className={BTN_SECONDARY}>Preview SLO Import Conflict</button>
+                </div>
+              </form>
+              <div className="space-y-2 text-xs lg:col-span-7">
+                {importConflicts.length === 0 ? (
+                  <p className="rounded-xl border border-slate-200 bg-slate-50 p-3 text-slate-600">
+                    No objective import conflicts queued.
+                  </p>
+                ) : (
+                  importConflicts.slice(0, 4).map((c) => (
+                    <div key={String(c.conflictId)} className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-slate-200 p-2.5">
+                      <div>
+                        <span className="font-bold text-slate-950">{String(c.sliName)}</span> · Local {String(c.localSloTarget)}% vs Imported {String(c.incomingSloTarget)}%
+                        <div className="text-[11px] text-slate-500">{shortUrn(c.serviceCanonicalId)} · {String(c.resolutionStrategy || 'PENDING')}</div>
+                      </div>
+                      {(!c.resolutionStrategy || String(c.resolutionStrategy) === 'CONFLICT_DETECTED' || String(c.resolutionStrategy) === 'PENDING') && (
+                        <div className="flex gap-1.5">
+                          <button type="button" onClick={() => resolveImportConflict(String(c.conflictId), 'KEEP_STRICTER')} className={BTN_EMERALD}>
+                            Keep Stricter
+                          </button>
+                          <button type="button" onClick={() => resolveImportConflict(String(c.conflictId), 'ACCEPT_INCOMING')} className={BTN_SECONDARY}>
+                            Accept Imported
+                          </button>
+                        </div>
+                      )}
+                    </div>
+                  ))
+                )}
+              </div>
+            </div>
+          </Card>
         </>
       )}
 

@@ -540,7 +540,12 @@ classDiagram
         +exportErpCsv(...)
         +generateOscalSsp() Map
     }
-    class WebhookSubscriptionService
+    class WebhookSubscriptionService {
+        +listSubscriptions(tenantId, envId) List~WebhookSubscriptionDto~
+        +subscribe(req) WebhookSubscriptionDto
+        +toggleSubscription(webhookId, tenantId, envId, enabled) WebhookSubscriptionDto
+        +sendTestEvent(webhookId, tenantId, envId) WebhookDeliveryDto
+    }
     class WebhookDeliveryDispatcher {
         +dispatchSignedCloudEvent(...)
     }

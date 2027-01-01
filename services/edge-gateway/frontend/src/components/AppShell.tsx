@@ -249,6 +249,8 @@ export function AppShell({
   }, [bootstrap?.environments, bootstrap?.environmentId]);
 
   const showingAllNav = !simpleNav;
+  const allToolsCount = NAV_SECTIONS.reduce((sum, s) => sum + s.items.length, 0);
+  const essentialCount = NAV_SECTIONS.reduce((sum, s) => sum + s.items.filter((i) => i.essential).length, 0);
 
   function setMenuMode(simple: boolean) {
     setSimpleNav(simple);
@@ -267,7 +269,7 @@ export function AppShell({
             !showingAllNav ? 'bg-emerald-500 font-bold text-slate-950 shadow-xs' : 'text-slate-200 hover:text-white'
           }`}
         >
-          Essential (10)
+          {`Essential (${essentialCount})`}
         </button>
         <button
           type="button"
@@ -276,7 +278,7 @@ export function AppShell({
             showingAllNav ? 'bg-emerald-500 font-bold text-slate-950 shadow-xs' : 'text-slate-200 hover:text-white'
           }`}
         >
-          All Tools (21)
+          {`All Tools (${allToolsCount})`}
         </button>
       </div>
       {NAV_SECTIONS.map((section) => {

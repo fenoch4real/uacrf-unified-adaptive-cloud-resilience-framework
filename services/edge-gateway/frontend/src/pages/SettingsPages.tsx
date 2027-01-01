@@ -416,6 +416,9 @@ export function ConnectionsPage({ bootstrap, data, onRefresh, onNotify }: PagePr
                 </button>
               </form>
               <form onSubmit={runInventoryPoll} className="space-y-3 text-xs">
+                <p className="rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-1.5 text-[11px] text-slate-600">
+                  Live polls invoke real cloud discovery APIs and fail closed (<code className="font-mono-code">412</code>) unless provider credentials/adapters are enabled; use Chaos Sandbox (<code className="font-mono-code">:8490</code>) for synthetic multi-cloud simulation.
+                </p>
                 <div className="grid grid-cols-2 gap-2.5">
                   <Field label="Poll Account / Subscription" htmlFor="pollAccount">
                     <input aria-label="pollAccount" id="pollAccount" value={pollAccount} onChange={(e) => setPollAccount(e.target.value)} className={INPUT_CLS} placeholder="e.g. 123456789012" required />
@@ -639,7 +642,7 @@ export function WebhooksAndGatePage({ bootstrap, data, onRefresh, onNotify }: Pa
   const freezeState = data.freezeState || {};
   const freezeActive = Boolean(freezeState.freezeActive ?? freezeState.frozen);
   const [whName, setWhName] = useState('');
-  const [whChannel, setWhChannel] = useState('SLACK');
+  const [whChannel, setWhChannel] = useState('SLACK_BLOCKS');
   const [whUrl, setWhUrl] = useState('');
   const [freezeProvider, setFreezeProvider] = useState(String(freezeState.provider || 'PAGERDUTY'));
   const [ciService, setCiService] = useState('');
@@ -670,16 +673,44 @@ export function WebhooksAndGatePage({ bootstrap, data, onRefresh, onNotify }: Pa
     const res = await edgePost('/v1/reporting/webhooks', {
       tenantId: bootstrap.tenantId,
       environmentId: bootstrap.environmentId,
-      name: whName,
-      channel: whChannel,
-      targetUrl: whUrl,
-      eventsCsv: 'proposal.created,recovery.completed',
+      subscriptionName: whName.trim(),
+      channelType: whChannel,
+      targetUrl: whUrl.trim(),
+      eventTypes: 'proposal.created,recovery.completed',
     });
     if (res.ok) {
+      setWhName('');
+      setWhUrl('');
       onNotify('success', `Subscribed ${whChannel} webhook.`);
       onRefresh();
     } else {
       onNotify('error', res.error || 'Webhook registration failed');
+    }
+  }
+
+  async function toggleWebhook(webhookId: string, nextEnabled: boolean) {
+    const res = await edgePost(
+      `/v1/reporting/webhooks/${webhookId}/toggle?tenantId=${bootstrap.tenantId}&environmentId=${bootstrap.environmentId}&enabled=${nextEnabled}`,
+      {},
+    );
+    if (res.ok) {
+      onNotify('info', nextEnabled ? 'Webhook enabled.' : 'Webhook paused.');
+      onRefresh();
+    } else {
+      onNotify('error', res.error || 'Failed to update webhook state');
+    }
+  }
+
+  async function testWebhook(webhookId: string) {
+    const res = await edgePost(
+      `/v1/reporting/webhooks/${webhookId}/test?tenantId=${bootstrap.tenantId}&environmentId=${bootstrap.environmentId}`,
+      {},
+    );
+    if (res.ok) {
+      onNotify('success', `Webhook delivery verified (${res.data?.lastDeliveryStatus || 'TEST_EVENT_SIGNED_OK'}).`);
+      onRefresh();
+    } else {
+      onNotify('error', res.error || 'Webhook test failed');
     }
   }
 
@@ -754,10 +785,12 @@ export function WebhooksAndGatePage({ bootstrap, data, onRefresh, onNotify }: Pa
             </Field>
             <Field label="Delivery Channel" htmlFor="whChannel">
               <select id="whChannel" aria-label="Webhook Channel" value={whChannel} onChange={(e) => setWhChannel(e.target.value)} className={INPUT_CLS}>
-                <option value="SLACK">Slack</option>
-                <option value="MSTEAMS">Microsoft Teams</option>
-                <option value="PAGERDUTY">PagerDuty Webhook</option>
-                <option value="ERP_FINOPS">ERP FinOps Sync</option>
+                <option value="SLACK_BLOCKS">Slack (Block Kit)</option>
+                <option value="TEAMS_CARD">Microsoft Teams Card</option>
+                <option value="PAGERDUTY_V2">PagerDuty v2</option>
+                <option value="CLOUDEVENTS">CloudEvents / ERP FinOps</option>
+                <option value="JIRA_ISSUE">Jira Issue</option>
+                <option value="SERVICENOW_INCIDENT">ServiceNow Incident</option>
               </select>
             </Field>
             <Field label="HTTPS Endpoint URL" htmlFor="whUrl">
@@ -784,8 +817,36 @@ export function WebhooksAndGatePage({ bootstrap, data, onRefresh, onNotify }: Pa
             </div>
           </div>
           {webhooks.length > 0 && (
-            <div className="mt-3 text-xs text-slate-600">
-              {webhooks.length} webhook endpoint(s) subscribed · {deliveries.length} delivery log entry(s).
+            <div className="mt-4 space-y-2 border-t border-slate-200 pt-3 text-xs">
+              <div className="font-semibold text-slate-700">
+                Subscribed Endpoints ({webhooks.length}) · Delivery Log ({deliveries.length})
+              </div>
+              {webhooks.map((w) => {
+                const wid = String(w.webhookId);
+                const enabled = Boolean(w.enabled);
+                return (
+                  <div key={wid} className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-slate-200 bg-slate-50/70 p-2.5">
+                    <div className="min-w-0">
+                      <div className="flex flex-wrap items-center gap-1.5 font-bold text-slate-950">
+                        <span>{String(w.subscriptionName || 'Webhook')}</span>
+                        <Pill tone="cobalt">{String(w.channelType || 'CLOUDEVENTS')}</Pill>
+                        <Pill tone={enabled ? 'emerald' : 'slate'}>{enabled ? 'ACTIVE' : 'PAUSED'}</Pill>
+                      </div>
+                      <div className="font-mono-code mt-0.5 truncate text-[10.5px] text-slate-500">
+                        {String(w.targetUrl)} · {String(w.lastDeliveryStatus || 'PENDING_TEST')}
+                      </div>
+                    </div>
+                    <div className="flex items-center gap-1.5">
+                      <button type="button" onClick={() => testWebhook(wid)} className={BTN_SECONDARY}>
+                        Test
+                      </button>
+                      <button type="button" onClick={() => toggleWebhook(wid, !enabled)} className={BTN_SECONDARY}>
+                        {enabled ? 'Pause' : 'Enable'}
+                      </button>
+                    </div>
+                  </div>
+                );
+              })}
             </div>
           )}
         </Card>

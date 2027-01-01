@@ -877,9 +877,15 @@ export function AgentsPage({ bootstrap, data, onRefresh, onNotify }: PageProps) 
 
   async function createAgent(e: React.FormEvent) {
     e.preventDefault();
+    const uuidRe = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+    const trimmedPrincipal = runtimePrincipalId.trim();
+    if (!uuidRe.test(trimmedPrincipal)) {
+      onNotify('error', 'Isolated Runtime Principal ID must be a valid UUID (click New UUID to create one).');
+      return;
+    }
     const resolvedRuntimeId =
-      runtimePrincipalId && runtimePrincipalId !== bootstrap.actorId
-        ? runtimePrincipalId
+      trimmedPrincipal !== bootstrap.actorId
+        ? trimmedPrincipal
         : crypto.randomUUID();
     const res = await edgePost('/v1/agent-workloads', {
       tenantId: bootstrap.tenantId,
@@ -937,14 +943,27 @@ export function AgentsPage({ bootstrap, data, onRefresh, onNotify }: PageProps) 
                 </select>
               </Field>
             </div>
-            <Field label="Isolated Runtime Principal ID (Non-Human)" htmlFor="agentRuntimePrincipalInput">
-              <input
-                id="agentRuntimePrincipalInput"
-                value={runtimePrincipalId}
-                onChange={(e) => setRuntimePrincipalId(e.target.value)}
-                className={`${INPUT_CLS} font-mono-code text-[11px]`}
-                required
-              />
+            <Field label="Isolated Runtime Principal ID (UUID, Non-Human)" htmlFor="agentRuntimePrincipalInput">
+              <div className="flex gap-2">
+                <input
+                  id="agentRuntimePrincipalInput"
+                  value={runtimePrincipalId}
+                  onChange={(e) => setRuntimePrincipalId(e.target.value)}
+                  placeholder="e.g. 550e8400-e29b-41d4-a716-446655440000"
+                  className={`${INPUT_CLS} font-mono-code text-[11px]`}
+                  required
+                />
+                <button
+                  type="button"
+                  onClick={() => setRuntimePrincipalId(crypto.randomUUID())}
+                  className={`${BTN_SECONDARY} shrink-0`}
+                >
+                  New UUID
+                </button>
+              </div>
+              <p className="mt-1 text-[10.5px] text-slate-500">
+                Must be a non-human principal UUID distinct from human approvers.
+              </p>
             </Field>
             <button type="submit" className={`${BTN_PRIMARY} w-full`}>Register AI Workload</button>
           </form>

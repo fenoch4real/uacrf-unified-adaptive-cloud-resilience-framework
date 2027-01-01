@@ -5,12 +5,22 @@ const LIVE_STACK = process.env.UACRF_LIVE_STACK === 'true';
 
 test.describe('All-Persona End-to-End & WCAG 2.2 AA Audit', () => {
   test('Persona 1 (Executive Buyer): uacrf-website :3000 flows cleanly without hardcoded PINs or Axe defects', async ({ page }) => {
-    test.skip(!LIVE_STACK, 'Requires running uacrf-website at http://localhost:3000');
+    const websiteBase = process.env.UACRF_WEBSITE_URL || 'http://localhost:3000';
+    let websiteUp = false;
+    if (LIVE_STACK) {
+      try {
+        const res = await fetch(`${websiteBase}/`, { signal: AbortSignal.timeout(2000) });
+        websiteUp = res.ok;
+      } catch {
+        websiteUp = false;
+      }
+    }
+    test.skip(!websiteUp, `Requires running uacrf-website at ${websiteBase}`);
     const pageErrors: string[] = [];
     page.on('pageerror', err => pageErrors.push(err.message));
 
     for (const path of ['/', '/platform', '/trust', '/guide', '/request', '/track']) {
-      await page.goto(`http://localhost:3000${path}`, { waitUntil: 'domcontentloaded' });
+      await page.goto(`${websiteBase}${path}`, { waitUntil: 'domcontentloaded' });
       const h1 = page.locator('h1').first();
       await expect(h1).toBeVisible();
 
@@ -100,13 +110,13 @@ test.describe('All-Persona End-to-End & WCAG 2.2 AA Audit', () => {
     await expect(page.locator('aside.uacrf-sidebar nav a[aria-current="page"]')).toHaveCount(1);
     await expect(page.locator('aside.uacrf-sidebar nav a[aria-current="page"]')).toContainText('Approval Inbox');
 
-    // Verify Essential (10) tab remains clickable even when viewing an AI / Testing / Audit route
+    // Verify Essential (11) tab remains clickable even when viewing an AI / Testing / Audit route
     await page.goto('/agents', { waitUntil: 'domcontentloaded' });
-    await expect(page.locator('aside.uacrf-sidebar nav a')).toHaveCount(21);
-    await page.getByRole('button', { name: 'Essential (10)' }).click();
-    await expect(page.locator('aside.uacrf-sidebar nav a')).toHaveCount(10);
-    await page.getByRole('button', { name: 'All Tools (21)' }).click();
-    await expect(page.locator('aside.uacrf-sidebar nav a')).toHaveCount(21);
+    await expect(page.locator('aside.uacrf-sidebar nav a')).toHaveCount(22);
+    await page.getByRole('button', { name: 'Essential (11)' }).click();
+    await expect(page.locator('aside.uacrf-sidebar nav a')).toHaveCount(11);
+    await page.getByRole('button', { name: 'All Tools (22)' }).click();
+    await expect(page.locator('aside.uacrf-sidebar nav a')).toHaveCount(22);
 
     await page.goto('/recover', { waitUntil: 'domcontentloaded' });
     await expect(page.locator('button:has-text("DRY_RUN_SIMULATED")')).toBeVisible();
