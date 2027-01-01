@@ -169,6 +169,9 @@ def _route_exists(candidate: str, registered_routes: Iterable[str]) -> bool:
     return False
 
 
+OPTIONAL_GITIGNORED_ROOTS = ("uacrf-website/", "gtm-playbook/", "private-docs/")
+
+
 def _resolve_evidence_token(repo_root: Path, token: str, spa_routes: list[str]) -> str | None:
     """Validate an evidence token (repo path, control-core/<mod>/<Class>, SPA route, or URL)."""
     if token.startswith(("http://", "https://")):
@@ -177,6 +180,11 @@ def _resolve_evidence_token(repo_root: Path, token: str, spa_routes: list[str]) 
         if token in spa_routes:
             return None
         return f"unregistered SPA route '{token}'"
+    for opt_prefix in OPTIONAL_GITIGNORED_ROOTS:
+        if token.startswith(opt_prefix):
+            if not (repo_root / opt_prefix.rstrip("/")).exists():
+                return None
+            break
     if token.startswith("control-core/"):
         sub = token[len("control-core/") :].strip("/")
         parts = [p for p in sub.split("/") if p]

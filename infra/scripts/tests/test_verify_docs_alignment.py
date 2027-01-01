@@ -23,13 +23,33 @@ def test_audit_catches_retired_sql_and_broken_links(tmp_path: Path):
     ignore = shutil.ignore_patterns(
         "target", "node_modules", ".git", ".venv", ".ci-venv", "uacrf-website", "__pycache__"
     )
-    for rel_dir in ["docs", "contracts", "libs", "services", "infra/postgres", "infra/chaos", "infra/helm", "infra/otel", "infra/e2e", "infra/k8s", "infra/scripts", "infra/terraform", "services/ml-trainer"]:
+    for rel_dir in [
+        "docs",
+        "contracts",
+        "libs",
+        "services",
+        "policies",
+        ".github",
+        "infra/postgres",
+        "infra/chaos",
+        "infra/helm",
+        "infra/keycloak",
+        "infra/otel",
+        "infra/e2e",
+        "infra/k8s",
+        "infra/scripts",
+        "infra/terraform",
+        "services/ml-trainer",
+    ]:
         src_dir = MOD.ROOT / rel_dir
         if src_dir.exists():
             shutil.copytree(src_dir, tmp_path / rel_dir, ignore=ignore, dirs_exist_ok=True)
     for rel_file in ["README.md", "pom.xml", "LICENSE"]:
         if (MOD.ROOT / rel_file).exists():
             shutil.copy2(MOD.ROOT / rel_file, tmp_path / rel_file)
+
+    # Fresh CI checkout omits gitignored uacrf-website/, gtm-playbook/, private-docs/
+    assert MOD.audit_repository(tmp_path) == []
 
     # Inject a non-existent migration citation and a broken markdown link
     readme = tmp_path / "README.md"
@@ -43,3 +63,14 @@ def test_audit_catches_retired_sql_and_broken_links(tmp_path: Path):
     joined = "\n".join(errors)
     assert "V99__ghost_migration.sql" in joined
     assert "docs/DOES_NOT_EXIST.md" in joined
+
+
+def test_optional_gitignored_evidence_paths_only_checked_when_present(tmp_path: Path):
+    assert MOD._resolve_evidence_token(tmp_path, "gtm-playbook/index.html", []) is None
+    assert MOD._resolve_evidence_token(tmp_path, "uacrf-website/src/app/", []) is None
+
+    (tmp_path / "gtm-playbook").mkdir()
+    err = MOD._resolve_evidence_token(tmp_path, "gtm-playbook/index.html", [])
+    assert err == "missing evidence path 'gtm-playbook/index.html'"
+    (tmp_path / "gtm-playbook/index.html").write_text("ok", encoding="utf-8")
+    assert MOD._resolve_evidence_token(tmp_path, "gtm-playbook/index.html", []) is None
