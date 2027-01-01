@@ -448,14 +448,14 @@
     {
       "id": "US-05-02",
       "epic": "EP-05",
-      "title": "Support Essential (10) vs. Advanced Modes, Persona Views & Mobile 390px Responsiveness",
+      "title": "Support Essential (11) vs. All Tools (22) Modes, Persona Views & Mobile 390px Responsiveness",
       "status": "DONE",
       "priority": "P1",
       "area": "area:ui",
       "persona": "Novice Platform Operator",
-      "story": "As a Novice Platform Operator, I want an interactive Setup Wizard, Essential (`10` routes) vs. Advanced sidebar toggle that unlocks cleanly even from advanced routes, explicit Novice Quick Guide walkthroughs, and zero horizontal overflow on `390px` mobile screens for rapid incident triage.",
+      "story": "As a Novice Platform Operator, I want an interactive Setup Wizard, Essential (`11` routes) vs. All Tools (`22`) sidebar toggle that unlocks cleanly even from advanced routes, explicit Novice Quick Guide walkthroughs, and zero horizontal overflow on `390px` mobile screens for rapid incident triage.",
       "acceptanceCriteria": [
-        "`Essential (10)` toggle switches cleanly from `/models`, `/advisory`, `/compute`, or any advanced route.",
+        "`Essential (11)` toggle switches cleanly from `/models`, `/advisory`, `/compute`, or any advanced route.",
         "Mobile layout at `390px` width renders zero horizontal overflow (`15px` overflow resolved).",
         "Overview highlights multi-cloud independence, AI agent safety, and zero-assumption verification clearly."
       ],

@@ -39,7 +39,7 @@ Think of `S05` as a hospital ICU triage nurse holding strict printed clinical th
 
 ### Non-Destructive Objective Import Staging (`AB.3`)
 Ever had an external CSV import overwrite carefully tuned production SLOs by mistake?  
-`ObjectiveImportService` prevents that with `/v1/objectives/import-preview`: conflicting external updates pause safely inside `objectives.import_conflict` until an operator explicitly chooses how to resolve them (`/v1/objectives/import-resolve/{conflictId}`).
+`ObjectiveImportService` prevents that with `/v1/objectives/import-preview` (surfaced directly under `/control` via **SLO Objective Import Conflict Preview**): conflicting external updates pause safely inside `objectives.import_conflict` until an operator explicitly chooses `Keep Stricter` or `Accept Imported` (`/v1/objectives/import-resolve/{conflictId}`).
 
 ---
 
@@ -82,7 +82,7 @@ Suppose someone proposes restarting a fleet or shifting 40% of traffic during an
 
 2. **Two-Person Sign-Off (`PolicyAuthorityService`):** The requester **cannot** approve their own recovery proposal (`SELF_APPROVAL_FORBIDDEN`). A distinct authorized human must approve inside `/control/approvals`.
 
-3. **Break-Glass Emergency Path (`BreakGlassService`):** During a true disaster when approvers are unreachable, break-glass grants require **MFA step-up**, strictly bound expiry (`TTL <= 120m`), and lock the record into mandatory post-incident audit review (`policy.break_glass_grant`).
+3. **Break-Glass Emergency Path (`BreakGlassService`):** During a true disaster when approvers are unreachable, break-glass grants inside `/control/approvals` (**Controlled Break-Glass Escalation**) require **MFA step-up**, strictly bound expiry (`TTL <= 120m`), and lock the record into mandatory post-incident audit review (`policy.break_glass_grant`).
 
 4. **Material Graph Delta Check (`MaterialGraphDeltaClassifier` — Patent 2):** Right before minting the execution token, `S10` checks whether Neo4j's `graphRevision` changed since approval (`IMMATERIAL` proceeds; `WIDENING` returns HTTP `409`, **invalidates the approval**, and forces fresh re-evaluation!).
 

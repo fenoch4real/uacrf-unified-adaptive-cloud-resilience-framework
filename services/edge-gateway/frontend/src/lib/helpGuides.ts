@@ -205,7 +205,7 @@ export const PAGE_GUIDES: Record<string, PageGuide> = {
     meaning:
       'Registers AI workloads across AWS Bedrock/SageMaker, GCP Vertex AI, Azure OpenAI, and OCI GenAI with scoped autonomy bounds and prompt/tool contracts.',
     steps: [
-      'Register each customer-facing AI agent and verify its runtime tools and memory scopes.',
+      'Register each customer-facing AI agent using a valid non-human UUID principal ID (or click New UUID to generate one).',
       'Link critical AI agents into Customer Journeys alongside deterministic fallback rules.',
     ],
     nextAction: 'Open AI Model Dependencies to verify empirical endpoint and fallback qualification.',
@@ -291,7 +291,7 @@ export const PAGE_GUIDES: Record<string, PageGuide> = {
       'Lists WORM-locked evidence packages (VERIFIED, PROVISIONAL, REJECTED), completeness counts, canonical SHA-256 digests, and bundle verification exports.',
     steps: [
       'Inspect incoming package completeness (available/total items), digest, and qualification stamp.',
-      'Click Verify / Export Bundle on any package to inspect signed S3 Object Lock evidence details.',
+      'Enter any worm:// object key into Verify WORM Object Key (Verify WORM Blob) or inspect signed S3 Object Lock evidence details.',
     ],
     nextAction: 'Use qualified evidence packages inside Failure Risk Checks & External Audit Rooms.',
     nextTo: '/assess',
@@ -348,7 +348,7 @@ export const PAGE_GUIDES: Record<string, PageGuide> = {
       'Displays Fleet Heatmap risk posture (NORMAL, GUARDED, ELEVATED, CRITICAL, or UNKNOWN under GOV-TEL-001) and proposes OPA-gated recovery options.',
     steps: [
       'Click any Fleet Heatmap tile or Focus on a service row to pre-fill live SLI metrics, freshness age, and Section 8 rule breakdown pills.',
-      'Submit an SLI evaluation cleanly; stale or missing metrics lock to amber UNKNOWN instead of acting blind.',
+      'Submit an SLI evaluation cleanly, or preview incoming SLO imports via SLO Objective Import Conflict Preview (Keep Stricter / Accept Imported).',
       'Use Propose Bounded Recovery below the evaluator to queue an OPA-checked fix into Approval Inbox.',
     ],
     nextAction: 'Open the Approval Inbox to review pending recovery proposals with a second operator.',
@@ -363,7 +363,7 @@ export const PAGE_GUIDES: Record<string, PageGuide> = {
       'Queues recovery proposals for independent peer sign-off (403 SELF_APPROVAL_FORBIDDEN), verifies blast radius has not widened (409 WIDENING), and mints single-use RS256 tokens.',
     steps: [
       'Verify an independent peer (not the proposer) reviews impact scope and OPA policy verdict.',
-      'In local sandbox testing, use the top-right actor switcher before clicking Approve -> Mint JWS Auth (buttons cleanly lock into JWS Minted state once issued).',
+      'Use the top-right actor switcher before clicking Approve -> Mint JWS Auth, or submit Controlled Break-Glass Escalation with verified step-up MFA (<= 120m TTL).',
       'Proceed to Safe Recovery Console to execute HITL simulation or gated recovery.',
     ],
     nextAction: 'Open Safe Recovery Console to run or confirm the authorized recovery workflow.',
@@ -436,7 +436,7 @@ export const PAGE_GUIDES: Record<string, PageGuide> = {
     meaning:
       'Manages HMAC-SHA256 CloudEvents webhooks (Slack, Teams, PagerDuty, Jira, SIEM), Shift-Left CI/CD SPOF Gate rules (uacrf-ci-gate.sh), and incident freeze windows.',
     steps: [
-      'Register HTTPS webhook destinations (SSRF-guarded) and test delivery logs.',
+      'Register SSRF-guarded HTTPS webhook destinations (SLACK_BLOCKS, TEAMS_CARD, PAGERDUTY_V2, CLOUDEVENTS, JIRA_ISSUE, SERVICENOW_INCIDENT) and run Test or Pause/Enable controls.',
       'Verify PagerDuty / on-call incident freeze windows automatically halt chaos drills during live incidents.',
     ],
     nextAction: 'Review Cloud Feeds & Telemetry or Team Roles & Audit Trail.',
